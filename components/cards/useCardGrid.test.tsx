@@ -1,6 +1,7 @@
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
 import { renderHook } from "@testing-library/react-native";
 import { PixelRatio } from "react-native";
+import { CARD_BELOW_TEXT_HEIGHT } from "./CardData";
 import { useCardGrid } from "./useCardGrid";
 
 const mockWindow = { width: 430, height: 932, scale: 3, fontScale: 1 };
@@ -60,5 +61,22 @@ describe("useCardGrid artwork size", () => {
     expect(await fillWidthOf(2)).toBe("600");
     // Over three: 126 points.
     expect(await fillWidthOf(3)).toBe("400");
+  });
+
+  test("reserves below-artwork text height in every grid cell by default", async () => {
+    const { result } = await renderHook(() =>
+      useCardGrid({ items: [MOVIE], columns: 3 }),
+    );
+    const cell = result.current.renderItem({
+      item: result.current.data[0],
+      index: 0,
+    }) as any;
+    const cardElement = cell.props.children;
+    const artworkHeight = cardElement.props.width / (10 / 15);
+
+    expect(cardElement.props.textPlacement).toBe("below");
+    expect(cell.props.style.height).toBeCloseTo(
+      artworkHeight + CARD_BELOW_TEXT_HEIGHT,
+    );
   });
 });

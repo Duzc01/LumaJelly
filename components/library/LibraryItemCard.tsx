@@ -48,8 +48,8 @@ const icons: Record<CollectionType, IconName> = {
   unknown: "help-circle",
 } as const;
 
-/** The card's height (`h-20`), in points. */
-const CARD_HEIGHT = 80;
+/** The cover image's height (`h-24`), in points. */
+const CARD_HEIGHT = 96;
 
 /** The thumbnail beside the title: the card less its `p-2`, at 2:1. */
 const THUMBNAIL_BOX = { width: 128, height: 64 };
@@ -194,57 +194,56 @@ export const LibraryItemCard: React.FC<Props> = ({
   }
 
   if (isCover) {
+    const showTitle = settings?.libraryOptions?.showTitles || !url;
+    const subtitleParts = [
+      serverName,
+      settings?.libraryOptions?.showStats && itemsCount != null
+        ? `${itemsCount} ${itemTypeName}`
+        : null,
+    ].filter(Boolean);
+    const showSubtitle = subtitleParts.length > 0;
+
     return wrapCard(
-      <View className='flex justify-center rounded-xl w-full relative border border-neutral-900 h-20 '>
-        <View
-          style={{
-            width: "100%",
-            height: "100%",
-            borderRadius: 8,
-            position: "absolute",
-            top: 0,
-            left: 0,
-            overflow: "hidden",
-          }}
-        >
-          {url && (
+      <View className='flex flex-col w-full'>
+        <View className='w-full h-24 rounded-xl overflow-hidden bg-neutral-900 border border-white/10 items-center justify-center'>
+          {url ? (
             <Image
               source={{ uri: url }}
               style={{
                 width: "100%",
                 height: "100%",
               }}
+              contentFit='cover'
               cachePolicy={"memory-disk"}
             />
+          ) : (
+            <Ionicons
+              name={icons[library.CollectionType!] || "folder"}
+              size={28}
+              color='rgba(255,255,255,0.42)'
+            />
           )}
-          <View
-            style={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              backgroundColor: "rgba(0, 0, 0, 0.3)", // Adjust the alpha value (0.3) to control darkness
-            }}
-          />
         </View>
-        {/* Without artwork, the name is all that tells the card apart. */}
-        {(settings?.libraryOptions?.showTitles || !url) && (
-          <Text className='font-bold text-lg text-start px-4'>
-            {library.Name}
-          </Text>
-        )}
-        {(settings?.libraryOptions?.showStats || serverName) && (
-          <Text className='font-bold text-xs text-start px-4 text-neutral-300'>
-            {[
-              serverName,
-              settings?.libraryOptions?.showStats && itemsCount != null
-                ? `${itemsCount} ${itemTypeName}`
-                : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </Text>
+        {(showTitle || showSubtitle) && (
+          <View className='pt-2 px-1'>
+            {/* Without artwork, the name is all that tells the card apart. */}
+            {showTitle && (
+              <Text
+                className='font-semibold text-sm text-start'
+                numberOfLines={1}
+              >
+                {library.Name}
+              </Text>
+            )}
+            {showSubtitle && (
+              <Text
+                className='text-xs text-start text-neutral-400 mt-0.5'
+                numberOfLines={1}
+              >
+                {subtitleParts.join(" · ")}
+              </Text>
+            )}
+          </View>
         )}
       </View>,
       "w-full",

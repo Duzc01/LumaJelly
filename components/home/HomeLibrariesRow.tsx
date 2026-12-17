@@ -3,7 +3,6 @@ import type {
   BaseItemDto,
   CollectionType,
 } from "@jellyfin/sdk/lib/generated-client/models";
-import { LinearGradient } from "expo-linear-gradient";
 import { useAtomValue } from "jotai";
 import type React from "react";
 import { useCallback, useEffect, useMemo } from "react";
@@ -44,7 +43,7 @@ const LIBRARY_ICONS: Record<CollectionType, IconName> = {
 };
 
 const CARD_WIDTH = 156;
-const CARD_HEIGHT = 96;
+const CARD_HEIGHT = 88;
 
 export const getLibraryRoute = (library: BaseItemDto): string => {
   if (library.CollectionType === "livetv") {
@@ -65,8 +64,7 @@ type Props = {
 
 /**
  * Hills-inspired horizontal media library strip placed directly below the Home
- * hero carousel. Keeps LumaJelly's overlaid-text card style (title drawn over
- * the artwork with a bottom scrim).
+ * hero carousel. Clean rounded artwork with the library name stacked underneath.
  */
 export const HomeLibrariesRow: React.FC<Props> = ({ libraries }) => {
   const { t } = useTranslation();
@@ -136,37 +134,27 @@ export const HomeLibrariesRow: React.FC<Props> = ({ libraries }) => {
                 pressed && styles.cardPressed,
               ]}
             >
-              {imageUrl ? (
-                <Image
-                  source={{ uri: imageUrl }}
-                  style={StyleSheet.absoluteFill}
-                  contentFit='cover'
-                  cachePolicy='memory-disk'
-                />
-              ) : (
-                <View style={[StyleSheet.absoluteFill, styles.placeholder]}>
-                  <Ionicons
-                    name={iconName}
-                    size={28}
-                    color='rgba(255,255,255,0.42)'
+              <View style={styles.artwork}>
+                {imageUrl ? (
+                  <Image
+                    source={{ uri: imageUrl }}
+                    style={StyleSheet.absoluteFill}
+                    contentFit='cover'
+                    cachePolicy='memory-disk'
                   />
-                </View>
-              )}
-              <LinearGradient
-                colors={[
-                  "rgba(10, 11, 14, 0.04)",
-                  "rgba(10, 11, 14, 0.45)",
-                  "rgba(10, 11, 14, 0.88)",
-                ]}
-                locations={[0, 0.55, 1]}
-                style={StyleSheet.absoluteFill}
-                pointerEvents='none'
-              />
-              <View style={styles.titleOverlay}>
-                <Text style={styles.cardTitle} numberOfLines={1}>
-                  {library.Name}
-                </Text>
+                ) : (
+                  <View style={[StyleSheet.absoluteFill, styles.placeholder]}>
+                    <Ionicons
+                      name={iconName}
+                      size={28}
+                      color='rgba(255,255,255,0.42)'
+                    />
+                  </View>
+                )}
               </View>
+              <Text style={styles.cardTitle} numberOfLines={1}>
+                {library.Name}
+              </Text>
             </Pressable>
           );
         })}
@@ -182,13 +170,15 @@ const styles = StyleSheet.create({
   },
   card: {
     width: CARD_WIDTH,
+  },
+  artwork: {
+    width: CARD_WIDTH,
     height: CARD_HEIGHT,
     borderRadius: 12,
     overflow: "hidden",
     backgroundColor: HillsTheme.surfaceElevated,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: "rgba(255, 255, 255, 0.12)",
-    justifyContent: "flex-end",
   },
   cardPressed: {
     opacity: 0.82,
@@ -199,17 +189,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: HillsTheme.surfaceElevated,
   },
-  titleOverlay: {
-    paddingHorizontal: 10,
-    paddingBottom: 9,
-    paddingTop: 4,
-  },
   cardTitle: {
-    color: "#FFFFFF",
-    fontSize: 14,
-    fontWeight: "700",
-    textShadowColor: "rgba(0, 0, 0, 0.65)",
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
+    marginTop: 7,
+    paddingHorizontal: 2,
+    color: HillsTheme.textPrimary,
+    fontSize: 13,
+    lineHeight: 17,
+    fontWeight: "600",
   },
 });

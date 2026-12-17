@@ -37,7 +37,7 @@ interface Props {
 
 const HORIZONTAL_PADDING = 16;
 const COLUMN_GAP = 10;
-const ROW_GAP = 12;
+const ROW_GAP = 14;
 const WIDE_THREE_COLUMN_MIN_WIDTH = 900;
 
 export const WatchingMediaList: React.FC<Props> = ({

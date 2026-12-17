@@ -45,15 +45,16 @@ interface Props extends ViewProps {
   scrollToId?: string | null;
 
   /**
-   * Where each card's title goes. "below" leaves the artwork clean, for rows
-   * that carry more than the two lines a frosted band can hold.
+   * Where each card's title goes. Defaults to `"below"` (Hills style: clean
+   * artwork with title and subtitle underneath).
    */
   textPlacement?: "over" | "below";
   /** Per-card extras — see `CardSlots`. Memoize at the call site. */
   slots?: Pick<CardSlots, "overlay" | "footer">;
   /**
-   * Extra height to reserve under each card, for text below the artwork and
-   * whatever `slots.footer` draws. The row can't measure it.
+   * Explicit height below the artwork for custom footers/detail lines (e.g.
+   * downloads file size or episode overview). When omitted, `"below"` cards
+   * automatically reserve `CARD_BELOW_TEXT_HEIGHT`.
    */
   footerHeight?: number;
 
@@ -101,9 +102,9 @@ export const CardRow: React.FC<Props> = ({
   showParentTitle = false,
   selectedId,
   scrollToId,
-  textPlacement = "over",
+  textPlacement = "below",
   slots,
-  footerHeight = 0,
+  footerHeight,
   loading = false,
   loadingMore = false,
   onEndReached,
@@ -178,6 +179,10 @@ export const CardRow: React.FC<Props> = ({
   );
 
   const isEmpty = cards.length === 0;
+  const rowHeight =
+    footerHeight !== undefined
+      ? cardRowHeight(kind, "over") + footerHeight
+      : cardRowHeight(kind, textPlacement);
 
   useEffect(() => {
     if (Platform.isTV || cards.length === 0) return;
@@ -202,7 +207,7 @@ export const CardRow: React.FC<Props> = ({
       )}
 
       {loading ? (
-        <CardRowSkeleton kind={kind} />
+        <CardRowSkeleton kind={kind} textPlacement={textPlacement} />
       ) : isEmpty ? (
         emptyText ? (
           <View className='px-4'>
@@ -210,7 +215,7 @@ export const CardRow: React.FC<Props> = ({
           </View>
         ) : null
       ) : (
-        <View style={{ height: cardRowHeight(kind) + footerHeight }}>
+        <View style={{ height: rowHeight }}>
           <FlashList
             ref={listRef}
             data={cards}

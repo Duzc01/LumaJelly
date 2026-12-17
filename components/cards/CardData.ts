@@ -66,6 +66,12 @@ export type CardSlots = {
 export const CARD_VERTICAL_PADDING = 6;
 
 /**
+ * Reserved height below artwork for the Hills-style title + subtitle stack
+ * (`paddingTop: 7` + 17pt title + 2pt gap + 15pt subtitle + 5pt breathing).
+ */
+export const CARD_BELOW_TEXT_HEIGHT = 46;
+
+/**
  * Card geometry — the single source of truth for every kind of row, so a card
  * and the space reserved for it can never drift apart.
  */
@@ -91,8 +97,7 @@ export const CARD_LAYOUTS: Record<
     frostFraction: 0.45,
     verticalPadding: CARD_VERTICAL_PADDING,
   },
-  // Portrait posters. The title sits on the card, and a shallower frost covers
-  // less of a tall poster.
+  // Portrait posters. Text sits cleanly below the artwork.
   portrait: {
     cardWidth: 118,
     aspectRatio: 10 / 15,
@@ -115,10 +120,18 @@ export const CARD_LAYOUTS: Record<
   },
 };
 
-/** Height a row of this kind occupies, shadow padding included. */
-export const cardRowHeight = (kind: CardKind) => {
+/**
+ * Height a row of this kind occupies, shadow padding included.
+ * Pass `textPlacement = "below"` (default) to reserve the below-artwork title
+ * and subtitle block, or `"over"` for artwork-only height.
+ */
+export const cardRowHeight = (
+  kind: CardKind,
+  textPlacement: "over" | "below" = "below",
+) => {
   const { cardWidth, aspectRatio, verticalPadding } = CARD_LAYOUTS[kind];
-  return cardWidth / aspectRatio + verticalPadding * 2;
+  const textHeight = textPlacement === "below" ? CARD_BELOW_TEXT_HEIGHT : 0;
+  return cardWidth / aspectRatio + verticalPadding * 2 + textHeight;
 };
 
 /**

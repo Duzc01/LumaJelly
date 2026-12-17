@@ -3,7 +3,12 @@ import { useCallback, useMemo } from "react";
 import { useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { Card } from "./Card";
-import { CARD_LAYOUTS, type CardData, type CardKind } from "./CardData";
+import {
+  CARD_BELOW_TEXT_HEIGHT,
+  CARD_LAYOUTS,
+  type CardData,
+  type CardKind,
+} from "./CardData";
 import { useItemCardBehavior } from "./useItemCardBehavior";
 
 type Options = {
@@ -11,6 +16,7 @@ type Options = {
   /** Cards per row, as the screen's own breakpoints decide. */
   columns: number;
   kind?: CardKind;
+  textPlacement?: "over" | "below";
   /** Replaces the default navigation. */
   onPressItem?: (item: BaseItemDto) => void;
   /** Replaces the long-press action sheet. */
@@ -30,6 +36,7 @@ export function useCardGrid({
   items,
   columns,
   kind = "portrait",
+  textPlacement = "below",
   onPressItem,
   onLongPressItem,
   enableActionSheet,
@@ -62,18 +69,21 @@ export function useCardGrid({
 
   // A library can mix poster art with square album art, and a grid row is as
   // tall as its tallest cell — so without a common height the short cards
-  // leave ragged gaps. Reserve the tallest card's height for every cell and
-  // let the shorter ones sit at the top of it. A grid of one shape (the usual
-  // case) reserves exactly that shape and wastes nothing.
+  // leave ragged gaps. Reserve the tallest card's height (plus below-artwork
+  // text space) for every cell and let shorter ones sit at the top of it.
   const cellHeight = useMemo(() => {
-    if (cards.length === 0) return cardWidth / layout.aspectRatio;
+    const belowTextHeight =
+      textPlacement === "below" ? CARD_BELOW_TEXT_HEIGHT : 0;
+    if (cards.length === 0) {
+      return cardWidth / layout.aspectRatio + belowTextHeight;
+    }
     // A smaller ratio is a taller card.
     const tallest = cards.reduce(
       (min, card) => Math.min(min, card.aspectRatio ?? layout.aspectRatio),
       Number.POSITIVE_INFINITY,
     );
-    return cardWidth / tallest;
-  }, [cards, cardWidth, layout.aspectRatio]);
+    return cardWidth / tallest + belowTextHeight;
+  }, [cards, cardWidth, layout.aspectRatio, textPlacement]);
 
   // A column is wider than the card it holds, so each card is nudged within
   // its column to land on the row inset and keep even gutters. Doing it here
@@ -103,12 +113,21 @@ export function useCardGrid({
           card={item}
           kind={kind}
           width={cardWidth}
+          textPlacement={textPlacement}
           onPress={handlePress}
           onLongPress={handleLongPress}
         />
       </View>
     ),
-    [cardWidth, cellHeight, columnOffset, kind, handlePress, handleLongPress],
+    [
+      cardWidth,
+      cellHeight,
+      columnOffset,
+      kind,
+      textPlacement,
+      handlePress,
+      handleLongPress,
+    ],
   );
 
   const keyExtractor = useCallback((card: CardData) => card.id, []);
@@ -119,7 +138,8 @@ export function useCardGrid({
     renderItem,
     keyExtractor,
     /** Vertical gap between rows. */
-    rowGap: layout.spacing,
+    rowGap:
+      textPlacement === "below" ? Math.max(layout.spacing, 14) : layout.spacing,
     /** Mount alongside the list; renders nothing until a long press. */
     actionSheet,
   };

@@ -18,9 +18,9 @@ type CardProps = {
   /** Overrides the kind's card width — a grid sizes cards by its columns. */
   width?: number;
   /**
-   * Where the title goes. "over" is the poster card: text on the artwork
-   * behind a frosted band. "below" leaves the artwork clean and stacks the
-   * text underneath, for rows that carry more than two lines.
+   * Where the title goes. Defaults to `"below"` (Hills style: clean rounded
+   * artwork with title and subtitle stacked cleanly underneath). `"over"`
+   * places the text on a frosted bottom gradient over the artwork.
    */
   textPlacement?: "over" | "below";
   slots?: Pick<CardSlots, "overlay" | "footer">;
@@ -29,15 +29,15 @@ type CardProps = {
 };
 
 /**
- * A media card: artwork edge to edge, the title and subtitle over a frosted
- * band at the bottom, and the progress bar under them but still on the card.
- * Everything it draws comes from `CardData` — see `buildItemCards`.
+ * A media card: rounded artwork with progress along its bottom edge and the
+ * title and subtitle placed cleanly underneath (Hills style). Everything it
+ * draws comes from `CardData` — see `buildItemCards`.
  */
 const CardComponent: React.FC<CardProps> = ({
   card,
   kind,
   width,
-  textPlacement = "over",
+  textPlacement = "below",
   slots,
   onPress,
   onLongPress,
@@ -56,7 +56,7 @@ const CardComponent: React.FC<CardProps> = ({
     onLongPress?.(card.id);
   }, [onLongPress, card.id]);
 
-  const progressBar = progress > 0 && (
+  const overProgressBar = isOver && progress > 0 && (
     <View
       style={{
         height: 3.5,
@@ -89,6 +89,7 @@ const CardComponent: React.FC<CardProps> = ({
           width={cardWidth}
           height={height}
           cornerRadius={layout.cornerRadius}
+          edgeProgress={!isOver}
           overlay={slots?.overlay?.(card)}
         />
 
@@ -132,25 +133,34 @@ const CardComponent: React.FC<CardProps> = ({
                   {card.subtitle}
                 </Text>
               )}
-              {progressBar}
+              {overProgressBar}
             </View>
           </>
         )}
       </View>
 
       {!isOver && (
-        <View style={{ paddingTop: 6 }}>
-          {progressBar}
+        <View style={{ paddingTop: 7, paddingHorizontal: 2 }}>
           <Text
-            numberOfLines={2}
-            style={{ fontSize: 13, fontWeight: "600", marginTop: 2 }}
+            numberOfLines={1}
+            style={{
+              fontSize: 13,
+              lineHeight: 17,
+              fontWeight: "600",
+              color: HillsTheme.textPrimary,
+            }}
           >
             {card.title}
           </Text>
           {Boolean(card.subtitle) && (
             <Text
               numberOfLines={1}
-              style={{ fontSize: 11, color: "rgba(255,255,255,0.7)" }}
+              style={{
+                fontSize: 11.5,
+                lineHeight: 15,
+                marginTop: 2,
+                color: HillsTheme.textSecondary,
+              }}
             >
               {card.subtitle}
             </Text>
@@ -158,7 +168,12 @@ const CardComponent: React.FC<CardProps> = ({
           {Boolean(card.detail) && (
             <Text
               numberOfLines={1}
-              style={{ fontSize: 11, color: "rgba(255,255,255,0.5)" }}
+              style={{
+                fontSize: 11,
+                lineHeight: 14,
+                marginTop: 1,
+                color: HillsTheme.textMuted,
+              }}
             >
               {card.detail}
             </Text>
