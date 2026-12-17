@@ -375,8 +375,8 @@ const formatFileSize = (bytes?: number | null) => {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: HillsTheme.surface,
-    borderColor: HillsTheme.borderSubtle,
+    backgroundColor: "rgba(255, 255, 255, 0.06)",
+    borderColor: "rgba(255, 255, 255, 0.1)",
     borderWidth: 1,
     borderRadius: 14,
     paddingHorizontal: 14,

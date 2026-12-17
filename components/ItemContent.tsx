@@ -30,6 +30,7 @@ import { FLOATING_TAB_BAR_CLEARANCE } from "@/constants/BottomNav";
 import { LOGO_HEIGHT } from "@/constants/Images";
 import useDefaultPlaySettings from "@/hooks/useDefaultPlaySettings";
 import { useImageColorsReturn } from "@/hooks/useImageColorsReturn";
+import { useItemAmbientPalette } from "@/hooks/useItemAmbientPalette";
 import { useOrientation } from "@/hooks/useOrientation";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { useVersionItemState } from "@/hooks/useVersionItem";
@@ -95,6 +96,11 @@ const ItemContentMobile: React.FC<ItemContentProps> = ({
   const [user] = useAtom(userAtom);
 
   const itemColors = useImageColorsReturn({ item });
+  const ambientPalette = useItemAmbientPalette({
+    item,
+    preferBackdrop: true,
+    disabled: Platform.isTV || isOffline,
+  });
 
   const [loadingLogo, setLoadingLogo] = useState(true);
   const [headerHeight, setHeaderHeight] = useState(HEADER_HEIGHT);
@@ -255,6 +261,7 @@ const ItemContentMobile: React.FC<ItemContentProps> = ({
       <ParallaxScrollView
         className='flex-1'
         headerHeight={headerHeight}
+        ambientPalette={ambientPalette}
         headerImage={
           <View style={[{ flex: 1 }]}>
             <ItemImage
@@ -345,13 +352,18 @@ const ItemContentMobile: React.FC<ItemContentProps> = ({
             )}
           </View>
 
-          <OverviewText text={item.Overview} className='px-4 mb-4' />
+          <OverviewText
+            text={item.Overview}
+            characterLimit={140}
+            showHeading={false}
+            className='px-4 mb-3'
+          />
 
           {item.Type === "Episode" && (
             <SeasonEpisodesCarousel item={item} loading={loading} />
           )}
 
-          <ItemCredits people={item.People} className='px-4 mb-4' />
+          <ItemCredits people={item.People} className='px-4 mb-5' />
 
           {item.Type !== "Program" && (
             <>

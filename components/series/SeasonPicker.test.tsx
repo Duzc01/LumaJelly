@@ -57,14 +57,13 @@ jest.mock("../cards/useItemCardBehavior", () => ({
     actionSheet: null,
   }),
 }));
-jest.mock("../cards/CardListRow", () => ({
-  CardListRow: ({ card }: { card: { title?: string } }) => {
-    const { Text: RowText } = jest.requireActual("react-native");
+jest.mock("@/components/cards/CardArtwork", () => ({
+  CardArtwork: ({ card }: { card: { title?: string } }) => {
     const { useEffect } = jest.requireActual("react");
     useEffect(() => {
       mockRowMounts.push(card.title ?? "");
     }, []);
-    return <RowText>{card.title}</RowText>;
+    return null;
   },
 }));
 jest.mock("../Loader", () => ({
@@ -193,6 +192,24 @@ describe("SeasonPicker Request more", () => {
     await waitFor(() => expect(screen.getByText("Pilot")).toBeTruthy());
 
     expect(screen.queryByLabelText("seerr.request_more")).toBeNull();
+  });
+
+  test("renders episodes in a horizontal FlatList and switches seasons via season pills", async () => {
+    mockDownloads = [episode(1, "Pilot"), episode(2, "Return")];
+    const store = createStore();
+    store.set(seasonIndexAtom, { [SERIES.Id!]: 1 });
+
+    await renderPicker(store);
+    await waitFor(() => expect(screen.getByText("Pilot")).toBeTruthy());
+
+    const horizontalList = screen.getByTestId(
+      "season-episodes-horizontal-list",
+    );
+    expect(horizontalList.props.horizontal).toBe(true);
+
+    await fireEvent.press(screen.getByTestId("season-pill-2"));
+    await waitFor(() => expect(screen.getByText("Return")).toBeTruthy());
+    expect(store.get(seasonIndexAtom)[SERIES.Id!]).toBe(2);
   });
 });
 

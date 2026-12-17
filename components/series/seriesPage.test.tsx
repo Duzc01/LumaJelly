@@ -59,6 +59,17 @@ jest.mock("@/components/series/SeasonPicker", () => ({
   SeasonPicker: () => null,
   seasonIndexAtom: jest.requireActual("jotai").atom({}),
 }));
+jest.mock("@/components/item/ItemPeopleSections", () => ({
+  ItemPeopleSections: () => null,
+}));
+jest.mock("@/hooks/useItemAmbientPalette", () => ({
+  useItemAmbientPalette: () =>
+    jest.requireActual("@/utils/ambientColor").DEFAULT_HOME_AMBIENT_PALETTE,
+}));
+jest.mock("@/hooks/useAppRouter", () => ({
+  __esModule: true,
+  default: () => ({ push: jest.fn() }),
+}));
 jest.mock("@/components/SimilarItems", () => ({ SimilarItems: () => null }));
 jest.mock("@/components/series/TVSeriesPage", () => ({
   TVSeriesPage: () => null,

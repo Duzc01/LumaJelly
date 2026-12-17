@@ -1,7 +1,9 @@
+import { Ionicons } from "@expo/vector-icons";
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Platform, TouchableOpacity, View } from "react-native";
+import { Platform, StyleSheet, TouchableOpacity, View } from "react-native";
+import { HillsTheme } from "@/constants/Colors";
 import { seasonLabel } from "@/utils/seasonLabel";
 import { findRememberedSeason } from "@/utils/seasonSelection";
 import { Text } from "../common/Text";
@@ -132,10 +134,10 @@ export const SeasonDropdown: React.FC<Props> = ({
       onOpenChange={setOpen}
       trigger={
         <TouchableOpacity onPress={() => setOpen(true)}>
-          <View className='bg-neutral-900 rounded-2xl border-neutral-900 border px-3 py-2 flex flex-row items-center justify-between'>
+          <View style={styles.trigger}>
             {/* Named as in the list, from one whole-sentence key: nothing
                 until a season is on screen. */}
-            <Text>
+            <Text style={styles.triggerText}>
               {seasonIndex === undefined || seasonIndex === null
                 ? null
                 : seasonLabel(
@@ -144,6 +146,13 @@ export const SeasonDropdown: React.FC<Props> = ({
                     seasonIndex,
                   )}
             </Text>
+            {seasons.length > 1 ? (
+              <Ionicons
+                name='chevron-down'
+                size={15}
+                color={HillsTheme.textSecondary}
+              />
+            ) : null}
           </View>
         </TouchableOpacity>
       }
@@ -151,3 +160,22 @@ export const SeasonDropdown: React.FC<Props> = ({
     />
   );
 };
+
+const styles = StyleSheet.create({
+  trigger: {
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    borderColor: HillsTheme.border,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  triggerText: {
+    color: HillsTheme.textPrimary,
+    fontSize: 14,
+    fontWeight: "600",
+  },
+});

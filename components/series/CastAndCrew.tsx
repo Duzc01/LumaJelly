@@ -58,6 +58,8 @@ export const CastAndCrew: React.FC<Props> = ({ item, loading, ...props }) => {
       {...props}
       title={t("item_card.cast_and_crew")}
       kind='portrait'
+      textPlacement='below'
+      footerHeight={56}
       cards={cards}
       loading={loading}
       onPressId={openPerson}

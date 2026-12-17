@@ -95,7 +95,7 @@ export const ItemHeader: React.FC<Props> = ({ item, ...props }) => {
 
       {genres.length > 0 && (
         <Text style={styles.genresText} numberOfLines={2}>
-          {genres.join(" / ")}
+          {genres.join(", ")}
         </Text>
       )}
     </View>
@@ -105,10 +105,10 @@ export const ItemHeader: React.FC<Props> = ({ item, ...props }) => {
 const styles = StyleSheet.create({
   title: {
     color: HillsTheme.textPrimary,
-    fontSize: 24,
+    fontSize: 26,
     fontWeight: "700",
-    letterSpacing: -0.3,
-    lineHeight: 30,
+    letterSpacing: -0.35,
+    lineHeight: 32,
   },
   metaRow: {
     flexDirection: "row",
@@ -147,10 +147,10 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   genresText: {
-    color: HillsTheme.accent,
+    color: HillsTheme.textSecondary,
     fontSize: 13,
     fontWeight: "500",
     marginTop: 6,
-    opacity: 0.9,
+    textDecorationLine: "underline",
   },
 });

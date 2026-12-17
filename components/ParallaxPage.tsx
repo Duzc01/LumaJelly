@@ -17,6 +17,10 @@ import Animated, {
 import { ParallaxPageColors } from "@/constants/Colors";
 import { LOGO_HEIGHT } from "@/constants/Images";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import {
+  DEFAULT_HOME_AMBIENT_PALETTE,
+  type HomeAmbientPalette,
+} from "@/utils/ambientColor";
 
 /**
  * The page's scroll, for content that follows it, such as a header that stays
@@ -45,6 +49,7 @@ interface Props extends ViewProps {
   logo?: ReactElement;
   episodePoster?: ReactElement;
   headerHeight?: number;
+  ambientPalette?: HomeAmbientPalette;
   onEndReached?: (() => void) | null | undefined;
 }
 
@@ -54,6 +59,7 @@ export const ParallaxScrollView: React.FC<PropsWithChildren<Props>> = ({
   episodePoster,
   headerHeight = PARALLAX_HEADER_HEIGHT,
   logo,
+  ambientPalette,
   onEndReached,
   ...props
 }: Props) => {
@@ -65,6 +71,12 @@ export const ParallaxScrollView: React.FC<PropsWithChildren<Props>> = ({
     () => ({ offset: scrollOffset, view: scrollRef, origin: originRef }),
     [scrollOffset, scrollRef, originRef],
   );
+  const topGlow = ambientPalette?.topGlow ?? ParallaxPageColors.background;
+  const midTone = ambientPalette?.mid ?? ParallaxPageColors.background;
+  const baseTone = ambientPalette?.base ?? ParallaxPageColors.background;
+  const bottomTone = ambientPalette
+    ? DEFAULT_HOME_AMBIENT_PALETTE.base
+    : ParallaxPageColors.background;
 
   const headerAnimatedStyle = useAnimatedStyle(() => {
     return {
@@ -98,13 +110,19 @@ export const ParallaxScrollView: React.FC<PropsWithChildren<Props>> = ({
   }
 
   return (
-    <View className='flex-1' {...props}>
+    <View
+      className='flex-1'
+      {...props}
+      style={[{ backgroundColor: bottomTone }, props.style]}
+    >
       <Animated.ScrollView
         style={{
           position: "relative",
+          backgroundColor: bottomTone,
         }}
         ref={scrollRef}
         scrollEventThrottle={16}
+        contentContainerStyle={{ flexGrow: 1 }}
         onScroll={(e) => {
           if (isCloseToBottom(e.nativeEvent)) onEndReached?.();
         }}
@@ -113,7 +131,7 @@ export const ParallaxScrollView: React.FC<PropsWithChildren<Props>> = ({
         {logo && (
           <View
             style={{
-              top: headerHeight - 200,
+              top: headerHeight - 175,
               height: LOGO_HEIGHT,
             }}
             className='absolute left-0 w-full z-40 px-4 flex justify-center items-center'
@@ -126,7 +144,7 @@ export const ParallaxScrollView: React.FC<PropsWithChildren<Props>> = ({
           style={[
             {
               height: headerHeight,
-              backgroundColor: ParallaxPageColors.background,
+              backgroundColor: topGlow,
             },
             headerAnimatedStyle,
           ]}
@@ -144,7 +162,7 @@ export const ParallaxScrollView: React.FC<PropsWithChildren<Props>> = ({
         >
           <LinearGradient
             // Background Linear Gradient
-            colors={[ParallaxPageColors.clear, ParallaxPageColors.background]}
+            colors={[ParallaxPageColors.clear, topGlow]}
             style={{
               position: "absolute",
               left: 0,
@@ -153,17 +171,31 @@ export const ParallaxScrollView: React.FC<PropsWithChildren<Props>> = ({
               height: 200,
             }}
           />
-          <View
-            // Background Linear Gradient
-            style={{
-              position: "absolute",
-              left: 0,
-              right: 0,
-              top: 50,
-              height: "100%",
-              backgroundColor: ParallaxPageColors.background,
-            }}
-          />
+          {ambientPalette ? (
+            <LinearGradient
+              pointerEvents='none'
+              colors={[topGlow, midTone, baseTone, bottomTone]}
+              locations={[0, 0.28, 0.65, 1]}
+              style={{
+                position: "absolute",
+                left: 0,
+                right: 0,
+                top: 50,
+                bottom: -120,
+              }}
+            />
+          ) : (
+            <View
+              style={{
+                position: "absolute",
+                left: 0,
+                right: 0,
+                top: 50,
+                bottom: -120,
+                backgroundColor: ParallaxPageColors.background,
+              }}
+            />
+          )}
           <ParallaxScrollContext.Provider value={scroll}>
             {children}
           </ParallaxScrollContext.Provider>

@@ -1,17 +1,25 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { TouchableOpacity, View, type ViewProps } from "react-native";
+import {
+  StyleSheet,
+  TouchableOpacity,
+  View,
+  type ViewProps,
+} from "react-native";
 import { Text } from "@/components/common/Text";
+import { HillsTheme } from "@/constants/Colors";
 import { tc } from "@/utils/textTools";
 
 interface Props extends ViewProps {
   text?: string | null;
   characterLimit?: number;
+  showHeading?: boolean;
 }
 
 export const OverviewText: React.FC<Props> = ({
   text,
   characterLimit = 100,
+  showHeading = true,
   ...props
 }) => {
   const [limit, setLimit] = useState(characterLimit);
@@ -21,8 +29,13 @@ export const OverviewText: React.FC<Props> = ({
 
   return (
     <View className='flex flex-col' {...props}>
-      <Text className='text-lg font-bold mb-2'>{t("item_card.overview")}</Text>
+      {showHeading ? (
+        <Text className='text-lg font-bold mb-2'>
+          {t("item_card.overview")}
+        </Text>
+      ) : null}
       <TouchableOpacity
+        activeOpacity={0.85}
         onPress={() =>
           setLimit((prev) =>
             prev === characterLimit ? text.length : characterLimit,
@@ -30,9 +43,9 @@ export const OverviewText: React.FC<Props> = ({
         }
       >
         <View>
-          <Text>{tc(text, limit)}</Text>
+          <Text style={styles.body}>{tc(text, limit)}</Text>
           {text.length > characterLimit && (
-            <Text className='text-white/80 font-medium mt-1'>
+            <Text style={styles.toggle}>
               {limit === characterLimit
                 ? t("item_card.show_more")
                 : t("item_card.show_less")}
@@ -43,3 +56,18 @@ export const OverviewText: React.FC<Props> = ({
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  body: {
+    color: HillsTheme.textSecondary,
+    fontSize: 14,
+    lineHeight: 21,
+  },
+  toggle: {
+    color: HillsTheme.textPrimary,
+    fontSize: 13,
+    fontWeight: "600",
+    marginTop: 4,
+    opacity: 0.9,
+  },
+});
