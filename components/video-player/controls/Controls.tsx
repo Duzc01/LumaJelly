@@ -109,6 +109,7 @@ interface Props {
   onZoomToggle?: () => void;
   api?: Api | null;
   downloadedFiles?: DownloadedItem[];
+  onManualOrientationChange?: () => void;
   // Playback speed props
   playbackSpeed?: number;
   setPlaybackSpeed?: (speed: number, scope: PlaybackSpeedScope) => void;
@@ -156,6 +157,7 @@ export const Controls: FC<Props> = ({
   onZoomToggle,
   api = null,
   downloadedFiles = undefined,
+  onManualOrientationChange,
   playbackSpeed = 1.0,
   setPlaybackSpeed,
   subtitleDelay = 0,
@@ -915,6 +917,7 @@ export const Controls: FC<Props> = ({
               switchOnEpisodeMode={switchOnEpisodeMode}
               goToPreviousItem={goToPreviousItem}
               goToNextItem={goToNextItem}
+              onManualOrientationChange={onManualOrientationChange}
               previousItem={previousItem}
               nextItem={nextItem}
               aspectRatio={aspectRatio}

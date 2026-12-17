@@ -208,6 +208,7 @@ import {
 } from "@/utils/syncplay/queueDisplay";
 import { syncPlayLookupKey } from "@/utils/syncplay/queueItems";
 import { msToTicks, ticksToMs, ticksToSeconds } from "@/utils/time";
+import { resolveVideoOrientationLock } from "@/utils/videoOrientation";
 import { useVideoSession } from "@/utils/videoSession";
 
 const NEXT_EPISODE_COUNTDOWN_SECONDS = NEXT_EPISODE_COUNTDOWN_MS / 1000;
@@ -1522,6 +1523,19 @@ const NativePlayerProviderInner: React.FC<{
           }
         }
         if (swapIn && previous) {
+          // Switching to a different item (e.g. next/previous episode) adapts
+          // orientation to the new video's aspect ratio; reloading the same
+          // item for track/quality changes leaves any manual rotation intact.
+          if (!Platform.isTV && previous.item.Id !== session.item.Id) {
+            lockOrientation(
+              resolveVideoOrientationLock(
+                currentSettings.defaultVideoOrientation,
+                session.item,
+                session.stream.mediaSource,
+                session.mediaSourceId,
+              ),
+            );
+          }
           if (syncRef.current.enabled) {
             previous.isReady = false;
             previous.isBuffering = true;
@@ -1562,8 +1576,15 @@ const NativePlayerProviderInner: React.FC<{
           // the window orientation mask, and presenting a landscape-only VC
           // against a portrait-only mask crashes with
           // UIApplicationInvalidInterfaceOrientation.
-          if (currentSettings.defaultVideoOrientation !== undefined) {
-            lockOrientation(currentSettings.defaultVideoOrientation);
+          if (!Platform.isTV) {
+            lockOrientation(
+              resolveVideoOrientationLock(
+                currentSettings.defaultVideoOrientation,
+                session.item,
+                session.stream.mediaSource,
+                session.mediaSourceId,
+              ),
+            );
           }
           sessionRef.current = session;
           session.pendingPresentation = presentNativePlayer(built.config);

@@ -5,7 +5,6 @@ import type {
   MediaStream,
 } from "@jellyfin/sdk/lib/generated-client";
 import { getLibraryApi } from "@jellyfin/sdk/lib/utils/api";
-import type { OrientationLock as OrientationLockType } from "expo-screen-orientation";
 import type { TFunction } from "i18next";
 import { Platform } from "react-native";
 import type { Bitrate } from "@/constants/Playback";
@@ -20,10 +19,6 @@ import {
   isCastAvailable,
   type OutputPickerStrings,
 } from "@/modules/mpv-player/src/cast";
-// The TV-safe wrapper, NOT expo-screen-orientation directly: the native
-// module is absent from TV binaries and a top-level value import crashes on
-// launch (the type-only import above is erased at build time).
-import { OrientationLock } from "@/packages/expo-screen-orientation";
 import type { DownloadedItem } from "@/providers/Downloads/types";
 import type { Settings } from "@/utils/atoms/settings";
 import { getActivePlayerType } from "@/utils/atoms/settings";
@@ -74,6 +69,10 @@ import {
 } from "@/utils/subtitles/trackMenu";
 import { ticksToSeconds } from "@/utils/time";
 import { getTrickplayInfo, trickplaySheetUrl } from "@/utils/trickplay";
+import {
+  resolveVideoOrientationLock,
+  toNativeOrientationLock,
+} from "@/utils/videoOrientation";
 import { linkCachedSubtitleDeliveryUrls } from "./externalSubtitles";
 import type { PlayRequest } from "./playRequest";
 import { resolveTrackIndexes } from "./resolveTrackIndexes";
@@ -195,23 +194,6 @@ export const buildNativePlayerStrings = (
   stopPlayingTitle: t("player.stopPlayingTitle", { title: "%TITLE%" }),
   stopPlayingConfirm: t("player.stopPlayingConfirm"),
 });
-
-const mapOrientationLock = (
-  lock: OrientationLockType | undefined,
-): "landscape" | "none" => {
-  switch (lock) {
-    case OrientationLock.PORTRAIT:
-    case OrientationLock.PORTRAIT_UP:
-    case OrientationLock.PORTRAIT_DOWN:
-    case OrientationLock.DEFAULT:
-    case OrientationLock.ALL:
-      return "none";
-    default:
-      // LANDSCAPE / LANDSCAPE_LEFT / LANDSCAPE_RIGHT and the unset case:
-      // video playback defaults to landscape like the JS player route.
-      return "landscape";
-  }
-};
 
 /** Mirror of hooks/usePlaybackSpeed.ts (media > series > default). */
 const resolveInitialPlaybackSpeed = (
@@ -785,7 +767,13 @@ export async function buildNativePlayerConfig(params: {
       // belong to the remote/HDMI-CEC — the phone-only chrome stays off.
       orientationLock: Platform.isTV
         ? "none"
-        : mapOrientationLock(settings.defaultVideoOrientation),
+        : toNativeOrientationLock(
+            resolveVideoOrientationLock(
+              settings.defaultVideoOrientation,
+              item,
+              mediaSource,
+            ),
+          ),
       allowPip: !Platform.isTV,
       seekForwardSec: settings.forwardSkipTime,
       seekBackwardSec: settings.rewindSkipTime,

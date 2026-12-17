@@ -158,7 +158,7 @@ class SubtitleStyleRecord : Record {
 }
 
 class UIOptionsRecord : Record {
-    @Field var orientationLock: String = "landscape"  // "landscape" | "none"
+    @Field var orientationLock: String = "landscape"  // "landscape" | "portrait" | "none"
     @Field var allowPip: Boolean = true
     @Field var seekForwardSec: Double = 10.0
     @Field var seekBackwardSec: Double = 10.0

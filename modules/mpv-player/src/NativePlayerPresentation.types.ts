@@ -276,7 +276,7 @@ export type NativePlayerStrings = Partial<
 >;
 
 export type NativePlayerUIOptions = {
-  orientationLock?: "landscape" | "none";
+  orientationLock?: "landscape" | "portrait" | "none";
   allowPip?: boolean;
   seekForwardSec?: number;
   seekBackwardSec?: number;

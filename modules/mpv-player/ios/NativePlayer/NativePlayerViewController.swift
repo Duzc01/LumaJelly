@@ -46,14 +46,37 @@ final class NativePlayerViewController: UIViewController {
 	private var pendingDisplayCriteria: (mode: HDRMode, fps: Float)?
 	#endif
 
-	init(engine: ChromeEngine, viewModel: PlayerViewModel, lockLandscape: Bool) {
+	init(engine: ChromeEngine, viewModel: PlayerViewModel, orientationLock: String) {
 		self.engine = engine
 		self.viewModel = viewModel
 		#if os(iOS)
-		self.orientationMask = lockLandscape ? .landscape : .allButUpsideDown
+		self.orientationMask = Self.mask(for: orientationLock)
 		#endif
 		super.init(nibName: nil, bundle: nil)
 	}
+
+	#if os(iOS)
+	private static func mask(for orientationLock: String) -> UIInterfaceOrientationMask {
+		switch orientationLock {
+		case "landscape":
+			return .landscape
+		case "portrait":
+			return .portrait
+		default:
+			return .allButUpsideDown
+		}
+	}
+
+	func applyOrientationLock(_ orientationLock: String) {
+		let target = Self.mask(for: orientationLock)
+		guard target != orientationMask else { return }
+		orientationMask = target
+		setNeedsUpdateOfSupportedInterfaceOrientations()
+		if let scene = view.window?.windowScene {
+			scene.requestGeometryUpdate(.iOS(interfaceOrientations: orientationMask))
+		}
+	}
+	#endif
 
 	@available(*, unavailable)
 	required init?(coder: NSCoder) {

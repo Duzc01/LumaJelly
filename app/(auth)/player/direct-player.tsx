@@ -22,6 +22,7 @@ import {
 import { useTranslation } from "react-i18next";
 import {
   Alert,
+  AppState,
   PixelRatio,
   Platform,
   TouchableOpacity,
@@ -144,6 +145,7 @@ import {
   buildSubtitleStyle,
 } from "@/utils/subtitles/subtitleStyle";
 import { msToTicks, ticksToSeconds } from "@/utils/time";
+import { resolveVideoOrientationLock } from "@/utils/videoOrientation";
 import { useVideoSession } from "@/utils/videoSession";
 import { generateDeviceProfile } from "../../../utils/profiles/native";
 
@@ -517,15 +519,14 @@ export default function DirectPlayerPage() {
   }, [itemId, offline, api, user?.Id, progress]);
 
   // Lock orientation based on user settings
-  useEffect(() => {
-    if (settings?.defaultVideoOrientation) {
-      lockOrientation(settings.defaultVideoOrientation);
-    }
+  const manualOrientationRef = useRef(false);
+  const activeOrientationLockRef = useRef(
+    resolveVideoOrientationLock(settings?.defaultVideoOrientation),
+  );
 
-    return () => {
-      unlockOrientation();
-    };
-  }, [settings?.defaultVideoOrientation, lockOrientation, unlockOrientation]);
+  useEffect(() => {
+    manualOrientationRef.current = false;
+  }, [itemId]);
 
   interface Stream {
     mediaSource: MediaSourceInfo;
@@ -539,6 +540,39 @@ export default function DirectPlayerPage() {
     isLoading: true,
     isError: false,
   });
+
+  // Auto-select landscape or portrait from video aspect ratio (unless user
+  // picked a fixed orientation in settings or tapped rotate during playback).
+  useEffect(() => {
+    if (manualOrientationRef.current) return;
+    const targetLock = resolveVideoOrientationLock(
+      settings?.defaultVideoOrientation,
+      item,
+      stream?.mediaSource,
+      mediaSourceId,
+    );
+    activeOrientationLockRef.current = targetLock;
+    lockOrientation(targetLock);
+  }, [
+    settings?.defaultVideoOrientation,
+    item,
+    stream?.mediaSource,
+    mediaSourceId,
+    lockOrientation,
+  ]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (nextAppState) => {
+      if (nextAppState === "active" && !manualOrientationRef.current) {
+        lockOrientation(activeOrientationLockRef.current);
+      }
+    });
+
+    return () => {
+      subscription.remove();
+      unlockOrientation();
+    };
+  }, [lockOrientation, unlockOrientation]);
 
   // Ref to store the stream fetch function for refreshing subtitle tracks
   const refetchStreamRef = useRef<(() => Promise<Stream | null>) | null>(null);
@@ -2143,6 +2177,9 @@ export default function DirectPlayerPage() {
                   progress={progress}
                   cacheProgress={cacheProgress}
                   isBuffering={isBuffering}
+                  onManualOrientationChange={() => {
+                    manualOrientationRef.current = true;
+                  }}
                   showControls={showControls}
                   setShowControls={setShowControls}
                   startPictureInPicture={startPictureInPicture}

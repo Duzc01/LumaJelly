@@ -38,6 +38,7 @@ interface HeaderControlsProps {
   onToggleTechnicalInfo?: () => void;
   onOpenSubtitleScale?: () => void;
   playMethod?: "DirectPlay" | "DirectStream" | "Transcode";
+  onManualOrientationChange?: () => void;
 }
 
 const formatClock = () =>
@@ -67,6 +68,7 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
   onToggleTechnicalInfo,
   onOpenSubtitleScale,
   playMethod,
+  onManualOrientationChange,
 }) => {
   const { t } = useTranslation();
   const router = useRouter();
@@ -99,6 +101,7 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
         orientation === OrientationLock.PORTRAIT_UP ||
         orientation === OrientationLock.PORTRAIT_DOWN;
 
+      onManualOrientationChange?.();
       await lockOrientation(
         isPortrait ? OrientationLock.LANDSCAPE : OrientationLock.PORTRAIT_UP,
       );
@@ -110,6 +113,7 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
     lockOrientation,
     isTogglingOrientation,
     lightHapticFeedback,
+    onManualOrientationChange,
   ]);
 
   return (

@@ -85,7 +85,7 @@ final class NativePlayerSession: PresentedPlayer {
 		let vc = NativePlayerViewController(
 			engine: engine,
 			viewModel: viewModel,
-			lockLandscape: config.ui.orientationLock == "landscape"
+			orientationLock: config.ui.orientationLock
 		)
 		vc.modalPresentationStyle = .fullScreen
 		vc.modalTransitionStyle = .crossDissolve
@@ -189,9 +189,13 @@ final class NativePlayerSession: PresentedPlayer {
 	/// episode changes. The renderer replaces the current file on the live mpv
 	/// handle — no destroy/restart dance is needed on this path.
 	func load(config: PlayerPresentConfigRecord) {
+		let isNewItem = config.metadata?.itemId != viewModel.metadata?.itemId
 		viewModel.prepareForReload()
 		viewModel.apply(config: config)
 		#if os(iOS) && !targetEnvironment(macCatalyst)
+		if isNewItem {
+			viewController?.applyOrientationLock(config.ui.orientationLock)
+		}
 		// A stream that brings the Cast button needs its sheet: a player presented with a downloaded file had none.
 		if viewModel.capabilities.cast && viewModel.onOutputSheetRequested == nil { followCast() }
 		#endif
