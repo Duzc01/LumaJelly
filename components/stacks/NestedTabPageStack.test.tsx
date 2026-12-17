@@ -138,7 +138,7 @@ describe("transparent navigation headers", () => {
         expect(options.headerStyle).toEqual({ backgroundColor: "transparent" });
         expect(options.headerShadowVisible).toBe(false);
         expect(options.headerBlurEffect).toBe("none");
-        expect(options.headerBackground?.()).toBeNull();
+        expect(options.headerBackground).toBeUndefined();
       }
     },
   );

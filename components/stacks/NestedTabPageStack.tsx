@@ -8,11 +8,15 @@ type ICommonScreenOptions = ComponentProps<typeof Stack.Screen>["options"];
 /**
  * Fully transparent navigation bar options shared across all phone/tablet
  * stack screens on both iOS and Android.
+ *
+ * Never set `headerBackground: () => null`: `NativeStackView` renders any
+ * non-null `headerBackground` inside an absolute top `View` (`zIndex: 1`,
+ * `elevation: 1`, without `pointerEvents="none"`), even when `headerShown`
+ * is `false`, swallowing all touches in the top ~96dp of child screens.
  */
 export const transparentHeaderOptions: ICommonScreenOptions = {
   headerTransparent: true,
   headerStyle: { backgroundColor: "transparent" },
-  headerBackground: () => null,
   headerShadowVisible: false,
   headerBlurEffect: "none",
   statusBarStyle: "light",

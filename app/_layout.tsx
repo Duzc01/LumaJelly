@@ -402,7 +402,6 @@ function Layout() {
                                             headerStyle: {
                                               backgroundColor: "transparent",
                                             },
-                                            headerBackground: () => null,
                                             headerShadowVisible: false,
                                             headerBlurEffect: "none",
                                             statusBarStyle: "light",
@@ -445,7 +444,6 @@ function Layout() {
                                               headerStyle: {
                                                 backgroundColor: "transparent",
                                               },
-                                              headerBackground: () => null,
                                               headerShadowVisible: false,
                                               headerBlurEffect: "none",
                                             }}

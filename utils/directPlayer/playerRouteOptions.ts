@@ -13,6 +13,8 @@ import { Platform } from "react-native";
  */
 export const playerRouteOptions = (): NativeStackNavigationOptions => ({
   headerShown: false,
+  headerTransparent: false,
+  headerBackground: undefined,
   title: "",
   header: () => null,
   ...(Platform.OS === "ios" && !Platform.isTV && { gestureEnabled: false }),

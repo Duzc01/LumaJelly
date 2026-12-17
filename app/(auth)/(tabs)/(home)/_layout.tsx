@@ -45,7 +45,6 @@ export default function IndexLayout() {
           headerBlurEffect: "none",
           headerTransparent: true,
           headerStyle: { backgroundColor: "transparent" },
-          headerBackground: () => null,
           headerShadowVisible: false,
           statusBarStyle: "light",
           // Sessions and Settings are in the More tab; the header keeps what

@@ -26,11 +26,14 @@ test.each([
   expect(playerRouteOptions()).not.toHaveProperty("gestureEnabled");
 });
 
-test("the player route keeps its hidden header", () => {
-  asPlatform("ios", false);
+test("the player route keeps its hidden header without a touch-blocking headerBackground overlay", () => {
+  asPlatform("android", false);
 
-  expect(playerRouteOptions()).toMatchObject({
+  const options = playerRouteOptions();
+  expect(options).toMatchObject({
     headerShown: false,
+    headerTransparent: false,
     title: "",
   });
+  expect(options.headerBackground).toBeUndefined();
 });
