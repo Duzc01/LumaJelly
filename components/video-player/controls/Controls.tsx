@@ -930,6 +930,8 @@ export const Controls: FC<Props> = ({
               showTechnicalInfo={showTechnicalInfo}
               onToggleTechnicalInfo={onToggleTechnicalInfo}
               onOpenSubtitleScale={openSubtitleScale}
+              getTechnicalInfo={getTechnicalInfo}
+              fallbackBitrate={mediaSource?.Bitrate}
               playMethod={playMethod}
             />
           </Animated.View>

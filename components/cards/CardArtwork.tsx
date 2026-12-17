@@ -1,13 +1,14 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { Image } from "@/components/common/ServerImage";
 import { Text } from "@/components/common/Text";
-import { Colors } from "@/constants/Colors";
+import { Colors, HillsTheme } from "@/constants/Colors";
 import { POSTER_IMAGE_TRANSITION } from "@/constants/Values";
 import type { CardData } from "./CardData";
 
 /** What a card shows where its artwork goes: none, or one still loading. */
-const ARTWORK_PLACEHOLDER_COLOR = "#1a1a1a";
+const ARTWORK_PLACEHOLDER_COLOR = HillsTheme.surface;
 
 type Props = {
   card: CardData;
@@ -84,17 +85,58 @@ export const CardArtwork: React.FC<Props> = ({
             left: 0,
             right: 0,
             bottom: 0,
-            height: 3,
-            backgroundColor: "rgba(255,255,255,0.25)",
+            height: 3.5,
+            backgroundColor: "rgba(255,255,255,0.2)",
           }}
         >
           <View
             style={{
-              height: 3,
+              height: 3.5,
+              borderTopRightRadius: 999,
+              borderBottomRightRadius: 999,
               width: `${progress * 100}%`,
-              backgroundColor: Colors.primary,
+              backgroundColor: HillsTheme.accent,
             }}
           />
+        </View>
+      )}
+
+      {card.mediaBadges && card.mediaBadges.length > 0 && (
+        <View
+          pointerEvents='none'
+          style={{
+            position: "absolute",
+            top: 6,
+            left: 6,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 4,
+          }}
+        >
+          {card.mediaBadges.map((badge) => (
+            <View
+              key={badge}
+              style={{
+                paddingHorizontal: 5,
+                paddingVertical: 1.5,
+                borderRadius: 5,
+                backgroundColor: HillsTheme.badgeBg,
+                borderWidth: 0.5,
+                borderColor: "rgba(255, 255, 255, 0.16)",
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 9.5,
+                  fontWeight: "700",
+                  letterSpacing: 0.3,
+                  color: HillsTheme.textPrimary,
+                }}
+              >
+                {badge}
+              </Text>
+            </View>
+          ))}
         </View>
       )}
 
@@ -110,10 +152,27 @@ export const CardArtwork: React.FC<Props> = ({
             borderRadius: 10,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: card.live ? Colors.live : Colors.primary,
+            backgroundColor: card.live ? Colors.live : HillsTheme.accentSolid,
           }}
         >
           <Text style={{ fontSize: 11, fontWeight: "700" }}>{badgeLabel}</Text>
+        </View>
+      ) : card.watched ? (
+        <View
+          testID='card-watched-badge'
+          style={{
+            position: "absolute",
+            top: 6,
+            right: 6,
+            width: 20,
+            height: 20,
+            borderRadius: 10,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: HillsTheme.accentSolid,
+          }}
+        >
+          <Ionicons name='checkmark' size={12} color='#FFFFFF' />
         </View>
       ) : (
         card.unwatched && (
@@ -122,10 +181,10 @@ export const CardArtwork: React.FC<Props> = ({
               position: "absolute",
               top: 8,
               right: 8,
-              width: 13,
-              height: 13,
-              borderRadius: 6.5,
-              backgroundColor: Colors.primary,
+              width: 9,
+              height: 9,
+              borderRadius: 4.5,
+              backgroundColor: HillsTheme.accent,
             }}
           />
         )

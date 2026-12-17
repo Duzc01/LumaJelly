@@ -1217,6 +1217,11 @@ class MPVLayerRenderer(
             info["cacheSeconds"] = it
         }
 
+        // Live cache throughput (bytes per second)
+        mpv?.getPropertyInt("cache-speed")?.takeIf { it > 0 }?.let {
+            info["cacheSpeed"] = it
+        }
+
         // Configured cache limits — read back from mpv to confirm user
         // settings actually took effect. mpv stores byte sizes as int64
         // (bytes); convert to MiB for display.

@@ -233,6 +233,8 @@ export type TechnicalInfo = {
   videoBitrate?: number;
   audioBitrate?: number;
   cacheSeconds?: number;
+  /** Live demuxer cache download throughput (bytes/sec), read from mpv "cache-speed" */
+  cacheSpeed?: number;
   /** Configured demuxer forward cache cap (MiB), read back from mpv */
   demuxerMaxBytes?: number;
   /** Configured demuxer backward cache cap (MiB), read back from mpv */

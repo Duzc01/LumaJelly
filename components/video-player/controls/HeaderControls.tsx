@@ -8,7 +8,9 @@ import useRouter from "@/hooks/useAppRouter";
 import { useControlsSafeAreaInsets } from "@/hooks/useControlsSafeAreaInsets";
 import { useHaptic } from "@/hooks/useHaptic";
 import { useOrientation } from "@/hooks/useOrientation";
+import type { TechnicalInfo } from "@/modules/mpv-player";
 import { OrientationLock } from "@/packages/expo-screen-orientation";
+import { formatBitrate } from "@/utils/bitrate";
 import { HEADER_LAYOUT, ICON_SIZES, PLAYER_THEME } from "./constants";
 import DropdownView from "./dropdown/DropdownView";
 import { PlaybackSpeedScope } from "./utils/playback-speed-settings";
@@ -37,6 +39,8 @@ interface HeaderControlsProps {
   showTechnicalInfo?: boolean;
   onToggleTechnicalInfo?: () => void;
   onOpenSubtitleScale?: () => void;
+  getTechnicalInfo?: () => Promise<TechnicalInfo>;
+  fallbackBitrate?: number | null;
   playMethod?: "DirectPlay" | "DirectStream" | "Transcode";
   onManualOrientationChange?: () => void;
 }
@@ -47,6 +51,20 @@ const formatClock = () =>
     minute: "2-digit",
     hour12: false,
   });
+
+const formatThroughput = (
+  info?: TechnicalInfo | null,
+  fallbackBitrate?: number | null,
+): string | null => {
+  if (info?.cacheSpeed && info.cacheSpeed > 0) {
+    const mbPerSec = info.cacheSpeed / (1024 * 1024);
+    return mbPerSec >= 1
+      ? `${mbPerSec.toFixed(1)} MB/s`
+      : `${Math.round(info.cacheSpeed / 1024)} KB/s`;
+  }
+  const bitrate = info?.videoBitrate || fallbackBitrate || 0;
+  return bitrate > 0 ? formatBitrate(bitrate) : null;
+};
 
 export const HeaderControls: FC<HeaderControlsProps> = ({
   item,
@@ -67,6 +85,8 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
   showTechnicalInfo = false,
   onToggleTechnicalInfo,
   onOpenSubtitleScale,
+  getTechnicalInfo,
+  fallbackBitrate,
   playMethod,
   onManualOrientationChange,
 }) => {
@@ -77,6 +97,9 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
   const { orientation, lockOrientation } = useOrientation();
   const [isTogglingOrientation, setIsTogglingOrientation] = useState(false);
   const [clock, setClock] = useState(formatClock);
+  const [throughputText, setThroughputText] = useState<string | null>(() =>
+    formatThroughput(null, fallbackBitrate),
+  );
 
   useEffect(() => {
     if (!showControls) return;
@@ -84,6 +107,30 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
     const interval = setInterval(() => setClock(formatClock()), 15_000);
     return () => clearInterval(interval);
   }, [showControls]);
+
+  useEffect(() => {
+    if (!showControls) return;
+    if (!getTechnicalInfo) {
+      setThroughputText(formatThroughput(null, fallbackBitrate));
+      return;
+    }
+    let cancelled = false;
+    const poll = () => {
+      getTechnicalInfo()
+        .then((info) => {
+          if (!cancelled) {
+            setThroughputText(formatThroughput(info, fallbackBitrate));
+          }
+        })
+        .catch(() => {});
+    };
+    poll();
+    const interval = setInterval(poll, 2_000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [showControls, getTechnicalInfo, fallbackBitrate]);
 
   const onClose = async () => {
     lightHapticFeedback();
@@ -149,9 +196,14 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
         )}
       </View>
 
-      {/* Center: Compact live wall-clock (Hills style) */}
+      {/* Center: Compact live wall-clock + throughput/bitrate (Hills style) */}
       <View pointerEvents='none' style={styles.clockContainer}>
-        <Text style={styles.clockText}>{clock}</Text>
+        <View style={styles.statusCluster}>
+          <Text style={styles.clockText}>{clock}</Text>
+          {throughputText && (
+            <Text style={styles.throughputText}>{throughputText}</Text>
+          )}
+        </View>
       </View>
 
       {/* Right: Compact utility row */}
@@ -292,10 +344,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  statusCluster: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
   clockText: {
     color: "rgba(255, 255, 255, 0.9)",
     fontSize: 13,
     fontWeight: "600",
+    fontVariant: ["tabular-nums"],
+  },
+  throughputText: {
+    color: "rgba(255, 255, 255, 0.76)",
+    fontSize: 12,
+    fontWeight: "500",
     fontVariant: ["tabular-nums"],
   },
 });

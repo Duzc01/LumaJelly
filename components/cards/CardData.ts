@@ -5,6 +5,7 @@ import { MAX_CARD_IMAGE_WIDTH_PX } from "@/constants/Images";
 import { getItemImageUrl } from "@/utils/jellyfin/image/getItemImageUrl";
 import { toImagePixels } from "@/utils/jellyfin/image/imagePixels";
 import { isLiveBroadcast } from "@/utils/jellyfin/media/isLiveBroadcast";
+import { extractItemMediaBadges } from "@/utils/mediaBadges";
 
 /** One card. Everything is prebuilt here; the card view is presentational. */
 export type CardData = {
@@ -17,8 +18,12 @@ export type CardData = {
   progress?: number;
   /** Unwatched movie or episode — draws the accent dot. */
   unwatched?: boolean;
+  /** Fully watched movie, episode, or aggregate — draws a subtle lavender checkmark badge. */
+  watched?: boolean;
   /** Episodes left on a series/box set — draws the count badge when > 0. */
   unplayedCount?: number;
+  /** Compact Hills-style quality micro-badges (e.g. ["4K", "DV"]). */
+  mediaBadges?: string[];
   /**
    * Text for the corner pill when it isn't an unplayed count — the number of
    * downloaded episodes, say. Takes precedence over `unplayedCount`.
@@ -267,8 +272,12 @@ export function buildItemCards(
     const progress = itemProgressFraction(item);
     // Strict === false: items without UserData (unknown state) get no dot.
     const unwatched = isMovieOrEpisode(item) && item.UserData?.Played === false;
+    const watched =
+      (isMovieOrEpisode(item) || isAggregate(item)) &&
+      item.UserData?.Played === true;
     const unplayedCount =
       isAggregate(item) && !item.UserData?.Played ? unplayed : 0;
+    const badges = extractItemMediaBadges(item);
     const dimmed = selectedId != null && item.Id !== selectedId;
     // Only portrait rows and grids mix in items without a poster.
     const aspectRatio =
@@ -282,7 +291,9 @@ export function buildItemCards(
         imageUrl,
         progress,
         unwatched,
+        watched,
         unplayedCount,
+        ...(badges.length > 0 ? { mediaBadges: badges } : {}),
         live: isLiveBroadcast(item),
         dimmed,
         aspectRatio,

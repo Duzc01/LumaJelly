@@ -1,17 +1,7 @@
-import { Platform, TouchableOpacity, View } from "react-native";
-import { Tag } from "@/components/GenreTags";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "@/components/common/Text";
 import type { SearchType } from "@/components/search/searchFilters";
-import { SEARCH_TAB_ROW_HEIGHT } from "@/constants/Values";
-
-// @expo/ui's SwiftUI native module (ExpoUI) does not exist in tvOS builds.
-// A static top-level import crashes the route tree on tvOS at module load.
-// Load it lazily and only off-TV; TV never renders this component.
-const { Button, Host, HStack, Spacer, Text } = Platform.isTV
-  ? ({} as typeof import("@expo/ui/swift-ui"))
-  : (require("@expo/ui/swift-ui") as typeof import("@expo/ui/swift-ui"));
-const { buttonStyle, font } = Platform.isTV
-  ? ({} as typeof import("@expo/ui/swift-ui/modifiers"))
-  : (require("@expo/ui/swift-ui/modifiers") as typeof import("@expo/ui/swift-ui/modifiers"));
+import { HillsTheme } from "@/constants/Colors";
 
 interface SearchTabButtonsProps {
   searchType: SearchType;
@@ -19,64 +9,83 @@ interface SearchTabButtonsProps {
   t: (key: string) => string;
 }
 
+const TABS: { key: SearchType; labelKey: string }[] = [
+  { key: "Library", labelKey: "search.library" },
+  { key: "Discover", labelKey: "search.discover" },
+];
+
 export const SearchTabButtons: React.FC<SearchTabButtonsProps> = ({
   searchType,
   setSearchType,
   t,
 }) => {
-  if (Platform.OS === "ios" && !Platform.isTV) {
-    return (
-      <Host style={{ height: SEARCH_TAB_ROW_HEIGHT, flex: 1 }}>
-        <HStack spacing={8}>
-          <Button
-            modifiers={[
-              buttonStyle(
-                searchType === "Library" ? "glassProminent" : "glass",
-              ),
-            ]}
-            onPress={() => setSearchType("Library")}
-          >
-            {/* A custom label, as the Discover filter button beside these
-                has, so the three are built the same and match in height. */}
-            <Text modifiers={[font({ textStyle: "body" })]}>
-              {t("search.library")}
-            </Text>
-          </Button>
-          <Button
-            modifiers={[
-              buttonStyle(
-                searchType === "Discover" ? "glassProminent" : "glass",
-              ),
-            ]}
-            onPress={() => setSearchType("Discover")}
-          >
-            <Text modifiers={[font({ textStyle: "body" })]}>
-              {t("search.discover")}
-            </Text>
-          </Button>
-          <Spacer />
-        </HStack>
-      </Host>
-    );
-  }
-
-  // Android UI
   return (
-    <View className='flex flex-row gap-1 mr-1'>
-      <TouchableOpacity onPress={() => setSearchType("Library")}>
-        <Tag
-          text={t("search.library")}
-          textClass='p-1'
-          className={searchType === "Library" ? "bg-purple-600" : undefined}
-        />
-      </TouchableOpacity>
-      <TouchableOpacity onPress={() => setSearchType("Discover")}>
-        <Tag
-          text={t("search.discover")}
-          textClass='p-1'
-          className={searchType === "Discover" ? "bg-purple-600" : undefined}
-        />
-      </TouchableOpacity>
+    <View style={styles.row}>
+      {TABS.map((tab) => {
+        const active = searchType === tab.key;
+        return (
+          <TouchableOpacity
+            key={tab.key}
+            accessibilityRole='tab'
+            accessibilityState={{ selected: active }}
+            onPress={() => setSearchType(tab.key)}
+            activeOpacity={0.75}
+            style={styles.tabButton}
+          >
+            <Text
+              style={[
+                styles.tabLabel,
+                active ? styles.tabLabelActive : styles.tabLabelInactive,
+              ]}
+            >
+              {t(tab.labelKey)}
+            </Text>
+            <View
+              style={[
+                styles.underline,
+                active ? styles.underlineActive : styles.underlineInactive,
+              ]}
+            />
+          </TouchableOpacity>
+        );
+      })}
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 18,
+    flex: 1,
+  },
+  tabButton: {
+    paddingTop: 4,
+    paddingBottom: 6,
+    alignItems: "center",
+  },
+  tabLabel: {
+    fontSize: 15,
+    fontWeight: "600",
+    letterSpacing: 0.1,
+  },
+  tabLabelActive: {
+    color: HillsTheme.accent,
+  },
+  tabLabelInactive: {
+    color: HillsTheme.textSecondary,
+  },
+  underline: {
+    height: 2.5,
+    borderRadius: 999,
+    marginTop: 5,
+    width: 24,
+  },
+  underlineActive: {
+    backgroundColor: HillsTheme.accent,
+  },
+  underlineInactive: {
+    backgroundColor: "transparent",
+  },
+});

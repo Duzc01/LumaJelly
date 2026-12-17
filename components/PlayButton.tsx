@@ -15,6 +15,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { SheetScrollView } from "@/components/common/SheetContent";
+import { HillsTheme } from "@/constants/Colors";
 import { useActionSheet } from "@/hooks/useActionSheet";
 import { useHaptic } from "@/hooks/useHaptic";
 import type { ThemeColors } from "@/hooks/useImageColorsReturn";
@@ -58,7 +59,7 @@ interface Props extends React.ComponentProps<typeof TouchableOpacity> {
 }
 
 const ANIMATION_DURATION = 500;
-const MIN_PLAYBACK_WIDTH = 15;
+const MIN_PLAYBACK_WIDTH = 6;
 
 export const PlayButton: React.FC<Props> = ({
   item,
@@ -518,14 +519,6 @@ export const PlayButton: React.FC<Props> = ({
   /**
    * ANIMATED STYLES
    */
-  const animatedAverageStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(
-      colorChangeProgress.value,
-      [0, 1],
-      [startColor.value.primary, endColor.value.primary],
-    ),
-  }));
-
   const animatedPrimaryStyle = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(
       colorChangeProgress.value,
@@ -550,6 +543,10 @@ export const PlayButton: React.FC<Props> = ({
     ),
   }));
 
+  const playbackPositionTicks = item?.UserData?.PlaybackPositionTicks || 0;
+  const hasPlaybackProgress =
+    playbackPositionTicks > 0 && (item?.RunTimeTicks || 0) > 0;
+
   return (
     <View className='flex-1'>
       <TouchableOpacity
@@ -571,59 +568,53 @@ export const PlayButton: React.FC<Props> = ({
         // Without a target a held press is a press: a long press handler would take it and play nothing.
         onLongPress={destination.where === "here" ? undefined : onLongPress}
         className={"relative"}
+        activeOpacity={0.85}
       >
-        <View className='absolute w-full h-full top-0 left-0 rounded-full z-10 overflow-hidden'>
-          <Animated.View
-            style={[
-              animatedPrimaryStyle,
-              animatedWidthStyle,
-              {
-                height: "100%",
-              },
-            ]}
-          />
-        </View>
-
         <Animated.View
-          style={[animatedAverageStyle, { opacity: 0.5 }]}
-          className='absolute w-full h-full top-0 left-0 rounded-full'
-        />
-        <View
-          style={{
-            borderWidth: 1,
-            borderColor: effectiveColors.primary,
-            borderStyle: "solid",
-          }}
-          className='flex flex-row items-center justify-center bg-transparent rounded-full z-20 h-12 w-full '
+          style={[
+            animatedPrimaryStyle,
+            {
+              borderWidth: 1,
+              borderColor: "rgba(255, 255, 255, 0.14)",
+              borderRadius: 999,
+              height: 48,
+              width: "100%",
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+            },
+          ]}
         >
           {/* Shrinks to the pill: a receiver's name can be long, and the glyphs stay beside it. */}
           <View
-            className='flex flex-row items-center space-x-2 px-4'
-            style={{ flexShrink: 1, maxWidth: "100%" }}
+            className='flex flex-row items-center px-4'
+            style={{ flexShrink: 1, maxWidth: "100%", gap: 8 }}
           >
+            <Animated.Text style={animatedTextStyle}>
+              <Ionicons name='play-circle' size={22} />
+            </Animated.Text>
             <Animated.Text
               numberOfLines={1}
-              style={[animatedTextStyle, { fontWeight: "bold", flexShrink: 1 }]}
+              style={[
+                animatedTextStyle,
+                { fontWeight: "700", fontSize: 15, flexShrink: 1 },
+              ]}
             >
               {targetLabel ?? (
                 <>
                   {runtimeTicksToMinutes(
-                    (item?.RunTimeTicks || 0) -
-                      (item?.UserData?.PlaybackPositionTicks || 0),
+                    (item?.RunTimeTicks || 0) - playbackPositionTicks,
                   )}
-                  {(item?.UserData?.PlaybackPositionTicks || 0) > 0 && " left"}
+                  {playbackPositionTicks > 0 && " left"}
                 </>
               )}
-            </Animated.Text>
-            <Animated.Text style={animatedTextStyle}>
-              <Ionicons name='play-circle' size={24} />
             </Animated.Text>
             {targetLabel && (
               <Animated.Text
                 testID='play-button-cast'
                 style={animatedTextStyle}
               >
-                <Feather name='cast' size={22} />
+                <Feather name='cast' size={20} />
               </Animated.Text>
             )}
             {/* In a group a play here is for everyone in it. Downloads stay
@@ -634,12 +625,35 @@ export const PlayButton: React.FC<Props> = ({
                 testID='play-button-syncplay'
                 style={animatedTextStyle}
               >
-                <Ionicons name='people' size={22} />
+                <Ionicons name='people' size={20} />
               </Animated.Text>
             )}
           </View>
-        </View>
+        </Animated.View>
       </TouchableOpacity>
+      {hasPlaybackProgress && (
+        <View
+          style={{
+            height: 3.5,
+            borderRadius: 999,
+            backgroundColor: "rgba(255, 255, 255, 0.14)",
+            overflow: "hidden",
+            marginTop: 7,
+            marginHorizontal: 6,
+          }}
+        >
+          <Animated.View
+            style={[
+              animatedWidthStyle,
+              {
+                height: "100%",
+                borderRadius: 999,
+                backgroundColor: HillsTheme.accent,
+              },
+            ]}
+          />
+        </View>
+      )}
       {downloadHere && (
         <Text className='text-xs text-neutral-400 text-center mt-1'>
           {t("player.download_plays_here")}

@@ -4,15 +4,38 @@ export const Colors = {
   primary: "#9334E9",
   primaryRGB: "rgb(147 51 234)",
   primaryLightRGB: "rgb(192 132 252)",
+  accent: "#B794F6",
   text: "#ECEDEE",
-  background: "#151718",
+  background: "#101114",
   tint: "#fff",
   icon: "#9BA1A6",
   tabIconDefault: "#9BA1A6",
-  tabIconSelected: "#9333ea",
+  tabIconSelected: "#B794F6",
   // The LIVE badge of a Live TV program, on the cards and in the TV guide.
   live: "#EF4444",
 };
+
+/**
+ * Hills-inspired dark charcoal & soft lavender surface palette shared across
+ * mobile detail pages, cards, badges, search chips, and translucent pills.
+ */
+export const HillsTheme = {
+  background: "#101114",
+  surface: "#18181E",
+  surfaceElevated: "#202028",
+  surfaceSubtle: "rgba(255, 255, 255, 0.06)",
+  border: "rgba(255, 255, 255, 0.10)",
+  borderSubtle: "rgba(255, 255, 255, 0.07)",
+  accent: "#B794F6",
+  accentSolid: "#9D7AF2",
+  accentSoft: "rgba(183, 148, 246, 0.18)",
+  accentBorder: "rgba(183, 148, 246, 0.36)",
+  textPrimary: "#F4F4F6",
+  textSecondary: "#A1A1AA",
+  textMuted: "#71717A",
+  ratingStar: "#F59E0B",
+  badgeBg: "rgba(16, 17, 20, 0.72)",
+} as const;
 
 /**
  * Behind the content of a TV sheet or panel drawn over a page. Android TV does
@@ -98,9 +121,9 @@ export const SheetColors = {
 
 /** The background of a page drawn under a parallax header (ParallaxPage). */
 export const ParallaxPageColors = {
-  background: "black",
+  background: "#101114",
   /** The background, see-through, for a fade into it. */
-  clear: "rgba(0, 0, 0, 0)",
+  clear: "rgba(16, 17, 20, 0)",
 } as const;
 
 /**

@@ -2,6 +2,8 @@ import { FlashList } from "@shopify/flash-list";
 import { useAtom } from "jotai";
 import type React from "react";
 import type { PropsWithChildren } from "react";
+import { View } from "react-native";
+import { HillsTheme } from "@/constants/Colors";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import { Text } from "../common/Text";
 
@@ -25,7 +27,36 @@ export const SearchItemWrapper = <T,>({
 
   return (
     <>
-      <Text className='font-bold text-lg px-4 mb-2'>{header}</Text>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          paddingHorizontal: 16,
+          marginBottom: 8,
+          marginTop: 4,
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 17,
+            fontWeight: "700",
+            color: HillsTheme.textPrimary,
+          }}
+        >
+          {header}
+        </Text>
+        <Text
+          style={{
+            fontSize: 12,
+            fontWeight: "600",
+            color: HillsTheme.textMuted,
+            fontVariant: ["tabular-nums"],
+          }}
+        >
+          {items.length}
+        </Text>
+      </View>
       <FlashList
         horizontal
         contentContainerStyle={{

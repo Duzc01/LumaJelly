@@ -12,7 +12,8 @@ import type {
 import type React from "react";
 import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { TouchableOpacity, View } from "react-native";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { HillsTheme } from "@/constants/Colors";
 import { formatBitrate } from "@/utils/bitrate";
 import { getStreamFrameRate } from "@/utils/jellyfin/media/getStreamFrameRate";
 import { Badge } from "./Badge";
@@ -20,20 +21,137 @@ import { Text } from "./common/Text";
 
 interface Props {
   source?: MediaSourceInfo;
+  selectedAudioIndex?: number;
+  selectedSubtitleIndex?: number;
 }
 
-export const ItemTechnicalDetails: React.FC<Props> = ({ source }) => {
+const formatResolutionLabel = (stream?: MediaStream): string | null => {
+  if (!stream) return null;
+  const height = stream.Height ?? 0;
+  const width = stream.Width ?? 0;
+  if (width >= 3800 || height >= 2100) return "4K";
+  if (height >= 1400) return "1440p";
+  if (height >= 1000) return "1080p";
+  if (height >= 700) return "720p";
+  if (height > 0 && width > 0) return `${width}×${height}`;
+  return null;
+};
+
+export const ItemTechnicalDetails: React.FC<Props> = ({
+  source,
+  selectedAudioIndex,
+}) => {
   const bottomSheetModalRef = useRef<BottomSheetModal>(null);
   const { t } = useTranslation();
 
+  const videoStream = useMemo(
+    () => source?.MediaStreams?.find((stream) => stream.Type === "Video"),
+    [source?.MediaStreams],
+  );
+  const audioStreams = useMemo(
+    () =>
+      source?.MediaStreams?.filter((stream) => stream.Type === "Audio") ?? [],
+    [source?.MediaStreams],
+  );
+  const activeAudio = useMemo(() => {
+    if (selectedAudioIndex !== undefined) {
+      const matched = audioStreams.find((s) => s.Index === selectedAudioIndex);
+      if (matched) return matched;
+    }
+    return audioStreams.find((s) => s.IsDefault) ?? audioStreams[0];
+  }, [audioStreams, selectedAudioIndex]);
+
+  const frameRate = videoStream ? getStreamFrameRate(videoStream) : null;
+  const isDolbyVision = Boolean(
+    videoStream &&
+      (videoStream.VideoRangeType === "DOVI" ||
+        videoStream.DvVersionMajor != null ||
+        videoStream.DvVersionMinor != null),
+  );
+  const resolution = formatResolutionLabel(videoStream);
+  const videoSummaryParts = [
+    resolution,
+    videoStream?.Codec?.toUpperCase(),
+    isDolbyVision ? "DV" : videoStream?.VideoRange,
+  ].filter(Boolean);
+  const audioSummary = activeAudio
+    ? activeAudio.DisplayTitle ||
+      [activeAudio.Codec?.toUpperCase(), activeAudio.ChannelLayout]
+        .filter(Boolean)
+        .join(" ")
+    : null;
+  const bitrateText = formatBitrate(source?.Bitrate ?? videoStream?.BitRate);
+  const sizeText = source?.Size ? formatFileSize(source.Size) : null;
+
+  if (!source) return null;
+
   return (
-    <View className='px-4 mt-2 mb-4'>
-      <Text className='text-lg font-bold mb-4'>{t("item_card.video")}</Text>
-      <TouchableOpacity onPress={() => bottomSheetModalRef.current?.present()}>
-        <View className='flex flex-row space-x-2'>
-          <VideoStreamInfo source={source} />
+    <View className='px-4 mb-3'>
+      <TouchableOpacity
+        activeOpacity={0.8}
+        onPress={() => bottomSheetModalRef.current?.present()}
+        style={styles.card}
+      >
+        {source.Name && (
+          <View style={styles.specRow}>
+            <Text style={styles.specLabel}>Version</Text>
+            <View style={styles.specValueWrap}>
+              <Text style={styles.specValue} numberOfLines={1}>
+                {source.Name}
+              </Text>
+              {(sizeText || bitrateText) && (
+                <Text style={styles.specSubValue} numberOfLines={1}>
+                  {[
+                    sizeText ? `Size: ${sizeText}` : null,
+                    bitrateText ? `Bitrate: ${bitrateText}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join("   ")}
+                </Text>
+              )}
+            </View>
+          </View>
+        )}
+
+        {videoStream && (
+          <View style={styles.specRow}>
+            <Text style={styles.specLabel}>{t("item_card.video")}</Text>
+            <View style={styles.specChips}>
+              {videoSummaryParts.length > 0 && (
+                <Text style={styles.specValue} numberOfLines={1}>
+                  {videoSummaryParts.join(" · ")}
+                </Text>
+              )}
+              {frameRate != null && (
+                <View style={styles.miniPill}>
+                  <Text style={styles.miniPillText}>
+                    {`${frameRate.toFixed(0)} fps`}
+                  </Text>
+                </View>
+              )}
+            </View>
+          </View>
+        )}
+
+        {audioSummary && (
+          <View style={styles.specRow}>
+            <Text style={styles.specLabel}>{t("item_card.audio")}</Text>
+            <Text style={styles.specValue} numberOfLines={1}>
+              {audioSummary}
+            </Text>
+          </View>
+        )}
+
+        <View style={styles.cardFooter}>
+          <Text style={styles.moreDetailsText}>
+            {t("item_card.more_details")}
+          </Text>
+          <Ionicons
+            name='chevron-forward'
+            size={14}
+            color={HillsTheme.accent}
+          />
         </View>
-        <Text className='text-purple-600'>{t("item_card.more_details")}</Text>
       </TouchableOpacity>
       <BottomSheetModal
         ref={bottomSheetModalRef}
@@ -254,3 +372,75 @@ const formatFileSize = (bytes?: number | null) => {
   );
   return `${Math.round((bytes / 1024 ** i) * 100) / 100} ${sizes[i]}`;
 };
+
+const styles = StyleSheet.create({
+  card: {
+    backgroundColor: HillsTheme.surface,
+    borderColor: HillsTheme.borderSubtle,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 8,
+  },
+  specRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+  },
+  specLabel: {
+    width: 62,
+    color: HillsTheme.textMuted,
+    fontSize: 12,
+    fontWeight: "600",
+    paddingTop: 1,
+  },
+  specValueWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  specValue: {
+    flexShrink: 1,
+    color: HillsTheme.textPrimary,
+    fontSize: 13,
+    fontWeight: "500",
+  },
+  specSubValue: {
+    color: HillsTheme.textSecondary,
+    fontSize: 11,
+    fontVariant: ["tabular-nums"],
+  },
+  specChips: {
+    flex: 1,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 6,
+  },
+  miniPill: {
+    backgroundColor: HillsTheme.surfaceSubtle,
+    borderColor: HillsTheme.border,
+    borderWidth: 1,
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  miniPillText: {
+    color: HillsTheme.textSecondary,
+    fontSize: 11,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
+  },
+  cardFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 2,
+    marginTop: 2,
+  },
+  moreDetailsText: {
+    color: HillsTheme.accent,
+    fontSize: 12,
+    fontWeight: "600",
+  },
+});

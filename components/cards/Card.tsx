@@ -3,7 +3,7 @@ import isEqual from "lodash/isEqual";
 import { memo, useCallback } from "react";
 import { TouchableOpacity, View } from "react-native";
 import { Text } from "@/components/common/Text";
-import { Colors } from "@/constants/Colors";
+import { HillsTheme } from "@/constants/Colors";
 import { CardArtwork } from "./CardArtwork";
 import {
   CARD_LAYOUTS,
@@ -59,18 +59,19 @@ const CardComponent: React.FC<CardProps> = ({
   const progressBar = progress > 0 && (
     <View
       style={{
-        height: 3,
-        borderRadius: 2,
-        marginTop: 5,
-        backgroundColor: "rgba(255,255,255,0.25)",
+        height: 3.5,
+        borderRadius: 999,
+        marginTop: 6,
+        overflow: "hidden",
+        backgroundColor: "rgba(255,255,255,0.2)",
       }}
     >
       <View
         style={{
-          height: 3,
-          borderRadius: 2,
+          height: 3.5,
+          borderRadius: 999,
           width: `${progress * 100}%`,
-          backgroundColor: Colors.primary,
+          backgroundColor: HillsTheme.accent,
         }}
       />
     </View>

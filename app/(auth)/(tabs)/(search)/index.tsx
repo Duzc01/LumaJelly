@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import {
   type BaseItemDto,
   type BaseItemKind,
@@ -32,6 +33,11 @@ import {
   TouchableItemRouter,
 } from "@/components/common/TouchableItemRouter";
 import { LoadingSkeleton } from "@/components/search/LoadingSkeleton";
+import {
+  type SearchCategory,
+  SearchFilterChips,
+  type SearchFilterOption,
+} from "@/components/search/SearchFilterChips";
 import { SearchItemWrapper } from "@/components/search/SearchItemWrapper";
 import { SearchSortMenu } from "@/components/search/SearchSortMenu";
 import { SearchTabButtons } from "@/components/search/SearchTabButtons";
@@ -52,6 +58,7 @@ import {
   SeerrSearchSort,
 } from "@/components/seerr/SeerrIndexPage";
 import { FLOATING_TAB_BAR_CLEARANCE } from "@/constants/BottomNav";
+import { HillsTheme } from "@/constants/Colors";
 import { SEARCH_RESULT_LIMIT } from "@/constants/Search";
 import useRouter from "@/hooks/useAppRouter";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
@@ -109,6 +116,17 @@ export default function SearchPage() {
   const { q } = params as { q: string };
 
   const [searchType, setSearchType] = useState<SearchType>("Library");
+  const [selectedCategories, setSelectedCategories] = useState<
+    SearchCategory[]
+  >([]);
+
+  const toggleCategory = useCallback((category: SearchCategory) => {
+    setSelectedCategories((prev) =>
+      prev.includes(category)
+        ? prev.filter((item) => item !== category)
+        : [...prev, category],
+    );
+  }, []);
 
   // Pulling down asks again for what the screen shows: Discover's rows and
   // the results of either search.
@@ -133,6 +151,10 @@ export default function SearchPage() {
     const timeout = setTimeout(() => setDebouncedSearch(search), 200);
     return () => clearTimeout(timeout);
   }, [search]);
+
+  useEffect(() => {
+    setSelectedCategories([]);
+  }, [debouncedSearch]);
 
   const [api] = useAtom(apiAtom);
   const serverVersion = useServerVersion();
@@ -812,6 +834,31 @@ export default function SearchPage() {
     );
   }
 
+  const musicCount =
+    (artists?.length ?? 0) +
+    (albums?.length ?? 0) +
+    (songs?.length ?? 0) +
+    (playlists?.length ?? 0);
+  const peopleCount = (actors?.length ?? 0) + (studios?.length ?? 0);
+  const filterOptions: SearchFilterOption[] = [
+    { id: "movies", label: t("search.movies"), count: movies?.length ?? 0 },
+    { id: "series", label: t("search.series"), count: series?.length ?? 0 },
+    {
+      id: "episodes",
+      label: t("search.episodes"),
+      count: episodes?.length ?? 0,
+    },
+    {
+      id: "collections",
+      label: t("search.collections"),
+      count: collections?.length ?? 0,
+    },
+    { id: "people", label: t("search.actors"), count: peopleCount },
+    { id: "music", label: t("search.songs"), count: musicCount },
+  ];
+  const showCategory = (category: SearchCategory) =>
+    selectedCategories.length === 0 || selectedCategories.includes(category);
+
   return (
     <ScrollView
       keyboardDismissMode='on-drag'
@@ -834,7 +881,7 @@ export default function SearchPage() {
         {/* The tabs come with Seerr; the sort with any search, so the Library
             results sort without Seerr too. */}
         {(seerrApi || showSearchSort(debouncedSearch)) && (
-          <View className='pl-4 pr-4 flex flex-row'>
+          <View className='pl-4 pr-4 flex flex-row items-center'>
             {seerrApi && (
               <SearchTabButtons
                 searchType={searchType}
@@ -856,227 +903,251 @@ export default function SearchPage() {
           </View>
         )}
 
+        {searchType === "Library" && debouncedSearch.length > 0 && !loading && (
+          <SearchFilterChips
+            options={filterOptions}
+            selected={selectedCategories}
+            onToggle={toggleCategory}
+          />
+        )}
+
         <View className='mt-2'>
           <LoadingSkeleton isLoading={loading} />
         </View>
 
         {searchType === "Library" ? (
           <View className={l1 || l2 ? "opacity-0" : "opacity-100"}>
-            <CardRow
-              enableActionSheet
-              title={t("search.movies")}
-              items={movies ?? []}
-              kind='portrait'
-              hideIfEmpty
-            />
-            <CardRow
-              enableActionSheet
-              title={t("search.series")}
-              items={series ?? []}
-              kind='portrait'
-              hideIfEmpty
-            />
-            <CardRow
-              enableActionSheet
-              title={t("search.episodes")}
-              items={episodes ?? []}
-              kind='wide'
-              hideIfEmpty
-            />
-            <CardRow
-              enableActionSheet
-              title={t("search.collections")}
-              items={collections ?? []}
-              kind='portrait'
-              hideIfEmpty
-            />
-            <CardRow
-              enableActionSheet
-              title={t("search.actors")}
-              items={actors ?? []}
-              kind='portrait'
-              hideIfEmpty
-            />
-            <CardRow
-              title={t("search.studios")}
-              items={studios ?? []}
-              kind='wide'
-              hideIfEmpty
-            />
+            {showCategory("movies") && (
+              <CardRow
+                enableActionSheet
+                title={t("search.movies")}
+                items={movies ?? []}
+                kind='portrait'
+                hideIfEmpty
+              />
+            )}
+            {showCategory("series") && (
+              <CardRow
+                enableActionSheet
+                title={t("search.series")}
+                items={series ?? []}
+                kind='portrait'
+                hideIfEmpty
+              />
+            )}
+            {showCategory("episodes") && (
+              <CardRow
+                enableActionSheet
+                title={t("search.episodes")}
+                items={episodes ?? []}
+                kind='wide'
+                hideIfEmpty
+              />
+            )}
+            {showCategory("collections") && (
+              <CardRow
+                enableActionSheet
+                title={t("search.collections")}
+                items={collections ?? []}
+                kind='portrait'
+                hideIfEmpty
+              />
+            )}
+            {showCategory("people") && (
+              <>
+                <CardRow
+                  enableActionSheet
+                  title={t("search.actors")}
+                  items={actors ?? []}
+                  kind='portrait'
+                  hideIfEmpty
+                />
+                <CardRow
+                  title={t("search.studios")}
+                  items={studios ?? []}
+                  kind='wide'
+                  hideIfEmpty
+                />
+              </>
+            )}
             {/* Music search results */}
-            <SearchItemWrapper
-              items={artists}
-              header={t("search.artists")}
-              renderItem={(item: BaseItemDto) => {
-                const imageUrl = getItemImageUrl(api, item, "primary", {
-                  width: SEARCH_ARTIST_ARTWORK_SIZE,
-                });
-                return (
-                  <TouchableItemRouter
-                    item={item}
-                    key={item.Id}
-                    className='flex flex-col w-24 mr-2 items-center'
-                  >
-                    <View
-                      style={{
-                        width: SEARCH_ARTIST_ARTWORK_SIZE,
-                        height: SEARCH_ARTIST_ARTWORK_SIZE,
-                        borderRadius: SEARCH_ARTIST_ARTWORK_SIZE / 2,
-                        overflow: "hidden",
-                        backgroundColor: "#1a1a1a",
-                      }}
-                    >
-                      {imageUrl ? (
-                        <Image
-                          source={{ uri: imageUrl }}
-                          style={{ width: "100%", height: "100%" }}
-                          contentFit='cover'
-                        />
-                      ) : (
-                        <View className='flex-1 items-center justify-center bg-neutral-800'>
-                          <Text className='text-xl'>👤</Text>
+            {showCategory("music") && (
+              <>
+                <SearchItemWrapper
+                  items={artists}
+                  header={t("search.artists")}
+                  renderItem={(item: BaseItemDto) => {
+                    const imageUrl = getItemImageUrl(api, item, "primary", {
+                      width: SEARCH_ARTIST_ARTWORK_SIZE,
+                    });
+                    return (
+                      <TouchableItemRouter
+                        item={item}
+                        key={item.Id}
+                        className='flex flex-col w-24 mr-2 items-center'
+                      >
+                        <View
+                          style={{
+                            width: SEARCH_ARTIST_ARTWORK_SIZE,
+                            height: SEARCH_ARTIST_ARTWORK_SIZE,
+                            borderRadius: SEARCH_ARTIST_ARTWORK_SIZE / 2,
+                            overflow: "hidden",
+                            backgroundColor: "#1a1a1a",
+                          }}
+                        >
+                          {imageUrl ? (
+                            <Image
+                              source={{ uri: imageUrl }}
+                              style={{ width: "100%", height: "100%" }}
+                              contentFit='cover'
+                            />
+                          ) : (
+                            <View className='flex-1 items-center justify-center bg-neutral-800'>
+                              <Text className='text-xl'>👤</Text>
+                            </View>
+                          )}
                         </View>
-                      )}
-                    </View>
-                    <Text numberOfLines={2} className='mt-2 text-center'>
-                      {item.Name}
-                    </Text>
-                  </TouchableItemRouter>
-                );
-              }}
-            />
-            <SearchItemWrapper
-              items={albums}
-              header={t("search.albums")}
-              renderItem={(item: BaseItemDto) => {
-                const imageUrl = getItemImageUrl(api, item, "primary", {
-                  width: SEARCH_ARTWORK_SIZE,
-                });
-                return (
-                  <TouchableItemRouter
-                    item={item}
-                    key={item.Id}
-                    className='flex flex-col w-28 mr-2'
-                  >
-                    <View
-                      style={{
-                        width: SEARCH_ARTWORK_SIZE,
-                        height: SEARCH_ARTWORK_SIZE,
-                        borderRadius: 8,
-                        overflow: "hidden",
-                        backgroundColor: "#1a1a1a",
-                      }}
-                    >
-                      {imageUrl ? (
-                        <Image
-                          source={{ uri: imageUrl }}
-                          style={{ width: "100%", height: "100%" }}
-                          contentFit='cover'
-                        />
-                      ) : (
-                        <View className='flex-1 items-center justify-center bg-neutral-800'>
-                          <Text className='text-4xl'>🎵</Text>
+                        <Text numberOfLines={2} className='mt-2 text-center'>
+                          {item.Name}
+                        </Text>
+                      </TouchableItemRouter>
+                    );
+                  }}
+                />
+                <SearchItemWrapper
+                  items={albums}
+                  header={t("search.albums")}
+                  renderItem={(item: BaseItemDto) => {
+                    const imageUrl = getItemImageUrl(api, item, "primary", {
+                      width: SEARCH_ARTWORK_SIZE,
+                    });
+                    return (
+                      <TouchableItemRouter
+                        item={item}
+                        key={item.Id}
+                        className='flex flex-col w-28 mr-2'
+                      >
+                        <View
+                          style={{
+                            width: SEARCH_ARTWORK_SIZE,
+                            height: SEARCH_ARTWORK_SIZE,
+                            borderRadius: 8,
+                            overflow: "hidden",
+                            backgroundColor: "#1a1a1a",
+                          }}
+                        >
+                          {imageUrl ? (
+                            <Image
+                              source={{ uri: imageUrl }}
+                              style={{ width: "100%", height: "100%" }}
+                              contentFit='cover'
+                            />
+                          ) : (
+                            <View className='flex-1 items-center justify-center bg-neutral-800'>
+                              <Text className='text-4xl'>🎵</Text>
+                            </View>
+                          )}
                         </View>
-                      )}
-                    </View>
-                    <Text numberOfLines={2} className='mt-2'>
-                      {item.Name}
-                    </Text>
-                    <Text className='opacity-50 text-xs' numberOfLines={1}>
-                      {item.AlbumArtist || item.Artists?.join(", ")}
-                    </Text>
-                  </TouchableItemRouter>
-                );
-              }}
-            />
-            <SearchItemWrapper
-              items={songs}
-              header={t("search.songs")}
-              renderItem={(item: BaseItemDto) => {
-                const imageUrl = getItemImageUrl(api, item, "primary", {
-                  width: SEARCH_ARTWORK_SIZE,
-                });
-                return (
-                  <TouchableItemRouter
-                    item={item}
-                    key={item.Id}
-                    className='flex flex-col w-28 mr-2'
-                  >
-                    <View
-                      style={{
-                        width: SEARCH_ARTWORK_SIZE,
-                        height: SEARCH_ARTWORK_SIZE,
-                        borderRadius: 8,
-                        overflow: "hidden",
-                        backgroundColor: "#1a1a1a",
-                      }}
-                    >
-                      {imageUrl ? (
-                        <Image
-                          source={{ uri: imageUrl }}
-                          style={{ width: "100%", height: "100%" }}
-                          contentFit='cover'
-                        />
-                      ) : (
-                        <View className='flex-1 items-center justify-center bg-neutral-800'>
-                          <Text className='text-4xl'>🎵</Text>
+                        <Text numberOfLines={2} className='mt-2'>
+                          {item.Name}
+                        </Text>
+                        <Text className='opacity-50 text-xs' numberOfLines={1}>
+                          {item.AlbumArtist || item.Artists?.join(", ")}
+                        </Text>
+                      </TouchableItemRouter>
+                    );
+                  }}
+                />
+                <SearchItemWrapper
+                  items={songs}
+                  header={t("search.songs")}
+                  renderItem={(item: BaseItemDto) => {
+                    const imageUrl = getItemImageUrl(api, item, "primary", {
+                      width: SEARCH_ARTWORK_SIZE,
+                    });
+                    return (
+                      <TouchableItemRouter
+                        item={item}
+                        key={item.Id}
+                        className='flex flex-col w-28 mr-2'
+                      >
+                        <View
+                          style={{
+                            width: SEARCH_ARTWORK_SIZE,
+                            height: SEARCH_ARTWORK_SIZE,
+                            borderRadius: 8,
+                            overflow: "hidden",
+                            backgroundColor: "#1a1a1a",
+                          }}
+                        >
+                          {imageUrl ? (
+                            <Image
+                              source={{ uri: imageUrl }}
+                              style={{ width: "100%", height: "100%" }}
+                              contentFit='cover'
+                            />
+                          ) : (
+                            <View className='flex-1 items-center justify-center bg-neutral-800'>
+                              <Text className='text-4xl'>🎵</Text>
+                            </View>
+                          )}
                         </View>
-                      )}
-                    </View>
-                    <Text numberOfLines={2} className='mt-2'>
-                      {item.Name}
-                    </Text>
-                    <Text className='opacity-50 text-xs' numberOfLines={1}>
-                      {item.Artists?.join(", ") || item.AlbumArtist}
-                    </Text>
-                  </TouchableItemRouter>
-                );
-              }}
-            />
-            <SearchItemWrapper
-              items={playlists}
-              header={t("search.playlists")}
-              renderItem={(item: BaseItemDto) => {
-                const imageUrl = getItemImageUrl(api, item, "primary", {
-                  width: SEARCH_ARTWORK_SIZE,
-                });
-                return (
-                  <TouchableItemRouter
-                    item={item}
-                    key={item.Id}
-                    className='flex flex-col w-28 mr-2'
-                  >
-                    <View
-                      style={{
-                        width: SEARCH_ARTWORK_SIZE,
-                        height: SEARCH_ARTWORK_SIZE,
-                        borderRadius: 8,
-                        overflow: "hidden",
-                        backgroundColor: "#1a1a1a",
-                      }}
-                    >
-                      {imageUrl ? (
-                        <Image
-                          source={{ uri: imageUrl }}
-                          style={{ width: "100%", height: "100%" }}
-                          contentFit='cover'
-                        />
-                      ) : (
-                        <View className='flex-1 items-center justify-center bg-neutral-800'>
-                          <Text className='text-4xl'>🎶</Text>
+                        <Text numberOfLines={2} className='mt-2'>
+                          {item.Name}
+                        </Text>
+                        <Text className='opacity-50 text-xs' numberOfLines={1}>
+                          {item.Artists?.join(", ") || item.AlbumArtist}
+                        </Text>
+                      </TouchableItemRouter>
+                    );
+                  }}
+                />
+                <SearchItemWrapper
+                  items={playlists}
+                  header={t("search.playlists")}
+                  renderItem={(item: BaseItemDto) => {
+                    const imageUrl = getItemImageUrl(api, item, "primary", {
+                      width: SEARCH_ARTWORK_SIZE,
+                    });
+                    return (
+                      <TouchableItemRouter
+                        item={item}
+                        key={item.Id}
+                        className='flex flex-col w-28 mr-2'
+                      >
+                        <View
+                          style={{
+                            width: SEARCH_ARTWORK_SIZE,
+                            height: SEARCH_ARTWORK_SIZE,
+                            borderRadius: 8,
+                            overflow: "hidden",
+                            backgroundColor: "#1a1a1a",
+                          }}
+                        >
+                          {imageUrl ? (
+                            <Image
+                              source={{ uri: imageUrl }}
+                              style={{ width: "100%", height: "100%" }}
+                              contentFit='cover'
+                            />
+                          ) : (
+                            <View className='flex-1 items-center justify-center bg-neutral-800'>
+                              <Text className='text-4xl'>🎶</Text>
+                            </View>
+                          )}
                         </View>
-                      )}
-                    </View>
-                    <Text numberOfLines={2} className='mt-2'>
-                      {item.Name}
-                    </Text>
-                    <Text className='opacity-50 text-xs'>
-                      {item.ChildCount} tracks
-                    </Text>
-                  </TouchableItemRouter>
-                );
-              }}
-            />
+                        <Text numberOfLines={2} className='mt-2'>
+                          {item.Name}
+                        </Text>
+                        <Text className='opacity-50 text-xs'>
+                          {item.ChildCount} tracks
+                        </Text>
+                      </TouchableItemRouter>
+                    );
+                  }}
+                />
+              </>
+            )}
           </View>
         ) : (
           <SeerrIndexPage
@@ -1092,12 +1163,23 @@ export default function SearchPage() {
               <Text className='text-center text-lg font-bold mt-4'>
                 {t("search.no_results_found_for")}
               </Text>
-              <Text className='text-xs text-purple-600 text-center'>
+              <Text
+                className='text-xs text-center mt-1'
+                style={{ color: HillsTheme.accent }}
+              >
                 "{debouncedSearch}"
               </Text>
             </View>
           ) : debouncedSearch.length === 0 ? (
-            <View className='mt-2 flex flex-col items-center space-y-2'>
+            <View
+              style={{
+                marginTop: 12,
+                paddingHorizontal: 16,
+                flexDirection: "row",
+                flexWrap: "wrap",
+                gap: 8,
+              }}
+            >
               {exampleSearches.map((e) => (
                 <TouchableOpacity
                   onPress={() => {
@@ -1105,9 +1187,29 @@ export default function SearchPage() {
                     searchBarRef.current?.setText(e);
                   }}
                   key={e}
-                  className='mb-2'
+                  activeOpacity={0.78}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 6,
+                    paddingHorizontal: 12,
+                    paddingVertical: 7,
+                    borderRadius: 999,
+                    backgroundColor: HillsTheme.surface,
+                    borderWidth: 1,
+                    borderColor: HillsTheme.border,
+                  }}
                 >
-                  <Text className='text-purple-600'>{e}</Text>
+                  <Ionicons name='search' size={13} color={HillsTheme.accent} />
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      fontWeight: "500",
+                      color: HillsTheme.textPrimary,
+                    }}
+                  >
+                    {e}
+                  </Text>
                 </TouchableOpacity>
               ))}
             </View>

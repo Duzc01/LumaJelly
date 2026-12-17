@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import UIKit
 
 /// Hills-aligned top bar: back arrow on left, live wall clock in center,
 /// compact utility triggers on right (audio & subtitle quick pickers live in
@@ -27,13 +28,36 @@ struct PlayerTopBar: View {
 		return formatter
 	}()
 
+	@State private var throughputText: String?
+	@State private var batteryPercent: Int?
+	@State private var batteryCharging = false
+
 	var body: some View {
 		ZStack {
 			if !compact {
 				TimelineView(.periodic(from: .now, by: 15)) { context in
-					Text(Self.clockFormatter.string(from: context.date))
-						.font(.subheadline.weight(.medium).monospacedDigit())
-						.foregroundStyle(.white.opacity(0.92))
+					HStack(spacing: 10) {
+						Text(Self.clockFormatter.string(from: context.date))
+							.font(.subheadline.weight(.semibold).monospacedDigit())
+							.foregroundStyle(.white.opacity(0.92))
+
+						if let throughputText {
+							Text(throughputText)
+								.font(.caption.weight(.medium).monospacedDigit())
+								.foregroundStyle(.white.opacity(0.78))
+						}
+
+						if let batteryPercent {
+							HStack(spacing: 3) {
+								Image(systemName: Self.batterySymbolName(percent: batteryPercent, charging: batteryCharging))
+									.font(.system(size: 13, weight: .medium))
+									.foregroundStyle(Self.batteryTint(percent: batteryPercent, charging: batteryCharging))
+								Text("\(batteryPercent)%")
+									.font(.caption.weight(.medium).monospacedDigit())
+									.foregroundStyle(.white.opacity(0.85))
+							}
+						}
+					}
 				}
 				.allowsHitTesting(false)
 			}
@@ -43,6 +67,16 @@ struct PlayerTopBar: View {
 					viewModel.close()
 				}
 				.accessibilityLabel(viewModel.str("close", "Close"))
+
+				if let playMethod = viewModel.playMethod {
+					Text(playMethod == "Transcode" ? "TC" : "HW+")
+						.font(.system(size: 10, weight: .bold))
+						.foregroundStyle(.white)
+						.padding(.horizontal, 6)
+						.padding(.vertical, 2)
+						.background(Color(white: 0.08, opacity: 0.72), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+						.overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(.white.opacity(0.16), lineWidth: 1))
+				}
 
 				if let group = viewModel.syncPlay {
 					Text("\(group.groupName) · \(group.connected ? group.status : viewModel.syncStr("reconnecting", "Reconnecting"))")
@@ -105,6 +139,69 @@ struct PlayerTopBar: View {
 				}
 			}
 		}
+		.task(id: compact) {
+			guard !compact else { return }
+			UIDevice.current.isBatteryMonitoringEnabled = true
+			while !Task.isCancelled {
+				refreshBattery()
+				refreshThroughput()
+				try? await Task.sleep(nanoseconds: 2_000_000_000)
+			}
+		}
+	}
+
+	private func refreshBattery() {
+		let level = UIDevice.current.batteryLevel
+		guard level >= 0 else {
+			batteryPercent = nil
+			return
+		}
+		batteryPercent = max(0, min(100, Int((level * 100).rounded())))
+		let state = UIDevice.current.batteryState
+		batteryCharging = state == .charging || state == .full
+	}
+
+	private func refreshThroughput() {
+		viewModel.technicalInfo { info in
+			let formatted = Self.formatThroughput(from: info)
+			DispatchQueue.main.async {
+				throughputText = formatted
+			}
+		}
+	}
+
+	private static func formatThroughput(from info: [String: Any]) -> String? {
+		if let cacheSpeed = (info["cacheSpeed"] as? NSNumber)?.doubleValue, cacheSpeed > 0 {
+			let mbps = cacheSpeed / (1024 * 1024)
+			if mbps >= 1 {
+				return String(format: "%.1f MB/s", mbps)
+			}
+			return String(format: "%.0f KB/s", cacheSpeed / 1024)
+		}
+		if let videoBitrate = (info["videoBitrate"] as? NSNumber)?.doubleValue, videoBitrate > 0 {
+			if videoBitrate >= 1_000_000 {
+				return String(format: "%.1f Mbps", videoBitrate / 1_000_000)
+			}
+			return String(format: "%.0f kbps", videoBitrate / 1_000)
+		}
+		return nil
+	}
+
+	private static func batterySymbolName(percent: Int, charging: Bool) -> String {
+		if charging { return "battery.100.bolt" }
+		switch percent {
+		case 85...100: return "battery.100"
+		case 60..<85: return "battery.75"
+		case 35..<60: return "battery.50"
+		case 15..<35: return "battery.25"
+		default: return "battery.0"
+		}
+	}
+
+	private static func batteryTint(percent: Int, charging: Bool) -> Color {
+		if charging { return Color(red: 0.53, green: 0.94, blue: 0.67) }
+		if percent <= 20 { return Color(red: 0.99, green: 0.65, blue: 0.65) }
+		return .white.opacity(0.85)
 	}
 
 	// MARK: - Buttons

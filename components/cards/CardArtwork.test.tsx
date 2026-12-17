@@ -63,4 +63,17 @@ describe("CardArtwork corner badge", () => {
     // The unplayed count keeps the corner.
     expect(screen.getByText("3")).toBeTruthy();
   });
+
+  test("renders compact media quality micro-badges when present", async () => {
+    await renderArtwork({ mediaBadges: ["4K", "DV"] });
+
+    expect(screen.getByText("4K")).toBeTruthy();
+    expect(screen.getByText("DV")).toBeTruthy();
+  });
+
+  test("renders watched checkmark badge when watched and no corner pill is present", async () => {
+    await renderArtwork({ watched: true });
+
+    expect(screen.getByTestId("card-watched-badge")).toBeTruthy();
+  });
 });

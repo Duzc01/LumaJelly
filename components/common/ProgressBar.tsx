@@ -1,6 +1,7 @@
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
 import React, { useMemo } from "react";
 import { Platform, View } from "react-native";
+import { HillsTheme } from "@/constants/Colors";
 
 interface ProgressBarProps {
   item: BaseItemDto;
@@ -38,17 +39,37 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({ item }) => {
   return (
     <>
       <View
-        className={
-          "absolute bottom-0 left-0 h-1 bg-neutral-700 opacity-80 w-full"
-        }
+        style={{
+          position: "absolute",
+          bottom: 0,
+          left: 0,
+          right: 0,
+          height: 3.5,
+          backgroundColor: "rgba(255, 255, 255, 0.2)",
+        }}
       />
       <View
         style={
           Platform.isTV
-            ? { width: `${progress}%`, backgroundColor: "#ffffff" }
-            : { width: `${progress}%` }
+            ? {
+                position: "absolute",
+                bottom: 0,
+                left: 0,
+                height: 3.5,
+                width: `${progress}%`,
+                backgroundColor: "#ffffff",
+              }
+            : {
+                position: "absolute",
+                bottom: 0,
+                left: 0,
+                height: 3.5,
+                borderTopRightRadius: 999,
+                borderBottomRightRadius: 999,
+                width: `${progress}%`,
+                backgroundColor: HillsTheme.accent,
+              }
         }
-        className={`absolute bottom-0 left-0 h-1 ${Platform.isTV ? "" : "bg-purple-600"}`}
       />
     </>
   );

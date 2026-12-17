@@ -26,6 +26,7 @@ import { CurrentSeries } from "@/components/series/CurrentSeries";
 import { SeasonEpisodesCarousel } from "@/components/series/SeasonEpisodesCarousel";
 import { SyncPlayButton } from "@/components/syncplay/SyncPlayButton";
 import { SyncPlayQueueButton } from "@/components/syncplay/SyncPlayQueueButton";
+import { FLOATING_TAB_BAR_CLEARANCE } from "@/constants/BottomNav";
 import { LOGO_HEIGHT } from "@/constants/Images";
 import useDefaultPlaySettings from "@/hooks/useDefaultPlaySettings";
 import { useImageColorsReturn } from "@/hooks/useImageColorsReturn";
@@ -287,15 +288,33 @@ const ItemContentMobile: React.FC<ItemContentProps> = ({
           )
         }
       >
-        <View className='flex flex-col bg-transparent shrink'>
+        <View
+          className='flex flex-col bg-transparent shrink'
+          style={{ paddingBottom: FLOATING_TAB_BAR_CLEARANCE }}
+        >
           <View className='flex flex-col px-4 w-full pt-2 mb-2 shrink'>
             <ItemHeader item={item} className='mb-2' />
+          </View>
 
+          {!isOffline &&
+            selectedOptions.mediaSource?.MediaStreams &&
+            selectedOptions.mediaSource.MediaStreams.length > 0 && (
+              <ItemTechnicalDetails
+                source={selectedOptions.mediaSource}
+                selectedAudioIndex={selectedOptions.audioIndex}
+                selectedSubtitleIndex={selectedOptions.subtitleIndex}
+              />
+            )}
+
+          <View className='flex flex-col px-4 w-full mb-3 shrink'>
             {/* A Book, a Season or a folder can land on this page (home
                 rows, the libraries tab, a deep link) but has no stream:
                 say so rather than offer a Play button that cannot work. */}
             {isPlayableItem(item) ? (
-              <View className='flex flex-row px-0 mb-2 justify-between space-x-2'>
+              <View
+                className='flex flex-row px-0 mb-1 justify-between items-start'
+                style={{ gap: 10 }}
+              >
                 <PlayButton
                   selectedOptions={selectedOptions}
                   item={playButtonItem ?? item}
@@ -303,7 +322,6 @@ const ItemContentMobile: React.FC<ItemContentProps> = ({
                   // The resume point shown is still the primary version's.
                   disabled={isVersionPending}
                 />
-                <View className='w-1' />
                 <SyncPlayQueueButton
                   items={[item]}
                   color={itemColors.primary}
@@ -326,17 +344,12 @@ const ItemContentMobile: React.FC<ItemContentProps> = ({
               <UnplayableNotice item={item} className='mb-2' />
             )}
           </View>
+
+          <OverviewText text={item.Overview} className='px-4 mb-4' />
+
           {item.Type === "Episode" && (
             <SeasonEpisodesCarousel item={item} loading={loading} />
           )}
-
-          {!isOffline &&
-            selectedOptions.mediaSource?.MediaStreams &&
-            selectedOptions.mediaSource.MediaStreams.length > 0 && (
-              <ItemTechnicalDetails source={selectedOptions.mediaSource} />
-            )}
-
-          <OverviewText text={item.Overview} className='px-4 mb-4' />
 
           <ItemCredits people={item.People} className='px-4 mb-4' />
 
