@@ -89,7 +89,10 @@ export const AddServerScreen: React.FC = () => {
         setCustomName(discoveredName || result.name || "");
       } catch (error) {
         if (error instanceof ServerTooOldError) {
-          Alert.alert(t("login.connection_failed"), t("login.server_too_old"));
+          Alert.alert(
+            t("login.too_old_server_text"),
+            t("login.too_old_server_description"),
+          );
         } else {
           Alert.alert(
             t("login.connection_failed"),
@@ -185,7 +188,7 @@ export const AddServerScreen: React.FC = () => {
 
             <Input
               testID='add-server-url-input'
-              placeholder={t("login.server_url_placeholder")}
+              placeholder={t("server.server_url_placeholder")}
               value={serverInput}
               onChangeText={setServerInput}
               autoCapitalize='none'
@@ -231,7 +234,7 @@ export const AddServerScreen: React.FC = () => {
               disabled={isConnecting || !serverInput.trim()}
               onPress={() => void handleProbeServer()}
             >
-              {t("login.connect_button")}
+              {t("server.connect_button")}
             </Button>
 
             <View style={styles.discoveryWrap}>
