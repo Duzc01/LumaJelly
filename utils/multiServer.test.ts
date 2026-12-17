@@ -6,6 +6,7 @@ import {
   buildServerSessionKey,
   fetchAcrossServers,
   filterFederatedItemsByServer,
+  filterPublicServers,
   resolveConnectedServers,
   type ServerSession,
 } from "@/utils/multiServer";
@@ -126,6 +127,61 @@ describe("multiServer", () => {
       userId: "user-2b",
       isCurrent: false,
     });
+  });
+
+  test("resolveConnectedServers and filterPublicServers hide private servers by default", async () => {
+    const currentApi = {
+      basePath: "https://public.example.com",
+      accessToken: "token-pub",
+    } as unknown as Api;
+    const currentUser = { Id: "user-1", Name: "Alice" };
+
+    const savedServers = [
+      {
+        address: "https://public.example.com",
+        name: "Public Media",
+        accounts: [
+          {
+            userId: "user-1",
+            username: "Alice",
+            securityType: "none" as const,
+            savedAt: 100,
+          },
+        ],
+      },
+      {
+        address: "https://secret.example.com",
+        name: "Secret Media",
+        isPrivate: true,
+        accounts: [
+          {
+            userId: "user-2",
+            username: "SecretUser",
+            securityType: "none" as const,
+            savedAt: 200,
+          },
+        ],
+      },
+    ];
+
+    expect(filterPublicServers(savedServers)).toHaveLength(1);
+    expect(filterPublicServers(savedServers)[0].address).toBe(
+      "https://public.example.com",
+    );
+
+    const sessions = await resolveConnectedServers({
+      currentApi,
+      currentUser,
+      savedServers,
+      jellyfinClient: fakeJellyfin,
+    });
+
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0].serverUrl).toBe("https://public.example.com");
+    expect(mockGetAccountCredential).not.toHaveBeenCalledWith(
+      "https://secret.example.com",
+      "user-2",
+    );
   });
 
   test("fetchAcrossServers isolates offline server failures and keeps composite IDs unique", async () => {

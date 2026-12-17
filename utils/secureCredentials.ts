@@ -69,6 +69,8 @@ export interface SavedServer {
   localNetworkConfig?: LocalNetworkConfig;
   /** Proxy auth headers for this server; values live in SecureStore. */
   customHeaders?: CustomHeader[];
+  /** Hidden from normal server lists and federated views until made public. */
+  isPrivate?: boolean;
 }
 
 /**
@@ -417,6 +419,30 @@ export function getServerLocalConfig(
 }
 
 /**
+ * Update whether a saved server is marked private (hidden by default).
+ */
+export function updateServerPrivacy(
+  serverUrl: string,
+  isPrivate: boolean,
+): void {
+  const normalized = serverUrl.trim().replace(/\/+$/, "").toLowerCase();
+  const servers = getPreviousServers();
+  const updatedServers = servers.map((server) => {
+    const serverNormalized = server.address
+      .trim()
+      .replace(/\/+$/, "")
+      .toLowerCase();
+    if (serverNormalized !== normalized) return server;
+    if (isPrivate) {
+      return { ...server, isPrivate: true };
+    }
+    const { isPrivate: _removed, ...rest } = server;
+    return rest;
+  });
+  storage.set("previousServers", JSON.stringify(updatedServers));
+}
+
+/**
  * Replace the custom proxy headers for a server. Values are moved into
  * SecureStore; only their names and SecureStore keys reach MMKV.
  *
@@ -610,6 +636,7 @@ export async function renameSavedServer(
     ),
     localNetworkConfig: target?.localNetworkConfig ?? source.localNetworkConfig,
     customHeaders: target?.customHeaders,
+    ...(target?.isPrivate || source.isPrivate ? { isPrivate: true } : {}),
   };
   // In the place of the old entry, so the list keeps its order.
   const updated = servers.flatMap((server) => {

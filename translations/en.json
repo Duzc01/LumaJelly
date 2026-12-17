@@ -1797,6 +1797,15 @@
     "remove_server_confirm": "Remove {{name}} and its saved accounts from this device?",
     "remove_current_server_confirm": "Remove {{name}} and sign out of the current session?",
     "remove_account_title": "Remove saved account",
-    "remove_account_confirm": "Forget saved login for {{username}}?"
+    "remove_account_confirm": "Forget saved login for {{username}}?",
+    "private_badge": "Private",
+    "make_private": "Mark server as private",
+    "make_public": "Make server public",
+    "private_mode_unlocked": "Showing all servers (including private)",
+    "private_mode_hidden": "Private servers hidden",
+    "private_mode_banner": "Private servers visible. Tap the eye icon to switch between private and public.",
+    "private_mode_done": "Hide",
+    "marked_private_toast": "{{name}} marked as private",
+    "marked_public_toast": "{{name}} is now public"
   }
 }

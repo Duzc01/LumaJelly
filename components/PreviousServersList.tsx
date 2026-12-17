@@ -10,6 +10,7 @@ import { useMMKVString } from "react-native-mmkv";
 import { Colors } from "@/constants/Colors";
 import { useGlobalModal } from "@/providers/GlobalModalProvider";
 import { useJellyfin } from "@/providers/JellyfinProvider";
+import { filterPublicServers, parseSavedServers } from "@/utils/multiServer";
 import {
   getPreviousServers,
   getServerCustomHeaders,
@@ -57,7 +58,7 @@ export const PreviousServersList: React.FC<PreviousServersListProps> = ({
     useState<SavedServerAccount | null>(null);
 
   const previousServers = useMemo(() => {
-    return JSON.parse(_previousServers || "[]") as SavedServer[];
+    return filterPublicServers(parseSavedServers(_previousServers));
   }, [_previousServers]);
 
   const { t } = useTranslation();

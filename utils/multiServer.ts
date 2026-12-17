@@ -70,6 +70,13 @@ export const parseSavedServers = (
   }
 };
 
+export const isServerPrivate = (
+  server: Pick<SavedServer, "isPrivate"> | undefined | null,
+): boolean => Boolean(server?.isPrivate);
+
+export const filterPublicServers = (servers: SavedServer[]): SavedServer[] =>
+  servers.filter((server) => !server.isPrivate);
+
 let sharedJellyfin: Jellyfin | null = null;
 
 export const getSharedJellyfinClient = (): Jellyfin => {
@@ -111,13 +118,15 @@ export async function resolveConnectedServers({
   const currentUrl = currentApi?.basePath
     ? normalizeServerUrl(currentApi.basePath)
     : "";
+  const currentMatched = currentUrl
+    ? savedServers.find(
+        (server) => normalizeServerUrl(server.address) === currentUrl,
+      )
+    : undefined;
 
-  if (currentApi?.basePath && currentUser?.Id) {
-    const matched = savedServers.find(
-      (server) => normalizeServerUrl(server.address) === currentUrl,
-    );
+  if (currentApi?.basePath && currentUser?.Id && !currentMatched?.isPrivate) {
     const serverName =
-      matched?.name?.trim() ||
+      currentMatched?.name?.trim() ||
       extractServerHostLabel(currentApi.basePath) ||
       currentApi.basePath;
 
@@ -131,11 +140,14 @@ export async function resolveConnectedServers({
       isCurrent: true,
     });
     seenServerUrls.add(currentUrl);
+  } else if (currentUrl && currentMatched?.isPrivate) {
+    seenServerUrls.add(currentUrl);
   }
 
   const client = jellyfinClient ?? getSharedJellyfinClient();
 
   for (const server of savedServers) {
+    if (server.isPrivate) continue;
     const normalized = normalizeServerUrl(server.address);
     if (!normalized || seenServerUrls.has(normalized)) continue;
 

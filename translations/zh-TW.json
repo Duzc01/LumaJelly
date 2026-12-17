@@ -1546,6 +1546,15 @@
     "remove_server_confirm": "確定要從此裝置移除「{{name}}」及其已儲存帳號嗎？",
     "remove_current_server_confirm": "移除「{{name}}」將會同時登出目前工作階段，確定繼續嗎？",
     "remove_account_title": "移除已儲存帳號",
-    "remove_account_confirm": "確定要清除帳號「{{username}}」的快速登入憑證嗎？"
+    "remove_account_confirm": "確定要清除帳號「{{username}}」的快速登入憑證嗎？",
+    "private_badge": "私密",
+    "make_private": "設為私密伺服器",
+    "make_public": "設為公開伺服器",
+    "private_mode_unlocked": "已顯示所有伺服器（含私密）",
+    "private_mode_hidden": "已隱藏私密伺服器",
+    "private_mode_banner": "目前已顯示私密伺服器，點擊右側眼睛圖示可切換公開／私密狀態。",
+    "private_mode_done": "隱藏",
+    "marked_private_toast": "「{{name}}」已設為私密，預設不再顯示",
+    "marked_public_toast": "「{{name}}」已切換為公開狀態"
   }
 }

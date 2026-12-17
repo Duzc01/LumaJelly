@@ -1804,6 +1804,15 @@
     "remove_server_confirm": "确定要从本设备移除「{{name}}」及其已保存账号吗？",
     "remove_current_server_confirm": "移除「{{name}}」将会同时退出当前登录会话，确定继续吗？",
     "remove_account_title": "移除已保存账号",
-    "remove_account_confirm": "确定要清除账号「{{username}}」的快捷登录凭证吗？"
+    "remove_account_confirm": "确定要清除账号「{{username}}」的快捷登录凭证吗？",
+    "private_badge": "私密",
+    "make_private": "设为私密服务器",
+    "make_public": "设为公开服务器",
+    "private_mode_unlocked": "已展示所有服务器（含私密）",
+    "private_mode_hidden": "已隐藏私密服务器",
+    "private_mode_banner": "当前已显示私密服务器，点击右侧眼睛图标可切换公开/私密状态。",
+    "private_mode_done": "隐藏",
+    "marked_private_toast": "「{{name}}」已设为私密，默认不再展示",
+    "marked_public_toast": "「{{name}}」已切换为公开状态"
   }
 }

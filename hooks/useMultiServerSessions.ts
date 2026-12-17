@@ -15,6 +15,7 @@ import { apiAtom, useJellyfin, userAtom } from "@/providers/JellyfinProvider";
 import {
   buildServerSessionKey,
   extractServerHostLabel,
+  filterPublicServers,
   normalizeServerUrl,
   parseSavedServers,
   resolveConnectedServers,
@@ -40,6 +41,10 @@ export function useMultiServerSessions() {
     () => parseSavedServers(previousServersJson),
     [previousServersJson],
   );
+  const publicSavedServers = useMemo(
+    () => filterPublicServers(savedServers),
+    [savedServers],
+  );
 
   const currentSession = useMemo<ServerSession | null>(() => {
     if (!api?.basePath || !user?.Id) return null;
@@ -47,6 +52,7 @@ export function useMultiServerSessions() {
     const matched = savedServers.find(
       (server) => normalizeServerUrl(server.address) === normalized,
     );
+    if (matched?.isPrivate) return null;
     return {
       key: buildServerSessionKey(api.basePath, user.Id),
       serverUrl: api.basePath,
@@ -142,6 +148,7 @@ export function useMultiServerSessions() {
   return {
     servers,
     savedServers,
+    publicSavedServers,
     currentSession,
     hasMultipleServers,
     isSwitchingServer,

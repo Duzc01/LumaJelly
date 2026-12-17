@@ -26,6 +26,7 @@ import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { apiAtom, useJellyfin, userAtom } from "@/providers/JellyfinProvider";
 import {
   extractServerHostLabel,
+  filterPublicServers,
   normalizeServerUrl,
   parseSavedServers,
 } from "@/utils/multiServer";
@@ -56,11 +57,25 @@ export const HomeServerSwitcher: React.FC = () => {
     () => parseSavedServers(previousServersJson),
     [previousServersJson],
   );
+  const visibleServers = useMemo<SavedServer[]>(
+    () => filterPublicServers(savedServers),
+    [savedServers],
+  );
 
   const currentServerUrl = normalizeServerUrl(api?.basePath);
+  const isCurrentServerPrivate = useMemo(
+    () =>
+      savedServers.some(
+        (server) =>
+          normalizeServerUrl(server.address) === currentServerUrl &&
+          server.isPrivate,
+      ),
+    [currentServerUrl, savedServers],
+  );
 
   const currentServerName = useMemo(() => {
-    const matched = savedServers.find(
+    if (isCurrentServerPrivate) return t("tabs.home");
+    const matched = visibleServers.find(
       (server) => normalizeServerUrl(server.address) === currentServerUrl,
     );
     return (
@@ -68,7 +83,13 @@ export const HomeServerSwitcher: React.FC = () => {
       extractServerHostLabel(api?.basePath) ||
       t("tabs.home")
     );
-  }, [savedServers, currentServerUrl, api?.basePath, t]);
+  }, [
+    isCurrentServerPrivate,
+    visibleServers,
+    currentServerUrl,
+    api?.basePath,
+    t,
+  ]);
 
   const renderBackdrop = useCallback(
     (props: BottomSheetBackdropProps) => (
@@ -211,16 +232,16 @@ export const HomeServerSwitcher: React.FC = () => {
         >
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle}>{t("servers.title")}</Text>
-            {api?.basePath ? (
+            {api?.basePath && !isCurrentServerPrivate ? (
               <Text style={styles.sheetSubtitle} numberOfLines={1}>
                 {currentServerName} · {user?.Name || api.basePath}
               </Text>
             ) : null}
           </View>
 
-          {savedServers.length > 0 && (
+          {visibleServers.length > 0 && (
             <View style={styles.serverList}>
-              {savedServers.map((server) => {
+              {visibleServers.map((server) => {
                 const accounts = server.accounts ?? [];
                 const serverLabel =
                   server.name?.trim() ||

@@ -1,8 +1,17 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
+import * as Haptics from "expo-haptics";
+import { useNavigation } from "expo-router";
 import { useAtomValue } from "jotai";
 import type React from "react";
-import { useCallback, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
@@ -26,6 +35,7 @@ import { useGlobalModal } from "@/providers/GlobalModalProvider";
 import { apiAtom, useJellyfin, userAtom } from "@/providers/JellyfinProvider";
 import {
   extractServerHostLabel,
+  filterPublicServers,
   normalizeServerUrl,
 } from "@/utils/multiServer";
 import {
@@ -35,11 +45,16 @@ import {
   type SavedServer,
   type SavedServerAccount,
   updateServerCustomHeaders,
+  updateServerPrivacy,
 } from "@/utils/secureCredentials";
+
+const PRIVATE_UNLOCK_TAP_COUNT = 7;
+const PRIVATE_UNLOCK_RESET_MS = 2500;
 
 export const ServersManager: React.FC = () => {
   const { t } = useTranslation();
   const router = useRouter();
+  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const androidHeaderPadding = useAndroidHeaderPadding(12);
   const api = useAtomValue(apiAtom);
@@ -49,8 +64,64 @@ export const ServersManager: React.FC = () => {
   const { savedServers, ensureCurrentAccountSaved } = useMultiServerSessions();
   const { showModal, hideModal } = useGlobalModal();
   const [switchingKey, setSwitchingKey] = useState<string | null>(null);
+  const [showPrivateMode, setShowPrivateMode] = useState(false);
+  const tapCountRef = useRef(0);
+  const tapResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const currentUrl = normalizeServerUrl(api?.basePath);
+
+  const clearTapTimer = useCallback(() => {
+    if (tapResetTimerRef.current) {
+      clearTimeout(tapResetTimerRef.current);
+      tapResetTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => clearTapTimer, [clearTapTimer]);
+
+  const handleHeaderTitleTap = useCallback(() => {
+    clearTapTimer();
+    const nextCount = tapCountRef.current + 1;
+    if (nextCount >= PRIVATE_UNLOCK_TAP_COUNT) {
+      tapCountRef.current = 0;
+      void Haptics.notificationAsync(
+        Haptics.NotificationFeedbackType.Success,
+      ).catch(() => {});
+      setShowPrivateMode((previous) => {
+        const next = !previous;
+        toast.success(
+          next
+            ? t("servers.private_mode_unlocked")
+            : t("servers.private_mode_hidden"),
+        );
+        return next;
+      });
+      return;
+    }
+    tapCountRef.current = nextCount;
+    tapResetTimerRef.current = setTimeout(() => {
+      tapCountRef.current = 0;
+      tapResetTimerRef.current = null;
+    }, PRIVATE_UNLOCK_RESET_MS);
+  }, [clearTapTimer, t]);
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerTitle: () => (
+        <Pressable
+          testID='servers-header-title'
+          accessibilityRole='header'
+          onPress={handleHeaderTitleTap}
+          hitSlop={10}
+          style={styles.headerTitlePressable}
+        >
+          <Text style={styles.headerTitleText} numberOfLines={1}>
+            {t("servers.title")}
+          </Text>
+        </Pressable>
+      ),
+    });
+  }, [handleHeaderTitleTap, navigation, t]);
 
   const hasCurrentInSaved = useMemo(
     () =>
@@ -60,6 +131,61 @@ export const ServersManager: React.FC = () => {
           server.accounts?.some((account) => account.userId === user?.Id),
       ),
     [currentUrl, savedServers, user?.Id],
+  );
+
+  const visibleServers = useMemo(
+    () => (showPrivateMode ? savedServers : filterPublicServers(savedServers)),
+    [savedServers, showPrivateMode],
+  );
+
+  const handleTogglePrivacy = useCallback(
+    async (server: SavedServer) => {
+      const nextPrivate = !server.isPrivate;
+      const label =
+        server.name?.trim() ||
+        extractServerHostLabel(server.address) ||
+        server.address;
+      void Haptics.selectionAsync().catch(() => {});
+      updateServerPrivacy(server.address, nextPrivate);
+      await queryClient.invalidateQueries({
+        queryKey: ["multi-server-sessions"],
+      });
+      await queryClient.invalidateQueries({ queryKey: ["watching"] });
+      await queryClient.invalidateQueries({ queryKey: ["user-views"] });
+      await queryClient.invalidateQueries({ queryKey: ["search"] });
+
+      if (nextPrivate) {
+        toast.success(t("servers.marked_private_toast", { name: label }));
+        const isCurrentServer =
+          normalizeServerUrl(server.address) === currentUrl;
+        if (isCurrentServer) {
+          const fallback = savedServers.find(
+            (candidate) =>
+              !candidate.isPrivate &&
+              normalizeServerUrl(candidate.address) !== currentUrl &&
+              candidate.accounts?.some(
+                (account) => account.securityType === "none",
+              ),
+          );
+          const fallbackAccount = fallback?.accounts?.find(
+            (account) => account.securityType === "none",
+          );
+          if (fallback && fallbackAccount) {
+            try {
+              await loginWithSavedCredential(
+                fallback.address,
+                fallbackAccount.userId,
+              );
+            } catch {
+              // Keep session intact if fallback switch fails.
+            }
+          }
+        }
+      } else {
+        toast.success(t("servers.marked_public_toast", { name: label }));
+      }
+    },
+    [currentUrl, loginWithSavedCredential, queryClient, savedServers, t],
   );
 
   const handleSwitchAccount = useCallback(
@@ -202,6 +328,27 @@ export const ServersManager: React.FC = () => {
     >
       <Text style={styles.subtitle}>{t("servers.manager_subtitle")}</Text>
 
+      {showPrivateMode && (
+        <View testID='servers-private-mode-banner' style={styles.privateBanner}>
+          <Ionicons name='eye-outline' size={16} color={HillsTheme.accent} />
+          <Text style={styles.privateBannerText}>
+            {t("servers.private_mode_banner")}
+          </Text>
+          <Pressable
+            testID='servers-private-mode-done'
+            onPress={() => setShowPrivateMode(false)}
+            style={({ pressed }) => [
+              styles.privateBannerBtn,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.privateBannerBtnText}>
+              {t("servers.private_mode_done")}
+            </Text>
+          </Pressable>
+        </View>
+      )}
+
       {!hasCurrentInSaved && api?.basePath && user?.Id && (
         <View style={styles.card}>
           <View style={styles.cardHeader}>
@@ -248,7 +395,7 @@ export const ServersManager: React.FC = () => {
         </View>
       )}
 
-      {savedServers.map((server) => {
+      {visibleServers.map((server) => {
         const serverLabel =
           server.name?.trim() ||
           extractServerHostLabel(server.address) ||
@@ -256,12 +403,13 @@ export const ServersManager: React.FC = () => {
         const isCurrentServer =
           normalizeServerUrl(server.address) === currentUrl;
         const accounts = server.accounts ?? [];
+        const isPrivate = Boolean(server.isPrivate);
 
         return (
           <View
             key={server.address}
             testID={`server-card-${server.address}`}
-            style={styles.card}
+            style={[styles.card, isPrivate && styles.privateCard]}
           >
             <View style={styles.cardHeader}>
               <View style={styles.serverIcon}>
@@ -272,13 +420,49 @@ export const ServersManager: React.FC = () => {
                 />
               </View>
               <View style={styles.serverText}>
-                <Text style={styles.serverTitle} numberOfLines={1}>
-                  {serverLabel}
-                </Text>
+                <View style={styles.serverTitleRow}>
+                  <Text style={styles.serverTitle} numberOfLines={1}>
+                    {serverLabel}
+                  </Text>
+                  {isPrivate && (
+                    <View
+                      testID={`server-private-tag-${server.address}`}
+                      style={styles.privateTag}
+                    >
+                      <Text style={styles.privateTagText}>
+                        {t("servers.private_badge")}
+                      </Text>
+                    </View>
+                  )}
+                </View>
                 <Text style={styles.serverSubtitle} numberOfLines={1}>
                   {server.address}
                 </Text>
               </View>
+              {showPrivateMode && (
+                <Pressable
+                  testID={`server-privacy-toggle-${server.address}`}
+                  accessibilityRole='button'
+                  accessibilityLabel={
+                    isPrivate
+                      ? t("servers.make_public")
+                      : t("servers.make_private")
+                  }
+                  accessibilityState={{ selected: isPrivate }}
+                  hitSlop={8}
+                  onPress={() => void handleTogglePrivacy(server)}
+                  style={({ pressed }) => [
+                    styles.iconBtn,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Ionicons
+                    name={isPrivate ? "eye-off-outline" : "eye-outline"}
+                    size={18}
+                    color={isPrivate ? HillsTheme.textMuted : HillsTheme.accent}
+                  />
+                </Pressable>
+              )}
               <Pressable
                 accessibilityRole='button'
                 accessibilityLabel={t("custom_headers.title")}
@@ -310,7 +494,7 @@ export const ServersManager: React.FC = () => {
               </Pressable>
             </View>
 
-            {accounts.length > 0 && (
+            {!isPrivate && accounts.length > 0 && (
               <View style={styles.accountsList}>
                 {accounts.map((account) => {
                   const key = `${server.address}:${account.userId}`;
@@ -383,6 +567,15 @@ export const ServersManager: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
+  headerTitlePressable: {
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
+  headerTitleText: {
+    fontSize: 17,
+    fontWeight: "600",
+    color: HillsTheme.textPrimary,
+  },
   root: {
     flex: 1,
     backgroundColor: HillsTheme.background,
@@ -392,12 +585,44 @@ const styles = StyleSheet.create({
     color: HillsTheme.textSecondary,
     lineHeight: 19,
   },
+  privateBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: "rgba(255,255,255,0.08)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255,255,255,0.2)",
+  },
+  privateBannerText: {
+    flex: 1,
+    fontSize: 12,
+    color: HillsTheme.textPrimary,
+    lineHeight: 17,
+  },
+  privateBannerBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: HillsTheme.accent,
+  },
+  privateBannerBtnText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: HillsTheme.accentForeground,
+  },
   card: {
     borderRadius: 16,
     backgroundColor: HillsTheme.surfaceElevated,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: HillsTheme.border,
     overflow: "hidden",
+  },
+  privateCard: {
+    borderColor: "rgba(255,255,255,0.18)",
+    opacity: 0.88,
   },
   cardHeader: {
     flexDirection: "row",
@@ -418,10 +643,27 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
+  serverTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
   serverTitle: {
     fontSize: 15,
     fontWeight: "700",
     color: HillsTheme.textPrimary,
+    flexShrink: 1,
+  },
+  privateTag: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.12)",
+  },
+  privateTagText: {
+    fontSize: 10,
+    fontWeight: "600",
+    color: HillsTheme.textSecondary,
   },
   serverSubtitle: {
     fontSize: 12,
