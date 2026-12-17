@@ -288,8 +288,10 @@ jobs:
       - name: 💾 Prepare Metro cache for save
         id: metro-prepare-save
         if: ${{ steps.metro-cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
         run: |
           if [ -d "$RUNNER_TEMP/metro-cache-output" ] && [ -n "$(ls -A "$RUNNER_TEMP/metro-cache-output" 2>/dev/null)" ]; then
+            mkdir -p "$HOME/.cache"
             rm -rf "$HOME/.cache/metro-build-cache"
             mv "$RUNNER_TEMP/metro-cache-output" "$HOME/.cache/metro-build-cache"
             echo "has_cache=true" >> "$GITHUB_OUTPUT"
