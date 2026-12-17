@@ -159,7 +159,7 @@ export const SubtitlePreview = React.memo(() => {
           }}
           style={styles.retryButton}
         >
-          <Text style={styles.retryText}>{t("retry")}</Text>
+          <Text style={styles.retryText}>{t("home.retry")}</Text>
         </TouchableOpacity>
       </View>
     );

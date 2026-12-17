@@ -45,7 +45,7 @@ export default function PlaybackControlsPage() {
             <PlaybackControlsSettings />
             <ListGroup className='mb-4'>
               <ListItem
-                title={t("seerr.advanced", { defaultValue: "Advanced" })}
+                title={t("home.settings.playback_controls.advanced")}
                 onPress={() => setShowAdvanced((prev) => !prev)}
               >
                 <Ionicons

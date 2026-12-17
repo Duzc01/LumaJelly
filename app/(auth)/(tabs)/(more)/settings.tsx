@@ -1,7 +1,7 @@
 import { useNavigation } from "expo-router";
-import { t } from "i18next";
 import { useAtom } from "jotai";
 import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { Platform, ScrollView, View } from "react-native";
 import { HeaderButton } from "@/components/common/HeaderButton";
 import { SettingSwitch } from "@/components/common/SettingSwitch";
@@ -27,6 +27,7 @@ const SettingsTV = Platform.isTV ? require("./settings.tv").default : null;
 
 // Mobile settings component
 function SettingsMobile() {
+  const { t } = useTranslation();
   const router = useRouter();
   const { available: syncPlayAvailable } = useSyncPlay();
   const { settings, updateSettings } = useSettings();
@@ -53,7 +54,7 @@ function SettingsMobile() {
         </HeaderButton>
       ),
     });
-  }, []);
+  }, [logout, navigation, t]);
 
   return (
     <ScrollView

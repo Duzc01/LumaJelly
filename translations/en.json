@@ -154,7 +154,8 @@
         "title": "Categories"
       },
       "playback_controls": {
-        "title": "Playback & controls"
+        "title": "Playback & controls",
+        "advanced": "Advanced"
       },
       "remote_quality": {
         "title": "Remote playback quality",
@@ -696,7 +697,8 @@
       "now_playing": "Now playing:",
       "repeat_off": "Repeat off",
       "repeat_all": "Repeat all",
-      "repeat_one": "Repeat one"
+      "repeat_one": "Repeat one",
+      "time_left": "{{time}} left"
     },
     "downloads": {
       "downloads_title": "Downloads",

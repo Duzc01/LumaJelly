@@ -80,7 +80,7 @@ export const MpvBufferSettings: React.FC = () => {
           min={5}
           max={120}
           onUpdate={(value) => updateSettings({ mpvCacheSeconds: value })}
-          appendValue='s'
+          appendValue={t("home.settings.media_controls.seconds_unit")}
         />
       </ListItem>
 

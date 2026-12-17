@@ -117,8 +117,8 @@ export const PlaybackControlsSettings: React.FC = () => {
                   {t(
                     orientationTranslations[
                       settings.defaultVideoOrientation as keyof typeof orientationTranslations
-                    ],
-                  ) || "Unknown Orientation"}
+                    ] ?? "home.settings.other.orientations.UNKNOWN",
+                  )}
                 </Text>
                 <Ionicons
                   name='chevron-expand-sharp'

@@ -804,8 +804,8 @@ export default function SettingsTV() {
 
   const videoPlayerLabel = useMemo(() => {
     const option = videoPlayerOptions.find((o) => o.selected);
-    return option?.label || "MPV";
-  }, [videoPlayerOptions]);
+    return option?.label || t("home.settings.video_player.mpv");
+  }, [videoPlayerOptions, t]);
 
   const languageLabel = useMemo(() => {
     if (!currentLanguage) return t("home.settings.languages.system");
@@ -1311,10 +1311,7 @@ export default function SettingsTV() {
 
           {/* OpenSubtitles Section */}
           <TVSectionHeader
-            title={
-              t("home.settings.subtitles.opensubtitles_title") ||
-              "OpenSubtitles"
-            }
+            title={t("home.settings.subtitles.opensubtitles_title")}
           />
           <Text
             style={{
@@ -1324,18 +1321,14 @@ export default function SettingsTV() {
               marginLeft: 8,
             }}
           >
-            {t("home.settings.subtitles.opensubtitles_hint") ||
-              "Enter your OpenSubtitles API key to enable client-side subtitle search as a fallback when your Jellyfin server doesn't have a subtitle provider configured."}
+            {t("home.settings.subtitles.opensubtitles_hint")}
           </Text>
           <TVSettingsTextInput
-            label={
-              t("home.settings.subtitles.opensubtitles_api_key") || "API Key"
-            }
+            label={t("home.settings.subtitles.opensubtitles_api_key")}
             value={openSubtitlesApiKey}
-            placeholder={
-              t("home.settings.subtitles.opensubtitles_api_key_placeholder") ||
-              "Enter API key..."
-            }
+            placeholder={t(
+              "home.settings.subtitles.opensubtitles_api_key_placeholder",
+            )}
             onChangeText={setOpenSubtitlesApiKey}
             onBlur={() => updateSettings({ openSubtitlesApiKey })}
             secureTextEntry
@@ -1348,8 +1341,7 @@ export default function SettingsTV() {
               marginLeft: 8,
             }}
           >
-            {t("home.settings.subtitles.opensubtitles_get_key") ||
-              "Get your free API key at opensubtitles.com/en/consumers"}
+            {t("home.settings.subtitles.opensubtitles_get_key")}
           </Text>
 
           {/* Buffer + video output sections — MPV only. The buffer knobs
@@ -1408,7 +1400,9 @@ export default function SettingsTV() {
                   );
                   updateSettings({ mpvCacheSeconds: newValue });
                 }}
-                formatValue={(v) => `${v}s`}
+                formatValue={(v) =>
+                  `${v}${t("home.settings.media_controls.seconds_unit")}`
+                }
               />
               <TVSettingsStepper
                 label={t("home.settings.buffer.max_cache_size")}
