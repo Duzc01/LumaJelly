@@ -73,6 +73,17 @@ function SettingsMobile() {
           <UserInfo />
         </View>
 
+        <View className='mb-4'>
+          <ListGroup>
+            <ListItem
+              icon='server-outline'
+              title={t("servers.title")}
+              showArrow
+              onPress={() => router.push("/(auth)/(tabs)/(more)/servers")}
+            />
+          </ListGroup>
+        </View>
+
         <QuickConnect className='mb-4' />
 
         {syncPlayAvailable && (

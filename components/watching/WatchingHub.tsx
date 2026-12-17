@@ -4,7 +4,6 @@ import { getLibraryApi, getShowApi } from "@jellyfin/sdk/lib/utils/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
-import { useAtom } from "jotai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -26,13 +25,20 @@ import {
   type OptionGroup,
   PlatformDropdown,
 } from "@/components/PlatformDropdown";
+import { ServerFilterChips } from "@/components/servers/ServerFilterChips";
 import { FLOATING_TAB_BAR_CLEARANCE } from "@/constants/BottomNav";
 import { HillsTheme } from "@/constants/Colors";
 import useRouter from "@/hooks/useAppRouter";
+import { useMultiServerSessions } from "@/hooks/useMultiServerSessions";
 import { useInvalidatePlaybackProgressCache } from "@/hooks/useRevalidatePlaybackProgressCache";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
-import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import { eventBus } from "@/utils/eventBus";
+import {
+  ALL_SERVERS_FILTER,
+  type FederatedItem,
+  fetchAcrossServers,
+  filterFederatedItemsByServer,
+} from "@/utils/multiServer";
 import { WatchingMediaList } from "./WatchingMediaList";
 import {
   WATCHING_CAPSULE_HEIGHT,
@@ -45,10 +51,22 @@ import {
 const WATCHING_LIST_LIMIT = 40;
 const WATCHING_FAVORITES_LIMIT = 100;
 const WATCHING_HEADER_HEIGHT = 48;
+const WATCHING_SERVER_CHIPS_HEIGHT = 44;
 const CONTENT_GAP_BELOW_CAPSULE = 12;
 const SEGMENT_ORDER: readonly WatchingSegmentKey[] = ["continue", "favorites"];
 
-const sortByRecentActivity = (items: BaseItemDto[]): BaseItemDto[] =>
+const sortEntriesByRecentActivity = (
+  entries: FederatedItem[],
+): FederatedItem[] =>
+  [...entries].sort((left, right) => {
+    const leftDate =
+      left.item.UserData?.LastPlayedDate || left.item.DateCreated || "";
+    const rightDate =
+      right.item.UserData?.LastPlayedDate || right.item.DateCreated || "";
+    return new Date(rightDate).getTime() - new Date(leftDate).getTime();
+  });
+
+const sortItemsByRecentActivity = (items: BaseItemDto[]): BaseItemDto[] =>
   [...items].sort((left, right) => {
     const leftDate = left.UserData?.LastPlayedDate || left.DateCreated || "";
     const rightDate = right.UserData?.LastPlayedDate || right.DateCreated || "";
@@ -81,14 +99,15 @@ export const WatchingHub: React.FC = () => {
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [api] = useAtom(apiAtom);
-  const [user] = useAtom(userAtom);
+  const { servers, hasMultipleServers, openServerItem } =
+    useMultiServerSessions();
   const queryClient = useQueryClient();
   const invalidateCache = useInvalidatePlaybackProgressCache();
 
   const [activeSegment, setActiveSegment] =
     useState<WatchingSegmentKey>("continue");
   const [mediaFilter, setMediaFilter] = useState<FavoritesMediaFilter>("all");
+  const [serverFilter, setServerFilter] = useState<string>(ALL_SERVERS_FILTER);
   const [refreshing, setRefreshing] = useState(false);
 
   const pagerRef = useRef<PagerViewRef>(null);
@@ -96,7 +115,20 @@ export const WatchingHub: React.FC = () => {
   const favoritesListRef = useRef<FlatList<CardData>>(null);
   const scrollProgress = useRef(new Animated.Value(0)).current;
 
-  const hasSession = Boolean(api && user?.Id);
+  const hasSession = servers.length > 0;
+  const serverKeysSignature = useMemo(
+    () => servers.map((server) => server.key).join("|"),
+    [servers],
+  );
+
+  useEffect(() => {
+    if (
+      serverFilter !== ALL_SERVERS_FILTER &&
+      !servers.some((server) => server.key === serverFilter)
+    ) {
+      setServerFilter(ALL_SERVERS_FILTER);
+    }
+  }, [serverFilter, servers]);
 
   const segments = useMemo<WatchingSegmentOption[]>(
     () => [
@@ -106,8 +138,8 @@ export const WatchingHub: React.FC = () => {
     [t],
   );
 
-  const filterGroups = useMemo<OptionGroup[]>(
-    () => [
+  const filterGroups = useMemo<OptionGroup[]>(() => {
+    const groups: OptionGroup[] = [
       {
         options: [
           {
@@ -133,87 +165,117 @@ export const WatchingHub: React.FC = () => {
           },
         ],
       },
-    ],
-    [mediaFilter, t],
-  );
+    ];
+
+    if (hasMultipleServers) {
+      groups.push({
+        title: t("servers.filter_by_server"),
+        options: [
+          {
+            type: "radio",
+            label: t("servers.all_servers"),
+            value: `server:${ALL_SERVERS_FILTER}`,
+            selected: serverFilter === ALL_SERVERS_FILTER,
+            onPress: () => setServerFilter(ALL_SERVERS_FILTER),
+          },
+          ...servers.map((server) => ({
+            type: "radio" as const,
+            label: server.serverName,
+            value: `server:${server.key}`,
+            selected: serverFilter === server.key,
+            onPress: () => setServerFilter(server.key),
+          })),
+        ],
+      });
+    }
+
+    return groups;
+  }, [hasMultipleServers, mediaFilter, serverFilter, servers, t]);
 
   const continueQuery = useQuery({
-    queryKey: ["watching", "continue", api?.basePath, user?.Id],
+    queryKey: ["watching", "continue", serverKeysSignature],
     queryFn: async () => {
-      if (!api || !user?.Id) return [];
-      const [resumeResponse, nextUpResponse] = await Promise.all([
-        getLibraryApi(api).getResumeItems({
-          userId: user.Id,
-          enableImageTypes: ["Primary", "Backdrop", "Thumb"],
-          includeItemTypes: ["Movie", "Episode"],
-          startIndex: 0,
-          limit: WATCHING_LIST_LIMIT,
-        }),
-        getShowApi(api).getNextUp({
-          userId: user.Id,
-          fields: ["MediaSourceCount"],
-          limit: WATCHING_LIST_LIMIT,
-          startIndex: 0,
-          enableImageTypes: ["Primary", "Backdrop", "Thumb"],
-          enableResumable: false,
-        }),
-      ]);
-      const combined = [
-        ...(resumeResponse.data.Items ?? []),
-        ...(nextUpResponse.data.Items ?? []),
-      ];
-      return deduplicateById(sortByRecentActivity(combined));
+      if (servers.length === 0) return [];
+      const entries = await fetchAcrossServers(servers, async (server) => {
+        const [resumeResponse, nextUpResponse] = await Promise.all([
+          getLibraryApi(server.api).getResumeItems({
+            userId: server.userId,
+            enableImageTypes: ["Primary", "Backdrop", "Thumb"],
+            includeItemTypes: ["Movie", "Episode"],
+            startIndex: 0,
+            limit: WATCHING_LIST_LIMIT,
+          }),
+          getShowApi(server.api).getNextUp({
+            userId: server.userId,
+            fields: ["MediaSourceCount"],
+            limit: WATCHING_LIST_LIMIT,
+            startIndex: 0,
+            enableImageTypes: ["Primary", "Backdrop", "Thumb"],
+            enableResumable: false,
+          }),
+        ]);
+        const combined = [
+          ...(resumeResponse.data.Items ?? []),
+          ...(nextUpResponse.data.Items ?? []),
+        ];
+        return deduplicateById(sortItemsByRecentActivity(combined));
+      });
+      return sortEntriesByRecentActivity(entries);
     },
     enabled: hasSession,
     staleTime: 60 * 1000,
   });
 
-  const filteredContinueItems = useMemo(
+  const filteredContinueEntries = useMemo(
     () =>
-      (continueQuery.data ?? []).filter((item) =>
-        matchesMediaFilter(item, mediaFilter),
-      ),
-    [continueQuery.data, mediaFilter],
+      filterFederatedItemsByServer(
+        continueQuery.data ?? [],
+        serverFilter,
+      ).filter((entry) => matchesMediaFilter(entry.item, mediaFilter)),
+    [continueQuery.data, mediaFilter, serverFilter],
   );
 
   const favoritesQuery = useQuery({
-    queryKey: ["watching", "favorites", api?.basePath, user?.Id],
+    queryKey: ["watching", "favorites", serverKeysSignature],
     queryFn: async () => {
-      if (!api || !user?.Id) return [];
-      const response = await getLibraryApi(api).getItems({
-        userId: user.Id,
-        sortBy: ["SeriesSortName", "SortName"],
-        sortOrder: ["Ascending"],
-        filters: ["IsFavorite"],
-        recursive: true,
-        fields: ["PrimaryImageAspectRatio", "MediaSources"],
-        enableImageTypes: ["Primary", "Backdrop", "Thumb"],
-        includeItemTypes: [
-          "Movie",
-          "Series",
-          "Episode",
-          "Video",
-          "BoxSet",
-          "Playlist",
-        ],
-        collapseBoxSetItems: false,
-        excludeLocationTypes: ["Virtual"],
-        enableTotalRecordCount: false,
-        startIndex: 0,
-        limit: WATCHING_FAVORITES_LIMIT,
+      if (servers.length === 0) return [];
+      return fetchAcrossServers(servers, async (server) => {
+        const response = await getLibraryApi(server.api).getItems({
+          userId: server.userId,
+          sortBy: ["SeriesSortName", "SortName"],
+          sortOrder: ["Ascending"],
+          filters: ["IsFavorite"],
+          recursive: true,
+          fields: ["PrimaryImageAspectRatio", "MediaSources"],
+          enableImageTypes: ["Primary", "Backdrop", "Thumb"],
+          includeItemTypes: [
+            "Movie",
+            "Series",
+            "Episode",
+            "Video",
+            "BoxSet",
+            "Playlist",
+          ],
+          collapseBoxSetItems: false,
+          excludeLocationTypes: ["Virtual"],
+          enableTotalRecordCount: false,
+          startIndex: 0,
+          limit: WATCHING_FAVORITES_LIMIT,
+        });
+        return deduplicateById(response.data.Items ?? []);
       });
-      return deduplicateById(response.data.Items ?? []);
     },
     enabled: hasSession,
     staleTime: 60 * 1000,
   });
 
-  const filteredFavoriteItems = useMemo(
+  const filteredFavoriteEntries = useMemo(
     () =>
-      (favoritesQuery.data ?? []).filter((item) =>
-        matchesMediaFilter(item, mediaFilter),
-      ),
-    [favoritesQuery.data, mediaFilter],
+      filterFederatedItemsByServer(
+        favoritesQuery.data ?? [],
+        serverFilter,
+      ).filter((entry) => matchesMediaFilter(entry.item, mediaFilter)),
+    [favoritesQuery.data, mediaFilter, serverFilter],
   );
 
   const handleRefresh = useCallback(async () => {
@@ -279,14 +341,27 @@ export const WatchingHub: React.FC = () => {
     };
   }, [activeSegment]);
 
+  const handlePressEntry = useCallback(
+    (entry: FederatedItem) => {
+      void openServerItem(entry.item, entry.server, "(watching)");
+    },
+    [openServerItem],
+  );
+
   const headerBottomOffset = insets.top + WATCHING_HEADER_HEIGHT;
+  const capsuleBottomOffset =
+    headerBottomOffset + WATCHING_CAPSULE_TOP_GAP + WATCHING_CAPSULE_HEIGHT;
+  const extraChipsHeight = hasMultipleServers
+    ? WATCHING_SERVER_CHIPS_HEIGHT
+    : 0;
   const contentPaddingTop =
-    headerBottomOffset +
-    WATCHING_CAPSULE_TOP_GAP +
-    WATCHING_CAPSULE_HEIGHT +
-    CONTENT_GAP_BELOW_CAPSULE;
+    capsuleBottomOffset + extraChipsHeight + CONTENT_GAP_BELOW_CAPSULE;
   const contentPaddingBottom = insets.bottom + FLOATING_TAB_BAR_CLEARANCE;
   const horizontalInset = Math.max(insets.left, insets.right);
+  const hasActiveFilter =
+    mediaFilter !== "all" || serverFilter !== ALL_SERVERS_FILTER;
+  const showServerBadge =
+    hasMultipleServers && serverFilter === ALL_SERVERS_FILTER;
 
   return (
     <View style={styles.root}>
@@ -304,7 +379,9 @@ export const WatchingHub: React.FC = () => {
             <WatchingMediaList
               testID='watching-continue-list'
               listRef={continueListRef}
-              items={filteredContinueItems}
+              entries={filteredContinueEntries}
+              showServerBadge={showServerBadge}
+              onPressEntry={handlePressEntry}
               isLoading={continueQuery.isLoading}
               refreshing={refreshing}
               onRefresh={handleRefresh}
@@ -321,7 +398,9 @@ export const WatchingHub: React.FC = () => {
             <WatchingMediaList
               testID='watching-favorites-list'
               listRef={favoritesListRef}
-              items={filteredFavoriteItems}
+              entries={filteredFavoriteEntries}
+              showServerBadge={showServerBadge}
+              onPressEntry={handlePressEntry}
               isLoading={favoritesQuery.isLoading}
               refreshing={refreshing}
               onRefresh={handleRefresh}
@@ -391,7 +470,7 @@ export const WatchingHub: React.FC = () => {
                 style={styles.headerIconButton}
               >
                 <Ionicons name='options-outline' size={21} color='#FFFFFF' />
-                {mediaFilter !== "all" ? (
+                {hasActiveFilter ? (
                   <View
                     testID='watching-filter-active-dot'
                     style={styles.filterActiveDot}
@@ -411,6 +490,28 @@ export const WatchingHub: React.FC = () => {
         topInset={headerBottomOffset}
         horizontalInset={horizontalInset}
       />
+
+      {hasMultipleServers && (
+        <View
+          pointerEvents='box-none'
+          style={[
+            styles.serverChipsOverlay,
+            {
+              top: capsuleBottomOffset + 4,
+              left: insets.left,
+              right: insets.right,
+            },
+          ]}
+        >
+          <ServerFilterChips
+            testID='watching-server-chips'
+            servers={servers}
+            selectedServerKey={serverFilter}
+            onSelect={setServerFilter}
+            onAddServer={() => router.push("/(auth)/(tabs)/(more)/add-server")}
+          />
+        </View>
+      )}
     </View>
   );
 };
@@ -451,6 +552,10 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: HillsTheme.textPrimary,
     letterSpacing: -0.2,
+  },
+  serverChipsOverlay: {
+    position: "absolute",
+    zIndex: 35,
   },
   headerActions: {
     flexDirection: "row",

@@ -20,26 +20,19 @@ import {
 import { useMMKVString } from "react-native-mmkv";
 import { Text } from "@/components/common/Text";
 import { HillsTheme } from "@/constants/Colors";
+import useRouter from "@/hooks/useAppRouter";
 import { useHaptic } from "@/hooks/useHaptic";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { apiAtom, useJellyfin, userAtom } from "@/providers/JellyfinProvider";
+import {
+  extractServerHostLabel,
+  normalizeServerUrl,
+  parseSavedServers,
+} from "@/utils/multiServer";
 import type {
   SavedServer,
   SavedServerAccount,
 } from "@/utils/secureCredentials";
-
-const normalizeUrl = (url: string | undefined | null) =>
-  (url ?? "").trim().replace(/\/+$/, "").toLowerCase();
-
-const extractHostLabel = (url: string | undefined | null): string | null => {
-  if (!url) return null;
-  try {
-    const parsed = new URL(url);
-    return parsed.hostname || null;
-  } catch {
-    return url.replace(/^https?:\/\//i, "").split("/")[0] || null;
-  }
-};
 
 /**
  * Hills-inspired top-left server switcher pill on the Home header.
@@ -48,32 +41,32 @@ const extractHostLabel = (url: string | undefined | null): string | null => {
  */
 export const HomeServerSwitcher: React.FC = () => {
   const { t } = useTranslation();
+  const router = useRouter();
   const api = useAtomValue(apiAtom);
   const user = useAtomValue(userAtom);
-  const { logout, loginWithSavedCredential } = useJellyfin();
+  const { logout, loginWithSavedCredential, saveCurrentAccount } =
+    useJellyfin();
   const insets = useSafeAreaInsets();
   const lightHaptic = useHaptic("light");
   const [previousServersJson] = useMMKVString("previousServers");
   const sheetRef = useRef<BottomSheetModal>(null);
   const [switchingKey, setSwitchingKey] = useState<string | null>(null);
 
-  const savedServers = useMemo<SavedServer[]>(() => {
-    try {
-      const parsed = JSON.parse(previousServersJson || "[]");
-      return Array.isArray(parsed) ? (parsed as SavedServer[]) : [];
-    } catch {
-      return [];
-    }
-  }, [previousServersJson]);
+  const savedServers = useMemo<SavedServer[]>(
+    () => parseSavedServers(previousServersJson),
+    [previousServersJson],
+  );
 
-  const currentServerUrl = normalizeUrl(api?.basePath);
+  const currentServerUrl = normalizeServerUrl(api?.basePath);
 
   const currentServerName = useMemo(() => {
     const matched = savedServers.find(
-      (server) => normalizeUrl(server.address) === currentServerUrl,
+      (server) => normalizeServerUrl(server.address) === currentServerUrl,
     );
     return (
-      matched?.name?.trim() || extractHostLabel(api?.basePath) || t("tabs.home")
+      matched?.name?.trim() ||
+      extractServerHostLabel(api?.basePath) ||
+      t("tabs.home")
     );
   }, [savedServers, currentServerUrl, api?.basePath, t]);
 
@@ -94,19 +87,45 @@ export const HomeServerSwitcher: React.FC = () => {
     sheetRef.current?.present();
   }, [lightHaptic]);
 
-  const handleChangeServer = useCallback(async () => {
+  const handleAddServer = useCallback(() => {
     sheetRef.current?.dismiss();
+    router.push("/(auth)/(tabs)/(more)/add-server");
+  }, [router]);
+
+  const handleManageServers = useCallback(() => {
+    sheetRef.current?.dismiss();
+    router.push("/(auth)/(tabs)/(more)/servers");
+  }, [router]);
+
+  const ensureCurrentSaved = useCallback(async () => {
+    if (!api?.basePath || !user?.Id) return;
+    const alreadySaved = savedServers.some(
+      (server) =>
+        normalizeServerUrl(server.address) === currentServerUrl &&
+        server.accounts?.some((account) => account.userId === user.Id),
+    );
+    if (alreadySaved) return;
     try {
-      await logout();
+      await saveCurrentAccount({
+        securityType: "none",
+        serverName: currentServerName,
+      });
     } catch {
-      // Handled by provider
+      // Best effort so switching never blocks.
     }
-  }, [logout]);
+  }, [
+    api?.basePath,
+    currentServerName,
+    currentServerUrl,
+    saveCurrentAccount,
+    savedServers,
+    user?.Id,
+  ]);
 
   const handleQuickSwitch = useCallback(
     async (server: SavedServer, account: SavedServerAccount) => {
       const isCurrent =
-        normalizeUrl(server.address) === currentServerUrl &&
+        normalizeServerUrl(server.address) === currentServerUrl &&
         account.userId === user?.Id;
       if (isCurrent) {
         sheetRef.current?.dismiss();
@@ -122,6 +141,7 @@ export const HomeServerSwitcher: React.FC = () => {
       const key = `${server.address}:${account.userId}`;
       setSwitchingKey(key);
       try {
+        await ensureCurrentSaved();
         await loginWithSavedCredential(server.address, account.userId);
         sheetRef.current?.dismiss();
       } catch (error) {
@@ -132,7 +152,14 @@ export const HomeServerSwitcher: React.FC = () => {
         setSwitchingKey(null);
       }
     },
-    [currentServerUrl, loginWithSavedCredential, logout, t, user?.Id],
+    [
+      currentServerUrl,
+      ensureCurrentSaved,
+      loginWithSavedCredential,
+      logout,
+      t,
+      user?.Id,
+    ],
   );
 
   if (Platform.isTV) return null;
@@ -183,7 +210,7 @@ export const HomeServerSwitcher: React.FC = () => {
           ]}
         >
           <View style={styles.sheetHeader}>
-            <Text style={styles.sheetTitle}>{t("server.change_server")}</Text>
+            <Text style={styles.sheetTitle}>{t("servers.title")}</Text>
             {api?.basePath ? (
               <Text style={styles.sheetSubtitle} numberOfLines={1}>
                 {currentServerName} · {user?.Name || api.basePath}
@@ -197,16 +224,16 @@ export const HomeServerSwitcher: React.FC = () => {
                 const accounts = server.accounts ?? [];
                 const serverLabel =
                   server.name?.trim() ||
-                  extractHostLabel(server.address) ||
+                  extractServerHostLabel(server.address) ||
                   server.address;
 
                 if (accounts.length === 0) {
                   const isCurrentServer =
-                    normalizeUrl(server.address) === currentServerUrl;
+                    normalizeServerUrl(server.address) === currentServerUrl;
                   return (
                     <Pressable
                       key={server.address}
-                      onPress={handleChangeServer}
+                      onPress={handleAddServer}
                       style={({ pressed }) => [
                         styles.serverRow,
                         pressed && styles.rowPressed,
@@ -241,7 +268,7 @@ export const HomeServerSwitcher: React.FC = () => {
                 return accounts.map((account) => {
                   const key = `${server.address}:${account.userId}`;
                   const isCurrent =
-                    normalizeUrl(server.address) === currentServerUrl &&
+                    normalizeServerUrl(server.address) === currentServerUrl &&
                     account.userId === user?.Id;
                   const isSwitching = switchingKey === key;
                   return (
@@ -291,19 +318,34 @@ export const HomeServerSwitcher: React.FC = () => {
             </View>
           )}
 
-          <Pressable
-            testID='home-switch-server-manage'
-            onPress={handleChangeServer}
-            style={({ pressed }) => [
-              styles.manageButton,
-              pressed && styles.manageButtonPressed,
-            ]}
-          >
-            <Ionicons name='swap-horizontal' size={18} color='#101114' />
-            <Text style={styles.manageButtonText}>
-              {t("server.change_server")}
-            </Text>
-          </Pressable>
+          <View style={styles.sheetActions}>
+            <Pressable
+              testID='home-switch-server-add'
+              onPress={handleAddServer}
+              style={({ pressed }) => [
+                styles.manageButton,
+                pressed && styles.manageButtonPressed,
+              ]}
+            >
+              <Ionicons name='add' size={19} color='#101114' />
+              <Text style={styles.manageButtonText}>
+                {t("servers.add_server")}
+              </Text>
+            </Pressable>
+            <Pressable
+              testID='home-switch-server-manage'
+              onPress={handleManageServers}
+              style={({ pressed }) => [
+                styles.secondaryButton,
+                pressed && styles.manageButtonPressed,
+              ]}
+            >
+              <Ionicons name='settings-outline' size={17} color='#FFFFFF' />
+              <Text style={styles.secondaryButtonText}>
+                {t("servers.manage_servers")}
+              </Text>
+            </Pressable>
+          </View>
         </BottomSheetView>
       </BottomSheetModal>
     </>
@@ -394,14 +436,31 @@ const styles = StyleSheet.create({
     color: HillsTheme.textSecondary,
     fontSize: 12,
   },
+  sheetActions: {
+    flexDirection: "row",
+    gap: 10,
+  },
   manageButton: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
+    gap: 6,
     backgroundColor: "#FFFFFF",
     borderRadius: 14,
     paddingVertical: 13,
+  },
+  secondaryButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    backgroundColor: HillsTheme.surfaceElevated,
+    borderRadius: 14,
+    paddingVertical: 13,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: HillsTheme.border,
   },
   manageButtonPressed: {
     opacity: 0.85,
@@ -410,5 +469,10 @@ const styles = StyleSheet.create({
     color: "#101114",
     fontSize: 15,
     fontWeight: "700",
+  },
+  secondaryButtonText: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "600",
   },
 });

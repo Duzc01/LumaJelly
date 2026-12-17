@@ -9,6 +9,10 @@ const mockApiAtom = atom<{ basePath: string } | null>(null);
 const mockUserAtom = atom<{ Id: string } | null>(null);
 const mockRouterPush = jest.fn();
 const mockSetPage = jest.fn();
+const mockLoginWithSavedCredential = jest.fn();
+const mockSaveCurrentAccount = jest.fn();
+const mockGetAccountCredential = jest.fn();
+let mockPreviousServersJson: string | undefined;
 let capturedOnPageSelected:
   | ((event: { nativeEvent: { position: number } }) => void)
   | undefined;
@@ -93,6 +97,37 @@ jest.mock("@/providers/JellyfinProvider", () => ({
   get userAtom() {
     return mockUserAtom;
   },
+  useJellyfin: () => ({
+    loginWithSavedCredential: (...args: unknown[]) =>
+      mockLoginWithSavedCredential(...args),
+    saveCurrentAccount: (...args: unknown[]) => mockSaveCurrentAccount(...args),
+  }),
+}));
+
+jest.mock("react-native-mmkv", () => ({
+  useMMKVString: () => [mockPreviousServersJson, jest.fn()],
+}));
+
+jest.mock("@/utils/secureCredentials", () => ({
+  getAccountCredential: (...args: unknown[]) =>
+    mockGetAccountCredential(...args),
+  saveAccountCredential: jest.fn(),
+}));
+
+jest.mock("@/utils/jellyfin/createApi", () => ({
+  createApiWithCustomHeaders: (
+    _jf: unknown,
+    serverUrl: string,
+    token?: string,
+  ) => ({
+    basePath: serverUrl,
+    accessToken: token,
+  }),
+}));
+
+jest.mock("@/utils/device", () => ({
+  getDeviceName: () => "Test Phone",
+  getOrSetDeviceId: () => "device-1",
 }));
 
 const mockGetResumeItems = jest.fn();
@@ -100,12 +135,12 @@ const mockGetNextUp = jest.fn();
 const mockGetItems = jest.fn();
 
 jest.mock("@jellyfin/sdk/lib/utils/api", () => ({
-  getLibraryApi: () => ({
-    getResumeItems: (...args: unknown[]) => mockGetResumeItems(...args),
-    getItems: (...args: unknown[]) => mockGetItems(...args),
+  getLibraryApi: (api: { basePath?: string }) => ({
+    getResumeItems: (...args: unknown[]) => mockGetResumeItems(api, ...args),
+    getItems: (...args: unknown[]) => mockGetItems(api, ...args),
   }),
-  getShowApi: () => ({
-    getNextUp: (...args: unknown[]) => mockGetNextUp(...args),
+  getShowApi: (api: { basePath?: string }) => ({
+    getNextUp: (...args: unknown[]) => mockGetNextUp(api, ...args),
   }),
 }));
 
@@ -213,6 +248,10 @@ beforeEach(() => {
   mockGetItems.mockReset();
   mockRouterPush.mockReset();
   mockSetPage.mockReset();
+  mockLoginWithSavedCredential.mockReset();
+  mockSaveCurrentAccount.mockReset();
+  mockGetAccountCredential.mockReset();
+  mockPreviousServersJson = undefined;
   capturedOnPageSelected = undefined;
   capturedCards.length = 0;
   mockGetResumeItems.mockResolvedValue({
@@ -342,5 +381,89 @@ describe("WatchingHub", () => {
     expect(
       screen.getByTestId("watching-segment-continue").props.accessibilityState,
     ).toEqual({ selected: true });
+  });
+
+  test("aggregates items across multiple saved servers and filters by server", async () => {
+    mockPreviousServersJson = JSON.stringify([
+      {
+        address: "https://example.com",
+        name: "Primary Server",
+        accounts: [
+          {
+            userId: "user-1",
+            username: "Alice",
+            securityType: "none",
+            savedAt: 100,
+          },
+        ],
+      },
+      {
+        address: "https://second.example.com",
+        name: "Second Server",
+        accounts: [
+          {
+            userId: "user-2",
+            username: "Bob",
+            securityType: "none",
+            savedAt: 200,
+          },
+        ],
+      },
+    ]);
+    mockGetAccountCredential.mockResolvedValue({
+      serverUrl: "https://second.example.com",
+      serverName: "Second Server",
+      token: "token-2",
+      userId: "user-2",
+      username: "Bob",
+      savedAt: 200,
+      securityType: "none",
+    });
+    mockGetResumeItems.mockImplementation(
+      async (api: { basePath?: string }) => {
+        if (api?.basePath === "https://second.example.com") {
+          return {
+            data: {
+              Items: [
+                {
+                  Id: "movie-2",
+                  Name: "Blade Runner",
+                  Type: "Movie",
+                  UserData: { LastPlayedDate: "2026-12-17T12:00:00Z" },
+                },
+              ],
+            },
+          };
+        }
+        return {
+          data: {
+            Items: [
+              {
+                Id: "movie-1",
+                Name: "Dune",
+                Type: "Movie",
+                UserData: { LastPlayedDate: "2026-12-17T10:00:00Z" },
+              },
+            ],
+          },
+        };
+      },
+    );
+    mockGetNextUp.mockResolvedValue({ data: { Items: [] } });
+    mockGetItems.mockResolvedValue({ data: { Items: [] } });
+
+    await renderWatchingHub();
+
+    expect(await screen.findByText("Dune")).toBeTruthy();
+    expect(await screen.findByText("Blade Runner")).toBeTruthy();
+    expect(screen.getByTestId("watching-server-chips")).toBeTruthy();
+
+    await fireEvent.press(
+      screen.getByTestId(
+        "watching-server-chips-https://second.example.com::user-2",
+      ),
+    );
+    expect(screen.queryByText("Dune")).toBeNull();
+    expect(screen.getByText("Blade Runner")).toBeTruthy();
   });
 });

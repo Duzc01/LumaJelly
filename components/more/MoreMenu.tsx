@@ -1,6 +1,8 @@
 import { useAtomValue } from "jotai";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, ScrollView, View } from "react-native";
+import { useMMKVString } from "react-native-mmkv";
 import { MoreCastRow } from "@/components/cast/MoreCastRow";
 import { ListGroup } from "@/components/list/ListGroup";
 import { ListItem } from "@/components/list/ListItem";
@@ -14,6 +16,11 @@ import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import { useOfflineMode } from "@/providers/OfflineModeProvider";
 import { useSyncPlay } from "@/providers/SyncPlayProvider";
 import { useSettings } from "@/utils/atoms/settings";
+import {
+  extractServerHostLabel,
+  normalizeServerUrl,
+  parseSavedServers,
+} from "@/utils/multiServer";
 
 /**
  * The More tab on a phone: what does not fit in the tab bar, as a grouped
@@ -30,6 +37,20 @@ export const MoreMenu: React.FC = () => {
   const offline = useOfflineMode();
   const syncPlay = useSyncPlay();
   const openSyncPlay = useSyncPlaySheet();
+  const [previousServersJson] = useMMKVString("previousServers");
+
+  const serverSummary = useMemo(() => {
+    const saved = parseSavedServers(previousServersJson);
+    const currentUrl = normalizeServerUrl(api?.basePath);
+    const matched = saved.find(
+      (server) => normalizeServerUrl(server.address) === currentUrl,
+    );
+    const name =
+      matched?.name?.trim() || extractServerHostLabel(api?.basePath) || "";
+    const count = Math.max(saved.length, currentUrl ? 1 : 0);
+    if (!name) return count > 1 ? String(count) : undefined;
+    return count > 1 ? `${name} · ${count}` : name;
+  }, [api?.basePath, previousServersJson]);
 
   const showWatchlists =
     Boolean(settings?.streamyStatsServerUrl) && !settings?.hideWatchlistsTab;
@@ -94,6 +115,13 @@ export const MoreMenu: React.FC = () => {
         {settings?.showCustomMenuLinks && <CustomLinksGroup />}
 
         <ListGroup>
+          <ListItem
+            icon='server-outline'
+            title={t("servers.title")}
+            value={serverSummary}
+            showArrow
+            onPress={() => router.push("/(auth)/(tabs)/(more)/servers")}
+          />
           {user?.Policy?.IsAdministrator && (
             <ListItem
               icon='play-circle'

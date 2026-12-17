@@ -102,6 +102,7 @@ describe("More menu, phone", () => {
       ["home.downloads.downloads_title", "/(auth)/downloads"],
       ["tabs.favorites", "/(auth)/(tabs)/(more)/favorites"],
       ["watchlists.title", "/(auth)/(tabs)/(more)/watchlists"],
+      ["servers.title", "/(auth)/(tabs)/(more)/servers"],
       ["home.sessions.title", "/(auth)/(tabs)/(more)/sessions"],
       ["tabs.settings", "/(auth)/(tabs)/(more)/settings"],
     ]) {

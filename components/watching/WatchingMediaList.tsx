@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
-import type { RefObject } from "react";
+import { type RefObject, useCallback, useMemo, useState } from "react";
 import {
   FlatList,
   RefreshControl,
@@ -9,17 +9,20 @@ import {
   View,
 } from "react-native";
 import { Card } from "@/components/cards/Card";
-import type { CardData } from "@/components/cards/CardData";
-import { useItemCardBehavior } from "@/components/cards/useItemCardBehavior";
+import { buildItemCards, type CardData } from "@/components/cards/CardData";
+import { ItemActionSheetHost } from "@/components/common/ItemActionSheetHost";
 import { Text } from "@/components/common/Text";
 import { Loader } from "@/components/Loader";
 import { HillsTheme } from "@/constants/Colors";
 import { useSettings } from "@/utils/atoms/settings";
+import type { FederatedItem } from "@/utils/multiServer";
 
 interface Props {
   testID?: string;
   listRef: RefObject<FlatList<CardData> | null>;
-  items: BaseItemDto[];
+  entries: FederatedItem[];
+  showServerBadge?: boolean;
+  onPressEntry: (entry: FederatedItem) => void;
   isLoading: boolean;
   refreshing: boolean;
   onRefresh: () => void;
@@ -40,7 +43,9 @@ const WIDE_THREE_COLUMN_MIN_WIDTH = 900;
 export const WatchingMediaList: React.FC<Props> = ({
   testID,
   listRef,
-  items,
+  entries,
+  showServerBadge = false,
+  onPressEntry,
   isLoading,
   refreshing,
   onRefresh,
@@ -54,6 +59,9 @@ export const WatchingMediaList: React.FC<Props> = ({
 }) => {
   const { width: windowWidth } = useWindowDimensions();
   const { settings } = useSettings();
+  const [actionSheetItem, setActionSheetItem] = useState<BaseItemDto | null>(
+    null,
+  );
   const numColumns = windowWidth >= WIDE_THREE_COLUMN_MIN_WIDTH ? 3 : 2;
   const usableWidth = Math.max(
     240,
@@ -61,16 +69,72 @@ export const WatchingMediaList: React.FC<Props> = ({
   );
   const cardWidth = (usableWidth - COLUMN_GAP * (numColumns - 1)) / numColumns;
 
-  const { cards, handlePress, handleLongPress, actionSheet } =
-    useItemCardBehavior({
-      items,
-      kind: "wide",
-      cardWidth,
-      useEpisodePoster: settings?.useEpisodeImagesForNextUp,
-      enableActionSheet: true,
-    });
+  const { cards, entryById } = useMemo(() => {
+    const nextCards: CardData[] = [];
+    const map = new Map<string, FederatedItem>();
+    for (const entry of entries) {
+      const [card] = buildItemCards([entry.item], {
+        api: entry.server.api,
+        kind: "wide",
+        cardWidth,
+        useEpisodePoster: settings?.useEpisodeImagesForNextUp,
+      });
+      if (!card) continue;
+      nextCards.push({ ...card, id: entry.compositeId });
+      map.set(entry.compositeId, entry);
+    }
+    return { cards: nextCards, entryById: map };
+  }, [cardWidth, entries, settings?.useEpisodeImagesForNextUp]);
 
-  if (isLoading && items.length === 0) {
+  const handlePress = useCallback(
+    (id: string) => {
+      const entry = entryById.get(id);
+      if (!entry) return;
+      onPressEntry(entry);
+    },
+    [entryById, onPressEntry],
+  );
+
+  const handleLongPress = useCallback(
+    (id: string) => {
+      const entry = entryById.get(id);
+      if (!entry?.server.isCurrent) return;
+      setActionSheetItem(entry.item);
+    },
+    [entryById],
+  );
+
+  const cardSlots = useMemo(() => {
+    if (!showServerBadge) return undefined;
+    return {
+      overlay: (card: CardData) => {
+        const entry = entryById.get(card.id);
+        if (!entry) return null;
+        const topOffset =
+          card.mediaBadges && card.mediaBadges.length > 0 ? 26 : 6;
+        return (
+          <View
+            pointerEvents='none'
+            testID={`watching-server-badge-${card.id}`}
+            style={[styles.serverBadge, { top: topOffset }]}
+          >
+            <Ionicons
+              name='server-outline'
+              size={9.5}
+              color={HillsTheme.textPrimary}
+            />
+            <Text style={styles.serverBadgeText} numberOfLines={1}>
+              {entry.server.serverName}
+            </Text>
+          </View>
+        );
+      },
+    };
+  }, [entryById, showServerBadge]);
+
+  const closeActionSheet = useCallback(() => setActionSheetItem(null), []);
+
+  if (isLoading && entries.length === 0) {
     return (
       <View style={[styles.centerState, { paddingTop, paddingBottom }]}>
         <Loader />
@@ -108,6 +172,7 @@ export const WatchingMediaList: React.FC<Props> = ({
             card={item}
             kind='wide'
             width={cardWidth}
+            slots={cardSlots}
             onPress={handlePress}
             onLongPress={handleLongPress}
           />
@@ -122,12 +187,38 @@ export const WatchingMediaList: React.FC<Props> = ({
           </View>
         }
       />
-      {actionSheet}
+      {actionSheetItem ? (
+        <ItemActionSheetHost
+          key={actionSheetItem.Id}
+          item={actionSheetItem}
+          onClose={closeActionSheet}
+        />
+      ) : null}
     </>
   );
 };
 
 const styles = StyleSheet.create({
+  serverBadge: {
+    position: "absolute",
+    left: 6,
+    maxWidth: "74%",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    backgroundColor: "rgba(16, 17, 20, 0.78)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255, 255, 255, 0.18)",
+  },
+  serverBadgeText: {
+    fontSize: 9.5,
+    fontWeight: "600",
+    color: HillsTheme.textPrimary,
+    flexShrink: 1,
+  },
   centerState: {
     flex: 1,
     alignItems: "center",

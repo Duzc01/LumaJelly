@@ -32,6 +32,7 @@ import {
   getItemNavigation,
   TouchableItemRouter,
 } from "@/components/common/TouchableItemRouter";
+import { FederatedSearchResults } from "@/components/search/FederatedSearchResults";
 import { LoadingSkeleton } from "@/components/search/LoadingSkeleton";
 import {
   type SearchCategory,
@@ -57,10 +58,12 @@ import {
   SeerrIndexPage,
   SeerrSearchSort,
 } from "@/components/seerr/SeerrIndexPage";
+import { ServerFilterChips } from "@/components/servers/ServerFilterChips";
 import { FLOATING_TAB_BAR_CLEARANCE } from "@/constants/BottomNav";
 import { HillsTheme } from "@/constants/Colors";
 import { SEARCH_RESULT_LIMIT } from "@/constants/Search";
 import useRouter from "@/hooks/useAppRouter";
+import { useMultiServerSessions } from "@/hooks/useMultiServerSessions";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { useSeerr } from "@/hooks/useSeerr";
 import { useServerVersion } from "@/hooks/useServerVersion";
@@ -75,6 +78,7 @@ import { eventBus } from "@/utils/eventBus";
 import { getItemImageUrl } from "@/utils/jellyfin/image/getItemImageUrl";
 import { searchPeople, searchStudios } from "@/utils/jellyfin/search";
 import { logAndCaptureError } from "@/utils/log";
+import { ALL_SERVERS_FILTER, type FederatedItem } from "@/utils/multiServer";
 import { isSeerrQuery } from "@/utils/seerr/queries";
 import { searchSeerr } from "@/utils/seerr/search";
 import { loadDiscoverSliders } from "@/utils/seerr/sliders";
@@ -119,6 +123,18 @@ export default function SearchPage() {
   const [selectedCategories, setSelectedCategories] = useState<
     SearchCategory[]
   >([]);
+  const { servers, hasMultipleServers, openServerItem } =
+    useMultiServerSessions();
+  const [serverFilter, setServerFilter] = useState<string>(ALL_SERVERS_FILTER);
+
+  useEffect(() => {
+    if (
+      serverFilter !== ALL_SERVERS_FILTER &&
+      !servers.some((server) => server.key === serverFilter)
+    ) {
+      setServerFilter(ALL_SERVERS_FILTER);
+    }
+  }, [serverFilter, servers]);
 
   const toggleCategory = useCallback((category: SearchCategory) => {
     setSelectedCategories((prev) =>
@@ -173,6 +189,16 @@ export default function SearchPage() {
   const searchEngine = useMemo(() => {
     return settings?.searchEngine || "Jellyfin";
   }, [settings]);
+
+  const useFederatedSearch =
+    !Platform.isTV && hasMultipleServers && searchEngine === "Jellyfin";
+
+  const handlePressFederatedEntry = useCallback(
+    (entry: FederatedItem) => {
+      void openServerItem(entry.item, entry.server, from);
+    },
+    [from, openServerItem],
+  );
 
   useEffect(() => {
     if (q && q.length > 0) {
@@ -399,7 +425,10 @@ export default function SearchPage() {
         types: ["Movie"],
         signal,
       }),
-    enabled: searchType === "Library" && debouncedSearch.length > 0,
+    enabled:
+      !useFederatedSearch &&
+      searchType === "Library" &&
+      debouncedSearch.length > 0,
   });
 
   const { data: seriesFound, isFetching: l2 } = useQuery({
@@ -410,7 +439,10 @@ export default function SearchPage() {
         types: ["Series"],
         signal,
       }),
-    enabled: searchType === "Library" && debouncedSearch.length > 0,
+    enabled:
+      !useFederatedSearch &&
+      searchType === "Library" &&
+      debouncedSearch.length > 0,
   });
 
   const { data: episodesFound, isFetching: l3 } = useQuery({
@@ -421,7 +453,10 @@ export default function SearchPage() {
         types: ["Episode"],
         signal,
       }),
-    enabled: searchType === "Library" && debouncedSearch.length > 0,
+    enabled:
+      !useFederatedSearch &&
+      searchType === "Library" &&
+      debouncedSearch.length > 0,
   });
 
   const { data: collectionsFound, isFetching: l7 } = useQuery({
@@ -432,7 +467,10 @@ export default function SearchPage() {
         types: ["BoxSet"],
         signal,
       }),
-    enabled: searchType === "Library" && debouncedSearch.length > 0,
+    enabled:
+      !useFederatedSearch &&
+      searchType === "Library" &&
+      debouncedSearch.length > 0,
   });
 
   // Jellyfin's own search asks the Persons API, which can leave the musicians
@@ -462,7 +500,10 @@ export default function SearchPage() {
             types: ["Person"],
             signal,
           }),
-    enabled: searchType === "Library" && debouncedSearch.length > 0,
+    enabled:
+      !useFederatedSearch &&
+      searchType === "Library" &&
+      debouncedSearch.length > 0,
   });
 
   // Always Jellyfin: neither Marlin nor Streamystats indexes studios.
@@ -475,7 +516,10 @@ export default function SearchPage() {
         query: debouncedSearch,
         signal,
       }),
-    enabled: searchType === "Library" && debouncedSearch.length > 0,
+    enabled:
+      !useFederatedSearch &&
+      searchType === "Library" &&
+      debouncedSearch.length > 0,
   });
 
   // Music search queries - always use Jellyfin since Streamystats doesn't support music
@@ -487,7 +531,10 @@ export default function SearchPage() {
         types: ["MusicArtist"],
         signal,
       }),
-    enabled: searchType === "Library" && debouncedSearch.length > 0,
+    enabled:
+      !useFederatedSearch &&
+      searchType === "Library" &&
+      debouncedSearch.length > 0,
   });
 
   const { data: albumsFound, isFetching: l10 } = useQuery({
@@ -498,7 +545,10 @@ export default function SearchPage() {
         types: ["MusicAlbum"],
         signal,
       }),
-    enabled: searchType === "Library" && debouncedSearch.length > 0,
+    enabled:
+      !useFederatedSearch &&
+      searchType === "Library" &&
+      debouncedSearch.length > 0,
   });
 
   const { data: songsFound, isFetching: l11 } = useQuery({
@@ -509,7 +559,10 @@ export default function SearchPage() {
         types: ["Audio"],
         signal,
       }),
-    enabled: searchType === "Library" && debouncedSearch.length > 0,
+    enabled:
+      !useFederatedSearch &&
+      searchType === "Library" &&
+      debouncedSearch.length > 0,
   });
 
   const { data: playlistsFound, isFetching: l12 } = useQuery({
@@ -520,7 +573,10 @@ export default function SearchPage() {
         types: ["Playlist"],
         signal,
       }),
-    enabled: searchType === "Library" && debouncedSearch.length > 0,
+    enabled:
+      !useFederatedSearch &&
+      searchType === "Library" &&
+      debouncedSearch.length > 0,
   });
 
   // The Library results in the order picked, for the phone and the TV alike.
@@ -903,19 +959,47 @@ export default function SearchPage() {
           </View>
         )}
 
-        {searchType === "Library" && debouncedSearch.length > 0 && !loading && (
-          <SearchFilterChips
-            options={filterOptions}
-            selected={selectedCategories}
-            onToggle={toggleCategory}
+        {searchType === "Library" &&
+          debouncedSearch.length > 0 &&
+          !loading &&
+          !useFederatedSearch && (
+            <SearchFilterChips
+              options={filterOptions}
+              selected={selectedCategories}
+              onToggle={toggleCategory}
+            />
+          )}
+
+        {searchType === "Library" && useFederatedSearch && (
+          <ServerFilterChips
+            testID='search-server-chips'
+            servers={servers}
+            selectedServerKey={serverFilter}
+            onSelect={setServerFilter}
+            onAddServer={() => router.push("/(auth)/(tabs)/(more)/add-server")}
           />
         )}
 
-        <View className='mt-2'>
-          <LoadingSkeleton isLoading={loading} />
-        </View>
+        {!useFederatedSearch && (
+          <View className='mt-2'>
+            <LoadingSkeleton isLoading={loading} />
+          </View>
+        )}
 
-        {searchType === "Library" ? (
+        {searchType === "Library" &&
+        useFederatedSearch &&
+        debouncedSearch.length > 0 ? (
+          <FederatedSearchResults
+            query={debouncedSearch}
+            servers={servers}
+            serverFilter={serverFilter}
+            selectedCategories={selectedCategories}
+            onToggleCategory={toggleCategory}
+            sort={librarySort}
+            order={librarySortOrder}
+            onPressEntry={handlePressFederatedEntry}
+          />
+        ) : searchType === "Library" ? (
           <View className={l1 || l2 ? "opacity-0" : "opacity-100"}>
             {showCategory("movies") && (
               <CardRow
@@ -1158,6 +1242,7 @@ export default function SearchPage() {
         )}
 
         {searchType === "Library" &&
+          (!useFederatedSearch || debouncedSearch.length === 0) &&
           (!loading && noResults && debouncedSearch.length > 0 ? (
             <View>
               <Text className='text-center text-lg font-bold mt-4'>

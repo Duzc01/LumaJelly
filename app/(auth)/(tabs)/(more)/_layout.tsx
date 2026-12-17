@@ -66,6 +66,33 @@ export default function MoreLayout() {
         }}
       />
       <Stack.Screen
+        name='servers'
+        options={{
+          title: t("servers.title"),
+          headerShown: !Platform.isTV,
+          ...transparentHeaderOptions,
+          headerRight: !Platform.isTV
+            ? () => (
+                <HeaderButton
+                  onPress={() =>
+                    router.push("/(auth)/(tabs)/(more)/add-server")
+                  }
+                >
+                  <HeaderIcon name='add' />
+                </HeaderButton>
+              )
+            : undefined,
+        }}
+      />
+      <Stack.Screen
+        name='add-server'
+        options={{
+          title: t("servers.add_server"),
+          headerShown: !Platform.isTV,
+          ...transparentHeaderOptions,
+        }}
+      />
+      <Stack.Screen
         name='settings'
         options={{
           title: t("home.settings.settings_title"),
