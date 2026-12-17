@@ -1,26 +1,29 @@
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client";
-import type { FC } from "react";
-import { View, type ViewProps } from "react-native";
+import { useTranslation } from "react-i18next";
+import { HeaderButton } from "@/components/common/HeaderButton";
 import { HeaderIcon } from "@/components/common/HeaderIcon";
-import { RoundButton } from "@/components/RoundButton";
 import { Colors } from "@/constants/Colors";
 import { useFavorite } from "@/hooks/useFavorite";
 
-interface Props extends ViewProps {
-  item: BaseItemDto;
-}
-
-export const AddToFavorites: FC<Props> = ({ item, ...props }) => {
-  const { isFavorite, toggleFavorite } = useFavorite(item);
+export const AddToFavorites = ({ item }: { item: BaseItemDto }) => {
+  const { t } = useTranslation();
+  const { isFavorite, toggleFavorite } = useFavorite(item, "detail");
 
   return (
-    <View {...props}>
-      <RoundButton size='large' onPress={toggleFavorite}>
-        <HeaderIcon
-          name={isFavorite ? "favorited" : "favorite"}
-          tintColor={isFavorite ? Colors.primary : "white"}
-        />
-      </RoundButton>
-    </View>
+    <HeaderButton
+      accessibilityRole='button'
+      accessibilityLabel={t(
+        isFavorite
+          ? "music.track_options.remove_from_favorites"
+          : "music.track_options.add_to_favorites",
+      )}
+      accessibilityState={{ selected: !!isFavorite }}
+      onPress={toggleFavorite}
+    >
+      <HeaderIcon
+        name={isFavorite ? "favorited" : "favorite"}
+        tintColor={isFavorite ? Colors.favorite : "white"}
+      />
+    </HeaderButton>
   );
 };

@@ -8,9 +8,17 @@ import {
   QueryClient,
   QueryClientProvider,
 } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react-native";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
 import { createStore, Provider as JotaiProvider } from "jotai";
 import { Platform } from "react-native";
+import { AddToFavorites } from "@/components/AddToFavorites";
+import { TVFavoriteButton } from "@/components/tv/TVFavoriteButton";
 import { TVPadding } from "@/constants/TVSizes";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import { makeApi } from "@/test-utils/jellyfinApi";
@@ -68,18 +76,24 @@ const USER: UserDto = { Id: "user-1" };
 const ALIEN: BaseItemDto = { Id: "movie-1", Name: "Alien", Type: "Movie" };
 const ARRIVAL: BaseItemDto = { Id: "movie-2", Name: "Arrival", Type: "Movie" };
 
-/**
- * A server whose one favorite is `movie`. The other five rows get nothing:
- * with six empty answers the TV screen puts its empty state in place of the
- * rows, and a sign out would then find no row left to test.
- */
-const serverWithFavorite = (movie: BaseItemDto) => {
+/** The server only has a movie row, and it can start empty. */
+const serverWithFavorite = (movie: BaseItemDto, initiallyFavorite = true) => {
   const api = makeApi();
+  let favorite = initiallyFavorite;
+  const endpoint = `/UserFavoriteItems/${movie.Id}?userId=${USER.Id}`;
+  api.mock.onPost(`${api.basePath}${endpoint}`).reply(() => {
+    favorite = true;
+    return [200, { IsFavorite: true }];
+  });
+  api.mock.onDelete(`${api.basePath}${endpoint}`).reply(() => {
+    favorite = false;
+    return [200, { IsFavorite: false }];
+  });
   // The SDK writes the query into the url.
   api.mock.onGet(/\/Items\?/).reply((config) => {
     const query = new URL(config.url ?? "").searchParams;
     const isMovieRow = query.get("includeItemTypes") === "Movie";
-    return [200, { Items: isMovieRow ? [movie] : [] }];
+    return [200, { Items: favorite && isMovieRow ? [movie] : [] }];
   });
   return api;
 };
@@ -173,6 +187,36 @@ describe.each([
     expect(await screen.findByText("Arrival")).toBeTruthy();
     await flushQueryUpdates();
     expect(errors).toEqual([]);
+  });
+
+  it("shows the first favorite and removes the last one without reopening the tab", async () => {
+    const Button =
+      Favorites === TVFavorites ? TVFavoriteButton : AddToFavorites;
+    const api = serverWithFavorite(ALIEN, false);
+    const store = createStore();
+    store.set(apiAtom, api);
+    store.set(userAtom, USER);
+    const client = new QueryClient({
+      defaultOptions: {
+        queries: { gcTime: Number.POSITIVE_INFINITY, retry: false },
+        mutations: { gcTime: Number.POSITIVE_INFINITY },
+      },
+    });
+    await render(
+      <QueryClientProvider client={client}>
+        <JotaiProvider store={store}>
+          <Button item={ALIEN} />
+          <Favorites />
+        </JotaiProvider>
+      </QueryClientProvider>,
+    );
+    await screen.findByText("favorites.noDataTitle");
+    await fireEvent.press(screen.getByRole("button"));
+    await screen.findByText("Alien");
+    expect(screen.queryByText("favorites.noDataTitle")).toBeNull();
+    await fireEvent.press(screen.getByRole("button"));
+    await screen.findByText("favorites.noDataTitle");
+    await waitFor(() => expect(screen.queryByText("Alien")).toBeNull());
   });
 });
 

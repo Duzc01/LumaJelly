@@ -30,6 +30,7 @@ import { CreatePlaylistModal } from "@/components/music/CreatePlaylistModal";
 import { MacAirPlayButton } from "@/components/music/MacAirPlayButton";
 import { PlaylistPickerSheet } from "@/components/music/PlaylistPickerSheet";
 import { TrackOptionsSheet } from "@/components/music/TrackOptionsSheet";
+import { Colors } from "@/constants/Colors";
 import { PREVIOUS_RESTARTS_TRACK_AFTER_SECONDS } from "@/constants/Music";
 import useRouter from "@/hooks/useAppRouter";
 import { useFavorite } from "@/hooks/useFavorite";
@@ -85,6 +86,7 @@ export default function NowPlayingScreen() {
 
   const { isFavorite, toggleFavorite } = useFavorite(
     currentTrack ?? ({ Id: "" } as BaseItemDto),
+    "player",
   );
 
   const sliderProgress = useSharedValue(0);
@@ -462,7 +464,7 @@ const PlayerView: React.FC<PlayerViewProps> = ({
             <Ionicons
               name={isFavorite ? "heart" : "heart-outline"}
               size={24}
-              color={isFavorite ? "#ec4899" : "white"}
+              color={isFavorite ? Colors.favorite : "white"}
             />
           </TouchableOpacity>
           <TouchableOpacity onPress={onOptionsPress} className='p-2'>

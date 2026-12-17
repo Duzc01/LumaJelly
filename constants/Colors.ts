@@ -12,6 +12,7 @@ export const Colors = {
   icon: "#9BA1A6",
   tabIconDefault: "#9BA1A6",
   tabIconSelected: "#FFFFFF",
+  favorite: "#ec4899",
   // The LIVE badge of a Live TV program, on the cards and in the TV guide.
   live: "#EF4444",
 };

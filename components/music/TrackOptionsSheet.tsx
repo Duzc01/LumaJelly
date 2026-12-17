@@ -23,6 +23,7 @@ import {
 } from "react-native";
 import { Text } from "@/components/common/Text";
 import { ArtworkImage } from "@/components/music/ArtworkImage";
+import { Colors } from "@/constants/Colors";
 import useRouter from "@/hooks/useAppRouter";
 import { useFavorite } from "@/hooks/useFavorite";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
@@ -325,7 +326,7 @@ export const TrackOptionsSheet: React.FC<Props> = ({
             <Ionicons
               name={isFavorite ? "heart" : "heart-outline"}
               size={22}
-              color={isFavorite ? "#ec4899" : "white"}
+              color={isFavorite ? Colors.favorite : "white"}
             />
             <Text className='text-white ml-4 text-base'>
               {isFavorite

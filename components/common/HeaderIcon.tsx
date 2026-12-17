@@ -15,8 +15,9 @@
  * or earlier — a symbol added later renders as a blank box on older devices.
  */
 
-import { Feather } from "@expo/vector-icons";
+import { Feather, Ionicons } from "@expo/vector-icons";
 import { SymbolView } from "expo-symbols";
+import { Platform } from "react-native";
 import { HEADER_ICON_SIZE } from "./HeaderButton";
 
 /**
@@ -45,8 +46,8 @@ const HEADER_ICONS = {
   remoteSession: { ios: "play.rectangle", android: "personal_video" },
   played: { ios: "checkmark.circle.fill", android: "check_circle" },
   unplayed: { ios: "checkmark.circle", android: "check_circle" },
-  favorited: { ios: "heart.fill", android: "favorite" },
-  favorite: { ios: "heart", android: "favorite_border" },
+  favorited: { ios: "heart.fill" },
+  favorite: { ios: "heart" },
   watchlisted: { ios: "bookmark.fill", android: "bookmark" },
   watchlist: { ios: "bookmark", android: "bookmark_border" },
   more: { ios: "ellipsis", android: "more_horiz" },
@@ -89,6 +90,20 @@ export const HeaderIcon: React.FC<Props> = ({
   tintColor = "white",
   size = HEADER_ICON_SIZE,
 }) => {
+  // Android's bundled Material Symbols font maps favorite and favorite_border
+  // to the same outline. Keep the filled state distinct even without color.
+  if (
+    Platform.OS === "android" &&
+    (name === "favorite" || name === "favorited")
+  ) {
+    return (
+      <Ionicons
+        name={name === "favorited" ? "heart" : "heart-outline"}
+        size={size}
+        color={tintColor}
+      />
+    );
+  }
   const fallbackGlyph = FALLBACK_GLYPHS[name];
 
   return (

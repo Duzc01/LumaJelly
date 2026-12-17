@@ -14,7 +14,7 @@ import { useScaledTVTypography } from "@/constants/TVTypography";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 
-const HORIZONTAL_PADDING = 60;
+const CONTENT_PADDING = 60;
 const SECTION_GAP = 10;
 
 type FavoriteTypes =
@@ -136,14 +136,17 @@ export const Favorites = () => {
     [fetchFavoritesByType, pageSize],
   );
 
-  if (areAllEmpty()) {
+  // Keep the rows subscribed while empty so adding the first favorite
+  // refreshes this tab without leaving and reopening it.
+  const renderEmptyMessage = () => {
+    if (!areAllEmpty()) return null;
     return (
       <View
         style={{
           flex: 1,
           alignItems: "center",
           justifyContent: "center",
-          paddingHorizontal: HORIZONTAL_PADDING,
+          paddingHorizontal: CONTENT_PADDING,
         }}
       >
         <Image
@@ -178,7 +181,7 @@ export const Favorites = () => {
         </Text>
       </View>
     );
-  }
+  };
 
   // UIKit already applies the safe-area insets to this scroll view on Apple TV.
   const contentInsets = isAppleTV ? { top: 0, bottom: 0 } : insets;
@@ -189,10 +192,12 @@ export const Favorites = () => {
       nestedScrollEnabled
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{
+        flexGrow: 1,
         paddingTop: getTVContentTop(contentInsets.top),
-        paddingBottom: contentInsets.bottom + 60,
+        paddingBottom: contentInsets.bottom + CONTENT_PADDING,
       }}
     >
+      {renderEmptyMessage()}
       <View style={{ gap: SECTION_GAP }}>
         <InfiniteScrollingCollectionList
           queryFn={fetchFavoriteSeries}
