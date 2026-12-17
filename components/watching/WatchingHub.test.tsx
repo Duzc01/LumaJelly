@@ -7,6 +7,52 @@ import { WatchingHub } from "./WatchingHub";
 
 const mockApiAtom = atom<{ basePath: string } | null>(null);
 const mockUserAtom = atom<{ Id: string } | null>(null);
+const mockRouterPush = jest.fn();
+
+jest.mock("@/hooks/useAppRouter", () => ({
+  __esModule: true,
+  default: () => ({
+    push: mockRouterPush,
+  }),
+}));
+
+jest.mock("@/components/PlatformDropdown", () => {
+  const { createElement } = require("react");
+  const { Pressable, Text, View } = require("react-native");
+  return {
+    PlatformDropdown: ({
+      trigger,
+      groups,
+    }: {
+      trigger?: ReactNode;
+      groups: Array<{
+        options: Array<{
+          label: string;
+          value?: string;
+          onPress?: () => void;
+        }>;
+      }>;
+    }) =>
+      createElement(
+        View,
+        null,
+        trigger,
+        ...groups.flatMap((group) =>
+          group.options.map((option) =>
+            createElement(
+              Pressable,
+              {
+                key: String(option.value ?? option.label),
+                testID: `watching-filter-option-${option.value}`,
+                onPress: option.onPress,
+              },
+              createElement(Text, null, option.label),
+            ),
+          ),
+        ),
+      ),
+  };
+});
 
 jest.mock("@/providers/JellyfinProvider", () => ({
   get apiAtom() {
@@ -69,21 +115,16 @@ jest.mock("@/modules/hyperos-glass", () => ({
   isHyperOSGlassAvailable: () => false,
 }));
 
-jest.mock("@/components/upcoming/Upcoming", () => {
-  const { createElement } = require("react");
-  const { Text } = require("react-native");
-  return {
-    Upcoming: () =>
-      createElement(Text, { testID: "upcoming-view" }, "Upcoming"),
-  };
-});
-
 jest.mock("@/components/home/Favorites", () => {
   const { createElement } = require("react");
   const { Text } = require("react-native");
   return {
-    Favorites: () =>
-      createElement(Text, { testID: "favorites-view" }, "Favorites"),
+    Favorites: ({ mediaFilter }: { mediaFilter?: string }) =>
+      createElement(
+        Text,
+        { testID: "favorites-view" },
+        `Favorites:${mediaFilter ?? "all"}`,
+      ),
   };
 });
 
@@ -129,9 +170,17 @@ beforeEach(() => {
   stubReactNative();
   mockGetResumeItems.mockReset();
   mockGetNextUp.mockReset();
+  mockRouterPush.mockReset();
   mockGetResumeItems.mockResolvedValue({
     data: {
-      Items: [{ Id: "movie-1", Name: "Dune", Type: "Movie" }],
+      Items: [
+        {
+          Id: "movie-1",
+          Name: "Dune",
+          Type: "Movie",
+          UserData: { LastPlayedDate: "2026-12-17T10:00:00Z" },
+        },
+      ],
     },
   });
   mockGetNextUp.mockResolvedValue({
@@ -142,6 +191,7 @@ beforeEach(() => {
           Name: "Pilot",
           SeriesName: "Severance",
           Type: "Episode",
+          UserData: { LastPlayedDate: "2026-12-16T10:00:00Z" },
         },
       ],
     },
@@ -149,25 +199,40 @@ beforeEach(() => {
 });
 
 describe("WatchingHub", () => {
-  test("renders top glass capsule with 4 segments and switches across Continue, Next Up, Upcoming, and Favorites", async () => {
+  test("renders top header, 2-segment glass capsule, merged continue list, search navigation, and media filter", async () => {
     await renderWatchingHub();
+
+    expect(screen.getByTestId("watching-header-title")).toBeTruthy();
+    expect(screen.getByText("watching.header_title")).toBeTruthy();
+    expect(screen.getByTestId("watching-header-search")).toBeTruthy();
+    expect(screen.getByTestId("watching-header-filter")).toBeTruthy();
 
     expect(screen.getByTestId("watching-segment-capsule")).toBeTruthy();
     expect(screen.getByTestId("watching-segment-continue")).toBeTruthy();
-    expect(screen.getByTestId("watching-segment-nextUp")).toBeTruthy();
-    expect(screen.getByTestId("watching-segment-upcoming")).toBeTruthy();
     expect(screen.getByTestId("watching-segment-favorites")).toBeTruthy();
+    expect(screen.queryByTestId("watching-segment-nextUp")).toBeNull();
+    expect(screen.queryByTestId("watching-segment-upcoming")).toBeNull();
     expect(screen.getByText("tabs.favorites")).toBeTruthy();
 
     expect(await screen.findByText("Dune")).toBeTruthy();
-
-    await fireEvent.press(screen.getByTestId("watching-segment-nextUp"));
     expect(await screen.findByText("Severance")).toBeTruthy();
 
-    await fireEvent.press(screen.getByTestId("watching-segment-upcoming"));
-    expect(screen.getByTestId("upcoming-view")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("watching-header-search"));
+    expect(mockRouterPush).toHaveBeenCalledWith(
+      "/(auth)/(tabs)/(watching)/search",
+    );
+
+    await fireEvent.press(screen.getByTestId("watching-filter-option-movie"));
+    expect(screen.getByTestId("watching-filter-active-dot")).toBeTruthy();
+    expect(screen.getByText("Dune")).toBeTruthy();
+    expect(screen.queryByText("Severance")).toBeNull();
+
+    await fireEvent.press(screen.getByTestId("watching-filter-option-tv"));
+    expect(screen.queryByText("Dune")).toBeNull();
+    expect(screen.getByText("Severance")).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId("watching-segment-favorites"));
     expect(screen.getByTestId("favorites-view")).toBeTruthy();
+    expect(screen.getByText("Favorites:tv")).toBeTruthy();
   });
 });

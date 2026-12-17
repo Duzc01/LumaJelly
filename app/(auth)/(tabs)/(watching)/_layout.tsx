@@ -23,6 +23,14 @@ export default function WatchingLayout() {
           headerTitle: t("tabs.watching"),
         }}
       />
+      <Stack.Screen
+        name='search'
+        options={{
+          ...transparentHeaderOptions,
+          headerShown: !Platform.isTV,
+          headerTitle: t("tabs.search"),
+        }}
+      />
       {Object.entries(nestedTabPageScreenOptions).map(([name, options]) => (
         <Stack.Screen key={name} name={name} options={options} />
       ))}

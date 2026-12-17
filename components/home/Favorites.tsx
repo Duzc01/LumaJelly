@@ -21,7 +21,21 @@ type FavoriteTypes =
   | "Playlist";
 type EmptyState = Record<FavoriteTypes, boolean>;
 
-export const Favorites = () => {
+export type FavoritesMediaFilter = "all" | "movie" | "tv";
+
+const FILTER_VISIBLE_TYPES: Record<FavoritesMediaFilter, FavoriteTypes[]> = {
+  all: ["Series", "Movie", "Episode", "Video", "BoxSet", "Playlist"],
+  movie: ["Movie", "Video", "BoxSet"],
+  tv: ["Series", "Episode"],
+};
+
+interface FavoritesProps {
+  mediaFilter?: FavoritesMediaFilter;
+}
+
+export const Favorites: React.FC<FavoritesProps> = ({
+  mediaFilter = "all",
+}) => {
   const router = useRouter();
   const [api] = useAtom(apiAtom);
   const [user] = useAtom(userAtom);
@@ -91,9 +105,12 @@ export const Favorites = () => {
     });
   }, [api, user]);
 
+  const visibleTypes = FILTER_VISIBLE_TYPES[mediaFilter];
+  const isTypeVisible = (type: FavoriteTypes) => visibleTypes.includes(type);
+
   // Check if all categories that have been loaded are empty
   const areAllEmpty = () => {
-    const loadedCategories = Object.values(emptyState);
+    const loadedCategories = visibleTypes.map((type) => emptyState[type]);
     return (
       loadedCategories.length > 0 &&
       loadedCategories.every((isEmpty) => isEmpty)
@@ -191,61 +208,73 @@ export const Favorites = () => {
           </Text>
         </View>
       )}
-      <InfiniteScrollingCollectionList
-        queryFn={fetchFavoriteSeries}
-        queryKey={["home", "favorites", "series"]}
-        title={t("favorites.series")}
-        hideIfEmpty
-        enabled={hasSession}
-        pageSize={pageSize}
-        onPressSeeAll={handleSeeAllSeries}
-      />
-      <InfiniteScrollingCollectionList
-        queryFn={fetchFavoriteMovies}
-        queryKey={["home", "favorites", "movies"]}
-        title={t("favorites.movies")}
-        hideIfEmpty
-        enabled={hasSession}
-        orientation='vertical'
-        pageSize={pageSize}
-        onPressSeeAll={handleSeeAllMovies}
-      />
-      <InfiniteScrollingCollectionList
-        queryFn={fetchFavoriteEpisodes}
-        queryKey={["home", "favorites", "episodes"]}
-        title={t("favorites.episodes")}
-        hideIfEmpty
-        enabled={hasSession}
-        pageSize={pageSize}
-        onPressSeeAll={handleSeeAllEpisodes}
-      />
-      <InfiniteScrollingCollectionList
-        queryFn={fetchFavoriteVideos}
-        queryKey={["home", "favorites", "videos"]}
-        title={t("favorites.videos")}
-        hideIfEmpty
-        enabled={hasSession}
-        pageSize={pageSize}
-        onPressSeeAll={handleSeeAllVideos}
-      />
-      <InfiniteScrollingCollectionList
-        queryFn={fetchFavoriteBoxsets}
-        queryKey={["home", "favorites", "boxsets"]}
-        title={t("favorites.boxsets")}
-        hideIfEmpty
-        enabled={hasSession}
-        pageSize={pageSize}
-        onPressSeeAll={handleSeeAllBoxsets}
-      />
-      <InfiniteScrollingCollectionList
-        queryFn={fetchFavoritePlaylists}
-        queryKey={["home", "favorites", "playlists"]}
-        title={t("favorites.playlists")}
-        hideIfEmpty
-        enabled={hasSession}
-        pageSize={pageSize}
-        onPressSeeAll={handleSeeAllPlaylists}
-      />
+      {isTypeVisible("Series") && (
+        <InfiniteScrollingCollectionList
+          queryFn={fetchFavoriteSeries}
+          queryKey={["home", "favorites", "series"]}
+          title={t("favorites.series")}
+          hideIfEmpty
+          enabled={hasSession}
+          pageSize={pageSize}
+          onPressSeeAll={handleSeeAllSeries}
+        />
+      )}
+      {isTypeVisible("Movie") && (
+        <InfiniteScrollingCollectionList
+          queryFn={fetchFavoriteMovies}
+          queryKey={["home", "favorites", "movies"]}
+          title={t("favorites.movies")}
+          hideIfEmpty
+          enabled={hasSession}
+          orientation='vertical'
+          pageSize={pageSize}
+          onPressSeeAll={handleSeeAllMovies}
+        />
+      )}
+      {isTypeVisible("Episode") && (
+        <InfiniteScrollingCollectionList
+          queryFn={fetchFavoriteEpisodes}
+          queryKey={["home", "favorites", "episodes"]}
+          title={t("favorites.episodes")}
+          hideIfEmpty
+          enabled={hasSession}
+          pageSize={pageSize}
+          onPressSeeAll={handleSeeAllEpisodes}
+        />
+      )}
+      {isTypeVisible("Video") && (
+        <InfiniteScrollingCollectionList
+          queryFn={fetchFavoriteVideos}
+          queryKey={["home", "favorites", "videos"]}
+          title={t("favorites.videos")}
+          hideIfEmpty
+          enabled={hasSession}
+          pageSize={pageSize}
+          onPressSeeAll={handleSeeAllVideos}
+        />
+      )}
+      {isTypeVisible("BoxSet") && (
+        <InfiniteScrollingCollectionList
+          queryFn={fetchFavoriteBoxsets}
+          queryKey={["home", "favorites", "boxsets"]}
+          title={t("favorites.boxsets")}
+          hideIfEmpty
+          enabled={hasSession}
+          pageSize={pageSize}
+          onPressSeeAll={handleSeeAllBoxsets}
+        />
+      )}
+      {isTypeVisible("Playlist") && (
+        <InfiniteScrollingCollectionList
+          queryFn={fetchFavoritePlaylists}
+          queryKey={["home", "favorites", "playlists"]}
+          title={t("favorites.playlists")}
+          hideIfEmpty
+          enabled={hasSession}
+          pageSize={pageSize}
+          onPressSeeAll={handleSeeAllPlaylists}
+        />
+      )}
     </View>
   );
 };

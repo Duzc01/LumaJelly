@@ -1225,10 +1225,9 @@
     "more": "更多"
   },
   "watching": {
+    "header_title": "正在觀看",
     "empty_continue_title": "暫無正在觀看的內容",
-    "empty_continue_subtitle": "開始播放影片或劇集後，會自動顯示在這裡方便續播。",
-    "empty_next_up_title": "暫時沒有下一集",
-    "empty_next_up_subtitle": "追看的劇集有新集可看時會出現在這裡。"
+    "empty_continue_subtitle": "開始播放影片或劇集後，會自動顯示在這裡方便續播。"
   },
   "more": {
     "your_media": "我的媒體"

@@ -61,9 +61,19 @@ describe("CardArtwork corner badge", () => {
 
     expect(screen.queryByText("player.live")).toBeNull();
     // The unplayed count keeps the corner.
-    expect(screen.getByText("3")).toBeTruthy();
+    const badgeText = screen.getByText("3");
+    expect(badgeText).toBeTruthy();
+    expect(badgeText.props.style).toEqual(
+      expect.arrayContaining([expect.objectContaining({ color: "#101114" })]),
+    );
   });
 
+  test("does not render an unwatched dot when there is no count or watched badge", async () => {
+    await renderArtwork({ unwatched: true });
+
+    expect(screen.queryByTestId("card-count-badge")).toBeNull();
+    expect(screen.queryByTestId("card-watched-badge")).toBeNull();
+  });
   test("renders compact media quality micro-badges when present", async () => {
     await renderArtwork({ mediaBadges: ["4K", "DV"] });
 

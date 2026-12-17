@@ -31,14 +31,19 @@ type MobileTabName = (typeof MOBILE_TAB_ORDER)[number];
 
 const TAB_ICONS: Record<
   MobileTabName,
-  { active: IoniconName; inactive: IoniconName }
+  { active: IoniconName; inactive: IoniconName; size: number }
 > = {
-  "(home)": { active: "home", inactive: "home-outline" },
-  "(libraries)": { active: "albums", inactive: "albums-outline" },
-  "(watching)": { active: "play-circle", inactive: "play-circle-outline" },
+  "(home)": { active: "home", inactive: "home-outline", size: 20 },
+  "(libraries)": { active: "albums", inactive: "albums-outline", size: 20 },
+  "(watching)": {
+    active: "play-circle",
+    inactive: "play-circle-outline",
+    size: 23,
+  },
   "(more)": {
     active: "ellipsis-horizontal",
     inactive: "ellipsis-horizontal",
+    size: 21,
   },
 };
 
@@ -249,6 +254,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
               const isFocused = state.index === routeIndex;
               const iconPair = TAB_ICONS[route.name as MobileTabName];
               const iconName = isFocused ? iconPair.active : iconPair.inactive;
+              const iconSize = iconPair.size;
               const foregroundColor = isFocused
                 ? FLOATING_TAB_BAR_COLORS.activeForeground
                 : FLOATING_TAB_BAR_COLORS.inactiveForeground;
@@ -317,7 +323,13 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
                     pressed && styles.tabItemPressed,
                   ]}
                 >
-                  <Ionicons name={iconName} size={20} color={foregroundColor} />
+                  <View style={styles.iconBox}>
+                    <Ionicons
+                      name={iconName}
+                      size={iconSize}
+                      color={foregroundColor}
+                    />
+                  </View>
                   <Text
                     numberOfLines={1}
                     maxFontSizeMultiplier={1.15}
@@ -389,6 +401,12 @@ const styles = StyleSheet.create({
   },
   tabItemPressed: {
     opacity: 0.82,
+  },
+  iconBox: {
+    width: 24,
+    height: 23,
+    alignItems: "center",
+    justifyContent: "center",
   },
   tabLabel: {
     fontSize: 11,

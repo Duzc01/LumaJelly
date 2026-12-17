@@ -8,20 +8,16 @@ import {
   FLOATING_TAB_BAR_MAX_WIDTH,
 } from "@/constants/BottomNav";
 
-export type WatchingSegmentKey =
-  | "continue"
-  | "nextUp"
-  | "upcoming"
-  | "favorites";
+export type WatchingSegmentKey = "continue" | "favorites";
 
 export interface WatchingSegmentOption {
   key: WatchingSegmentKey;
   label: string;
 }
 
-export const WATCHING_CAPSULE_HEIGHT = 46;
+export const WATCHING_CAPSULE_HEIGHT = 44;
 export const WATCHING_CAPSULE_RADIUS = WATCHING_CAPSULE_HEIGHT / 2;
-export const WATCHING_CAPSULE_TOP_GAP = 8;
+export const WATCHING_CAPSULE_TOP_GAP = 6;
 
 interface Props {
   segments: WatchingSegmentOption[];

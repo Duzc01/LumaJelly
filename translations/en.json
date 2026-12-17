@@ -1343,10 +1343,9 @@
     "more": "More"
   },
   "watching": {
+    "header_title": "Watching",
     "empty_continue_title": "Nothing in progress",
-    "empty_continue_subtitle": "Start watching a movie or episode and it will appear here.",
-    "empty_next_up_title": "All caught up",
-    "empty_next_up_subtitle": "New episodes for the shows you follow will show up here."
+    "empty_continue_subtitle": "Start watching a movie or episode and it will appear here."
   },
   "more": {
     "your_media": "Your media"

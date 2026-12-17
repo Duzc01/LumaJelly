@@ -142,20 +142,37 @@ export const CardArtwork: React.FC<Props> = ({
 
       {badgeLabel ? (
         <View
+          testID='card-count-badge'
           style={{
             position: "absolute",
             top: 6,
             right: 6,
-            minWidth: 20,
-            height: 20,
-            paddingHorizontal: 5,
-            borderRadius: 10,
+            minWidth: 21,
+            height: 21,
+            paddingHorizontal: 6,
+            borderRadius: 10.5,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: card.live ? Colors.live : HillsTheme.accentSolid,
+            backgroundColor: card.live
+              ? Colors.live
+              : "rgba(255, 255, 255, 0.94)",
+            shadowColor: "#000000",
+            shadowOffset: { width: 0, height: 1 },
+            shadowOpacity: 0.35,
+            shadowRadius: 3,
+            elevation: 3,
           }}
         >
-          <Text style={{ fontSize: 11, fontWeight: "700" }}>{badgeLabel}</Text>
+          <Text
+            style={{
+              fontSize: 11,
+              fontWeight: "700",
+              fontVariant: ["tabular-nums"],
+              color: card.live ? "#FFFFFF" : HillsTheme.accentForeground,
+            }}
+          >
+            {badgeLabel}
+          </Text>
         </View>
       ) : card.watched ? (
         <View
@@ -164,31 +181,26 @@ export const CardArtwork: React.FC<Props> = ({
             position: "absolute",
             top: 6,
             right: 6,
-            width: 20,
-            height: 20,
-            borderRadius: 10,
+            width: 21,
+            height: 21,
+            borderRadius: 10.5,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: HillsTheme.accentSolid,
+            backgroundColor: "rgba(255, 255, 255, 0.92)",
+            shadowColor: "#000000",
+            shadowOffset: { width: 0, height: 1 },
+            shadowOpacity: 0.35,
+            shadowRadius: 3,
+            elevation: 3,
           }}
         >
-          <Ionicons name='checkmark' size={12} color='#FFFFFF' />
-        </View>
-      ) : (
-        card.unwatched && (
-          <View
-            style={{
-              position: "absolute",
-              top: 8,
-              right: 8,
-              width: 9,
-              height: 9,
-              borderRadius: 4.5,
-              backgroundColor: HillsTheme.accent,
-            }}
+          <Ionicons
+            name='checkmark'
+            size={13}
+            color={HillsTheme.accentForeground}
           />
-        )
-      )}
+        </View>
+      ) : null}
     </View>
   );
 };

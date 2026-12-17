@@ -237,7 +237,7 @@ const HomeMobile = () => {
   };
 
   const defaultSections = useMemo(() => {
-    if (!api || !user?.Id) return [];
+    if (!api || !user?.Id) return { topSections: [], lowerSections: [] };
 
     const latestMediaViews =
       latestMediaLibraries.map<InfiniteScrollingCollectionListSection>(
@@ -397,9 +397,8 @@ const HomeMobile = () => {
         ]
       : [];
 
-    const ss: Section[] = [
+    const lowerSections: Section[] = [
       ...latestMediaViews,
-      ...firstSections,
       ...upcomingSections,
       // Only show Jellyfin suggested movies if StreamyStats recommendations are disabled
       ...(!settings?.streamyStatsMovieRecommendations
@@ -425,7 +424,10 @@ const HomeMobile = () => {
           ]
         : []),
     ];
-    return ss;
+    return {
+      topSections: firstSections,
+      lowerSections,
+    };
   }, [
     api,
     user?.Id,
@@ -463,14 +465,19 @@ const HomeMobile = () => {
     return ss;
   }, [api, user?.Id, settings?.home?.sections, t]);
 
-  const sections = settings?.home?.sections ? customSections : defaultSections;
+  const topSections = settings?.home?.sections
+    ? []
+    : defaultSections.topSections;
+  const sections = settings?.home?.sections
+    ? customSections
+    : defaultSections.lowerSections;
 
   // Get all high priority section keys and check if all have loaded
   const highPrioritySectionKeys = useMemo(() => {
-    return sections
+    return [...topSections, ...sections]
       .filter((s) => s.priority === 1)
       .map((s) => sectionKey(s.queryKey));
-  }, [sections]);
+  }, [topSections, sections]);
 
   const allHighPriorityLoaded = useMemo(() => {
     return highPrioritySectionKeys.every((key) => loadedSections.has(key));
@@ -638,6 +645,27 @@ const HomeMobile = () => {
             backgroundColor={ambientPalette.topGlow}
             onAmbientPaletteChange={setAmbientPalette}
           />
+          {topSections.map((section) => {
+            if (section.type !== "InfiniteScrollingCollectionList") return null;
+            return (
+              <View
+                key={sectionKey(section.queryKey)}
+                className='flex flex-col space-y-4'
+              >
+                <InfiniteScrollingCollectionList
+                  title={section.title}
+                  queryKey={section.queryKey}
+                  queryFn={section.queryFn}
+                  orientation={section.orientation}
+                  hideIfEmpty
+                  pageSize={section.pageSize}
+                  showParentTitle={section.showParentTitle}
+                  enabled
+                  onLoaded={() => markSectionLoaded(section.queryKey)}
+                />
+              </View>
+            );
+          })}
           {!settings?.home?.sections && (
             <HomeLibrariesRow libraries={visibleLibraries} />
           )}

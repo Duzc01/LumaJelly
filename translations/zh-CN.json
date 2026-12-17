@@ -1348,10 +1348,9 @@
     "more": "更多"
   },
   "watching": {
+    "header_title": "正在观看",
     "empty_continue_title": "暂无正在观看的内容",
-    "empty_continue_subtitle": "开始播放影片或剧集后，会自动显示在这里方便续播。",
-    "empty_next_up_title": "暂时没有下一集",
-    "empty_next_up_subtitle": "在追的剧集有新集可看时会出现在这里。"
+    "empty_continue_subtitle": "开始播放影片或剧集后，会自动显示在这里方便续播。"
   },
   "more": {
     "your_media": "我的媒体"
