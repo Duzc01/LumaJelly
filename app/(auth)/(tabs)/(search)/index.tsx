@@ -976,7 +976,7 @@ export default function SearchPage() {
             servers={servers}
             selectedServerKey={serverFilter}
             onSelect={setServerFilter}
-            onAddServer={() => router.push("/(auth)/(tabs)/(more)/add-server")}
+            onAddServer={() => router.push("/(auth)/add-server")}
           />
         )}
 

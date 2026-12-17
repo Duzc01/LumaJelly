@@ -163,4 +163,23 @@ describe("tab routes", () => {
       "(home)",
     );
   });
+
+  test("servers and add-server open on the root stack instead of hijacking the More tab", () => {
+    expect(landing("/servers", IN("(home)"))).toEqual({
+      tab: undefined,
+      screen: "(auth)/servers",
+    });
+    expect(landing("/add-server", IN("(home)"))).toEqual({
+      tab: undefined,
+      screen: "(auth)/add-server",
+    });
+    expect(landing("/add-server", IN("(watching)"))).toEqual({
+      tab: undefined,
+      screen: "(auth)/add-server",
+    });
+    expect(landing("/(auth)/(tabs)/(more)", IN("(home)"))).toEqual({
+      tab: "(more)",
+      screen: "index",
+    });
+  });
 });

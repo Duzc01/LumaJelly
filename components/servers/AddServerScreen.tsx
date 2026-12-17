@@ -18,7 +18,6 @@ import { Input } from "@/components/common/Input";
 import { Text } from "@/components/common/Text";
 import JellyfinServerDiscovery from "@/components/JellyfinServerDiscovery";
 import { CustomHeaderSheet } from "@/components/settings/CustomHeaderSheet";
-import { FLOATING_TAB_BAR_CLEARANCE } from "@/constants/BottomNav";
 import { HillsTheme } from "@/constants/Colors";
 import useRouter from "@/hooks/useAppRouter";
 import { useMultiServerSessions } from "@/hooks/useMultiServerSessions";
@@ -174,7 +173,7 @@ export const AddServerScreen: React.FC = () => {
           paddingTop: androidHeaderPadding,
           paddingLeft: insets.left + 16,
           paddingRight: insets.right + 16,
-          paddingBottom: insets.bottom + FLOATING_TAB_BAR_CLEARANCE + 24,
+          paddingBottom: insets.bottom + 24,
         }}
       >
         {!checkedServer ? (

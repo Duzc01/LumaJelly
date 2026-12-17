@@ -126,12 +126,12 @@ export const HomeServerSwitcher: React.FC = () => {
 
   const handleAddServer = useCallback(() => {
     sheetRef.current?.dismiss();
-    router.push("/(auth)/(tabs)/(more)/add-server");
+    router.push("/(auth)/add-server");
   }, [router]);
 
   const handleManageServers = useCallback(() => {
     sheetRef.current?.dismiss();
-    router.push("/(auth)/(tabs)/(more)/servers");
+    router.push("/(auth)/servers");
   }, [router]);
 
   const ensureCurrentSaved = useCallback(async () => {

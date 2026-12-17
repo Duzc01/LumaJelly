@@ -79,7 +79,7 @@ function SettingsMobile() {
               icon='server-outline'
               title={t("servers.title")}
               showArrow
-              onPress={() => router.push("/(auth)/(tabs)/(more)/servers")}
+              onPress={() => router.push("/(auth)/servers")}
             />
           </ListGroup>
         </View>

@@ -416,6 +416,25 @@ function Layout() {
                                             }}
                                           />
                                           <Stack.Screen
+                                            name='(auth)/servers'
+                                            options={{
+                                              title: i18n.t("servers.title"),
+                                              headerShown: !Platform.isTV,
+                                              headerBackButtonDisplayMode:
+                                                "minimal",
+                                            }}
+                                          />
+                                          <Stack.Screen
+                                            name='(auth)/add-server'
+                                            options={{
+                                              title:
+                                                i18n.t("servers.add_server"),
+                                              headerShown: !Platform.isTV,
+                                              headerBackButtonDisplayMode:
+                                                "minimal",
+                                            }}
+                                          />
+                                          <Stack.Screen
                                             name='(auth)/player'
                                             options={playerRouteOptions()}
                                           />

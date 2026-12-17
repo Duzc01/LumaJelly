@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
   Alert,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -22,9 +23,10 @@ import {
 } from "react-native";
 import { toast } from "sonner-native";
 import { Button } from "@/components/Button";
+import { HeaderButton } from "@/components/common/HeaderButton";
+import { HeaderIcon } from "@/components/common/HeaderIcon";
 import { Text } from "@/components/common/Text";
 import { CustomHeaderSheet } from "@/components/settings/CustomHeaderSheet";
-import { FLOATING_TAB_BAR_CLEARANCE } from "@/constants/BottomNav";
 import { HillsTheme } from "@/constants/Colors";
 import useRouter from "@/hooks/useAppRouter";
 import { useMultiServerSessions } from "@/hooks/useMultiServerSessions";
@@ -123,8 +125,15 @@ export const ServersManager: React.FC = () => {
           </Text>
         </Pressable>
       ),
+      headerRight: !Platform.isTV
+        ? () => (
+            <HeaderButton onPress={() => router.push("/(auth)/add-server")}>
+              <HeaderIcon name='add' />
+            </HeaderButton>
+          )
+        : undefined,
     });
-  }, [handleHeaderTitleTap, navigation, t]);
+  }, [handleHeaderTitleTap, navigation, router, t]);
 
   const hasCurrentInSaved = useMemo(
     () =>
@@ -323,7 +332,7 @@ export const ServersManager: React.FC = () => {
         paddingTop: androidHeaderPadding,
         paddingLeft: insets.left + 16,
         paddingRight: insets.right + 16,
-        paddingBottom: insets.bottom + FLOATING_TAB_BAR_CLEARANCE + 24,
+        paddingBottom: insets.bottom + 24,
         gap: 16,
       }}
     >
@@ -528,7 +537,7 @@ export const ServersManager: React.FC = () => {
 
       <Button
         testID='servers-manager-add-button'
-        onPress={() => router.push("/(auth)/(tabs)/(more)/add-server")}
+        onPress={() => router.push("/(auth)/add-server")}
       >
         {t("servers.add_server")}
       </Button>
