@@ -184,7 +184,7 @@ export const MusicTrackItem: React.FC<Props> = ({
           {isCurrentTrack && isPlaying && <AnimatedEqualizer />}
           <Text
             numberOfLines={1}
-            className={`flex-1 text-sm ${isCurrentTrack ? "text-purple-400 font-medium" : "text-white"}`}
+            className={`flex-1 text-sm ${isCurrentTrack ? "text-white font-semibold" : "text-neutral-300"}`}
           >
             {track.Name}
           </Text>
@@ -198,7 +198,7 @@ export const MusicTrackItem: React.FC<Props> = ({
       {downloadStatus === "downloading" && (
         <ActivityIndicator
           size={14}
-          color='#9334E9'
+          color='#FFFFFF'
           style={{ marginRight: 8 }}
         />
       )}

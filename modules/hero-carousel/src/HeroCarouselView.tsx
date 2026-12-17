@@ -13,6 +13,7 @@ type NativeProps = {
   payload: string;
   onItemPress?: HeroCarouselViewProps["onItemPress"];
   onFilterToggle?: HeroCarouselViewProps["onFilterToggle"];
+  onActiveItemChange?: HeroCarouselViewProps["onActiveItemChange"];
   style?: HeroCarouselViewProps["style"];
 };
 
@@ -48,8 +49,10 @@ const HeroCarouselView: React.FC<HeroCarouselViewProps> = ({
   filterLabel,
   maxFontScale,
   topInset,
+  backgroundColor,
   onItemPress,
   onFilterToggle,
+  onActiveItemChange,
   style,
 }) => {
   const payload = React.useMemo(
@@ -61,8 +64,17 @@ const HeroCarouselView: React.FC<HeroCarouselViewProps> = ({
         filterLabel: filterLabel ?? "",
         maxFontScale: maxFontScale ?? null,
         topInset: topInset ?? 0,
+        backgroundColor: backgroundColor ?? null,
       }),
-    [items, imageHeaders, filterSections, filterLabel, maxFontScale, topInset],
+    [
+      items,
+      imageHeaders,
+      filterSections,
+      filterLabel,
+      maxFontScale,
+      topInset,
+      backgroundColor,
+    ],
   );
   if (!NativeHeroCarouselView) {
     return null;
@@ -72,6 +84,7 @@ const HeroCarouselView: React.FC<HeroCarouselViewProps> = ({
       payload={payload}
       onItemPress={onItemPress}
       onFilterToggle={onFilterToggle}
+      onActiveItemChange={onActiveItemChange}
       style={style}
     />
   );

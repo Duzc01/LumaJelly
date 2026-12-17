@@ -9,10 +9,9 @@ interface Props extends ActivityIndicatorProps {}
 export const Loader: React.FC<Props> = ({ ...props }) => {
   return (
     <ActivityIndicator
-      // No purple accent on TV (docs/conventions/tv.md), and a spinner that
-      // reads from across the room.
+      // Unified crisp white spinner matching the Hills white accent theme.
       size={Platform.isTV ? "large" : "small"}
-      color={Platform.isTV || Platform.OS === "ios" ? "white" : "#9333ea"}
+      color='white'
       {...props}
     />
   );

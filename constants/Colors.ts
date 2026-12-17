@@ -1,22 +1,23 @@
 import type { SeerrStatusTone } from "@/utils/seerr/statusBadge";
 
 export const Colors = {
-  primary: "#9334E9",
-  primaryRGB: "rgb(147 51 234)",
-  primaryLightRGB: "rgb(192 132 252)",
-  accent: "#B794F6",
+  primary: "#FFFFFF",
+  primaryForeground: "#101114",
+  primaryRGB: "rgb(255 255 255)",
+  primaryLightRGB: "rgb(255 255 255)",
+  accent: "#FFFFFF",
   text: "#ECEDEE",
   background: "#101114",
   tint: "#fff",
   icon: "#9BA1A6",
   tabIconDefault: "#9BA1A6",
-  tabIconSelected: "#B794F6",
+  tabIconSelected: "#FFFFFF",
   // The LIVE badge of a Live TV program, on the cards and in the TV guide.
   live: "#EF4444",
 };
 
 /**
- * Hills-inspired dark charcoal & soft lavender surface palette shared across
+ * Hills-inspired dark charcoal & crisp white surface palette shared across
  * mobile detail pages, cards, badges, search chips, and translucent pills.
  */
 export const HillsTheme = {
@@ -26,10 +27,11 @@ export const HillsTheme = {
   surfaceSubtle: "rgba(255, 255, 255, 0.06)",
   border: "rgba(255, 255, 255, 0.10)",
   borderSubtle: "rgba(255, 255, 255, 0.07)",
-  accent: "#B794F6",
-  accentSolid: "#9D7AF2",
-  accentSoft: "rgba(183, 148, 246, 0.18)",
-  accentBorder: "rgba(183, 148, 246, 0.36)",
+  accent: "#FFFFFF",
+  accentSolid: "#FFFFFF",
+  accentForeground: "#101114",
+  accentSoft: "rgba(255, 255, 255, 0.15)",
+  accentBorder: "rgba(255, 255, 255, 0.28)",
   textPrimary: "#F4F4F6",
   textSecondary: "#A1A1AA",
   textMuted: "#71717A",

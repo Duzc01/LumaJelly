@@ -7,7 +7,7 @@ import { getLibraryApi, getShowApi } from "@jellyfin/sdk/lib/utils/api";
 import { useQuery } from "@tanstack/react-query";
 import { useSegments } from "expo-router";
 import { useAtomValue } from "jotai";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useWindowDimensions } from "react-native";
 import {
@@ -23,6 +23,7 @@ import useRouter from "@/hooks/useAppRouter";
 import { useHaptic } from "@/hooks/useHaptic";
 import { useHeadersForUrl } from "@/hooks/useHeadersForUrl";
 import {
+  type HeroCarouselActiveItemChangeEvent,
   type HeroCarouselFilterSection,
   type HeroCarouselFilterToggleEvent,
   type HeroCarouselItem,
@@ -32,13 +33,20 @@ import {
 } from "@/modules";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import {
+  DEFAULT_HOME_AMBIENT_PALETTE,
+  deriveHomeAmbientPalette,
+  type HomeAmbientPalette,
+} from "@/utils/ambientColor";
+import {
   type HomeHeroMediaType,
   type HomeHeroSection,
   useSettings,
 } from "@/utils/atoms/settings";
 import { heroCardMaxFontScale } from "@/utils/heroCardFontScale";
+import { extractImageColor } from "@/utils/imageColors";
 import { getItemImageUrl } from "@/utils/jellyfin/image/getItemImageUrl";
 import { toImagePixels } from "@/utils/jellyfin/image/imagePixels";
+import { storage } from "@/utils/mmkv";
 import { runtimeTicksToMinutes } from "@/utils/time";
 import { getItemNavigation } from "../common/TouchableItemRouter";
 
@@ -290,9 +298,19 @@ const buildGenres = (item: BaseItemDto): string | null => {
 type HomeHeroCarouselProps = {
   /** Height of the transparent status bar + header overlaid on the hero. */
   topInset?: number;
+  /** Ambient fade color matching the home screen's dynamic upper tone. */
+  backgroundColor?: string | null;
+  /** Called when the active hero slide's dominant ambient palette updates. */
+  onAmbientPaletteChange?: (palette: HomeAmbientPalette) => void;
 };
 
-export const HomeHeroCarousel = ({ topInset = 0 }: HomeHeroCarouselProps) => {
+const HERO_AMBIENT_CACHE_PREFIX = "home-hero-ambient:";
+
+export const HomeHeroCarousel = ({
+  topInset = 0,
+  backgroundColor,
+  onAmbientPaletteChange,
+}: HomeHeroCarouselProps) => {
   const api = useAtomValue(apiAtom);
   const user = useAtomValue(userAtom);
   const router = useRouter();
@@ -301,6 +319,7 @@ export const HomeHeroCarousel = ({ topInset = 0 }: HomeHeroCarouselProps) => {
   const lightHapticFeedback = useHaptic("light");
   const { width: windowWidth } = useWindowDimensions();
   const metrics = useMemo(() => heroMetrics(windowWidth), [windowWidth]);
+  const [activeItemId, setActiveItemId] = useState<string | null>(null);
   const segments = useSegments();
   const from = (segments as string[])[2] || "(home)";
   const imageHeaders = useHeadersForUrl(api?.basePath);
@@ -642,6 +661,72 @@ export const HomeHeroCarousel = ({ topInset = 0 }: HomeHeroCarouselProps) => {
     [entries, from, router, lightHapticFeedback],
   );
 
+  const handleActiveItemChange = useCallback(
+    (event: { nativeEvent: HeroCarouselActiveItemChangeEvent }) => {
+      setActiveItemId(event.nativeEvent.id);
+    },
+    [],
+  );
+
+  const activeHeroItem = useMemo(() => {
+    if (items.length === 0) return null;
+    if (activeItemId) {
+      const matched = items.find((item) => item.id === activeItemId);
+      if (matched) return matched;
+    }
+    return items[0];
+  }, [items, activeItemId]);
+
+  useEffect(() => {
+    if (!onAmbientPaletteChange) return;
+    if (!isHeroCarouselAvailable() || !showHeroCarousel || !activeHeroItem) {
+      onAmbientPaletteChange(DEFAULT_HOME_AMBIENT_PALETTE);
+      return;
+    }
+
+    const sampleUrl =
+      metrics.cardHeight >= windowWidth
+        ? activeHeroItem.posterUrl || activeHeroItem.backdropUrl
+        : activeHeroItem.backdropUrl || activeHeroItem.posterUrl;
+    if (!sampleUrl) {
+      onAmbientPaletteChange(DEFAULT_HOME_AMBIENT_PALETTE);
+      return;
+    }
+
+    const cacheKey = `${HERO_AMBIENT_CACHE_PREFIX}${sampleUrl}`;
+    const cachedSeed = storage.getString(cacheKey);
+    if (cachedSeed) {
+      onAmbientPaletteChange(deriveHomeAmbientPalette(cachedSeed));
+      return;
+    }
+
+    let cancelled = false;
+    extractImageColor(sampleUrl, imageHeaders)
+      .then((seedColor) => {
+        if (cancelled) return;
+        if (seedColor) {
+          storage.set(cacheKey, seedColor);
+        }
+        onAmbientPaletteChange(deriveHomeAmbientPalette(seedColor));
+      })
+      .catch(() => {
+        if (!cancelled) {
+          onAmbientPaletteChange(DEFAULT_HOME_AMBIENT_PALETTE);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    activeHeroItem,
+    imageHeaders,
+    metrics.cardHeight,
+    onAmbientPaletteChange,
+    showHeroCarousel,
+    windowWidth,
+  ]);
+
   // Keep the view mounted when filters emptied it, so the filter button (and
   // the way back) stays reachable over the empty-state skeleton.
   const hasActiveFilters =
@@ -668,8 +753,10 @@ export const HomeHeroCarousel = ({ topInset = 0 }: HomeHeroCarouselProps) => {
       filterLabel={t("home.hero.filter")}
       maxFontScale={heroCardMaxFontScale(windowWidth)}
       topInset={topInset}
+      backgroundColor={backgroundColor}
       onItemPress={handleItemPress}
       onFilterToggle={handleFilterToggle}
+      onActiveItemChange={handleActiveItemChange}
       style={{
         width: "100%",
         height: metrics.cardHeight + topInset + HERO_DOTS_AREA,

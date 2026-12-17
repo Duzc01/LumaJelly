@@ -93,7 +93,7 @@ export const Badge: React.FC<Props> = ({
           alignSelf: "flex-start",
           flexDirection: "row",
           alignItems: "center",
-          backgroundColor: variant === "purple" ? "#9333ea" : "#262626",
+          backgroundColor: variant === "purple" ? "#FFFFFF" : "#262626",
         },
         props.style,
       ]}
@@ -102,7 +102,8 @@ export const Badge: React.FC<Props> = ({
       <Text
         style={{
           fontSize: 12,
-          color: "#fff",
+          color: variant === "purple" ? "#101114" : "#fff",
+          fontWeight: variant === "purple" ? "600" : undefined,
         }}
       >
         {text}

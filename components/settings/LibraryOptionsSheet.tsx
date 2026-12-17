@@ -67,7 +67,7 @@ const OptionItem: React.FC<{
     >
       <Text className='flex-1 text-white'>{label}</Text>
       {selected ? (
-        <Ionicons name='checkmark-circle' size={24} color='#9333ea' />
+        <Ionicons name='checkmark-circle' size={24} color='#FFFFFF' />
       ) : (
         <Ionicons name='ellipse-outline' size={24} color='#6b7280' />
       )}
@@ -100,10 +100,10 @@ const ToggleItem: React.FC<{
     >
       <Text className='flex-1 text-white'>{label}</Text>
       <View
-        className={`w-12 h-7 rounded-full ${value ? "bg-purple-600" : "bg-neutral-600"} flex-row items-center`}
+        className={`w-12 h-7 rounded-full ${value ? "bg-white" : "bg-neutral-600"} flex-row items-center`}
       >
         <View
-          className={`w-5 h-5 rounded-full bg-white shadow-md transform transition-transform ${
+          className={`w-5 h-5 rounded-full ${value ? "bg-[#101114]" : "bg-white"} shadow-md transform transition-transform ${
             value ? "translate-x-6" : "translate-x-1"
           }`}
         />

@@ -1,6 +1,8 @@
 package expo.modules.herocarousel
 
 import android.graphics.Bitmap
+import android.graphics.Color as AndroidColor
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -126,24 +128,35 @@ private val PlaceholderBrush = Brush.linearGradient(
   listOf(Color(0xFF292929), Color(0xFF1A1A1A))
 )
 
+private val DefaultHeroFadeColor = Color(0xFF101114)
+
+private fun parseHexColorOrDefault(hex: String?): Color {
+  if (hex.isNullOrBlank()) return DefaultHeroFadeColor
+  return try {
+    Color(AndroidColor.parseColor(hex.trim()))
+  } catch (_: IllegalArgumentException) {
+    DefaultHeroFadeColor
+  }
+}
+
 /**
- * Smooth bottom fade into the app's dark background plus a light top vignette
- * so the header icons and filter button stay legible.
+ * Smooth bottom fade into the home screen's ambient tone plus a light top
+ * vignette so the header icons and filter button stay legible.
  */
-private val CardScrimBrush = Brush.verticalGradient(
+private fun cardScrimBrush(fadeColor: Color): Brush = Brush.verticalGradient(
   0f to Color.Black.copy(alpha = 0.42f),
   0.22f to Color.Transparent,
   0.40f to Color.Transparent,
-  0.62f to Color.Black.copy(alpha = 0.45f),
-  0.80f to Color.Black.copy(alpha = 0.84f),
-  0.93f to Color.Black.copy(alpha = 0.97f),
-  1f to Color.Black
+  0.62f to fadeColor.copy(alpha = 0.46f),
+  0.80f to fadeColor.copy(alpha = 0.84f),
+  0.93f to fadeColor.copy(alpha = 0.97f),
+  1f to fadeColor
 )
 
-private val SkeletonBrush = Brush.verticalGradient(
+private fun skeletonBrush(fadeColor: Color): Brush = Brush.verticalGradient(
   0f to Color.White.copy(alpha = 0.08f),
   0.65f to Color.White.copy(alpha = 0.04f),
-  1f to Color.Black
+  1f to fadeColor
 )
 
 /** iOS `.destructive` red, so both platforms flag the same row the same way. */
@@ -174,8 +187,18 @@ private const val HERO_SNAP_POSITIONAL_THRESHOLD = 0.28f
 internal fun HeroCarouselRoot(
   payload: HeroPayload,
   onItemPress: (String) -> Unit,
-  onFilterToggle: (String) -> Unit
+  onFilterToggle: (String) -> Unit,
+  onActiveItemChange: (String, Int) -> Unit
 ) {
+  val targetFadeColor = remember(payload.backgroundColor) {
+    parseHexColorOrDefault(payload.backgroundColor)
+  }
+  val animatedFadeColor by animateColorAsState(
+    targetValue = targetFadeColor,
+    animationSpec = tween(durationMillis = 420),
+    label = "heroFadeColor"
+  )
+
   // The app is dark themed; force a dark scheme so the filter menu renders
   // dark regardless of the system setting (iOS forces `colorScheme` too).
   MaterialTheme(colorScheme = HeroColorScheme) {
@@ -183,7 +206,7 @@ internal fun HeroCarouselRoot(
       if (payload.items.isEmpty()) {
         // Loading / no-data placeholder: a faint card skeleton where the
         // hero will appear.
-        HeroSkeleton()
+        HeroSkeleton(fadeColor = animatedFadeColor)
       } else {
         // The cards follow the payload's font scale cap; the filter menu,
         // outside, keeps the system's size. They also drop MaterialTheme's
@@ -200,7 +223,9 @@ internal fun HeroCarouselRoot(
           HeroPager(
             items = payload.items,
             headers = payload.imageHeaders,
-            onItemPress = onItemPress
+            fadeColor = animatedFadeColor,
+            onItemPress = onItemPress,
+            onActiveItemChange = onActiveItemChange
           )
         }
       }
@@ -246,8 +271,11 @@ private val HeroColorScheme = darkColorScheme(
 private fun HeroPager(
   items: List<HeroItem>,
   headers: Map<String, String>,
-  onItemPress: (String) -> Unit
+  fadeColor: Color,
+  onItemPress: (String) -> Unit,
+  onActiveItemChange: (String, Int) -> Unit
 ) {
+  val latestOnActiveItemChange by rememberUpdatedState(onActiveItemChange)
   val count = items.size
   val pagerState = rememberPagerState(initialPage = infiniteStartPage(count)) {
     if (count > 1) Int.MAX_VALUE else count
@@ -276,6 +304,7 @@ private fun HeroPager(
       snapshotFlow { Math.floorMod(pagerState.currentPage, count) }
         .distinctUntilChanged()
         .collect { activeIndex ->
+          latestOnActiveItemChange(items[activeIndex].id, activeIndex)
           for (offset in -PREFETCH_RADIUS..PREFETCH_RADIUS) {
             val prefetchItem = items[Math.floorMod(activeIndex + offset, count)]
             HeroImageLoader.prefetchBackdrop(
@@ -311,6 +340,7 @@ private fun HeroPager(
           cardWidth = cardWidth,
           cardHeight = cardHeight,
           backdropTarget = backdropTarget,
+          fadeColor = fadeColor,
           // A lambda, not a value: read inside the draw phase so a swipe
           // re-runs the layer instead of recomposing three cards per frame.
           pageOffset = { pagerState.offsetForPage(page) },
@@ -378,6 +408,7 @@ private fun HeroCard(
   cardWidth: Dp,
   cardHeight: Dp,
   backdropTarget: HeroImageTarget,
+  fadeColor: Color,
   pageOffset: () -> Float,
   onPress: () -> Unit
 ) {
@@ -423,7 +454,7 @@ private fun HeroCard(
       pageOffset = pageOffset,
       fade = backdropFade
     )
-    Box(Modifier.matchParentSize().background(CardScrimBrush))
+    Box(Modifier.matchParentSize().background(cardScrimBrush(fadeColor)))
 
     Column(
       modifier = Modifier
@@ -843,13 +874,13 @@ private fun HeroFilterMenu(
 // MARK: - Skeleton
 
 @Composable
-private fun HeroSkeleton() {
+private fun HeroSkeleton(fadeColor: Color) {
   Column(Modifier.fillMaxSize()) {
     Box(
       Modifier
         .fillMaxWidth()
         .weight(1f)
-        .background(SkeletonBrush)
+        .background(skeletonBrush(fadeColor))
     )
     Spacer(Modifier.height(HeroLayout.DotsArea))
   }

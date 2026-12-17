@@ -11,8 +11,14 @@ import {
 import { apiAtom } from "@/providers/JellyfinProvider";
 import { makeItems } from "@/test-utils/baseItems";
 import type { makeApi } from "@/test-utils/jellyfinApi";
+import { clearMmkv } from "@/test-utils/mmkv";
 import { QueryWrapper } from "@/test-utils/queryWrapper";
 import { HomeHeroCarousel } from "./HomeHeroCarousel";
+
+const mockExtractImageColor = jest.fn();
+jest.mock("@/utils/imageColors", () => ({
+  extractImageColor: (...args: unknown[]) => mockExtractImageColor(...args),
+}));
 
 let mockHeroCarouselAvailable = true;
 
@@ -124,6 +130,8 @@ const stubServer = ({
 
 describe("HomeHeroCarousel", () => {
   beforeEach(() => {
+    clearMmkv();
+    mockExtractImageColor.mockReset().mockResolvedValue("#2B6CB0");
     mockHeroCarouselAvailable = true;
     onlineManager.setOnline(true);
     setMockSettings();
@@ -451,6 +459,73 @@ describe("HomeHeroCarousel", () => {
     expect(hero.props.topInset).toBe(96);
     expect(hero.props.style).toMatchObject({
       height: expectedCarouselHeight() + 96,
+    });
+  });
+
+  it("extracts active hero poster color and reports dynamic ambient palette", async () => {
+    const onAmbientPaletteChange = jest.fn();
+    stubServer({
+      resume: [
+        {
+          Id: "hero-a",
+          Name: "Ocean Film",
+          Type: "Movie",
+          ImageTags: { Primary: "tag-a" },
+        },
+        {
+          Id: "hero-b",
+          Name: "Desert Film",
+          Type: "Movie",
+          ImageTags: { Primary: "tag-b" },
+        },
+      ],
+      nextUp: [],
+      latestMovies: [],
+      latestTv: [],
+    });
+
+    mockExtractImageColor
+      .mockResolvedValueOnce("#2B6CB0")
+      .mockResolvedValueOnce("#C53030");
+
+    await render(
+      <HomeHeroCarousel
+        backgroundColor='#182436'
+        onAmbientPaletteChange={onAmbientPaletteChange}
+      />,
+      { wrapper: QueryWrapper },
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId("hero-carousel").props.items.length).toBe(2),
+    );
+
+    expect(screen.getByTestId("hero-carousel").props.backgroundColor).toBe(
+      "#182436",
+    );
+    await waitFor(() =>
+      expect(onAmbientPaletteChange).toHaveBeenCalledWith(
+        expect.objectContaining({ isDynamic: true }),
+      ),
+    );
+    const firstPalette =
+      onAmbientPaletteChange.mock.calls[
+        onAmbientPaletteChange.mock.calls.length - 1
+      ][0];
+
+    await act(async () => {
+      screen.getByTestId("hero-carousel").props.onActiveItemChange({
+        nativeEvent: { id: "hero-b", index: 1 },
+      });
+    });
+
+    await waitFor(() => {
+      const latest =
+        onAmbientPaletteChange.mock.calls[
+          onAmbientPaletteChange.mock.calls.length - 1
+        ][0];
+      expect(latest.isDynamic).toBe(true);
+      expect(latest.base).not.toBe(firstPalette.base);
     });
   });
 });

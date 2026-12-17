@@ -7,7 +7,8 @@ import {
   getUserViewApi,
 } from "@jellyfin/sdk/lib/utils/api";
 import { type QueryFunction, useQuery } from "@tanstack/react-query";
-import { useNavigation, useSegments } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
+import { useSegments } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import { useAtomValue } from "jotai";
 import {
@@ -25,20 +26,22 @@ import {
   RefreshControl,
   ScrollView,
   type ScrollViewInstance,
+  StyleSheet,
   View,
 } from "react-native";
 import { Button } from "@/components/Button";
-import { HeaderButton } from "@/components/common/HeaderButton";
-import { HeaderIcon } from "@/components/common/HeaderIcon";
 import { Text } from "@/components/common/Text";
 import { HomeHeroCarousel } from "@/components/home/HomeHeroCarousel";
+import {
+  getLibraryRoute,
+  HomeLibrariesRow,
+} from "@/components/home/HomeLibrariesRow";
 import { InfiniteScrollingCollectionList } from "@/components/home/InfiniteScrollingCollectionList";
 import { StreamystatsPromotedWatchlists } from "@/components/home/StreamystatsPromotedWatchlists";
 import { StreamystatsRecommendations } from "@/components/home/StreamystatsRecommendations";
 import { Loader } from "@/components/Loader";
 import { MediaListSection } from "@/components/medialists/MediaListSection";
 import { FLOATING_TAB_BAR_CLEARANCE } from "@/constants/BottomNav";
-import { Colors } from "@/constants/Colors";
 import { UPCOMING_HOME_PAGE_SIZE } from "@/constants/Upcoming";
 import useRouter from "@/hooks/useAppRouter";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
@@ -55,6 +58,10 @@ import {
   pendingAccountSaveAtom,
   userAtom,
 } from "@/providers/JellyfinProvider";
+import {
+  DEFAULT_HOME_AMBIENT_PALETTE,
+  type HomeAmbientPalette,
+} from "@/utils/ambientColor";
 import { useSettings } from "@/utils/atoms/settings";
 import { fetchCustomHomeSection } from "@/utils/customHomeSection";
 import { eventBus } from "@/utils/eventBus";
@@ -97,10 +104,12 @@ const HomeMobile = () => {
   const insets = useSafeAreaInsets();
   const headerHeight = useContext(HeaderHeightContext) ?? insets.top;
   const [loading, setLoading] = useState(false);
+  const [ambientPalette, setAmbientPalette] = useState<HomeAmbientPalette>(
+    DEFAULT_HOME_AMBIENT_PALETTE,
+  );
   const { settings, refreshStreamyfinPluginSettings } = useSettings();
-  const navigation = useNavigation();
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const { downloadedItems, cleanCacheDirectory } = useDownload();
+  const { cleanCacheDirectory } = useDownload();
   const prevIsConnected = useRef<boolean | null>(false);
   const {
     isConnected,
@@ -141,35 +150,6 @@ const HomeMobile = () => {
     }
     prevIsConnected.current = isConnected;
   }, [isConnected, invalidateCache]);
-
-  const hasDownloads = useMemo(() => {
-    if (Platform.isTV) return false;
-    return downloadedItems.length > 0;
-  }, [downloadedItems]);
-
-  useEffect(() => {
-    if (Platform.isTV) {
-      navigation.setOptions({
-        headerLeft: () => null,
-      });
-      return;
-    }
-    navigation.setOptions({
-      headerLeft: () => (
-        <HeaderButton
-          placement='left'
-          onPress={() => {
-            router.push("/(auth)/downloads");
-          }}
-        >
-          <HeaderIcon
-            name='downloads'
-            tintColor={hasDownloads ? Colors.primary : "white"}
-          />
-        </HeaderButton>
-      ),
-    });
-  }, [navigation, router, hasDownloads]);
 
   useEffect(() => {
     cleanCacheDirectory().catch((_e) =>
@@ -239,6 +219,13 @@ const HomeMobile = () => {
     user?.Configuration?.LatestItemsExcludes,
   ]);
 
+  const visibleLibraries = useMemo(() => {
+    const hiddenIds = new Set(settings.hiddenLibraries ?? []);
+    return (data ?? []).filter(
+      (library) => library.Id && !hiddenIds.has(library.Id),
+    );
+  }, [data, settings.hiddenLibraries]);
+
   const refetch = async () => {
     setLoading(true);
     setLoadedSections(new Set());
@@ -253,12 +240,9 @@ const HomeMobile = () => {
     const latestMediaViews =
       latestMediaLibraries.map<InfiniteScrollingCollectionListSection>(
         (library) => {
-          const title = t("home.recently_added_in", {
-            libraryName: library.Name,
-          });
           const limit = library.CollectionType === "music" ? 30 : 16;
           return {
-            title: title || "",
+            title: library.Name || "",
             queryKey: [
               "home",
               "latestMedia",
@@ -282,6 +266,7 @@ const HomeMobile = () => {
             },
             type: "InfiniteScrollingCollectionList",
             pageSize: limit + 1,
+            priority: 1,
             parentId: library.Id,
             collectionType: library.CollectionType,
             showParentTitle: true,
@@ -411,9 +396,9 @@ const HomeMobile = () => {
       : [];
 
     const ss: Section[] = [
+      ...latestMediaViews,
       ...firstSections,
       ...upcomingSections,
-      ...latestMediaViews.map((s) => ({ ...s, priority: 2 as const })),
       // Only show Jellyfin suggested movies if StreamyStats recommendations are disabled
       ...(!settings?.streamyStatsMovieRecommendations
         ? [
@@ -526,7 +511,7 @@ const HomeMobile = () => {
               onPress={() => router.push("/(auth)/downloads")}
               justify='center'
               iconRight={
-                <Ionicons name='arrow-forward' size={20} color='white' />
+                <Ionicons name='arrow-forward' size={20} color='#101114' />
               }
             >
               {t("home.go_to_downloads")}
@@ -576,136 +561,178 @@ const HomeMobile = () => {
     isHeroCarouselAvailable() && settings?.showHeroCarousel !== false;
 
   return (
-    <ScrollView
-      ref={scrollRef}
-      nestedScrollEnabled
-      contentInsetAdjustmentBehavior='never'
-      refreshControl={
-        <RefreshControl
-          refreshing={loading}
-          onRefresh={refetch}
-          progressViewOffset={headerHeight}
-          tintColor='white'
-          colors={["white"]}
-        />
-      }
-      contentContainerStyle={{
-        paddingLeft: insets.left,
-        paddingRight: insets.right,
-        paddingBottom: Platform.isTV
-          ? 16
-          : insets.bottom + FLOATING_TAB_BAR_CLEARANCE,
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: showHero
+          ? ambientPalette.base
+          : DEFAULT_HOME_AMBIENT_PALETTE.base,
       }}
     >
-      <View
-        className='flex flex-col space-y-4'
-        style={{
-          paddingTop: showHero
-            ? 0
-            : headerHeight + (Platform.OS === "android" ? 10 : 0),
+      {showHero && (
+        <LinearGradient
+          colors={[
+            ambientPalette.topGlow,
+            ambientPalette.base,
+            DEFAULT_HOME_AMBIENT_PALETTE.base,
+          ]}
+          locations={[0, 0.58, 1]}
+          style={StyleSheet.absoluteFill}
+          pointerEvents='none'
+        />
+      )}
+      <ScrollView
+        ref={scrollRef}
+        nestedScrollEnabled
+        contentInsetAdjustmentBehavior='never'
+        style={{ backgroundColor: "transparent" }}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading}
+            onRefresh={refetch}
+            progressViewOffset={headerHeight}
+            tintColor='white'
+            colors={["white"]}
+          />
+        }
+        contentContainerStyle={{
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+          paddingBottom: Platform.isTV
+            ? 16
+            : insets.bottom + FLOATING_TAB_BAR_CLEARANCE,
         }}
       >
-        <HomeHeroCarousel topInset={headerHeight} />
-        {sections.map((section, index) => {
-          // Render Streamystats sections after Recently Added sections
-          // For default sections: place after Recently Added, before Suggested Movies (if present)
-          // For custom sections: place at the very end
-          const hasSuggestedMovies =
-            !settings?.streamyStatsMovieRecommendations &&
-            !settings?.home?.sections;
-          const streamystatsIndex =
-            sections.length - 1 - (hasSuggestedMovies ? 1 : 0);
-          const hasStreamystatsContent =
-            settings.streamyStatsMovieRecommendations ||
-            settings.streamyStatsSeriesRecommendations ||
-            settings.streamyStatsPromotedWatchlists;
-          const streamystatsSections =
-            index === streamystatsIndex && hasStreamystatsContent ? (
-              <View
-                key='streamystats-sections'
-                className='flex flex-col space-y-4'
-              >
-                {settings.streamyStatsMovieRecommendations && (
-                  <StreamystatsRecommendations
-                    title={t(
-                      "home.settings.plugins.streamystats.recommended_movies",
-                    )}
-                    type='Movie'
-                    enabled={allHighPriorityLoaded}
-                  />
-                )}
-                {settings.streamyStatsSeriesRecommendations && (
-                  <StreamystatsRecommendations
-                    title={t(
-                      "home.settings.plugins.streamystats.recommended_series",
-                    )}
-                    type='Series'
-                    enabled={allHighPriorityLoaded}
-                  />
-                )}
-                {settings.streamyStatsPromotedWatchlists && (
-                  <StreamystatsPromotedWatchlists
-                    enabled={allHighPriorityLoaded}
-                  />
-                )}
-              </View>
-            ) : null;
-          if (section.type === "InfiniteScrollingCollectionList") {
-            const isHighPriority = section.priority === 1;
-            const handleSeeAll = section.parentId
-              ? () => {
-                  router.push({
-                    pathname: "/(auth)/(tabs)/(libraries)/[libraryId]",
-                    params: {
-                      libraryId: section.parentId!,
-                      ...recentlyAddedSeeAllParams(section.collectionType),
-                    },
-                  } as any);
-                }
-              : undefined;
-            return (
-              <View
-                key={sectionKey(section.queryKey)}
-                className='flex flex-col space-y-4'
-              >
-                <InfiniteScrollingCollectionList
-                  title={section.title}
-                  queryKey={section.queryKey}
-                  queryFn={section.queryFn}
-                  orientation={section.orientation}
-                  hideIfEmpty
-                  pageSize={section.pageSize}
-                  enabled={isHighPriority || allHighPriorityLoaded}
-                  onLoaded={
-                    isHighPriority
-                      ? () => markSectionLoaded(section.queryKey)
-                      : undefined
+        <View
+          className='flex flex-col space-y-4'
+          style={{
+            paddingTop: showHero
+              ? 0
+              : headerHeight + (Platform.OS === "android" ? 10 : 0),
+          }}
+        >
+          <HomeHeroCarousel
+            topInset={headerHeight}
+            backgroundColor={ambientPalette.topGlow}
+            onAmbientPaletteChange={setAmbientPalette}
+          />
+          {!settings?.home?.sections && (
+            <HomeLibrariesRow libraries={visibleLibraries} />
+          )}
+          {sections.map((section, index) => {
+            // Render Streamystats sections after Recently Added sections
+            // For default sections: place after Recently Added, before Suggested Movies (if present)
+            // For custom sections: place at the very end
+            const hasSuggestedMovies =
+              !settings?.streamyStatsMovieRecommendations &&
+              !settings?.home?.sections;
+            const streamystatsIndex =
+              sections.length - 1 - (hasSuggestedMovies ? 1 : 0);
+            const hasStreamystatsContent =
+              settings.streamyStatsMovieRecommendations ||
+              settings.streamyStatsSeriesRecommendations ||
+              settings.streamyStatsPromotedWatchlists;
+            const streamystatsSections =
+              index === streamystatsIndex && hasStreamystatsContent ? (
+                <View
+                  key='streamystats-sections'
+                  className='flex flex-col space-y-4'
+                >
+                  {settings.streamyStatsMovieRecommendations && (
+                    <StreamystatsRecommendations
+                      title={t(
+                        "home.settings.plugins.streamystats.recommended_movies",
+                      )}
+                      type='Movie'
+                      enabled={allHighPriorityLoaded}
+                    />
+                  )}
+                  {settings.streamyStatsSeriesRecommendations && (
+                    <StreamystatsRecommendations
+                      title={t(
+                        "home.settings.plugins.streamystats.recommended_series",
+                      )}
+                      type='Series'
+                      enabled={allHighPriorityLoaded}
+                    />
+                  )}
+                  {settings.streamyStatsPromotedWatchlists && (
+                    <StreamystatsPromotedWatchlists
+                      enabled={allHighPriorityLoaded}
+                    />
+                  )}
+                </View>
+              ) : null;
+            if (section.type === "InfiniteScrollingCollectionList") {
+              const isHighPriority = section.priority === 1;
+              const handleSeeAll = section.parentId
+                ? () => {
+                    if (
+                      section.collectionType === "music" ||
+                      section.collectionType === "books" ||
+                      section.collectionType === "livetv"
+                    ) {
+                      router.push(
+                        getLibraryRoute({
+                          Id: section.parentId,
+                          CollectionType: section.collectionType,
+                        }) as any,
+                      );
+                      return;
+                    }
+                    router.push({
+                      pathname: "/(auth)/(tabs)/(libraries)/[libraryId]",
+                      params: {
+                        libraryId: section.parentId!,
+                        ...recentlyAddedSeeAllParams(section.collectionType),
+                      },
+                    } as any);
                   }
-                  onPressSeeAll={handleSeeAll}
-                  showParentTitle={section.showParentTitle}
-                />
-                {streamystatsSections}
-              </View>
-            );
-          }
-          if (section.type === "MediaListSection") {
-            return (
-              <View
-                key={sectionKey(section.queryKey)}
-                className='flex flex-col space-y-4'
-              >
-                <MediaListSection
-                  queryKey={section.queryKey}
-                  queryFn={section.queryFn}
-                />
-                {streamystatsSections}
-              </View>
-            );
-          }
-          return null;
-        })}
-      </View>
-    </ScrollView>
+                : undefined;
+              return (
+                <View
+                  key={sectionKey(section.queryKey)}
+                  className='flex flex-col space-y-4'
+                >
+                  <InfiniteScrollingCollectionList
+                    title={section.title}
+                    queryKey={section.queryKey}
+                    queryFn={section.queryFn}
+                    orientation={section.orientation}
+                    hideIfEmpty
+                    pageSize={section.pageSize}
+                    enabled={isHighPriority || allHighPriorityLoaded}
+                    onLoaded={
+                      isHighPriority
+                        ? () => markSectionLoaded(section.queryKey)
+                        : undefined
+                    }
+                    onPressSeeAll={handleSeeAll}
+                    showParentTitle={section.showParentTitle}
+                  />
+                  {streamystatsSections}
+                </View>
+              );
+            }
+            if (section.type === "MediaListSection") {
+              return (
+                <View
+                  key={sectionKey(section.queryKey)}
+                  className='flex flex-col space-y-4'
+                >
+                  <MediaListSection
+                    queryKey={section.queryKey}
+                    queryFn={section.queryFn}
+                  />
+                  {streamystatsSections}
+                </View>
+              );
+            }
+            return null;
+          })}
+        </View>
+      </ScrollView>
+    </View>
   );
 };
 

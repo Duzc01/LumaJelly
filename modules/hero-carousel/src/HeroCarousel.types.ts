@@ -58,6 +58,11 @@ export type HeroCarouselFilterToggleEvent = {
   key: string;
 };
 
+export type HeroCarouselActiveItemChangeEvent = {
+  id: string;
+  index: number;
+};
+
 export type HeroCarouselViewProps = {
   items: HeroCarouselItem[];
   /** Custom proxy auth headers attached to every image request. */
@@ -79,10 +84,19 @@ export type HeroCarouselViewProps = {
    * layout points, so overlaid controls clear the header.
    */
   topInset?: number;
+  /**
+   * Hex color the poster's bottom scrim fades into so the hero blends cleanly
+   * with the home screen's dynamic ambient tone (e.g. "#121720").
+   */
+  backgroundColor?: string | null;
   onItemPress?: (event: { nativeEvent: HeroCarouselItemPressEvent }) => void;
   /** Fires with the toggled row's `key`; the caller owns the new state. */
   onFilterToggle?: (event: {
     nativeEvent: HeroCarouselFilterToggleEvent;
+  }) => void;
+  /** Fires when the centered/active hero slide changes. */
+  onActiveItemChange?: (event: {
+    nativeEvent: HeroCarouselActiveItemChangeEvent;
   }) => void;
   style?: StyleProp<ViewStyle>;
 };

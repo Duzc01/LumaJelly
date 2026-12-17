@@ -53,7 +53,9 @@ data class HeroPayload(
   /** Largest font scale the cards follow; null, the system's. */
   val maxFontScale: Float? = null,
   /** Top inset covered by a transparent status bar and navigation header. */
-  val topInset: Float = 0f
+  val topInset: Float = 0f,
+  /** Optional hex color the poster's bottom scrim fades into. */
+  val backgroundColor: String? = null
 ) {
   companion object {
     val EMPTY = HeroPayload()
@@ -71,7 +73,8 @@ data class HeroPayload(
           filterLabel = root.stringOrNull("filterLabel").orEmpty(),
           // A cap of zero or less would draw the text at no size at all.
           maxFontScale = root.doubleOrNull("maxFontScale")?.toFloat()?.takeIf { it > 0f },
-          topInset = root.doubleOrNull("topInset")?.toFloat()?.coerceAtLeast(0f) ?: 0f
+          topInset = root.doubleOrNull("topInset")?.toFloat()?.coerceAtLeast(0f) ?: 0f,
+          backgroundColor = root.stringOrNull("backgroundColor")
         )
       } catch (_: Exception) {
         null

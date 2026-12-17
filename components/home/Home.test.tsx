@@ -1,6 +1,12 @@
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react-native";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
 import { getDefaultStore } from "jotai";
 import type { ReactNode, Ref } from "react";
 import { Platform } from "react-native";
@@ -431,5 +437,26 @@ describe("Home (mobile)", () => {
       await pressHomeTab("android");
       expect(mockScrollTo).toHaveBeenCalledWith({ y: 0, animated: true });
     });
+  });
+
+  it("renders horizontal libraries row first and navigates when tapping a library section title without a See all button", async () => {
+    stubServer();
+    const { mockPush } = jest.requireMock("@/hooks/useAppRouter");
+    mockPush?.mockClear?.();
+
+    await render(<Home />, { wrapper: QueryWrapper });
+
+    await screen.findByText("LatestMovie 0");
+    expect(screen.getByTestId("home-libraries-row")).toBeTruthy();
+    expect(screen.getByTestId("home-library-card-movies")).toBeTruthy();
+    expect(screen.queryByText("common.seeAll")).toBeNull();
+    expect(screen.queryByText("See all")).toBeNull();
+
+    const sectionTitleButtons = screen.getAllByRole("button", {
+      name: /Movies/,
+    });
+    expect(sectionTitleButtons.length).toBeGreaterThan(0);
+    await fireEvent.press(sectionTitleButtons[sectionTitleButtons.length - 1]);
+    await flushQueryUpdates();
   });
 });

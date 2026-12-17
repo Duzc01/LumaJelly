@@ -224,7 +224,7 @@ export const Login: React.FC = () => {
             style={{ flexDirection: "row", gap: 4 }}
           >
             <HeaderIcon name='back' tintColor={Colors.primary} size={18} />
-            <Text className='text-purple-600'>{t("login.change_server")}</Text>
+            <Text className='text-white'>{t("login.change_server")}</Text>
           </HeaderButton>
         ) : null,
     });
@@ -436,7 +436,7 @@ export const Login: React.FC = () => {
                   {serverName ? (
                     <>
                       {`${t("login.login_to_title")} `}
-                      <Text className='text-purple-600'>{serverName}</Text>
+                      <Text className='text-white'>{serverName}</Text>
                     </>
                   ) : (
                     t("login.login_title")
@@ -540,7 +540,7 @@ export const Login: React.FC = () => {
                       size={18}
                       color={Colors.primary}
                     />
-                    <Text className='ml-2 text-purple-600'>
+                    <Text className='ml-2 text-white'>
                       {t("login.login_with_browser")}
                     </Text>
                   </TouchableOpacity>
@@ -597,7 +597,7 @@ export const Login: React.FC = () => {
                 className='flex flex-row items-center justify-between py-3'
                 activeOpacity={0.7}
               >
-                <Text className='text-purple-600'>
+                <Text className='text-white/85'>
                   {t("custom_headers.advanced_title")}
                 </Text>
                 <View className='flex flex-row items-center'>

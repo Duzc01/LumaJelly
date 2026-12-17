@@ -2,10 +2,17 @@ import { Platform } from "react-native";
 import type * as ImageColorsType from "react-native-image-colors";
 import { optionsWithOptionalHeaders } from "@/utils/customHeaders";
 
-// TV builds leave react-native-image-colors out (react-native.config.js).
-const ImageColors = Platform.isTV
-  ? null
-  : (require("react-native-image-colors") as typeof ImageColorsType);
+// TV builds leave react-native-image-colors out (react-native.config.js), and
+// test/Expo Go environments may not bundle the native `ImageColors` module.
+const loadImageColors = (): typeof ImageColorsType | null => {
+  if (Platform.isTV) return null;
+  try {
+    return require("react-native-image-colors") as typeof ImageColorsType;
+  } catch {
+    return null;
+  }
+};
+const ImageColors = loadImageColors();
 
 /**
  * The color an image is themed from: Android's dominant color, iOS's detail

@@ -11,28 +11,35 @@ struct HeroCarouselRootView: View {
   @ObservedObject var state: HeroCarouselState
   let onItemPress: (String) -> Void
   let onFilterToggle: (String) -> Void
+  let onActiveItemChange: (String, Int) -> Void
 
   var body: some View {
     #if os(iOS)
+    let fadeColor = heroFadeColor(from: state.backgroundColor)
     Group {
       if state.items.isEmpty {
         // Loading / no-data placeholder: a faint card skeleton where the
         // hero will appear.
-        HeroSkeletonView()
+        HeroSkeletonView(fadeColor: fadeColor)
       } else if #available(iOS 17.0, *) {
         PagedHeroCarousel(
           items: state.items,
           headers: state.imageHeaders,
-          onItemPress: onItemPress
+          fadeColor: fadeColor,
+          onItemPress: onItemPress,
+          onActiveItemChange: onActiveItemChange
         )
       } else {
         LegacyHeroCarousel(
           items: state.items,
           headers: state.imageHeaders,
-          onItemPress: onItemPress
+          fadeColor: fadeColor,
+          onItemPress: onItemPress,
+          onActiveItemChange: onActiveItemChange
         )
       }
     }
+    .animation(.easeInOut(duration: 0.42), value: state.backgroundColor)
     // The cards stop at the size the app's font scale cap comes to (none on a
     // tablet); the filter menu, overlaid after, keeps the system's.
     .dynamicTypeSize(...HeroTypeScale.maxDynamicTypeSize(for: state.maxFontScale))
@@ -88,6 +95,20 @@ private enum HeroLayout {
 }
 
 private let heroRatingStarColor = Color(red: 0.93, green: 0.33, blue: 0.31)
+private let defaultHeroFadeColor = Color(red: 16.0 / 255.0, green: 17.0 / 255.0, blue: 20.0 / 255.0)
+
+private func heroFadeColor(from hex: String?) -> Color {
+  guard let hex else { return defaultHeroFadeColor }
+  let trimmed = hex.trimmingCharacters(in: .whitespacesAndNewlines)
+    .replacingOccurrences(of: "#", with: "")
+  guard trimmed.count == 6, let value = UInt64(trimmed, radix: 16) else {
+    return defaultHeroFadeColor
+  }
+  let red = Double((value >> 16) & 0xFF) / 255.0
+  let green = Double((value >> 8) & 0xFF) / 255.0
+  let blue = Double(value & 0xFF) / 255.0
+  return Color(red: red, green: green, blue: blue)
+}
 
 // MARK: - Filter
 
@@ -157,13 +178,15 @@ private struct HeroFilterMenu: View {
 // MARK: - Skeleton
 
 struct HeroSkeletonView: View {
+  let fadeColor: Color
+
   var body: some View {
     GeometryReader { proxy in
       LinearGradient(
         stops: [
           .init(color: Color.white.opacity(0.08), location: 0),
           .init(color: Color.white.opacity(0.04), location: 0.65),
-          .init(color: .black, location: 1),
+          .init(color: fadeColor, location: 1),
         ],
         startPoint: .top,
         endPoint: .bottom
@@ -220,7 +243,9 @@ private func makeHeroSlides(_ items: [HeroItem]) -> [HeroSlide] {
 private struct PagedHeroCarousel: View {
   let items: [HeroItem]
   let headers: [String: String]
+  let fadeColor: Color
   let onItemPress: (String) -> Void
+  let onActiveItemChange: (String, Int) -> Void
 
   @Environment(\.displayScale) private var displayScale
   @State private var scrolledID: String?
@@ -263,6 +288,7 @@ private struct PagedHeroCarousel: View {
                 item: slide.item,
                 headers: headers,
                 backdropTarget: backdropTarget,
+                fadeColor: fadeColor,
                 isActive: isHeroSlideInWindow(
                   realIndex: slide.realIndex,
                   activeIndex: activeIndex,
@@ -305,7 +331,14 @@ private struct PagedHeroCarousel: View {
           DispatchQueue.main.async {
             teleport(to: firstRealID)
             hasSeededPosition = true
+            if let first = items.first {
+              onActiveItemChange(first.id, 0)
+            }
           }
+        }
+        .onChange(of: activeIndex) { _, newIndex in
+          guard items.indices.contains(newIndex) else { return }
+          onActiveItemChange(items[newIndex].id, newIndex)
         }
 
         if items.count > 1 {
@@ -360,7 +393,9 @@ private struct PagedHeroCarousel: View {
 private struct LegacyHeroCarousel: View {
   let items: [HeroItem]
   let headers: [String: String]
+  let fadeColor: Color
   let onItemPress: (String) -> Void
+  let onActiveItemChange: (String, Int) -> Void
 
   @Environment(\.displayScale) private var displayScale
   @State private var selection: Int
@@ -371,11 +406,15 @@ private struct LegacyHeroCarousel: View {
   init(
     items: [HeroItem],
     headers: [String: String],
-    onItemPress: @escaping (String) -> Void
+    fadeColor: Color,
+    onItemPress: @escaping (String) -> Void,
+    onActiveItemChange: @escaping (String, Int) -> Void
   ) {
     self.items = items
     self.headers = headers
+    self.fadeColor = fadeColor
     self.onItemPress = onItemPress
+    self.onActiveItemChange = onActiveItemChange
     // Slide 0 is the leading wrap clone whenever there is more than one item.
     _selection = State(initialValue: items.count > 1 ? 1 : 0)
     _previousItemCount = State(initialValue: items.count)
@@ -401,6 +440,7 @@ private struct LegacyHeroCarousel: View {
               item: slide.item,
               headers: headers,
               backdropTarget: backdropTarget,
+              fadeColor: fadeColor,
               isActive: isHeroSlideInWindow(
                 realIndex: slide.realIndex,
                 activeIndex: currentRealIndex,
@@ -415,10 +455,20 @@ private struct LegacyHeroCarousel: View {
         .tabViewStyle(.page(indexDisplayMode: .never))
         .frame(height: cardHeight)
         .onChange(of: selection) { _ in
+          let idx = currentRealIndex
+          if items.indices.contains(idx) {
+            onActiveItemChange(items[idx].id, idx)
+          }
           // Wait out the page animation before swapping a wrap clone for its
           // real twin, otherwise the teleport cuts the animation short.
           DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
             wrapIfNeeded()
+          }
+        }
+        .onAppear {
+          let idx = currentRealIndex
+          if items.indices.contains(idx) {
+            onActiveItemChange(items[idx].id, idx)
           }
         }
         .onChange(of: items) { newItems in
@@ -483,6 +533,7 @@ private struct HeroCardView: View {
   let item: HeroItem
   let headers: [String: String]
   let backdropTarget: HeroImageTarget?
+  let fadeColor: Color
   let isActive: Bool
   let onPress: () -> Void
 
@@ -528,10 +579,10 @@ private struct HeroCardView: View {
               .init(color: .black.opacity(0.42), location: 0),
               .init(color: .clear, location: 0.22),
               .init(color: .clear, location: 0.40),
-              .init(color: .black.opacity(0.45), location: 0.62),
-              .init(color: .black.opacity(0.84), location: 0.80),
-              .init(color: .black.opacity(0.97), location: 0.93),
-              .init(color: .black, location: 1),
+              .init(color: fadeColor.opacity(0.46), location: 0.62),
+              .init(color: fadeColor.opacity(0.84), location: 0.80),
+              .init(color: fadeColor.opacity(0.97), location: 0.93),
+              .init(color: fadeColor, location: 1),
             ],
             startPoint: .top,
             endPoint: .bottom

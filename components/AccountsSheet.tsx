@@ -207,8 +207,8 @@ export const AccountsSheet: React.FC<AccountsSheetProps> = ({
             color='purple'
           >
             <View className='flex-row items-center justify-center'>
-              <Ionicons name='add' size={20} color='white' />
-              <Text className='text-white font-semibold ml-2'>
+              <Ionicons name='add' size={20} color='#101114' />
+              <Text className='text-[#101114] font-semibold ml-2'>
                 {t("server.add_account")}
               </Text>
             </View>

@@ -58,7 +58,7 @@ interface Props {
   onDragActiveChange?: (active: boolean) => void;
 }
 
-const ACCENT = "#9334E9";
+const ACCENT = "#FFFFFF";
 /**
  * A drag starts on the handle at once: the rest of a row stays free to
  * scroll and to be pressed, in a list that scrolls itself as in a sheet.
@@ -214,7 +214,7 @@ export const DraggableQueueList: React.FC<Props> = ({
               <View className='flex-1 mr-2'>
                 <Text
                   numberOfLines={1}
-                  className={`text-base ${isCurrent ? "text-purple-400 font-semibold" : "text-white"}`}
+                  className={`text-base ${isCurrent ? "text-white font-semibold" : "text-neutral-300"}`}
                 >
                   {item.title}
                 </Text>

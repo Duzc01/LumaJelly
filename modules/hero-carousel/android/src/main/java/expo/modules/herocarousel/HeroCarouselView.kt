@@ -39,6 +39,7 @@ class HeroCarouselExpoView(context: Context, appContext: AppContext) :
 
   private val onItemPress by EventDispatcher()
   private val onFilterToggle by EventDispatcher()
+  private val onActiveItemChange by EventDispatcher()
 
   private val touchInterception = HeroTouchInterception(
     ViewConfiguration.get(context).scaledTouchSlop.toFloat()
@@ -69,7 +70,10 @@ class HeroCarouselExpoView(context: Context, appContext: AppContext) :
       HeroCarouselRoot(
         payload = payload.value,
         onItemPress = { id -> onItemPress(mapOf("id" to id)) },
-        onFilterToggle = { key -> onFilterToggle(mapOf("key" to key)) }
+        onFilterToggle = { key -> onFilterToggle(mapOf("key" to key)) },
+        onActiveItemChange = { id, index ->
+          onActiveItemChange(mapOf("id" to id, "index" to index))
+        }
       )
     }
   }

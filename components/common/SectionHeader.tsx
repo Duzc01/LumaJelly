@@ -1,5 +1,5 @@
+import { Ionicons } from "@expo/vector-icons";
 import { TouchableOpacity, View } from "react-native";
-import { Colors } from "@/constants/Colors";
 import { Text } from "./Text";
 
 type Props = {
@@ -18,29 +18,39 @@ export const SectionHeader: React.FC<Props> = ({
   onPressAction,
   accessory,
 }) => {
-  const shouldShowAction = Boolean(actionLabel) && Boolean(onPressAction);
+  const isTitleInteractive = Boolean(onPressAction);
 
   return (
     <View className='px-4 flex flex-row items-center justify-between mb-2'>
-      <Text className='text-lg font-bold text-neutral-100'>{title}</Text>
-      {accessory}
-      {shouldShowAction && (
+      {isTitleInteractive ? (
         <TouchableOpacity
           onPress={onPressAction}
           disabled={actionDisabled}
           accessibilityRole='button'
-          accessibilityLabel={actionLabel}
-          className='py-1 pl-3'
+          accessibilityLabel={actionLabel ? `${title}, ${actionLabel}` : title}
+          hitSlop={6}
+          className='flex flex-row items-center gap-x-1 py-0.5 shrink'
         >
           <Text
-            style={{
-              color: actionDisabled ? "rgba(255,255,255,0.4)" : Colors.primary,
-            }}
+            className='text-lg font-bold text-neutral-100 shrink'
+            numberOfLines={1}
           >
-            {actionLabel}
+            {title}
           </Text>
+          <Ionicons
+            name='chevron-forward'
+            size={18}
+            color={
+              actionDisabled
+                ? "rgba(255,255,255,0.32)"
+                : "rgba(255,255,255,0.68)"
+            }
+          />
         </TouchableOpacity>
+      ) : (
+        <Text className='text-lg font-bold text-neutral-100'>{title}</Text>
       )}
+      {accessory}
     </View>
   );
 };

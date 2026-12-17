@@ -11,6 +11,7 @@ export { default as BackgroundDownloader } from "./background-downloader";
 export { ExoPlayerView } from "./exoplayer-player";
 // Hero Carousel (iOS + Android home tab)
 export type {
+  HeroCarouselActiveItemChangeEvent,
   HeroCarouselFilterOption,
   HeroCarouselFilterSection,
   HeroCarouselFilterToggleEvent,

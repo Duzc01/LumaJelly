@@ -18,7 +18,7 @@ interface Props {
   onQueueDragChange?: (dragging: boolean) => void;
 }
 
-const PLAYING = "#c084fc";
+const PLAYING = "#FFFFFF";
 const SECONDARY = "#9899A1";
 
 /**
@@ -111,7 +111,7 @@ export function SyncPlayPanel({ seed, onClose, onQueueDragChange }: Props) {
             accessibilityRole='button'
             disabled={!available || busy}
             onPress={() => join(entry)}
-            className='h-11 px-5 rounded-full border-2 border-purple-600 items-center justify-center'
+            className='h-11 px-5 rounded-full border-2 border-white items-center justify-center'
             style={{ opacity: !available || busy ? 0.5 : 1 }}
           >
             <Text className='text-white font-bold'>{t("syncplay.join")}</Text>
@@ -231,7 +231,7 @@ export function SyncPlayPanel({ seed, onClose, onQueueDragChange }: Props) {
             className='flex-row items-center py-2.5'
             style={{ gap: 12, opacity: !available || busy ? 0.5 : 1 }}
           >
-            <View className='w-12 h-12 rounded bg-purple-600 items-center justify-center'>
+            <View className='w-12 h-12 rounded bg-white/15 items-center justify-center'>
               <Ionicons name='add' size={26} color='white' />
             </View>
             <View className='flex-1'>

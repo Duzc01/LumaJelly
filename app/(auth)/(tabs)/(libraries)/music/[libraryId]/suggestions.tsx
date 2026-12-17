@@ -265,7 +265,7 @@ export default function SuggestionsScreen() {
           <RefreshControl
             refreshing={false}
             onRefresh={handleRefresh}
-            tintColor='#9334E9'
+            tintColor='#FFFFFF'
           />
         }
         renderItem={({ item: section }) => (

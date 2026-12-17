@@ -16,8 +16,8 @@ val PlayerTextPrimary = Color(0xFFF5F7FA)
 val PlayerTextSecondary = Color(0xFFBBC1C9)
 val PlayerSurfaceDark = Color(0xFF181D25)
 val PlayerDangerTint = Color(0xFFEF9298)
-// Streamyfin primary purple — keep in sync with constants/Colors.ts `primary`.
-val PlayerAccentColor = Color(0xFF9334E9)
+// Primary Hills white accent — keep in sync with constants/Colors.ts `primary`.
+val PlayerAccentColor = Color(0xFFFFFFFF)
 val PlayerTrackBackground = Color(0x38FFFFFF)
 
 /** What is active or chosen takes this color where a screen provides one (the remote screen does): the chosen

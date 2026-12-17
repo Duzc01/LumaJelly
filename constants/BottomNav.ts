@@ -40,8 +40,8 @@ export const FLOATING_TAB_BAR_COLORS = {
   iosBlurOverlay: "rgba(16, 18, 26, 0.36)",
   androidBlurOverlay: "rgba(16, 18, 26, 0.48)",
   fallbackBackdrop: "rgba(20, 22, 30, 0.86)",
-  activePillBackground: "rgba(124, 92, 255, 0.36)",
-  activePillBorder: "rgba(186, 168, 255, 0.28)",
+  activePillBackground: "rgba(255, 255, 255, 0.18)",
+  activePillBorder: "rgba(255, 255, 255, 0.26)",
   activeForeground: "#FFFFFF",
   inactiveForeground: "rgba(255, 255, 255, 0.72)",
 } as const;

@@ -1,14 +1,15 @@
+import { Ionicons } from "@expo/vector-icons";
 import { Stack } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Platform } from "react-native";
-import { OutputButton } from "@/components/cast/OutputButton";
-import { HeaderButtonGroup } from "@/components/common/HeaderButton";
+import { HeaderButton } from "@/components/common/HeaderButton";
+import { HomeServerSwitcher } from "@/components/home/HomeServerSwitcher";
 import {
   nestedTabPageScreenOptions,
   stackScreenOptions,
   watchlistSheetScreenOptions,
 } from "@/components/stacks/NestedTabPageStack";
-import { SyncPlayButton } from "@/components/syncplay/SyncPlayButton";
+import useRouter from "@/hooks/useAppRouter";
 
 // Keeps cold boot on the Home tab.
 //
@@ -34,6 +35,7 @@ export const unstable_settings = { anchor: "index" };
 
 export default function IndexLayout() {
   const { t } = useTranslation();
+  const router = useRouter();
 
   return (
     <Stack screenOptions={stackScreenOptions}>
@@ -41,20 +43,24 @@ export default function IndexLayout() {
         name='index'
         options={{
           headerShown: !Platform.isTV,
-          headerTitle: t("tabs.home"),
+          headerTitle: "",
           headerBlurEffect: "none",
           headerTransparent: true,
           headerStyle: { backgroundColor: "transparent" },
           headerShadowVisible: false,
           statusBarStyle: "light",
-          // Sessions and Settings are in the More tab; the header keeps what
-          // is used while watching.
+          headerLeft: () => (Platform.isTV ? null : <HomeServerSwitcher />),
           headerRight: () =>
             Platform.isTV ? null : (
-              <HeaderButtonGroup>
-                <OutputButton />
-                <SyncPlayButton />
-              </HeaderButtonGroup>
+              <HeaderButton
+                placement='right'
+                testID='home-header-search'
+                accessibilityRole='button'
+                accessibilityLabel={t("tabs.search")}
+                onPress={() => router.push("/(auth)/(tabs)/(search)")}
+              >
+                <Ionicons name='search' size={22} color='#FFFFFF' />
+              </HeaderButton>
             ),
         }}
       />

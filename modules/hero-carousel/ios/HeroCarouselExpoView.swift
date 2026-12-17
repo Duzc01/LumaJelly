@@ -82,6 +82,8 @@ private struct HeroPayload: Decodable {
   let maxFontScale: Double?
   /// Top inset covered by a transparent status bar and navigation header.
   let topInset: Double?
+  /// Optional hex color the poster's bottom scrim fades into.
+  let backgroundColor: String?
 }
 
 /// Observable state so SwiftUI updates in place instead of rebuilding the
@@ -93,6 +95,7 @@ final class HeroCarouselState: ObservableObject {
   @Published var filterLabel: String = ""
   @Published var maxFontScale: Double?
   @Published var topInset: Double = 0
+  @Published var backgroundColor: String?
 }
 
 class HeroCarouselExpoView: ExpoView {
@@ -101,6 +104,7 @@ class HeroCarouselExpoView: ExpoView {
 
   let onItemPress = EventDispatcher()
   let onFilterToggle = EventDispatcher()
+  let onActiveItemChange = EventDispatcher()
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
@@ -116,6 +120,9 @@ class HeroCarouselExpoView: ExpoView {
       },
       onFilterToggle: { [weak self] key in
         self?.onFilterToggle(["key": key])
+      },
+      onActiveItemChange: { [weak self] itemId, index in
+        self?.onActiveItemChange(["id": itemId, "index": index])
       }
     )
     let hostingController = UIHostingController(rootView: root)
@@ -166,6 +173,9 @@ class HeroCarouselExpoView: ExpoView {
     let topInset = max(decoded.topInset ?? 0, 0)
     if topInset != state.topInset {
       state.topInset = topInset
+    }
+    if decoded.backgroundColor != state.backgroundColor {
+      state.backgroundColor = decoded.backgroundColor
     }
   }
 }

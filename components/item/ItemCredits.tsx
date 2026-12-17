@@ -49,7 +49,7 @@ export const ItemCredits: React.FC<Props> = ({ people, ...props }) => {
                 {id && !isOffline ? (
                   <Text
                     accessibilityRole='link'
-                    className='text-purple-600'
+                    className='text-white underline'
                     onPress={() =>
                       router.push({
                         pathname: "/persons/[personId]",
