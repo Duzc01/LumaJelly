@@ -287,7 +287,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
 	private(set) var transcodeReasons: [String] = []
 	private(set) var seekForwardSec: Double = 10
 	private(set) var seekBackwardSec: Double = 10
-	private(set) var hapticsEnabled = true
+	private(set) var hapticsEnabled = false
 	private(set) var showVolumeSlider = true
 	private(set) var showBrightnessSlider = true
 	private(set) var horizontalSwipeSeekEnabled = true
@@ -323,12 +323,6 @@ final class PlayerViewModel: NSObject, ObservableObject {
 	private(set) var sleepTimerEndDate: Date?
 	/// Throttle for touchInteractionOccurred.
 	private var lastTouchResetTime: CFTimeInterval = 0
-	/// Chapter under the thumb during a scrub — a haptic tick fires when it
-	/// changes (crossing a chapter mark).
-	private var lastScrubChapterIndex: Int?
-	#if os(iOS)
-	private lazy var selectionGenerator = UISelectionFeedbackGenerator()
-	#endif
 	private var displayLink: CADisplayLink?
 	private var lastTickTimestamp: CFTimeInterval = 0
 	/// mpv reports "unpaused" while the stream is still loading — without this
@@ -365,9 +359,6 @@ final class PlayerViewModel: NSObject, ObservableObject {
 	private static let pipPauseHold: TimeInterval = 0.4
 	/// See SyncPlayPipSkipBracket: the pauses AVKit sends with a PiP skip.
 	private var pipSkipBracket = SyncPlayPipSkipBracket()
-	#if os(iOS)
-	private lazy var impactGenerator = UIImpactFeedbackGenerator(style: .light)
-	#endif
 
 	private let autoHideDelay: TimeInterval = 4
 	/// Menus render as UIMenu whose open state SwiftUI cannot observe, so
@@ -463,14 +454,8 @@ final class PlayerViewModel: NSObject, ObservableObject {
 		refreshMuteState()
 	}
 
-	/// Light impact on control interactions; disabled via settings
-	/// (disableHapticFeedback → ui.hapticsEnabled=false).
-	func haptic() {
-		#if os(iOS)
-		guard hapticsEnabled else { return }
-		impactGenerator.impactOccurred()
-		#endif
-	}
+	/// In-app haptic feedback is disabled.
+	func haptic() {}
 
 	// MARK: - Config application
 
@@ -629,7 +614,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
 		// non-finite value would poison seek targets.
 		seekForwardSec = config.ui.seekForwardSec.isFinite ? max(1, config.ui.seekForwardSec) : 10
 		seekBackwardSec = config.ui.seekBackwardSec.isFinite ? max(1, config.ui.seekBackwardSec) : 10
-		hapticsEnabled = config.ui.hapticsEnabled
+		hapticsEnabled = false
 		showVolumeSlider = config.ui.showVolumeSlider
 		showBrightnessSlider = config.ui.showBrightnessSlider
 		horizontalSwipeSeekEnabled = config.ui.horizontalSwipeSeekEnabled
@@ -895,7 +880,6 @@ final class PlayerViewModel: NSObject, ObservableObject {
 		isScrubbing = true
 		scrubOrigin = ScrubOrigin(itemId: engine?.currentItemId)
 		scrubPosition = displayPosition
-		lastScrubChapterIndex = chapters.isEmpty ? nil : chapterIndex(at: scrubPosition)
 		// Pause while scrubbing; endScrub resumes only if it was playing
 		// (mirror of the JS player's useVideoSlider). A remote target keeps
 		// playing through the drag: pausing it would stall its stream for nothing.
@@ -911,16 +895,6 @@ final class PlayerViewModel: NSObject, ObservableObject {
 		// scrubPosition and SwiftUI frame math unclamped.
 		guard duration > 0, fraction.isFinite else { return }
 		scrubPosition = min(max(fraction, 0), 1) * duration
-		#if os(iOS)
-		// Haptic tick when the thumb crosses a chapter mark.
-		if hapticsEnabled, !chapters.isEmpty {
-			let index = chapterIndex(at: scrubPosition)
-			if index != lastScrubChapterIndex {
-				lastScrubChapterIndex = index
-				selectionGenerator.selectionChanged()
-			}
-		}
-		#endif
 	}
 
 	func endScrub() {

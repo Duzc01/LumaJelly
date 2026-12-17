@@ -2,7 +2,6 @@ import { Ionicons } from "@expo/vector-icons";
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
 import { getLibraryApi, getShowApi } from "@jellyfin/sdk/lib/utils/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -318,12 +317,7 @@ export const WatchingHub: React.FC = () => {
       const nextKey = SEGMENT_ORDER[nextIndex];
       if (!nextKey) return;
       scrollProgress.setValue(nextIndex);
-      setActiveSegment((previous) => {
-        if (previous !== nextKey) {
-          void Haptics.selectionAsync().catch(() => {});
-        }
-        return nextKey;
-      });
+      setActiveSegment(nextKey);
     },
     [scrollProgress],
   );

@@ -1,6 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { useNavigation } from "expo-router";
 import { useAtomValue } from "jotai";
 import type React from "react";
@@ -84,9 +83,6 @@ export const ServersManager: React.FC = () => {
     const nextCount = tapCountRef.current + 1;
     if (nextCount >= PRIVATE_UNLOCK_TAP_COUNT) {
       tapCountRef.current = 0;
-      void Haptics.notificationAsync(
-        Haptics.NotificationFeedbackType.Success,
-      ).catch(() => {});
       setShowPrivateMode((previous) => {
         const next = !previous;
         toast.success(
@@ -145,7 +141,6 @@ export const ServersManager: React.FC = () => {
         server.name?.trim() ||
         extractServerHostLabel(server.address) ||
         server.address;
-      void Haptics.selectionAsync().catch(() => {});
       updateServerPrivacy(server.address, nextPrivate);
       await queryClient.invalidateQueries({
         queryKey: ["multi-server-sessions"],

@@ -162,16 +162,6 @@ class NativePlayerSession(
         viewModel.onHDRModeDetected = { isHdr, fps ->
             emit("onHDRModeDetected", mapOf("isHdr" to isHdr, "fps" to fps))
         }
-        viewModel.onHapticRequested = {
-            hostActivity?.window?.decorView?.performHapticFeedback(
-                android.view.HapticFeedbackConstants.VIRTUAL_KEY
-            )
-        }
-        viewModel.onHapticRequested = {
-            hostActivity?.window?.decorView?.performHapticFeedback(
-                android.view.HapticFeedbackConstants.VIRTUAL_KEY
-            )
-        }
     }
 
     private fun runOnMain(action: Runnable) {

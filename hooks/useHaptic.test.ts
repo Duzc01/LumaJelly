@@ -5,7 +5,6 @@ import type { HapticFeedbackType } from "./useHaptic";
 const mockImpact = jest.fn();
 const mockNotification = jest.fn();
 const mockSelection = jest.fn();
-let mockSettings: { disableHapticFeedback?: boolean } = {};
 
 // The real hook is under test, not the double `test-utils/unitSetup.ts` installs.
 jest.unmock("@/hooks/useHaptic");
@@ -20,12 +19,7 @@ jest.mock("expo-haptics", () => ({
     Error: "error",
   },
 }));
-jest.mock("@/utils/atoms/settings", () => ({
-  useSettings: () => ({ settings: mockSettings }),
-}));
 
-// `useHaptic` reads `Platform.isTV` when it loads, so it is required per case.
-// The isolated registry keeps the renderer's copy of React.
 const loadHook = (isTV = false) => {
   const react = jest.requireActual("react");
   let useHaptic: typeof import("./useHaptic").useHaptic | undefined;
@@ -42,37 +36,18 @@ const loadHook = (isTV = false) => {
 };
 
 describe("useHaptic", () => {
-  beforeEach(() => {
-    mockSettings = {};
-  });
-
-  it("fires the impact style the feedback type names", async () => {
-    const render = loadHook();
-    (await render("heavy"))();
-    expect(mockImpact).toHaveBeenCalledWith("heavy");
-  });
-
-  it.each(["success", "warning", "error"] as const)(
-    "fires a %s notification",
+  it.each([
+    "light",
+    "medium",
+    "heavy",
+    "selection",
+    "success",
+    "warning",
+    "error",
+  ] as const)(
+    "never triggers haptic feedback for %s on mobile",
     async (type) => {
-      const render = loadHook();
-      (await render(type))();
-      expect(mockNotification).toHaveBeenCalledTimes(1);
-      expect(mockNotification).toHaveBeenCalledWith(type);
-    },
-  );
-
-  it("falls back to the selection tick by default", async () => {
-    const render = loadHook();
-    (await render())();
-    expect(mockSelection).toHaveBeenCalled();
-  });
-
-  it.each(["light", "selection", "success"] as const)(
-    "does nothing for %s feedback when the user disabled haptics",
-    async (type) => {
-      mockSettings = { disableHapticFeedback: true };
-      const render = loadHook();
+      const render = loadHook(false);
       (await render(type))();
       expect(mockImpact).not.toHaveBeenCalled();
       expect(mockSelection).not.toHaveBeenCalled();
@@ -80,14 +55,13 @@ describe("useHaptic", () => {
     },
   );
 
-  it.each(["light", "selection", "success"] as const)(
-    "does nothing for %s feedback on TV, where expo-haptics is never loaded",
-    async (type) => {
-      const render = loadHook(true);
-      (await render(type))();
-      expect(mockImpact).not.toHaveBeenCalled();
-      expect(mockSelection).not.toHaveBeenCalled();
-      expect(mockNotification).not.toHaveBeenCalled();
-    },
-  );
+  it("never triggers haptic feedback by default or on TV", async () => {
+    const renderMobile = loadHook(false);
+    (await renderMobile())();
+    const renderTV = loadHook(true);
+    (await renderTV("light"))();
+    expect(mockImpact).not.toHaveBeenCalled();
+    expect(mockSelection).not.toHaveBeenCalled();
+    expect(mockNotification).not.toHaveBeenCalled();
+  });
 });

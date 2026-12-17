@@ -163,7 +163,7 @@ struct UIOptionsRecord: Record {
 	@Field var seekForwardSec: Double = 10
 	@Field var seekBackwardSec: Double = 10
 	@Field var initialPlaybackSpeed: Double = 1.0
-	@Field var hapticsEnabled: Bool = true
+	@Field var hapticsEnabled: Bool = false
 	@Field var showVolumeSlider: Bool = true
 	@Field var showBrightnessSlider: Bool = true
 	@Field var horizontalSwipeSeekEnabled: Bool = true

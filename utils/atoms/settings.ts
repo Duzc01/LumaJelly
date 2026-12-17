@@ -723,7 +723,7 @@ export const defaultValues: Settings = {
   forwardSkipTime: 30,
   rewindSkipTime: 10,
   showCustomMenuLinks: false,
-  disableHapticFeedback: false,
+  disableHapticFeedback: true,
   subtitleSize: 1.0,
   subtitleBackground: false,
   subtitleBackgroundOpacity: 60,

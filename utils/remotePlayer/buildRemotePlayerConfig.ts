@@ -51,7 +51,7 @@ const remoteUi = (
   orientationLock: "none",
   seekForwardSec: settings.forwardSkipTime,
   seekBackwardSec: settings.rewindSkipTime,
-  hapticsEnabled: !settings.disableHapticFeedback,
+  hapticsEnabled: false,
   // The phone's own lookup adds a file to a local player, which there is none of here: the server's search only.
   subtitleSearchEnabled: subtitleSearch,
   ...subtitleSearchLanguageOptions(settings),

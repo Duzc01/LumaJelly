@@ -1,5 +1,4 @@
 import { Ionicons } from "@expo/vector-icons";
-import * as Haptics from "expo-haptics";
 import type React from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -34,7 +33,6 @@ export const ServerFilterChips: React.FC<Props> = ({
 
   const handleSelect = (key: string) => {
     if (key === selectedServerKey) return;
-    void Haptics.selectionAsync().catch(() => {});
     onSelect(key);
   };
 

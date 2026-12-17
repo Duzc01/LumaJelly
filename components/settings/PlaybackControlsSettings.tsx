@@ -23,9 +23,7 @@ export const PlaybackControlsSettings: React.FC = () => {
   const { t } = useTranslation();
 
   const disabled = useMemo(
-    () =>
-      pluginSettings?.defaultVideoOrientation?.locked === true &&
-      pluginSettings?.disableHapticFeedback?.locked === true,
+    () => pluginSettings?.defaultVideoOrientation?.locked === true,
     [pluginSettings],
   );
 
@@ -152,19 +150,6 @@ export const PlaybackControlsSettings: React.FC = () => {
               </View>
             }
             title={t("home.settings.other.default_playback_speed")}
-          />
-        </ListItem>
-
-        <ListItem
-          title={t("home.settings.other.disable_haptic_feedback")}
-          disabled={pluginSettings?.disableHapticFeedback?.locked}
-        >
-          <SettingSwitch
-            value={settings.disableHapticFeedback}
-            disabled={pluginSettings?.disableHapticFeedback?.locked}
-            onValueChange={(disableHapticFeedback) =>
-              updateSettings({ disableHapticFeedback })
-            }
           />
         </ListItem>
 

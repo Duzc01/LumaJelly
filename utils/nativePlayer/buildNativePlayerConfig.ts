@@ -778,7 +778,7 @@ export async function buildNativePlayerConfig(params: {
       seekForwardSec: settings.forwardSkipTime,
       seekBackwardSec: settings.rewindSkipTime,
       initialPlaybackSpeed: resolveInitialPlaybackSpeed(item, settings),
-      hapticsEnabled: !Platform.isTV && !settings.disableHapticFeedback,
+      hapticsEnabled: false,
       showVolumeSlider: !Platform.isTV && !settings.hideVolumeSlider,
       showBrightnessSlider: !Platform.isTV && !settings.hideBrightnessSlider,
       // Touch gestures — no equivalent on the Siri remote.

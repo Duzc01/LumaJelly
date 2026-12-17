@@ -1,4 +1,3 @@
-import * as Haptics from "expo-haptics";
 import { useState } from "react";
 import {
   Animated,
@@ -135,7 +134,6 @@ export const WatchingSegmentCapsule: React.FC<Props> = ({
                 onLayout={(event) => handleSegmentLayout(index, event)}
                 onPress={() => {
                   if (isActive) return;
-                  void Haptics.selectionAsync().catch(() => {});
                   onSelect(segment.key);
                 }}
                 style={({ pressed }) => [

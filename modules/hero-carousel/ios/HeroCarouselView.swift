@@ -731,7 +731,6 @@ private struct HeroPageDots: View {
   let activeIndex: Int
   let onSelect: (Int) -> Void
 
-  private static let haptics = UISelectionFeedbackGenerator()
   @GestureState private var isDragging = false
 
   var body: some View {
@@ -748,9 +747,6 @@ private struct HeroPageDots: View {
     .padding(.horizontal, 12)
     .frame(maxHeight: .infinity)
     .contentShape(Rectangle())
-    .onAppear {
-      Self.haptics.prepare()
-    }
     .overlay {
       GeometryReader { geo in
         Color.clear
@@ -763,7 +759,6 @@ private struct HeroPageDots: View {
               .updating($isDragging) { _, state, _ in
                 if !state {
                   state = true
-                  Self.haptics.prepare()
                 }
               }
               .onChanged { value in
@@ -772,7 +767,6 @@ private struct HeroPageDots: View {
                 let index = min(
                   max(Int(value.location.x / step), 0), count - 1)
                 if index != activeIndex {
-                  Self.haptics.selectionChanged()
                   onSelect(index)
                 }
               }

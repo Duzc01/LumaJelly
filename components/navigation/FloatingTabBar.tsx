@@ -1,6 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
 import { StackActions } from "@react-navigation/native";
-import * as Haptics from "expo-haptics";
 import type { ComponentRef, RefObject } from "react";
 import { useEffect, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
@@ -279,8 +278,6 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
               if (event?.defaultPrevented) {
                 return;
               }
-
-              void Haptics.selectionAsync().catch(() => {});
 
               if (!isFocused) {
                 if (navigateToTab) {

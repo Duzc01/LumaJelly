@@ -1552,9 +1552,7 @@ class PlayerViewModel : PlayerEngine.Delegate {
     }
 
     fun haptic() {
-        if (uiOptions.hapticsEnabled) {
-            onHapticRequested?.invoke()
-        }
+        // In-app haptic feedback is disabled.
     }
 
     fun willTeardown() {
