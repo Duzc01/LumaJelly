@@ -16,13 +16,17 @@ struct HeroItem: Identifiable, Equatable, Decodable {
   let logoUrl: String?
   let posterUrl: String?
   let badges: [String]
+  let year: String?
+  let genres: String?
+  let officialRating: String?
   let communityRating: Double?
   /// Watch progress in 0...1; renders a progress bar when > 0.
   let progress: Double?
 
   private enum CodingKeys: String, CodingKey {
     case id, title, subtitle, overview, label, labelIcon
-    case backdropUrl, logoUrl, posterUrl, badges, communityRating, progress
+    case backdropUrl, logoUrl, posterUrl, badges, year, genres, officialRating
+    case communityRating, progress
   }
 
   init(from decoder: Decoder) throws {
@@ -37,6 +41,10 @@ struct HeroItem: Identifiable, Equatable, Decodable {
     logoUrl = try container.decodeIfPresent(String.self, forKey: .logoUrl)
     posterUrl = try container.decodeIfPresent(String.self, forKey: .posterUrl)
     badges = try container.decodeIfPresent([String].self, forKey: .badges) ?? []
+    year = try container.decodeIfPresent(String.self, forKey: .year)
+    genres = try container.decodeIfPresent(String.self, forKey: .genres)
+    officialRating = try container.decodeIfPresent(
+      String.self, forKey: .officialRating)
     communityRating = try container.decodeIfPresent(
       Double.self, forKey: .communityRating)
     progress = try container.decodeIfPresent(Double.self, forKey: .progress)
@@ -72,6 +80,8 @@ private struct HeroPayload: Decodable {
   let filterLabel: String?
   /// Largest font scale the cards follow; absent or null, the system's.
   let maxFontScale: Double?
+  /// Top inset covered by a transparent status bar and navigation header.
+  let topInset: Double?
 }
 
 /// Observable state so SwiftUI updates in place instead of rebuilding the
@@ -82,6 +92,7 @@ final class HeroCarouselState: ObservableObject {
   @Published var filterSections: [HeroFilterSection] = []
   @Published var filterLabel: String = ""
   @Published var maxFontScale: Double?
+  @Published var topInset: Double = 0
 }
 
 class HeroCarouselExpoView: ExpoView {
@@ -151,6 +162,10 @@ class HeroCarouselExpoView: ExpoView {
     }
     if decoded.maxFontScale != state.maxFontScale {
       state.maxFontScale = decoded.maxFontScale
+    }
+    let topInset = max(decoded.topInset ?? 0, 0)
+    if topInset != state.topInset {
+      state.topInset = topInset
     }
   }
 }

@@ -47,6 +47,7 @@ const HeroCarouselView: React.FC<HeroCarouselViewProps> = ({
   filterSections,
   filterLabel,
   maxFontScale,
+  topInset,
   onItemPress,
   onFilterToggle,
   style,
@@ -59,8 +60,9 @@ const HeroCarouselView: React.FC<HeroCarouselViewProps> = ({
         filterSections: filterSections ?? [],
         filterLabel: filterLabel ?? "",
         maxFontScale: maxFontScale ?? null,
+        topInset: topInset ?? 0,
       }),
-    [items, imageHeaders, filterSections, filterLabel, maxFontScale],
+    [items, imageHeaders, filterSections, filterLabel, maxFontScale, topInset],
   );
   if (!NativeHeroCarouselView) {
     return null;

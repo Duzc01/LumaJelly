@@ -8,8 +8,16 @@ import {
 } from "@jellyfin/sdk/lib/utils/api";
 import { type QueryFunction, useQuery } from "@tanstack/react-query";
 import { useNavigation, useSegments } from "expo-router";
+import { HeaderHeightContext } from "expo-router/react-navigation";
 import { useAtomValue } from "jotai";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
@@ -38,6 +46,7 @@ import { useRemapHiddenLibraries } from "@/hooks/useRemapHiddenLibraries";
 import { useInvalidatePlaybackProgressCache } from "@/hooks/useRevalidatePlaybackProgressCache";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { fetchUpcomingEpisodes } from "@/hooks/useUpcomingEpisodes";
+import { isHeroCarouselAvailable } from "@/modules";
 import { useDownload } from "@/providers/DownloadProvider";
 import { useIntroSheet } from "@/providers/IntroSheetProvider";
 import {
@@ -85,6 +94,7 @@ const HomeMobile = () => {
   const api = useAtomValue(apiAtom);
   const user = useAtomValue(userAtom);
   const insets = useSafeAreaInsets();
+  const headerHeight = useContext(HeaderHeightContext) ?? insets.top;
   const [loading, setLoading] = useState(false);
   const { settings, refreshStreamyfinPluginSettings } = useSettings();
   const navigation = useNavigation();
@@ -561,15 +571,19 @@ const HomeMobile = () => {
       </View>
     );
 
+  const showHero =
+    isHeroCarouselAvailable() && settings?.showHeroCarousel !== false;
+
   return (
     <ScrollView
       ref={scrollRef}
       nestedScrollEnabled
-      contentInsetAdjustmentBehavior='automatic'
+      contentInsetAdjustmentBehavior='never'
       refreshControl={
         <RefreshControl
           refreshing={loading}
           onRefresh={refetch}
+          progressViewOffset={headerHeight}
           tintColor='white'
           colors={["white"]}
         />
@@ -582,9 +596,13 @@ const HomeMobile = () => {
     >
       <View
         className='flex flex-col space-y-4'
-        style={{ paddingTop: Platform.OS === "android" ? 10 : 0 }}
+        style={{
+          paddingTop: showHero
+            ? 0
+            : headerHeight + (Platform.OS === "android" ? 10 : 0),
+        }}
       >
-        <HomeHeroCarousel />
+        <HomeHeroCarousel topInset={headerHeight} />
         {sections.map((section, index) => {
           // Render Streamystats sections after Recently Added sections
           // For default sections: place after Recently Added, before Suggested Movies (if present)

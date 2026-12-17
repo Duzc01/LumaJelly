@@ -43,10 +43,9 @@ struct HeroCarouselRootView: View {
     // to outlive the carousel and sit over the empty-state skeleton too.
     .overlay(alignment: .topTrailing) {
       if filter.isAvailable {
-        // On the snapped card's content corner, the label chip's row.
         HeroFilterMenu(filter: filter)
-          .padding(.top, HeroLayout.cardPadding)
-          .padding(.trailing, HeroLayout.pageMargin + HeroLayout.cardPadding)
+          .padding(.top, CGFloat(state.topInset) + HeroLayout.filterTopPadding)
+          .padding(.trailing, HeroLayout.filterTrailingPadding)
       }
     }
     // The app is dark themed; force dark so the glass materials render dark
@@ -71,21 +70,24 @@ struct HeroCarouselRootView: View {
 #if os(iOS)
 
 private enum HeroLayout {
-  /// Horizontal inset of the snapped card. Neighbors peek through it:
-  /// visible sliver ≈ pageMargin - cardSpacing (minus the 0.95 scale shrink).
-  static let pageMargin: CGFloat = 36
-  static let cardSpacing: CGFloat = 12
-  static let cardCornerRadius: CGFloat = 28
-  /// Extra backdrop width on each side, consumed by the parallax pan.
-  static let parallaxAmount: CGFloat = 36
-  /// Vertical space reserved under the cards for the page dots.
+  /// Extra artwork width on each side, consumed by the parallax pan.
+  static let parallaxAmount: CGFloat = 24
+  /// Vertical space reserved under the poster for the page dots.
   static let dotsArea: CGFloat = 24
-  /// Inset of a card's content: the label chip and the info panel.
-  static let cardPadding: CGFloat = 12
+  /// Horizontal inset of the centered metadata and overview block.
+  static let contentHorizontalPadding: CGFloat = 20
+  /// Maximum readable line width for centered text on wide tablets.
+  static let maxTextWidth: CGFloat = 520
+  /// Centered title logo slot height.
+  static let logoHeight: CGFloat = 60
+  static let filterTopPadding: CGFloat = 12
+  static let filterTrailingPadding: CGFloat = 16
   /// Slides within ±2 of the active card retain decoded images in `@State`;
   /// further slides clear them so `NSCache` controls memory.
   static let activeImageWindowRadius: Int = 2
 }
+
+private let heroRatingStarColor = Color(red: 0.93, green: 0.33, blue: 0.31)
 
 // MARK: - Filter
 
@@ -157,17 +159,15 @@ private struct HeroFilterMenu: View {
 struct HeroSkeletonView: View {
   var body: some View {
     GeometryReader { proxy in
-      RoundedRectangle(
-        cornerRadius: HeroLayout.cardCornerRadius, style: .continuous
+      LinearGradient(
+        stops: [
+          .init(color: Color.white.opacity(0.08), location: 0),
+          .init(color: Color.white.opacity(0.04), location: 0.65),
+          .init(color: .black, location: 1),
+        ],
+        startPoint: .top,
+        endPoint: .bottom
       )
-      .fill(Color.white.opacity(0.06))
-      .overlay(
-        RoundedRectangle(
-          cornerRadius: HeroLayout.cardCornerRadius, style: .continuous
-        )
-        .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
-      )
-      .padding(.horizontal, HeroLayout.pageMargin)
       .frame(height: max(proxy.size.height - HeroLayout.dotsArea, 0))
     }
   }
@@ -240,7 +240,7 @@ private struct PagedHeroCarousel: View {
   var body: some View {
     GeometryReader { proxy in
       let dotsArea = items.count > 1 ? HeroLayout.dotsArea : 0
-      let cardWidth = max(proxy.size.width - HeroLayout.pageMargin * 2, 0)
+      let cardWidth = max(proxy.size.width, 0)
       let cardHeight = max(proxy.size.height - dotsArea, 0)
       let backdropTarget =
         cardWidth > 0 && cardHeight > 0
@@ -257,7 +257,7 @@ private struct PagedHeroCarousel: View {
           // can't resolve a scroll target it hasn't measured yet — that
           // renders the whole ScrollView blank. With ≤10 slides laziness
           // buys nothing (images load per-card via .task anyway).
-          HStack(spacing: HeroLayout.cardSpacing) {
+          HStack(spacing: 0) {
             ForEach(slides) { slide in
               HeroCardView(
                 item: slide.item,
@@ -271,27 +271,19 @@ private struct PagedHeroCarousel: View {
                 ),
                 onPress: { onItemPress(slide.item.id) }
               )
-              // contentMargins already insets the container, so the full
-              // relative width is the card width; the snapped card sits
-              // centered with a neighbor sliver on each side.
               .containerRelativeFrame(.horizontal)
-              .scrollTransition(.interactive, axis: .horizontal) { content, phase in
-                content
-                  .scaleEffect(phase.isIdentity ? 1 : 0.95)
-              }
             }
           }
           .scrollTargetLayout()
         }
         .frame(height: cardHeight)
-        .contentMargins(.horizontal, HeroLayout.pageMargin, for: .scrollContent)
         // `.always`, not the default `.automatic`: automatic only limits a
         // fling to one page in a compact size class, so on iPad (regular)
         // a flick would sail past several cards at once.
         .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
         .scrollPosition(id: $scrolledID)
         .scrollIndicators(.hidden)
-        .scrollClipDisabled()
+        .clipped()
         // Not `.onChange(of: scrolledID)`: with `.viewAligned` the binding
         // updates to the target page the moment the finger lifts, i.e. as
         // deceleration *starts*. Teleporting there cuts the snap animation
@@ -392,7 +384,7 @@ private struct LegacyHeroCarousel: View {
   var body: some View {
     GeometryReader { proxy in
       let dotsArea = items.count > 1 ? HeroLayout.dotsArea : 0
-      let cardWidth = max(proxy.size.width - HeroLayout.pageMargin * 2, 0)
+      let cardWidth = max(proxy.size.width, 0)
       let cardHeight = max(proxy.size.height - dotsArea, 0)
       let backdropTarget =
         cardWidth > 0 && cardHeight > 0
@@ -417,7 +409,6 @@ private struct LegacyHeroCarousel: View {
               ),
               onPress: { onItemPress(slide.item.id) }
             )
-            .padding(.horizontal, HeroLayout.pageMargin)
             .tag(index)
           }
         }
@@ -495,19 +486,29 @@ private struct HeroCardView: View {
   let isActive: Bool
   let onPress: () -> Void
 
+  private func artworkUrl(for size: CGSize) -> String? {
+    if size.height >= size.width {
+      return item.posterUrl ?? item.backdropUrl
+    }
+    return item.backdropUrl ?? item.posterUrl
+  }
+
+  private var hasStructuredMetadata: Bool {
+    item.communityRating != nil
+      || !(item.year?.isEmpty ?? true)
+      || !(item.genres?.isEmpty ?? true)
+      || !(item.officialRating?.isEmpty ?? true)
+  }
+
   var body: some View {
     GeometryReader { geo in
-      let shape = RoundedRectangle(
-        cornerRadius: HeroLayout.cardCornerRadius, style: .continuous)
-
       Button(action: onPress) {
         ZStack {
-          // Backdrop, wider than the card so the parallax pan never
-          // exposes an edge. Wait for a measured target so a zero-size initial
-          // layout pass cannot trigger an uncropped full-resolution fetch.
+          // Full-bleed poster (portrait) or backdrop (landscape), wider than
+          // the viewport so parallax pan never exposes an edge.
           RemoteHeroImage(
             itemId: item.id,
-            urlString: item.backdropUrl,
+            urlString: artworkUrl(for: geo.size),
             headers: headers,
             target: backdropTarget,
             isActive: isActive && backdropTarget != nil
@@ -520,170 +521,151 @@ private struct HeroCardView: View {
             .heroParallax(HeroLayout.parallaxAmount)
             .frame(width: geo.size.width, height: geo.size.height)
 
-          // Scrim so the glass panel and label stay legible on bright art.
+          // Smooth bottom fade into the app's dark background plus a light top
+          // vignette so the header icons and filter button stay legible.
           LinearGradient(
             stops: [
-              .init(color: .black.opacity(0.25), location: 0),
-              .init(color: .clear, location: 0.3),
-              .init(color: .clear, location: 0.45),
-              .init(color: .black.opacity(0.65), location: 1),
+              .init(color: .black.opacity(0.42), location: 0),
+              .init(color: .clear, location: 0.22),
+              .init(color: .clear, location: 0.40),
+              .init(color: .black.opacity(0.45), location: 0.62),
+              .init(color: .black.opacity(0.84), location: 0.80),
+              .init(color: .black.opacity(0.97), location: 0.93),
+              .init(color: .black, location: 1),
             ],
             startPoint: .top,
             endPoint: .bottom
           )
 
-          VStack(alignment: .leading, spacing: 0) {
-            if let label = item.label, !label.isEmpty {
-              HStack {
-                labelChip(label, icon: item.labelIcon)
-                Spacer()
-              }
-            }
+          VStack(spacing: 8) {
             Spacer(minLength: 0)
-            infoPanel
+
+            HeroLogoView(
+              itemId: item.id,
+              urlString: item.logoUrl,
+              headers: headers,
+              title: item.title,
+              isActive: isActive
+            )
+            .frame(maxWidth: min(geo.size.width - 56, 320))
+
+            if let subtitle = item.subtitle, !subtitle.isEmpty {
+              Text(subtitle)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.white.opacity(0.88))
+                .lineLimit(1)
+            }
+
+            metadataRow
+
+            if !item.overview.isEmpty {
+              Text(item.overview)
+                .font(.footnote)
+                .foregroundStyle(.white.opacity(0.82))
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+                .frame(
+                  maxWidth: min(
+                    geo.size.width - HeroLayout.contentHorizontalPadding * 2,
+                    HeroLayout.maxTextWidth
+                  ),
+                  alignment: .leading
+                )
+            }
+
+            if let progress = item.progress, progress > 0.01 {
+              progressBar(progress)
+                .frame(maxWidth: 160)
+                .padding(.top, 2)
+            }
           }
-          .padding(HeroLayout.cardPadding)
+          .padding(.horizontal, HeroLayout.contentHorizontalPadding)
+          .padding(.bottom, 10)
         }
         .frame(width: geo.size.width, height: geo.size.height)
-        .clipShape(shape)
-        .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
-        .contentShape(shape)
+        .clipped()
+        .contentShape(Rectangle())
       }
       .buttonStyle(HeroCardPressStyle())
     }
   }
 
-  private func labelChip(_ label: String, icon: String?) -> some View {
-    HStack(spacing: 4) {
-      if let icon, !icon.isEmpty {
-        Image(systemName: icon)
-          .font(.system(size: 10, weight: .semibold))
-      }
-      Text(label.uppercased())
-        .font(.system(size: 10, weight: .heavy))
-        .kerning(0.8)
-    }
-    .foregroundStyle(.white.opacity(0.95))
-    .padding(.horizontal, 10)
-    .padding(.vertical, 6)
-    .background(.ultraThinMaterial, in: Capsule())
-    .overlay(Capsule().strokeBorder(Color.white.opacity(0.15), lineWidth: 0.5))
-  }
-
-  private var infoPanel: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      HStack(alignment: .center, spacing: 12) {
-        if let posterUrl = item.posterUrl {
-          RemoteHeroImage(
-            itemId: item.id,
-            urlString: posterUrl,
-            headers: headers,
-            isActive: isActive
-          )
-            .frame(width: 62, height: 93)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(
-              RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.15), lineWidth: 0.5)
-            )
-        }
-
-        VStack(alignment: .leading, spacing: 4) {
-          HeroLogoView(
-            itemId: item.id,
-            urlString: item.logoUrl,
-            headers: headers,
-            title: item.title,
-            isActive: isActive
-          )
-
-          if let subtitle = item.subtitle, !subtitle.isEmpty {
-            Text(subtitle)
-              .font(.caption.weight(.semibold))
-              .foregroundStyle(.white.opacity(0.9))
-              .lineLimit(1)
+  @ViewBuilder
+  private var metadataRow: some View {
+    if hasStructuredMetadata || !item.badges.isEmpty {
+      HStack(spacing: 8) {
+        if let rating = item.communityRating {
+          HStack(spacing: 3) {
+            Image(systemName: "star.fill")
+              .font(.system(size: 11, weight: .semibold))
+              .foregroundStyle(heroRatingStarColor)
+            Text(String(format: "%.1f", rating))
+              .font(.footnote.weight(.semibold))
+              .foregroundStyle(.white.opacity(0.95))
           }
-
-          if !item.overview.isEmpty {
-            Text(item.overview)
-              .font(.caption)
-              .foregroundStyle(.white.opacity(0.75))
-              .lineLimit(2)
-              .multilineTextAlignment(.leading)
-          }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-      }
-
-      // Full panel width so the chips never get squeezed into ellipses by
-      // the poster column.
-      badgesRow
-
-      if let progress = item.progress, progress > 0.01 {
-        progressBar(progress)
-      }
-    }
-    .padding(12)
-    .background(
-      .ultraThinMaterial,
-      in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-    )
-    .overlay(
-      RoundedRectangle(cornerRadius: 20, style: .continuous)
-        .strokeBorder(Color.white.opacity(0.1), lineWidth: 1)
-    )
-  }
-
-  private var badgesRow: some View {
-    HStack(spacing: 6) {
-      if let rating = item.communityRating {
-        HStack(spacing: 3) {
-          Image(systemName: "star.fill")
-            .font(.system(size: 9, weight: .semibold))
-            .foregroundStyle(.yellow)
-          Text(String(format: "%.1f", rating))
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(.white.opacity(0.9))
-        }
-        .fixedSize()
-        .heroBadgeChip()
-      }
-
-      ForEach(Array(item.badges.enumerated()), id: \.offset) { _, badge in
-        Text(badge)
-          .font(.caption2.weight(.semibold))
-          .foregroundStyle(.white.opacity(0.9))
           .fixedSize()
-          .heroBadgeChip()
+        }
+
+        if let year = item.year, !year.isEmpty {
+          Text(year)
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(.white.opacity(0.92))
+            .fixedSize()
+        }
+
+        if let genres = item.genres, !genres.isEmpty {
+          Text(genres)
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(.white.opacity(0.88))
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .layoutPriority(-1)
+        } else if !hasStructuredMetadata {
+          ForEach(Array(item.badges.enumerated()), id: \.offset) { _, badge in
+            Text(badge)
+              .font(.footnote.weight(.medium))
+              .foregroundStyle(.white.opacity(0.88))
+              .fixedSize()
+          }
+        }
+
+        if let officialRating = item.officialRating, !officialRating.isEmpty {
+          Text(officialRating)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(.white.opacity(0.92))
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1.5)
+            .overlay(
+              RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.75), lineWidth: 1)
+            )
+            .fixedSize()
+        }
       }
+      .lineLimit(1)
     }
-    .lineLimit(1)
-    // Chips render at full size and the rare overflow clips at the panel
-    // edge instead of every chip degrading into "...".
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .clipped()
   }
 
   private func progressBar(_ progress: Double) -> some View {
     GeometryReader { geo in
       ZStack(alignment: .leading) {
         Capsule()
-          .fill(Color.white.opacity(0.2))
+          .fill(Color.white.opacity(0.22))
         Capsule()
           .fill(Color.white.opacity(0.9))
           .frame(width: max(geo.size.width * min(max(progress, 0), 1), 4))
       }
     }
-    .frame(height: 3)
+    .frame(height: 2.5)
   }
 }
 
 private struct HeroCardPressStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
-      .scaleEffect(configuration.isPressed ? 0.97 : 1)
+      .opacity(configuration.isPressed ? 0.92 : 1)
       .animation(
-        .spring(response: 0.3, dampingFraction: 0.7),
+        .easeOut(duration: 0.15),
         value: configuration.isPressed
       )
   }
@@ -702,15 +684,15 @@ private struct HeroPageDots: View {
   @GestureState private var isDragging = false
 
   var body: some View {
-    HStack(spacing: 6) {
+    HStack(spacing: 7) {
       ForEach(0..<count, id: \.self) { index in
-        Capsule()
-          .fill(Color.white.opacity(index == activeIndex ? 0.9 : 0.3))
-          .frame(width: index == activeIndex ? 18 : 6, height: 6)
+        Circle()
+          .fill(Color.white.opacity(index == activeIndex ? 0.95 : 0.32))
+          .frame(width: 6, height: 6)
       }
     }
     .animation(
-      .spring(response: 0.35, dampingFraction: 0.8), value: activeIndex
+      .easeInOut(duration: 0.2), value: activeIndex
     )
     .padding(.horizontal, 12)
     .frame(maxHeight: .infinity)
@@ -807,14 +789,20 @@ private struct HeroLogoView: View {
         Image(uiImage: image)
           .resizable()
           .aspectRatio(contentMode: .fit)
-          // A fixed height, as on Compose: a flexible one gave up its room to
-          // the stack, which then offered the synopsis one line instead of two.
-          .frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32, alignment: .leading)
+          .frame(
+            maxWidth: .infinity,
+            minHeight: HeroLayout.logoHeight,
+            maxHeight: HeroLayout.logoHeight,
+            alignment: .center
+          )
+          .shadow(color: .black.opacity(0.45), radius: 8, y: 2)
       } else {
         Text(title)
-          .font(.system(size: 17, weight: .bold))
+          .font(.system(size: 26, weight: .bold))
           .foregroundStyle(.white)
-          .lineLimit(1)
+          .multilineTextAlignment(.center)
+          .lineLimit(2)
+          .shadow(color: .black.opacity(0.5), radius: 6, y: 2)
       }
     }
     .task(id: taskID) {
@@ -907,11 +895,6 @@ extension View {
     }
   }
 
-  fileprivate func heroBadgeChip() -> some View {
-    padding(.horizontal, 8)
-      .padding(.vertical, 4)
-      .background(Color.white.opacity(0.14), in: Capsule())
-  }
 }
 
 // MARK: - Image loading

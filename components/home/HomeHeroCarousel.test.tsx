@@ -3,6 +3,11 @@ import { onlineManager } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from "@testing-library/react-native";
 import { getDefaultStore } from "jotai";
 import { Dimensions } from "react-native";
+import {
+  HERO_DOTS_AREA,
+  HERO_MAX_CARD_HEIGHT,
+  HERO_POSTER_ASPECT_RATIO,
+} from "@/constants/Hero";
 import { apiAtom } from "@/providers/JellyfinProvider";
 import { makeItems } from "@/test-utils/baseItems";
 import type { makeApi } from "@/test-utils/jellyfinApi";
@@ -65,9 +70,13 @@ const api = getDefaultStore().get(apiAtom) as ReturnType<typeof makeApi>;
 
 const expectedCarouselHeight = () => {
   const windowWidth = Dimensions.get("window").width;
-  const cardWidth = Math.max(windowWidth - 72, 1);
-  const cardHeight = Math.round(Math.min(cardWidth * 1.15, 440));
-  return cardHeight + 24;
+  const cardHeight = Math.round(
+    Math.min(
+      Math.max(windowWidth, 1) * HERO_POSTER_ASPECT_RATIO,
+      HERO_MAX_CARD_HEIGHT,
+    ),
+  );
+  return cardHeight + HERO_DOTS_AREA;
 };
 
 const makeSeries = (count: number): BaseItemDto[] =>
@@ -333,7 +342,9 @@ describe("HomeHeroCarousel", () => {
       );
 
       expect(beforeHeight).toBe(
-        Math.round(Math.min((380 - 72) * 1.15, 440)) + 24,
+        Math.round(
+          Math.min(380 * HERO_POSTER_ASPECT_RATIO, HERO_MAX_CARD_HEIGHT),
+        ) + HERO_DOTS_AREA,
       );
       expect(beforeUrls.every((url: string | null) => Boolean(url))).toBe(true);
 
@@ -350,7 +361,7 @@ describe("HomeHeroCarousel", () => {
         (item: { backdropUrl: string | null }) => item.backdropUrl,
       );
 
-      expect(afterHeight).toBe(440 + 24);
+      expect(afterHeight).toBe(HERO_MAX_CARD_HEIGHT + HERO_DOTS_AREA);
       expect(afterHeight).not.toBe(beforeHeight);
       expect(afterItems).toBe(beforeItems);
       expect(afterUrls).toEqual(beforeUrls);
@@ -389,5 +400,57 @@ describe("HomeHeroCarousel", () => {
         Dimensions.set({ window: initialWindow });
       });
     }
+  });
+
+  it("maps year, slash-joined genres (up to 3), and officialRating for the metadata row", async () => {
+    stubServer({
+      resume: [
+        {
+          Id: "movie-hills",
+          Name: "Big Buck Bunny",
+          Type: "Movie",
+          ProductionYear: 2008,
+          OfficialRating: "G",
+          CommunityRating: 6.4,
+          Genres: ["Animation", "Comedy", "Family", "Short"],
+          Overview: "Follow a day of the life of Big Buck Bunny.",
+          ImageTags: { Primary: "primary-tag" },
+        },
+      ],
+      nextUp: [],
+      latestMovies: [],
+      latestTv: [],
+    });
+
+    await render(<HomeHeroCarousel />, { wrapper: QueryWrapper });
+
+    await waitFor(() =>
+      expect(screen.getByTestId("hero-carousel").props.items.length).toBe(1),
+    );
+
+    const [slide] = screen.getByTestId("hero-carousel").props.items;
+    expect(slide.year).toBe("2008");
+    expect(slide.genres).toBe("Animation/Comedy/Family");
+    expect(slide.officialRating).toBe("G");
+    expect(slide.communityRating).toBe(6.4);
+    expect(slide.posterUrl).toBeTruthy();
+  });
+
+  it("extends hero height by topInset and forwards it to the native view", async () => {
+    stubServer();
+
+    await render(<HomeHeroCarousel topInset={96} />, { wrapper: QueryWrapper });
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId("hero-carousel").props.items.length,
+      ).toBeGreaterThan(0),
+    );
+
+    const hero = screen.getByTestId("hero-carousel");
+    expect(hero.props.topInset).toBe(96);
+    expect(hero.props.style).toMatchObject({
+      height: expectedCarouselHeight() + 96,
+    });
   });
 });

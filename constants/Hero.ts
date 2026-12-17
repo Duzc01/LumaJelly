@@ -14,3 +14,24 @@ export const HERO_CARD_MAX_FONT_SCALE = 1.3;
  * phone's card gives the cap.
  */
 export const HERO_UNCAPPED_WINDOW_WIDTH = 600;
+
+/** Space the native view reserves under the hero poster for the page dots. */
+export const HERO_DOTS_AREA = 24;
+
+/**
+ * Height-to-width ratio of the full-bleed hero poster on portrait phones,
+ * leaving the first home row visible below the fold.
+ */
+export const HERO_POSTER_ASPECT_RATIO = 1.22;
+
+/** Tallest hero poster layout height in points, capping tablet/landscape growth. */
+export const HERO_MAX_CARD_HEIGHT = 500;
+
+/** Logo image request height in layout points for the centered hero title slot. */
+export const HERO_LOGO_HEIGHT = 64;
+
+/** Maximum poster request width in layout points for full-bleed portrait slides. */
+export const HERO_POSTER_MAX_WIDTH = 520;
+
+/** Maximum number of genres joined into the single-line hero metadata row. */
+export const HERO_MAX_GENRES = 3;

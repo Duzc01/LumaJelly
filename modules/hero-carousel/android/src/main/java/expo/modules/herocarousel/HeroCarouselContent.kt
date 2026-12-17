@@ -17,21 +17,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerSnapDistance
@@ -40,11 +37,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -70,21 +64,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -96,7 +90,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.util.Locale
-import kotlin.math.abs
 
 /**
  * Jetpack Compose twin of `HeroCarouselView.swift`. Same payload, same
@@ -105,57 +98,67 @@ import kotlin.math.abs
  */
 
 private object HeroLayout {
-  /** Horizontal inset of the snapped card. Neighbors peek through it. */
-  val PageMargin = 36.dp
-  val CardSpacing = 12.dp
-  val CardCorner = 28.dp
-  val PanelCorner = 20.dp
-  val CardPadding = 12.dp
-  /** Extra backdrop width on each side, consumed by the parallax pan. */
-  val Parallax = 36.dp
-  /** Vertical space reserved under the cards for the page dots. */
+  /** Extra artwork width on each side, consumed by the parallax pan. */
+  val Parallax = 24.dp
+  /** Vertical space reserved under the poster for the page dots. */
   val DotsArea = 24.dp
-  val DotInactiveWidth = 6.dp
-  val DotActiveWidth = 18.dp
-  val DotHeight = 6.dp
-  val DotGap = 6.dp
+  val DotSize = 6.dp
+  val DotGap = 7.dp
   val DotHorizontalPadding = 12.dp
-  /** The filter button, on the snapped card's top-right content corner. */
+  /** Horizontal inset of the centered metadata and overview block. */
+  val ContentHorizontalPadding = 20.dp
+  /** Maximum readable line width for centered text on wide tablets. */
+  val MaxTextWidth = 520.dp
+  val LogoHeight = 60.dp
+  /** The filter button, on the hero's top-right corner. */
   val FilterButtonSize = 32.dp
-  /** Room the label chip leaves before the filter button. */
-  val LabelButtonGap = 8.dp
+  val FilterTopPadding = 12.dp
+  val FilterEndPadding = 16.dp
 }
 
-private val CardShape = RoundedCornerShape(HeroLayout.CardCorner)
-private val PanelShape = RoundedCornerShape(HeroLayout.PanelCorner)
-private val PosterShape = RoundedCornerShape(10.dp)
+private val RatingBadgeShape = RoundedCornerShape(4.dp)
 private val DotSpringSpec = spring<Float>(dampingRatio = 0.8f, stiffness = 350f)
-private const val DOT_INACTIVE_ALPHA = 0.3f
-private const val DOT_ACTIVE_ALPHA = 0.9f
+private const val DOT_INACTIVE_ALPHA = 0.32f
+private const val DOT_ACTIVE_ALPHA = 0.95f
+private val RatingStarColor = Color(0xFFEE534F)
 
 private val PlaceholderBrush = Brush.linearGradient(
   listOf(Color(0xFF292929), Color(0xFF1A1A1A))
 )
 
-/** Scrim so the glass panel and label stay legible on bright art. */
+/**
+ * Smooth bottom fade into the app's dark background plus a light top vignette
+ * so the header icons and filter button stay legible.
+ */
 private val CardScrimBrush = Brush.verticalGradient(
-  0f to Color.Black.copy(alpha = 0.25f),
-  0.3f to Color.Transparent,
-  0.45f to Color.Transparent,
-  1f to Color.Black.copy(alpha = 0.65f)
+  0f to Color.Black.copy(alpha = 0.42f),
+  0.22f to Color.Transparent,
+  0.40f to Color.Transparent,
+  0.62f to Color.Black.copy(alpha = 0.45f),
+  0.80f to Color.Black.copy(alpha = 0.84f),
+  0.93f to Color.Black.copy(alpha = 0.97f),
+  1f to Color.Black
 )
 
-private val PanelSheenBrush = Brush.verticalGradient(
-  listOf(Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.04f))
+private val SkeletonBrush = Brush.verticalGradient(
+  0f to Color.White.copy(alpha = 0.08f),
+  0.65f to Color.White.copy(alpha = 0.04f),
+  1f to Color.Black
 )
 
 /** iOS `.destructive` red, so both platforms flag the same row the same way. */
 private val DestructiveColor = Color(0xFFFF453A)
 
 private val TextPrimary = Color.White
-private val TextSecondary = Color.White.copy(alpha = 0.9f)
-private val TextTertiary = Color.White.copy(alpha = 0.75f)
+private val TextSecondary = Color.White.copy(alpha = 0.92f)
+private val TextTertiary = Color.White.copy(alpha = 0.82f)
 private val HairlineColor = Color.White.copy(alpha = 0.15f)
+private val RatingBadgeBorderColor = Color.White.copy(alpha = 0.75f)
+private val TitleShadow = Shadow(
+  color = Color.Black.copy(alpha = 0.5f),
+  offset = Offset(0f, 4f),
+  blurRadius = 12f
+)
 
 private const val PREFETCH_RADIUS = 2
 
@@ -212,11 +215,12 @@ internal fun HeroCarouselRoot(
           sections = payload.filterSections,
           label = payload.filterLabel,
           onToggle = onFilterToggle,
-          // On the snapped card's top-right content corner, in the label
-          // chip's row.
           modifier = Modifier
             .align(Alignment.TopEnd)
-            .padding(top = HeroLayout.CardPadding, end = HeroLayout.PageMargin + HeroLayout.CardPadding)
+            .padding(
+              top = payload.topInset.dp + HeroLayout.FilterTopPadding,
+              end = HeroLayout.FilterEndPadding
+            )
         )
       }
     }
@@ -257,7 +261,7 @@ private fun HeroPager(
   var scrollJob by remember { mutableStateOf<Job?>(null) }
 
   BoxWithConstraints(Modifier.fillMaxSize()) {
-    val cardWidth = (maxWidth - HeroLayout.PageMargin * 2).coerceAtLeast(1.dp)
+    val cardWidth = maxWidth.coerceAtLeast(1.dp)
     val dotsHeight = if (count > 1) HeroLayout.DotsArea else 0.dp
     val cardHeight = (maxHeight - dotsHeight).coerceAtLeast(1.dp)
     val density = LocalDensity.current
@@ -275,11 +279,10 @@ private fun HeroPager(
           for (offset in -PREFETCH_RADIUS..PREFETCH_RADIUS) {
             val prefetchItem = items[Math.floorMod(activeIndex + offset, count)]
             HeroImageLoader.prefetchBackdrop(
-              prefetchItem.backdropUrl,
+              artworkUrlFor(prefetchItem, cardWidth, cardHeight),
               headers,
               target = backdropTarget
             )
-            HeroImageLoader.prefetch(prefetchItem.posterUrl, headers)
             HeroImageLoader.prefetch(prefetchItem.logoUrl, headers)
           }
         }
@@ -291,10 +294,6 @@ private fun HeroPager(
         modifier = Modifier
           .fillMaxWidth()
           .weight(1f),
-        // Insets the pages so the snapped card sits centered with a neighbor
-        // sliver on each side, matching iOS `contentMargins`.
-        contentPadding = PaddingValues(horizontal = HeroLayout.PageMargin),
-        pageSpacing = HeroLayout.CardSpacing,
         beyondViewportPageCount = 1,
         // Cap each flick to one card to match iOS `limitBehavior: .always`,
         // with a lower positional threshold so relaxed drags advance cleanly.
@@ -360,6 +359,18 @@ private fun PagerState.offsetForPage(page: Int): Float =
 
 // MARK: - Card
 
+private fun artworkUrlFor(item: HeroItem, cardWidth: Dp, cardHeight: Dp): String? {
+  val poster = item.posterUrl?.takeIf { it.isNotEmpty() }
+  val backdrop = item.backdropUrl?.takeIf { it.isNotEmpty() }
+  return if (cardHeight >= cardWidth) poster ?: backdrop else backdrop ?: poster
+}
+
+private fun HeroItem.hasStructuredMetadata(): Boolean =
+  communityRating != null ||
+    !year.isNullOrEmpty() ||
+    !genres.isNullOrEmpty() ||
+    !officialRating.isNullOrEmpty()
+
 @Composable
 private fun HeroCard(
   item: HeroItem,
@@ -372,20 +383,19 @@ private fun HeroCard(
 ) {
   val interactionSource = remember { MutableInteractionSource() }
   val pressed by interactionSource.collectIsPressedAsState()
-  val pressScale = animateFloatAsState(
-    targetValue = if (pressed) 0.97f else 1f,
-    animationSpec = spring(dampingRatio = 0.7f, stiffness = 400f),
+  val pressAlpha = animateFloatAsState(
+    targetValue = if (pressed) 0.92f else 1f,
+    animationSpec = tween(durationMillis = 150),
     label = "heroCardPress"
   )
   val parallaxPx = with(LocalDensity.current) { HeroLayout.Parallax.toPx() }
   val backdrop = rememberHeroBackdrop(
     itemId = item.id,
-    url = item.backdropUrl,
+    url = artworkUrlFor(item, cardWidth, cardHeight),
     headers = headers,
     target = backdropTarget
   )
   val sharpBackdrop = rememberImageBitmap(backdrop?.sharp)
-  val blurredBackdrop = rememberImageBitmap(backdrop?.blurred)
   val backdropFade = animateFloatAsState(
     targetValue = if (backdrop != null) 1f else 0f,
     animationSpec = tween(durationMillis = 250),
@@ -395,18 +405,10 @@ private fun HeroCard(
   Box(
     Modifier
       .fillMaxSize()
-      // Clip in the same layer as the swipe scale instead of stacking
-      // separate .shadow/.clip modifiers (the black shadow is invisible on
-      // the dark background and adds per-frame tessellation on 3 cards).
+      .clipToBounds()
       .graphicsLayer {
-        val offset = pageOffset().coerceIn(-1f, 1f)
-        val scale = lerp(0.95f, 1f, 1f - abs(offset)) * pressScale.value
-        scaleX = scale
-        scaleY = scale
-        shape = CardShape
-        clip = true
+        alpha = pressAlpha.value
       }
-      .border(1.dp, Color.White.copy(alpha = 0.12f), CardShape)
       .clickable(
         interactionSource = interactionSource,
         indication = null,
@@ -423,28 +425,64 @@ private fun HeroCard(
     )
     Box(Modifier.matchParentSize().background(CardScrimBrush))
 
-    Column(Modifier.fillMaxSize().padding(HeroLayout.CardPadding)) {
-      val label = item.label
-      if (!label.isNullOrEmpty()) {
-        // Ends short of the filter button, which shares this row on the
-        // snapped card: a long label is cut instead of running under it.
-        HeroLabelChip(
-          label = label,
-          iconName = item.labelIcon,
-          modifier = Modifier.padding(end = HeroLayout.FilterButtonSize + HeroLayout.LabelButtonGap)
+    Column(
+      modifier = Modifier
+        .fillMaxSize()
+        .padding(
+          start = HeroLayout.ContentHorizontalPadding,
+          end = HeroLayout.ContentHorizontalPadding,
+          bottom = 10.dp
+        ),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+      Spacer(Modifier.weight(1f))
+
+      Box(
+        modifier = Modifier.widthIn(max = 320.dp),
+        contentAlignment = Alignment.Center
+      ) {
+        HeroLogo(item.id, item.logoUrl, headers, item.title)
+      }
+
+      val subtitle = item.subtitle
+      if (!subtitle.isNullOrEmpty()) {
+        Text(
+          text = subtitle,
+          color = Color.White.copy(alpha = 0.88f),
+          fontSize = 12.sp,
+          fontWeight = FontWeight.SemiBold,
+          textAlign = TextAlign.Center,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis
         )
       }
-      Spacer(Modifier.weight(1f))
-      HeroInfoPanel(
-        item = item,
-        headers = headers,
-        blurredBackdrop = blurredBackdrop,
-        fade = backdropFade,
-        cardWidth = cardWidth,
-        cardHeight = cardHeight,
-        parallaxPx = parallaxPx,
-        pageOffset = pageOffset
-      )
+
+      HeroMetadataRow(item)
+
+      if (item.overview.isNotEmpty()) {
+        Text(
+          text = item.overview,
+          color = TextTertiary,
+          fontSize = 13.sp,
+          lineHeight = 18.sp,
+          maxLines = 2,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = HeroLayout.MaxTextWidth)
+        )
+      }
+
+      val progress = item.progress
+      if (progress != null && progress > 0.01f) {
+        HeroProgressBar(
+          progress = progress,
+          modifier = Modifier
+            .padding(top = 2.dp)
+            .width(160.dp)
+        )
+      }
     }
   }
 }
@@ -491,164 +529,6 @@ private fun HeroBackdrop(
   }
 }
 
-@Composable
-private fun HeroLabelChip(label: String, iconName: String?, modifier: Modifier = Modifier) {
-  val icon = sfSymbolIcon(iconName)
-  Row(
-    modifier = modifier
-      .clip(CircleShape)
-      .background(Color.Black.copy(alpha = 0.42f))
-      .border(0.5.dp, HairlineColor, CircleShape)
-      .padding(horizontal = 10.dp, vertical = 6.dp),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(4.dp)
-  ) {
-    if (icon != null) {
-      Icon(
-        imageVector = icon,
-        contentDescription = null,
-        tint = Color.White.copy(alpha = 0.95f),
-        modifier = Modifier.size(11.dp)
-      )
-    }
-    Text(
-      text = label.uppercase(),
-      color = Color.White.copy(alpha = 0.95f),
-      fontSize = 10.sp,
-      fontWeight = FontWeight.Black,
-      letterSpacing = 0.8.sp,
-      maxLines = 1,
-      overflow = TextOverflow.Ellipsis
-    )
-  }
-}
-
-/**
- * The SF Symbol names JS sends are the payload's one iOS-shaped field. Rather
- * than teach JS about two icon sets, the mapping to Material icons lives here.
- */
-private fun sfSymbolIcon(name: String?): ImageVector? = when (name) {
-  "play.fill" -> Icons.Filled.PlayArrow
-  "forward.fill" -> Icons.Filled.FastForward
-  "sparkles" -> Icons.Filled.AutoAwesome
-  else -> null
-}
-
-// MARK: - Info panel
-
-@Composable
-private fun HeroInfoPanel(
-  item: HeroItem,
-  headers: Map<String, String>,
-  blurredBackdrop: ImageBitmap?,
-  fade: State<Float>,
-  cardWidth: Dp,
-  cardHeight: Dp,
-  parallaxPx: Float,
-  pageOffset: () -> Float
-) {
-  Box(
-    Modifier
-      .fillMaxWidth()
-      .clip(PanelShape)
-      .border(1.dp, Color.White.copy(alpha = 0.1f), PanelShape)
-  ) {
-    // SwiftUI's `.ultraThinMaterial` samples whatever is behind it; Compose
-    // has no such material, so the panel draws the copy of the card art that
-    // was blurred once while the image loaded. The wrapper takes the panel's
-    // size (`matchParentSize` keeps it out of the measure pass) and the copy
-    // is pinned by the card's bottom-left corner — 12dp out and 12dp down
-    // from the panel's — so it lines up with the sharp art, parallax included.
-    Box(Modifier.matchParentSize()) {
-      HeroBackdrop(
-        image = blurredBackdrop,
-        cardWidth = cardWidth,
-        cardHeight = cardHeight,
-        parallaxPx = parallaxPx,
-        pageOffset = pageOffset,
-        fade = fade,
-        modifier = Modifier
-          .align(Alignment.BottomStart)
-          .offset(x = -HeroLayout.CardPadding, y = HeroLayout.CardPadding)
-      )
-    }
-    Box(
-      Modifier
-        .matchParentSize()
-        .background(Color.Black.copy(alpha = 0.38f))
-    )
-    Box(Modifier.matchParentSize().background(PanelSheenBrush))
-
-    Column(
-      modifier = Modifier.padding(HeroLayout.CardPadding),
-      verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-      ) {
-        if (!item.posterUrl.isNullOrEmpty()) {
-          val poster = rememberHeroImage(item.id, item.posterUrl, headers)
-          Box(
-            Modifier
-              .size(62.dp, 93.dp)
-              .clip(PosterShape)
-              .background(PlaceholderBrush)
-              .border(0.5.dp, HairlineColor, PosterShape)
-          ) {
-            if (poster != null) {
-              Image(
-                bitmap = poster,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-              )
-            }
-          }
-        }
-
-        Column(
-          modifier = Modifier.weight(1f),
-          verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-          HeroLogo(item.id, item.logoUrl, headers, item.title)
-
-          val subtitle = item.subtitle
-          if (!subtitle.isNullOrEmpty()) {
-            Text(
-              text = subtitle,
-              color = TextSecondary,
-              fontSize = 12.sp,
-              fontWeight = FontWeight.SemiBold,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis
-            )
-          }
-
-          if (item.overview.isNotEmpty()) {
-            Text(
-              text = item.overview,
-              color = TextTertiary,
-              fontSize = 12.sp,
-              lineHeight = 16.sp,
-              maxLines = 2,
-              overflow = TextOverflow.Ellipsis
-            )
-          }
-        }
-      }
-
-      // Full panel width so the chips never get squeezed by the poster column.
-      HeroBadges(item)
-
-      val progress = item.progress
-      if (progress != null && progress > 0.01f) {
-        HeroProgressBar(progress)
-      }
-    }
-  }
-}
-
 /**
  * Shows the title immediately and swaps in the logo artwork once loaded, so
  * items without a logo image still get a readable heading.
@@ -661,62 +541,101 @@ private fun HeroLogo(itemId: String, url: String?, headers: Map<String, String>,
       bitmap = logo,
       contentDescription = title,
       contentScale = ContentScale.Fit,
-      alignment = Alignment.CenterStart,
+      alignment = Alignment.Center,
       modifier = Modifier
         .fillMaxWidth()
-        .height(32.dp)
+        .height(HeroLayout.LogoHeight)
     )
   } else {
     Text(
       text = title,
       color = TextPrimary,
-      fontSize = 17.sp,
+      fontSize = 26.sp,
       fontWeight = FontWeight.Bold,
-      maxLines = 1,
+      textAlign = TextAlign.Center,
+      style = TextStyle(shadow = TitleShadow),
+      maxLines = 2,
       overflow = TextOverflow.Ellipsis
     )
   }
 }
 
 @Composable
-private fun HeroBadges(item: HeroItem) {
-  if (item.communityRating == null && item.badges.isEmpty()) return
+private fun HeroMetadataRow(item: HeroItem) {
+  val structured = item.hasStructuredMetadata()
+  if (!structured && item.badges.isEmpty()) return
   Row(
-    // Chips render at full size and the rare overflow clips at the panel edge
-    // instead of every chip degrading into "...".
-    modifier = Modifier
-      .fillMaxWidth()
-      .clipToBounds()
-      .wrapContentWidth(Alignment.Start, unbounded = true),
+    modifier = Modifier.widthIn(max = HeroLayout.MaxTextWidth),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(6.dp)
+    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
   ) {
     item.communityRating?.let { rating ->
-      HeroBadgeChip {
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-          Icon(
-            imageVector = Icons.Filled.Star,
-            contentDescription = null,
-            tint = Color(0xFFFFD60A),
-            modifier = Modifier.size(10.dp)
-          )
-          Text(
-            text = String.format(Locale.getDefault(), "%.1f", rating),
-            color = TextSecondary,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1
-          )
-        }
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
+      ) {
+        Icon(
+          imageVector = Icons.Filled.Star,
+          contentDescription = null,
+          tint = RatingStarColor,
+          modifier = Modifier.size(13.dp)
+        )
+        Text(
+          text = String.format(Locale.getDefault(), "%.1f", rating),
+          color = Color.White.copy(alpha = 0.95f),
+          fontSize = 13.sp,
+          fontWeight = FontWeight.SemiBold,
+          maxLines = 1,
+          softWrap = false
+        )
       }
     }
-    for (badge in item.badges) {
-      HeroBadgeChip {
+
+    val year = item.year
+    if (!year.isNullOrEmpty()) {
+      Text(
+        text = year,
+        color = TextSecondary,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Medium,
+        maxLines = 1,
+        softWrap = false
+      )
+    }
+
+    val genres = item.genres
+    if (!genres.isNullOrEmpty()) {
+      Text(
+        text = genres,
+        color = Color.White.copy(alpha = 0.88f),
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Medium,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.weight(1f, fill = false)
+      )
+    } else if (!structured) {
+      for (badge in item.badges) {
         Text(
           text = badge,
+          color = Color.White.copy(alpha = 0.88f),
+          fontSize = 13.sp,
+          fontWeight = FontWeight.Medium,
+          maxLines = 1,
+          softWrap = false
+        )
+      }
+    }
+
+    val officialRating = item.officialRating
+    if (!officialRating.isNullOrEmpty()) {
+      Box(
+        modifier = Modifier
+          .border(1.dp, RatingBadgeBorderColor, RatingBadgeShape)
+          .padding(horizontal = 5.dp, vertical = 1.5.dp)
+      ) {
+        Text(
+          text = officialRating,
           color = TextSecondary,
           fontSize = 11.sp,
           fontWeight = FontWeight.SemiBold,
@@ -729,25 +648,12 @@ private fun HeroBadges(item: HeroItem) {
 }
 
 @Composable
-private fun HeroBadgeChip(content: @Composable () -> Unit) {
+private fun HeroProgressBar(progress: Float, modifier: Modifier = Modifier) {
   Box(
-    modifier = Modifier
+    modifier
+      .height(2.5.dp)
       .clip(CircleShape)
-      .background(Color.White.copy(alpha = 0.14f))
-      .padding(horizontal = 8.dp, vertical = 4.dp)
-  ) {
-    content()
-  }
-}
-
-@Composable
-private fun HeroProgressBar(progress: Float) {
-  Box(
-    Modifier
-      .fillMaxWidth()
-      .height(3.dp)
-      .clip(CircleShape)
-      .background(Color.White.copy(alpha = 0.2f))
+      .background(Color.White.copy(alpha = 0.22f))
   ) {
     Box(
       Modifier
@@ -792,8 +698,7 @@ private fun HeroPageDots(
     )
   }
 
-  val stripWidth = HeroLayout.DotActiveWidth +
-    (HeroLayout.DotInactiveWidth + HeroLayout.DotGap) * (count - 1)
+  val stripWidth = HeroLayout.DotSize * count + HeroLayout.DotGap * (count - 1)
   val canvasWidth = stripWidth + HeroLayout.DotHorizontalPadding * 2
 
   Box(modifier, contentAlignment = Alignment.Center) {
@@ -832,31 +737,23 @@ private fun HeroPageDots(
           }
         }
     ) {
-      val inactivePx = HeroLayout.DotInactiveWidth.toPx()
-      val activePx = HeroLayout.DotActiveWidth.toPx()
-      val dotHeightPx = HeroLayout.DotHeight.toPx()
+      val dotSizePx = HeroLayout.DotSize.toPx()
+      val radiusPx = dotSizePx / 2f
       val gapPx = HeroLayout.DotGap.toPx()
-      val cornerRadius = CornerRadius(dotHeightPx / 2f, dotHeightPx / 2f)
-
-      var totalWidth = gapPx * (count - 1)
-      for (i in 0 until count) {
-        totalWidth += lerp(inactivePx, activePx, dotProgress[i].value)
-      }
+      val totalWidth = dotSizePx * count + gapPx * (count - 1)
       var x = (size.width - totalWidth) / 2f
-      val top = (size.height - dotHeightPx) / 2f
+      val centerY = size.height / 2f
 
       for (i in 0 until count) {
         val progress = dotProgress[i].value
-        val dotWidth = lerp(inactivePx, activePx, progress)
         val alpha = lerp(DOT_INACTIVE_ALPHA, DOT_ACTIVE_ALPHA, progress).coerceIn(0f, 1f)
-        drawRoundRect(
+        drawCircle(
           color = Color.White,
-          topLeft = Offset(x, top),
-          size = Size(dotWidth, dotHeightPx),
-          cornerRadius = cornerRadius,
+          radius = radiusPx,
+          center = Offset(x + radiusPx, centerY),
           alpha = alpha
         )
-        x += dotWidth + gapPx
+        x += dotSizePx + gapPx
       }
     }
   }
@@ -952,10 +849,7 @@ private fun HeroSkeleton() {
       Modifier
         .fillMaxWidth()
         .weight(1f)
-        .padding(horizontal = HeroLayout.PageMargin)
-        .clip(CardShape)
-        .background(Color.White.copy(alpha = 0.06f))
-        .border(1.dp, Color.White.copy(alpha = 0.08f), CardShape)
+        .background(SkeletonBrush)
     )
     Spacer(Modifier.height(HeroLayout.DotsArea))
   }

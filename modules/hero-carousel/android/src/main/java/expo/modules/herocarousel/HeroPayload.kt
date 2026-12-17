@@ -20,6 +20,9 @@ data class HeroItem(
   val logoUrl: String?,
   val posterUrl: String?,
   val badges: List<String>,
+  val year: String?,
+  val genres: String?,
+  val officialRating: String?,
   val communityRating: Double?,
   /** Watch progress in 0..1; renders a progress bar when > 0. */
   val progress: Float?
@@ -48,7 +51,9 @@ data class HeroPayload(
   val filterSections: List<HeroFilterSection> = emptyList(),
   val filterLabel: String = "",
   /** Largest font scale the cards follow; null, the system's. */
-  val maxFontScale: Float? = null
+  val maxFontScale: Float? = null,
+  /** Top inset covered by a transparent status bar and navigation header. */
+  val topInset: Float = 0f
 ) {
   companion object {
     val EMPTY = HeroPayload()
@@ -65,7 +70,8 @@ data class HeroPayload(
             .filterNotNull(),
           filterLabel = root.stringOrNull("filterLabel").orEmpty(),
           // A cap of zero or less would draw the text at no size at all.
-          maxFontScale = root.doubleOrNull("maxFontScale")?.toFloat()?.takeIf { it > 0f }
+          maxFontScale = root.doubleOrNull("maxFontScale")?.toFloat()?.takeIf { it > 0f },
+          topInset = root.doubleOrNull("topInset")?.toFloat()?.coerceAtLeast(0f) ?: 0f
         )
       } catch (_: Exception) {
         null
@@ -87,6 +93,9 @@ private fun JSONObject.toHeroItem(): HeroItem? {
     logoUrl = stringOrNull("logoUrl"),
     posterUrl = stringOrNull("posterUrl"),
     badges = optJSONArray("badges").mapStrings(),
+    year = stringOrNull("year"),
+    genres = stringOrNull("genres"),
+    officialRating = stringOrNull("officialRating"),
     communityRating = doubleOrNull("communityRating"),
     progress = doubleOrNull("progress")?.toFloat()?.coerceIn(0f, 1f)
   )

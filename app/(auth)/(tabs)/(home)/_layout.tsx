@@ -43,8 +43,11 @@ export default function IndexLayout() {
           headerShown: !Platform.isTV,
           headerTitle: t("tabs.home"),
           headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
+          headerTransparent: true,
+          headerStyle: { backgroundColor: "transparent" },
+          headerBackground: () => null,
           headerShadowVisible: false,
+          statusBarStyle: "light",
           // Sessions and Settings are in the More tab; the header keeps what
           // is used while watching.
           headerRight: () =>

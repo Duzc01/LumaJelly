@@ -10,6 +10,14 @@ import { useAtomValue } from "jotai";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useWindowDimensions } from "react-native";
+import {
+  HERO_DOTS_AREA,
+  HERO_LOGO_HEIGHT,
+  HERO_MAX_CARD_HEIGHT,
+  HERO_MAX_GENRES,
+  HERO_POSTER_ASPECT_RATIO,
+  HERO_POSTER_MAX_WIDTH,
+} from "@/constants/Hero";
 import { MAX_IMAGE_SIDE_PX } from "@/constants/Images";
 import useRouter from "@/hooks/useAppRouter";
 import { useHaptic } from "@/hooks/useHaptic";
@@ -34,31 +42,20 @@ import { toImagePixels } from "@/utils/jellyfin/image/imagePixels";
 import { runtimeTicksToMinutes } from "@/utils/time";
 import { getItemNavigation } from "../common/TouchableItemRouter";
 
-// Space the native view reserves under the cards for the page dots.
-const DOTS_AREA = 24;
-
-/** Tallest hero card layout height, in points. */
-const HERO_MAX_CARD_HEIGHT = 440;
-
 /**
- * Card geometry for the current window width. Derived per render rather than
- * once at import: on iPad and foldables the width changes with rotation,
+ * Full-bleed poster geometry for the current window width. Derived per render
+ * rather than once at import: on iPad and foldables the width changes with rotation,
  * Split View, and unfolding.
  */
 const heroMetrics = (windowWidth: number) => {
-  // Matches the 36pt page margin inside the native view.
-  const cardWidth = Math.max(windowWidth - 72, 1);
   const cardHeight = Math.round(
-    Math.min(cardWidth * 1.15, HERO_MAX_CARD_HEIGHT),
+    Math.min(
+      Math.max(windowWidth, 1) * HERO_POSTER_ASPECT_RATIO,
+      HERO_MAX_CARD_HEIGHT,
+    ),
   );
   return { cardHeight };
 };
-
-/** Height of the title logo in the native card's info panel, in points. */
-const HERO_LOGO_HEIGHT = 32;
-
-/** Width of the poster in the native card's info panel, in points. */
-const HERO_POSTER_WIDTH = 62;
 
 const IMAGE_TYPES = ["Primary", "Backdrop", "Logo", "Thumb"] as const;
 
@@ -248,10 +245,15 @@ const buildBackdropUrl = (api: Api, item: BaseItemDto): string | null => {
 const buildLogoUrl = (api: Api, item: BaseItemDto): string | null =>
   getItemImageUrl(api, item, "logo", { height: HERO_LOGO_HEIGHT });
 
-// An episode's Primary is a 16:9 still that crops badly in the portrait thumb
-// slot; the `poster` kind picks the series poster instead.
+// Full-bleed portrait slides render the poster edge to edge, so request a
+// fixed high-resolution width independent of windowWidth to keep caches warm.
+// An episode's Primary is a 16:9 still that crops badly as a portrait poster;
+// the `poster` kind picks the series poster instead.
 const buildPosterUrl = (api: Api, item: BaseItemDto): string | null =>
-  getItemImageUrl(api, item, "poster", { width: HERO_POSTER_WIDTH });
+  getItemImageUrl(api, item, "poster", {
+    width: toImagePixels(HERO_POSTER_MAX_WIDTH),
+    pixels: true,
+  });
 
 const buildBadges = (item: BaseItemDto): string[] => {
   const badges: string[] = [];
@@ -259,6 +261,12 @@ const buildBadges = (item: BaseItemDto): string[] => {
   if (item.OfficialRating) badges.push(item.OfficialRating);
   if (item.RunTimeTicks) badges.push(runtimeTicksToMinutes(item.RunTimeTicks));
   return badges;
+};
+
+const buildGenres = (item: BaseItemDto): string | null => {
+  const genres = item.Genres?.map((genre) => genre.trim()).filter(Boolean);
+  if (!genres?.length) return null;
+  return genres.slice(0, HERO_MAX_GENRES).join("/");
 };
 
 /**
@@ -279,7 +287,12 @@ const buildBadges = (item: BaseItemDto): string[] => {
  * recently-added together. Anything still short after that (dedup, a thin
  * library) is backfilled from the buckets that have candidates to spare.
  */
-export const HomeHeroCarousel = () => {
+type HomeHeroCarouselProps = {
+  /** Height of the transparent status bar + header overlaid on the hero. */
+  topInset?: number;
+};
+
+export const HomeHeroCarousel = ({ topInset = 0 }: HomeHeroCarouselProps) => {
   const api = useAtomValue(apiAtom);
   const user = useAtomValue(userAtom);
   const router = useRouter();
@@ -373,7 +386,7 @@ export const HomeHeroCarousel = () => {
                 userId: user.Id,
                 limit: overFetch(filters.continueWatchingQuota),
                 includeItemTypes: resumeTypes,
-                fields: ["Overview"],
+                fields: ["Overview", "Genres"],
                 enableImageTypes: [...IMAGE_TYPES],
                 imageTypeLimit: 1,
               })
@@ -384,7 +397,7 @@ export const HomeHeroCarousel = () => {
               .getNextUp({
                 userId: user.Id,
                 limit: overFetch(filters.nextUpQuota),
-                fields: ["Overview"],
+                fields: ["Overview", "Genres"],
                 enableImageTypes: [...IMAGE_TYPES],
                 imageTypeLimit: 1,
                 enableResumable: false,
@@ -397,7 +410,7 @@ export const HomeHeroCarousel = () => {
                 userId: user.Id,
                 includeItemTypes: ["Movie"],
                 limit: overFetch(filters.recentlyAddedMovieQuota),
-                fields: ["Overview"],
+                fields: ["Overview", "Genres"],
                 enableImageTypes: [...IMAGE_TYPES],
                 imageTypeLimit: 1,
                 groupItems: false,
@@ -411,7 +424,7 @@ export const HomeHeroCarousel = () => {
                 // Do we want to show seasons, episodes, and shows, or just one of them? I'd assume just Series maybe?
                 includeItemTypes: ["Series", "Season", "Episode"],
                 limit: overFetch(filters.recentlyAddedTvQuota),
-                fields: ["Overview"],
+                fields: ["Overview", "Genres"],
                 enableImageTypes: [...IMAGE_TYPES],
                 imageTypeLimit: 1,
                 groupItems: true,
@@ -531,6 +544,9 @@ export const HomeHeroCarousel = () => {
       logoUrl: buildLogoUrl(api, item),
       posterUrl: buildPosterUrl(api, item),
       badges: buildBadges(item),
+      year: item.ProductionYear ? String(item.ProductionYear) : null,
+      genres: buildGenres(item),
+      officialRating: item.OfficialRating || null,
       communityRating: item.CommunityRating ?? null,
       progress: item.UserData?.PlayedPercentage
         ? item.UserData.PlayedPercentage / 100
@@ -651,12 +667,12 @@ export const HomeHeroCarousel = () => {
       }
       filterLabel={t("home.hero.filter")}
       maxFontScale={heroCardMaxFontScale(windowWidth)}
+      topInset={topInset}
       onItemPress={handleItemPress}
       onFilterToggle={handleFilterToggle}
       style={{
         width: "100%",
-        height: metrics.cardHeight + DOTS_AREA,
-        marginTop: 8,
+        height: metrics.cardHeight + topInset + HERO_DOTS_AREA,
       }}
     />
   );

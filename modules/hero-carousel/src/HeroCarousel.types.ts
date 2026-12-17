@@ -15,6 +15,12 @@ export type HeroCarouselItem = {
   posterUrl?: string | null;
   /** Pre-localized badge strings (year, official rating, runtime, ...). */
   badges: string[];
+  /** Production year shown in the metadata row, e.g. "2008". */
+  year?: string | null;
+  /** Slash-joined genres shown in the metadata row, e.g. "Animation/Comedy/Family". */
+  genres?: string | null;
+  /** Official content rating rendered in a bordered box, e.g. "G" or "PG-13". */
+  officialRating?: string | null;
   communityRating?: number | null;
   /** Watch progress in 0–1; renders a progress bar when > 0. */
   progress?: number | null;
@@ -68,6 +74,11 @@ export type HeroCarouselViewProps = {
    * system's. The filter menu always keeps the system's.
    */
   maxFontScale?: number | null;
+  /**
+   * Top inset covered by a transparent status bar and navigation header, in
+   * layout points, so overlaid controls clear the header.
+   */
+  topInset?: number;
   onItemPress?: (event: { nativeEvent: HeroCarouselItemPressEvent }) => void;
   /** Fires with the toggled row's `key`; the caller owns the new state. */
   onFilterToggle?: (event: {
