@@ -14,8 +14,10 @@ import { useItemCardBehavior } from "@/components/cards/useItemCardBehavior";
 import { Text } from "@/components/common/Text";
 import { Loader } from "@/components/Loader";
 import { HillsTheme } from "@/constants/Colors";
+import { useSettings } from "@/utils/atoms/settings";
 
 interface Props {
+  testID?: string;
   listRef: RefObject<FlatList<CardData> | null>;
   items: BaseItemDto[];
   isLoading: boolean;
@@ -31,11 +33,12 @@ interface Props {
 }
 
 const HORIZONTAL_PADDING = 16;
-const COLUMN_GAP = 14;
-const ROW_GAP = 14;
-const WIDE_TWO_COLUMN_MIN_WIDTH = 600;
+const COLUMN_GAP = 10;
+const ROW_GAP = 12;
+const WIDE_THREE_COLUMN_MIN_WIDTH = 900;
 
 export const WatchingMediaList: React.FC<Props> = ({
+  testID,
   listRef,
   items,
   isLoading,
@@ -50,20 +53,20 @@ export const WatchingMediaList: React.FC<Props> = ({
   paddingRight,
 }) => {
   const { width: windowWidth } = useWindowDimensions();
-  const numColumns = windowWidth >= WIDE_TWO_COLUMN_MIN_WIDTH ? 2 : 1;
+  const { settings } = useSettings();
+  const numColumns = windowWidth >= WIDE_THREE_COLUMN_MIN_WIDTH ? 3 : 2;
   const usableWidth = Math.max(
     240,
     windowWidth - paddingLeft - paddingRight - HORIZONTAL_PADDING * 2,
   );
-  const cardWidth =
-    numColumns === 2 ? (usableWidth - COLUMN_GAP) / 2 : usableWidth;
+  const cardWidth = (usableWidth - COLUMN_GAP * (numColumns - 1)) / numColumns;
 
   const { cards, handlePress, handleLongPress, actionSheet } =
     useItemCardBehavior({
       items,
       kind: "wide",
       cardWidth,
-      showParentTitle: true,
+      useEpisodePoster: settings?.useEpisodeImagesForNextUp,
       enableActionSheet: true,
     });
 
@@ -79,6 +82,7 @@ export const WatchingMediaList: React.FC<Props> = ({
     <>
       <FlatList
         ref={listRef}
+        testID={testID}
         key={`watching-cols-${numColumns}`}
         data={cards}
         numColumns={numColumns}
@@ -91,11 +95,7 @@ export const WatchingMediaList: React.FC<Props> = ({
             progressViewOffset={paddingTop}
           />
         }
-        columnWrapperStyle={
-          numColumns > 1
-            ? { gap: COLUMN_GAP, marginBottom: ROW_GAP }
-            : undefined
-        }
+        columnWrapperStyle={{ gap: COLUMN_GAP, marginBottom: ROW_GAP }}
         contentContainerStyle={{
           paddingTop,
           paddingBottom,
@@ -104,15 +104,13 @@ export const WatchingMediaList: React.FC<Props> = ({
           flexGrow: cards.length === 0 ? 1 : undefined,
         }}
         renderItem={({ item }) => (
-          <View style={numColumns === 1 ? styles.singleColumnCard : undefined}>
-            <Card
-              card={item}
-              kind='wide'
-              width={cardWidth}
-              onPress={handlePress}
-              onLongPress={handleLongPress}
-            />
-          </View>
+          <Card
+            card={item}
+            kind='wide'
+            width={cardWidth}
+            onPress={handlePress}
+            onLongPress={handleLongPress}
+          />
         )}
         ListEmptyComponent={
           <View style={styles.emptyState}>
@@ -134,9 +132,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-  },
-  singleColumnCard: {
-    marginBottom: ROW_GAP,
   },
   emptyState: {
     flex: 1,

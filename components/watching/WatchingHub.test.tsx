@@ -97,10 +97,12 @@ jest.mock("@/providers/JellyfinProvider", () => ({
 
 const mockGetResumeItems = jest.fn();
 const mockGetNextUp = jest.fn();
+const mockGetItems = jest.fn();
 
 jest.mock("@jellyfin/sdk/lib/utils/api", () => ({
   getLibraryApi: () => ({
     getResumeItems: (...args: unknown[]) => mockGetResumeItems(...args),
+    getItems: (...args: unknown[]) => mockGetItems(...args),
   }),
   getShowApi: () => ({
     getNextUp: (...args: unknown[]) => mockGetNextUp(...args),
@@ -147,18 +149,11 @@ jest.mock("@/modules/hyperos-glass", () => ({
   isHyperOSGlassAvailable: () => false,
 }));
 
-jest.mock("@/components/home/Favorites", () => {
-  const { createElement } = require("react");
-  const { Text } = require("react-native");
-  return {
-    Favorites: ({ mediaFilter }: { mediaFilter?: string }) =>
-      createElement(
-        Text,
-        { testID: "favorites-view" },
-        `Favorites:${mediaFilter ?? "all"}`,
-      ),
-  };
-});
+jest.mock("@/utils/atoms/settings", () => ({
+  useSettings: () => ({
+    settings: { useEpisodeImagesForNextUp: false },
+  }),
+}));
 
 jest.mock("@/hooks/useItemActionSheet", () => ({
   useItemActionSheet: () => jest.fn(),
@@ -168,12 +163,25 @@ jest.mock("@/components/common/ItemActionSheetHost", () => ({
   ItemActionSheetHost: () => null,
 }));
 
+const capturedCards: Array<{ title: string; kind: string; width?: number }> =
+  [];
+
 jest.mock("@/components/cards/Card", () => {
   const { createElement } = require("react");
   const { Text } = require("react-native");
   return {
-    Card: ({ card }: { card: { title: string } }) =>
-      createElement(Text, null, card.title),
+    Card: ({
+      card,
+      kind,
+      width,
+    }: {
+      card: { title: string };
+      kind: string;
+      width?: number;
+    }) => {
+      capturedCards.push({ title: card.title, kind, width });
+      return createElement(Text, null, card.title);
+    },
   };
 });
 
@@ -202,9 +210,11 @@ beforeEach(() => {
   stubReactNative();
   mockGetResumeItems.mockReset();
   mockGetNextUp.mockReset();
+  mockGetItems.mockReset();
   mockRouterPush.mockReset();
   mockSetPage.mockReset();
   capturedOnPageSelected = undefined;
+  capturedCards.length = 0;
   mockGetResumeItems.mockResolvedValue({
     data: {
       Items: [
@@ -230,10 +240,26 @@ beforeEach(() => {
       ],
     },
   });
+  mockGetItems.mockResolvedValue({
+    data: {
+      Items: [
+        {
+          Id: "fav-movie-1",
+          Name: "Interstellar",
+          Type: "Movie",
+        },
+        {
+          Id: "fav-series-1",
+          Name: "Andor",
+          Type: "Series",
+        },
+      ],
+    },
+  });
 });
 
 describe("WatchingHub", () => {
-  test("renders top header, 2-segment glass capsule, merged continue list, search navigation, and media filter", async () => {
+  test("renders top header, flat left-aligned capsule, 2-column continue and favorites grids, search navigation, and media filter", async () => {
     await renderWatchingHub();
 
     expect(screen.getByTestId("watching-header-title")).toBeTruthy();
@@ -241,7 +267,11 @@ describe("WatchingHub", () => {
     expect(screen.getByTestId("watching-header-search")).toBeTruthy();
     expect(screen.getByTestId("watching-header-filter")).toBeTruthy();
 
-    expect(screen.getByTestId("watching-segment-capsule")).toBeTruthy();
+    const capsule = screen.getByTestId("watching-segment-capsule");
+    expect(capsule).toBeTruthy();
+    expect(capsule.props.style).toEqual(
+      expect.objectContaining({ alignSelf: "flex-start" }),
+    );
     expect(screen.getByTestId("watching-segment-continue")).toBeTruthy();
     expect(screen.getByTestId("watching-segment-favorites")).toBeTruthy();
     expect(screen.queryByTestId("watching-segment-nextUp")).toBeNull();
@@ -249,7 +279,20 @@ describe("WatchingHub", () => {
     expect(screen.getByText("tabs.favorites")).toBeTruthy();
 
     expect(await screen.findByText("Dune")).toBeTruthy();
-    expect(await screen.findByText("Severance")).toBeTruthy();
+    expect(await screen.findByText("Pilot")).toBeTruthy();
+    expect(await screen.findByText("Interstellar")).toBeTruthy();
+    expect(await screen.findByText("Andor")).toBeTruthy();
+
+    expect(screen.getByTestId("watching-continue-list")).toBeTruthy();
+    expect(screen.getByTestId("watching-favorites-list")).toBeTruthy();
+    const { Dimensions } = require("react-native");
+    const expectedTwoColumnWidth =
+      (Dimensions.get("window").width - 32 - 10) / 2;
+    expect(capturedCards.length).toBeGreaterThanOrEqual(4);
+    for (const card of capturedCards) {
+      expect(card.kind).toBe("wide");
+      expect(card.width).toBe(expectedTwoColumnWidth);
+    }
 
     await fireEvent.press(screen.getByTestId("watching-header-search"));
     expect(mockRouterPush).toHaveBeenCalledWith(
@@ -259,16 +302,18 @@ describe("WatchingHub", () => {
     await fireEvent.press(screen.getByTestId("watching-filter-option-movie"));
     expect(screen.getByTestId("watching-filter-active-dot")).toBeTruthy();
     expect(screen.getByText("Dune")).toBeTruthy();
-    expect(screen.queryByText("Severance")).toBeNull();
+    expect(screen.queryByText("Pilot")).toBeNull();
+    expect(screen.getByText("Interstellar")).toBeTruthy();
+    expect(screen.queryByText("Andor")).toBeNull();
 
     await fireEvent.press(screen.getByTestId("watching-filter-option-tv"));
     expect(screen.queryByText("Dune")).toBeNull();
-    expect(screen.getByText("Severance")).toBeTruthy();
+    expect(screen.getByText("Pilot")).toBeTruthy();
+    expect(screen.queryByText("Interstellar")).toBeNull();
+    expect(screen.getByText("Andor")).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId("watching-segment-favorites"));
     expect(mockSetPage).toHaveBeenCalledWith(1);
-    expect(screen.getByTestId("favorites-view")).toBeTruthy();
-    expect(screen.getByText("Favorites:tv")).toBeTruthy();
   });
 
   test("syncs active capsule segment when swiping horizontally between pages", async () => {

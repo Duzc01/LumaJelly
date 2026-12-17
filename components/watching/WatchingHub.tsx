@@ -2,20 +2,15 @@ import { Ionicons } from "@expo/vector-icons";
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
 import { getLibraryApi, getShowApi } from "@jellyfin/sdk/lib/utils/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BlurTargetView } from "expo-blur";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { useAtom } from "jotai";
-import type { ComponentRef } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Animated,
   type FlatList,
-  Platform,
   Pressable,
-  RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -26,10 +21,7 @@ import PagerView, {
   type PagerViewRef,
 } from "react-native-pager-view";
 import type { CardData } from "@/components/cards/CardData";
-import {
-  Favorites,
-  type FavoritesMediaFilter,
-} from "@/components/home/Favorites";
+import type { FavoritesMediaFilter } from "@/components/home/Favorites";
 import {
   type OptionGroup,
   PlatformDropdown,
@@ -51,8 +43,9 @@ import {
 } from "./WatchingSegmentCapsule";
 
 const WATCHING_LIST_LIMIT = 40;
+const WATCHING_FAVORITES_LIMIT = 100;
 const WATCHING_HEADER_HEIGHT = 48;
-const CONTENT_GAP_BELOW_CAPSULE = 14;
+const CONTENT_GAP_BELOW_CAPSULE = 12;
 const SEGMENT_ORDER: readonly WatchingSegmentKey[] = ["continue", "favorites"];
 
 const sortByRecentActivity = (items: BaseItemDto[]): BaseItemDto[] =>
@@ -76,7 +69,11 @@ const matchesMediaFilter = (
   filter: FavoritesMediaFilter,
 ): boolean => {
   if (filter === "all") return true;
-  if (filter === "movie") return item.Type === "Movie";
+  if (filter === "movie") {
+    return (
+      item.Type === "Movie" || item.Type === "Video" || item.Type === "BoxSet"
+    );
+  }
   return item.Type === "Episode" || item.Type === "Series";
 };
 
@@ -94,10 +91,9 @@ export const WatchingHub: React.FC = () => {
   const [mediaFilter, setMediaFilter] = useState<FavoritesMediaFilter>("all");
   const [refreshing, setRefreshing] = useState(false);
 
-  const blurTargetRef = useRef<ComponentRef<typeof View>>(null);
   const pagerRef = useRef<PagerViewRef>(null);
   const continueListRef = useRef<FlatList<CardData>>(null);
-  const favoritesScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const favoritesListRef = useRef<FlatList<CardData>>(null);
   const scrollProgress = useRef(new Animated.Value(0)).current;
 
   const hasSession = Boolean(api && user?.Id);
@@ -180,6 +176,46 @@ export const WatchingHub: React.FC = () => {
     [continueQuery.data, mediaFilter],
   );
 
+  const favoritesQuery = useQuery({
+    queryKey: ["watching", "favorites", api?.basePath, user?.Id],
+    queryFn: async () => {
+      if (!api || !user?.Id) return [];
+      const response = await getLibraryApi(api).getItems({
+        userId: user.Id,
+        sortBy: ["SeriesSortName", "SortName"],
+        sortOrder: ["Ascending"],
+        filters: ["IsFavorite"],
+        recursive: true,
+        fields: ["PrimaryImageAspectRatio", "MediaSources"],
+        enableImageTypes: ["Primary", "Backdrop", "Thumb"],
+        includeItemTypes: [
+          "Movie",
+          "Series",
+          "Episode",
+          "Video",
+          "BoxSet",
+          "Playlist",
+        ],
+        collapseBoxSetItems: false,
+        excludeLocationTypes: ["Virtual"],
+        enableTotalRecordCount: false,
+        startIndex: 0,
+        limit: WATCHING_FAVORITES_LIMIT,
+      });
+      return deduplicateById(response.data.Items ?? []);
+    },
+    enabled: hasSession,
+    staleTime: 60 * 1000,
+  });
+
+  const filteredFavoriteItems = useMemo(
+    () =>
+      (favoritesQuery.data ?? []).filter((item) =>
+        matchesMediaFilter(item, mediaFilter),
+      ),
+    [favoritesQuery.data, mediaFilter],
+  );
+
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
@@ -235,7 +271,7 @@ export const WatchingHub: React.FC = () => {
       if (activeSegment === "continue") {
         continueListRef.current?.scrollToOffset({ offset: 0, animated: true });
       } else if (activeSegment === "favorites") {
-        favoritesScrollRef.current?.scrollTo({ y: 0, animated: true });
+        favoritesListRef.current?.scrollToOffset({ offset: 0, animated: true });
       }
     });
     return () => {
@@ -254,7 +290,7 @@ export const WatchingHub: React.FC = () => {
 
   return (
     <View style={styles.root}>
-      <BlurTargetView ref={blurTargetRef} style={styles.contentHost}>
+      <View style={styles.contentHost}>
         <PagerView
           ref={pagerRef}
           testID='watching-pager'
@@ -266,6 +302,7 @@ export const WatchingHub: React.FC = () => {
         >
           <View key='continue' style={styles.page} collapsable={false}>
             <WatchingMediaList
+              testID='watching-continue-list'
               listRef={continueListRef}
               items={filteredContinueItems}
               isLoading={continueQuery.isLoading}
@@ -281,29 +318,24 @@ export const WatchingHub: React.FC = () => {
             />
           </View>
           <View key='favorites' style={styles.page} collapsable={false}>
-            <ScrollView
-              ref={favoritesScrollRef}
-              nestedScrollEnabled
-              contentInsetAdjustmentBehavior='never'
-              refreshControl={
-                <RefreshControl
-                  refreshing={refreshing}
-                  onRefresh={handleRefresh}
-                  progressViewOffset={contentPaddingTop}
-                />
-              }
-              contentContainerStyle={{
-                paddingTop: contentPaddingTop,
-                paddingBottom: contentPaddingBottom,
-                paddingLeft: insets.left,
-                paddingRight: insets.right,
-              }}
-            >
-              <Favorites mediaFilter={mediaFilter} />
-            </ScrollView>
+            <WatchingMediaList
+              testID='watching-favorites-list'
+              listRef={favoritesListRef}
+              items={filteredFavoriteItems}
+              isLoading={favoritesQuery.isLoading}
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              emptyIcon='heart-outline'
+              emptyTitle={t("favorites.noDataTitle")}
+              emptySubtitle={t("favorites.noData")}
+              paddingTop={contentPaddingTop}
+              paddingBottom={contentPaddingBottom}
+              paddingLeft={insets.left}
+              paddingRight={insets.right}
+            />
           </View>
         </PagerView>
-      </BlurTargetView>
+      </View>
 
       <LinearGradient
         pointerEvents='none'
@@ -378,7 +410,6 @@ export const WatchingHub: React.FC = () => {
         scrollProgress={scrollProgress}
         topInset={headerBottomOffset}
         horizontalInset={horizontalInset}
-        blurTarget={Platform.OS === "android" ? blurTargetRef : undefined}
       />
     </View>
   );

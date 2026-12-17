@@ -14,7 +14,9 @@ import {
   FLOATING_TAB_BAR_PADDING_HORIZONTAL,
   FLOATING_TAB_BAR_PADDING_VERTICAL,
   FLOATING_TAB_BAR_RADIUS,
+  FLOATING_TAB_PILL_HEIGHT,
   FLOATING_TAB_PILL_RADIUS,
+  FLOATING_TAB_PILL_WIDTH,
 } from "@/constants/BottomNav";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 
@@ -228,125 +230,133 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
       style={[
         styles.outerWrapper,
         {
-          bottom: insets.bottom + FLOATING_TAB_BAR_BOTTOM_GAP,
-          paddingHorizontal: horizontalPadding,
+          bottom: FLOATING_TAB_BAR_BOTTOM_GAP,
         },
       ]}
     >
-      <View style={styles.shadowShell}>
-        <GlassSurface
-          testID='floating-tab-bar-surface'
-          blurTarget={blurTarget}
-          cornerRadius={FLOATING_TAB_BAR_RADIUS}
-          intensity={Platform.OS === "ios" ? 68 : 62}
-          tint={Platform.OS === "ios" ? "systemChromeMaterialDark" : "dark"}
-          iosTintColor={FLOATING_TAB_BAR_COLORS.iosLiquidGlassTint}
-          overlayColor={
-            Platform.OS === "ios"
-              ? FLOATING_TAB_BAR_COLORS.iosBlurOverlay
-              : FLOATING_TAB_BAR_COLORS.androidBlurOverlay
-          }
-          style={styles.capsule}
-        >
-          <View style={styles.row} accessibilityRole='tablist'>
-            {visibleRoutes.map(({ route, routeIndex }) => {
-              const descriptor = descriptors[route.key];
-              const isFocused = state.index === routeIndex;
-              const iconPair = TAB_ICONS[route.name as MobileTabName];
-              const iconName = isFocused ? iconPair.active : iconPair.inactive;
-              const iconSize = iconPair.size;
-              const foregroundColor = isFocused
-                ? FLOATING_TAB_BAR_COLORS.activeForeground
-                : FLOATING_TAB_BAR_COLORS.inactiveForeground;
-              const label = resolveTabLabel(
-                route,
-                descriptor,
-                isFocused,
-                foregroundColor,
-              );
+      <GlassSurface
+        testID='floating-tab-bar-surface'
+        blurTarget={blurTarget}
+        cornerRadius={FLOATING_TAB_BAR_RADIUS}
+        specularHighlight={false}
+        intensity={Platform.OS === "ios" ? 58 : 52}
+        tint={Platform.OS === "ios" ? "systemChromeMaterialDark" : "dark"}
+        iosTintColor={FLOATING_TAB_BAR_COLORS.iosLiquidGlassTint}
+        overlayColor={
+          Platform.OS === "ios"
+            ? FLOATING_TAB_BAR_COLORS.iosBlurOverlay
+            : FLOATING_TAB_BAR_COLORS.androidBlurOverlay
+        }
+        style={[
+          styles.flatBar,
+          {
+            paddingBottom: insets.bottom,
+            paddingHorizontal: horizontalPadding,
+          },
+        ]}
+      >
+        <View style={styles.row} accessibilityRole='tablist'>
+          {visibleRoutes.map(({ route, routeIndex }) => {
+            const descriptor = descriptors[route.key];
+            const isFocused = state.index === routeIndex;
+            const iconPair = TAB_ICONS[route.name as MobileTabName];
+            const iconName = isFocused ? iconPair.active : iconPair.inactive;
+            const iconSize = iconPair.size;
+            const foregroundColor = isFocused
+              ? FLOATING_TAB_BAR_COLORS.activeForeground
+              : FLOATING_TAB_BAR_COLORS.inactiveForeground;
+            const label = resolveTabLabel(
+              route,
+              descriptor,
+              isFocused,
+              foregroundColor,
+            );
 
-              const handlePress = () => {
-                const emitTarget = emitter ?? navigation;
-                const event = emitTarget?.emit({
-                  type: "tabPress",
-                  target: route.key,
-                  canPreventDefault: true,
+            const handlePress = () => {
+              const emitTarget = emitter ?? navigation;
+              const event = emitTarget?.emit({
+                type: "tabPress",
+                target: route.key,
+                canPreventDefault: true,
+              });
+
+              if (event?.defaultPrevented) {
+                return;
+              }
+
+              void Haptics.selectionAsync().catch(() => {});
+
+              if (!isFocused) {
+                if (navigateToTab) {
+                  navigateToTab(route.key);
+                } else {
+                  navigation?.navigate(route.name, route.params);
+                }
+                return;
+              }
+
+              const nestedState = route.state;
+              if (nestedState?.key && (nestedState.index ?? 0) > 0) {
+                const dispatcher = descriptor?.navigation ?? navigation;
+                dispatcher?.dispatch({
+                  ...StackActions.popToTop(),
+                  target: nestedState.key,
                 });
+              }
+            };
 
-                if (event?.defaultPrevented) {
-                  return;
+            const handleLongPress = () => {
+              const emitTarget = emitter ?? navigation;
+              emitTarget?.emit({
+                type: "tabLongPress",
+                target: route.key,
+              });
+            };
+
+            return (
+              <Pressable
+                key={route.key}
+                accessibilityRole='tab'
+                accessibilityState={{ selected: isFocused }}
+                accessibilityLabel={
+                  descriptor?.options.tabBarAccessibilityLabel ?? label
                 }
-
-                void Haptics.selectionAsync().catch(() => {});
-
-                if (!isFocused) {
-                  if (navigateToTab) {
-                    navigateToTab(route.key);
-                  } else {
-                    navigation?.navigate(route.name, route.params);
-                  }
-                  return;
-                }
-
-                const nestedState = route.state;
-                if (nestedState?.key && (nestedState.index ?? 0) > 0) {
-                  const dispatcher = descriptor?.navigation ?? navigation;
-                  dispatcher?.dispatch({
-                    ...StackActions.popToTop(),
-                    target: nestedState.key,
-                  });
-                }
-              };
-
-              const handleLongPress = () => {
-                const emitTarget = emitter ?? navigation;
-                emitTarget?.emit({
-                  type: "tabLongPress",
-                  target: route.key,
-                });
-              };
-
-              return (
-                <Pressable
-                  key={route.key}
-                  accessibilityRole='tab'
-                  accessibilityState={{ selected: isFocused }}
-                  accessibilityLabel={
-                    descriptor?.options.tabBarAccessibilityLabel ?? label
-                  }
-                  testID={descriptor?.options.tabBarButtonTestID}
-                  onPress={handlePress}
-                  onLongPress={handleLongPress}
-                  style={({ pressed }) => [
-                    styles.tabItem,
-                    isFocused && styles.tabItemActive,
-                    pressed && styles.tabItemPressed,
+                testID={descriptor?.options.tabBarButtonTestID}
+                onPress={handlePress}
+                onLongPress={handleLongPress}
+                style={({ pressed }) => [
+                  styles.tabItem,
+                  pressed && styles.tabItemPressed,
+                ]}
+              >
+                <View
+                  style={[
+                    styles.iconIndicator,
+                    isFocused && styles.iconIndicatorActive,
                   ]}
                 >
-                  <View style={styles.iconBox}>
-                    <Ionicons
-                      name={iconName}
-                      size={iconSize}
-                      color={foregroundColor}
-                    />
-                  </View>
-                  <Text
-                    numberOfLines={1}
-                    maxFontSizeMultiplier={1.15}
-                    style={[
-                      styles.tabLabel,
-                      { color: foregroundColor },
-                      isFocused && styles.tabLabelActive,
-                    ]}
-                  >
-                    {label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </GlassSurface>
-      </View>
+                  <Ionicons
+                    name={iconName}
+                    size={iconSize}
+                    color={foregroundColor}
+                  />
+                </View>
+                <Text
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.15}
+                  style={[
+                    styles.tabLabel,
+                    { color: foregroundColor },
+                    isFocused && styles.tabLabelActive,
+                  ]}
+                >
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </GlassSurface>
     </View>
   );
 };
@@ -356,57 +366,42 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 0,
     right: 0,
-    alignItems: "center",
     zIndex: 50,
   },
-  shadowShell: {
+  flatBar: {
+    width: "100%",
+    alignItems: "center",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: FLOATING_TAB_BAR_COLORS.border,
+  },
+  row: {
     width: "100%",
     maxWidth: FLOATING_TAB_BAR_MAX_WIDTH,
     height: FLOATING_TAB_BAR_HEIGHT,
-    borderRadius: FLOATING_TAB_BAR_RADIUS,
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.52,
-    shadowRadius: 24,
-    elevation: 18,
-  },
-  capsule: {
-    flex: 1,
-    borderRadius: FLOATING_TAB_BAR_RADIUS,
-    borderWidth: 1,
-    borderColor: FLOATING_TAB_BAR_COLORS.border,
-    overflow: "hidden",
-  },
-  row: {
-    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: FLOATING_TAB_BAR_PADDING_HORIZONTAL,
     paddingVertical: FLOATING_TAB_BAR_PADDING_VERTICAL,
-    gap: 2,
   },
   tabItem: {
     flex: 1,
     height: "100%",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 3,
+  },
+  tabItemPressed: {
+    opacity: 0.76,
+  },
+  iconIndicator: {
+    width: FLOATING_TAB_PILL_WIDTH,
+    height: FLOATING_TAB_PILL_HEIGHT,
     borderRadius: FLOATING_TAB_PILL_RADIUS,
     alignItems: "center",
     justifyContent: "center",
-    gap: 2,
-    paddingHorizontal: 6,
   },
-  tabItemActive: {
+  iconIndicatorActive: {
     backgroundColor: FLOATING_TAB_BAR_COLORS.activePillBackground,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: FLOATING_TAB_BAR_COLORS.activePillBorder,
-  },
-  tabItemPressed: {
-    opacity: 0.82,
-  },
-  iconBox: {
-    width: 24,
-    height: 23,
-    alignItems: "center",
-    justifyContent: "center",
   },
   tabLabel: {
     fontSize: 11,
