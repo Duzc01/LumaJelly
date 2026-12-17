@@ -4,6 +4,7 @@ import {
   isGlassEffectAPIAvailable,
   isLiquidGlassAvailable,
 } from "expo-glass-effect";
+import { LinearGradient } from "expo-linear-gradient";
 import type { ComponentRef, RefObject } from "react";
 import { useCallback, useState } from "react";
 import {
@@ -53,6 +54,8 @@ export interface GlassSurfaceProps extends ViewProps {
   hyperosLightIntensity?: number;
   /** Prefer HyperOS 4 native Liquid Glass when available. */
   preferHyperOSLiquidGlass?: boolean;
+  /** Adds a subtle top specular sheen so dark glass separates cleanly from dark backgrounds. */
+  specularHighlight?: boolean;
 }
 
 /**
@@ -79,6 +82,7 @@ export const GlassSurface: React.FC<GlassSurfaceProps> = ({
   hyperosRefractionIor = HYPEROS_TAB_GLASS_DEFAULTS.refractionIor,
   hyperosLightIntensity = HYPEROS_TAB_GLASS_DEFAULTS.lightIntensity,
   preferHyperOSLiquidGlass = true,
+  specularHighlight = true,
   ...props
 }) => {
   const [hyperosMode, setHyperosMode] = useState<HyperOSGlassCapability>(() =>
@@ -112,6 +116,18 @@ export const GlassSurface: React.FC<GlassSurfaceProps> = ({
             preferLiquidGlass={preferHyperOSLiquidGlass}
             onModeChange={handleHyperOSModeChange}
           />
+          {specularHighlight ? (
+            <LinearGradient
+              pointerEvents='none'
+              colors={[
+                FLOATING_TAB_BAR_COLORS.specularTop,
+                FLOATING_TAB_BAR_COLORS.specularMid,
+                FLOATING_TAB_BAR_COLORS.specularBottom,
+              ]}
+              locations={[0, 0.48, 1]}
+              style={StyleSheet.absoluteFill}
+            />
+          ) : null}
           {children}
         </View>
       );

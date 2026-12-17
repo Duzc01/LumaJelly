@@ -1,6 +1,8 @@
 export type HomeAmbientPalette = {
   /** Deep tinted page background color. */
   base: string;
+  /** Intermediate tonal wash between the hero bottom and lower library rows. */
+  mid: string;
   /** Richer upper ambient wash immediately below the Hero poster. */
   topGlow: string;
   /** Subtle elevated surface tint for cards or section containers. */
@@ -11,6 +13,7 @@ export type HomeAmbientPalette = {
 
 export const DEFAULT_HOME_AMBIENT_PALETTE: HomeAmbientPalette = {
   base: "#101114",
+  mid: "#121418",
   topGlow: "#14161B",
   surface: "#181A20",
   isDynamic: false,
@@ -139,13 +142,15 @@ export const deriveHomeAmbientPalette = (
     return DEFAULT_HOME_AMBIENT_PALETTE;
   }
 
-  const baseSaturation = clamp(s * 0.48, 0.16, 0.34);
-  const glowSaturation = clamp(s * 0.62, 0.22, 0.44);
+  const baseSaturation = clamp(s * 0.42, 0.14, 0.3);
+  const midSaturation = clamp(s * 0.54, 0.18, 0.38);
+  const glowSaturation = clamp(s * 0.64, 0.24, 0.46);
   const surfaceSaturation = clamp(s * 0.42, 0.14, 0.28);
 
   return {
-    base: hslToHex(h, baseSaturation, 0.095),
-    topGlow: hslToHex(h, glowSaturation, 0.165),
+    base: hslToHex(h, baseSaturation, 0.088),
+    mid: hslToHex(h, midSaturation, 0.128),
+    topGlow: hslToHex(h, glowSaturation, 0.175),
     surface: hslToHex(h, surfaceSaturation, 0.135),
     isDynamic: true,
   };

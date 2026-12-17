@@ -26,7 +26,7 @@ import {
   RefreshControl,
   ScrollView,
   type ScrollViewInstance,
-  StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { Button } from "@/components/Button";
@@ -42,6 +42,7 @@ import { StreamystatsRecommendations } from "@/components/home/StreamystatsRecom
 import { Loader } from "@/components/Loader";
 import { MediaListSection } from "@/components/medialists/MediaListSection";
 import { FLOATING_TAB_BAR_CLEARANCE } from "@/constants/BottomNav";
+import { getHeroPosterHeight } from "@/constants/Hero";
 import { UPCOMING_HOME_PAGE_SIZE } from "@/constants/Upcoming";
 import useRouter from "@/hooks/useAppRouter";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
@@ -103,6 +104,7 @@ const HomeMobile = () => {
   const user = useAtomValue(userAtom);
   const insets = useSafeAreaInsets();
   const headerHeight = useContext(HeaderHeightContext) ?? insets.top;
+  const { width: windowWidth } = useWindowDimensions();
   const [loading, setLoading] = useState(false);
   const [ambientPalette, setAmbientPalette] = useState<HomeAmbientPalette>(
     DEFAULT_HOME_AMBIENT_PALETTE,
@@ -559,28 +561,15 @@ const HomeMobile = () => {
 
   const showHero =
     isHeroCarouselAvailable() && settings?.showHeroCarousel !== false;
+  const heroPosterBottom = getHeroPosterHeight(windowWidth) + headerHeight;
 
   return (
     <View
       style={{
         flex: 1,
-        backgroundColor: showHero
-          ? ambientPalette.base
-          : DEFAULT_HOME_AMBIENT_PALETTE.base,
+        backgroundColor: DEFAULT_HOME_AMBIENT_PALETTE.base,
       }}
     >
-      {showHero && (
-        <LinearGradient
-          colors={[
-            ambientPalette.topGlow,
-            ambientPalette.base,
-            DEFAULT_HOME_AMBIENT_PALETTE.base,
-          ]}
-          locations={[0, 0.58, 1]}
-          style={StyleSheet.absoluteFill}
-          pointerEvents='none'
-        />
-      )}
       <ScrollView
         ref={scrollRef}
         nestedScrollEnabled
@@ -601,8 +590,41 @@ const HomeMobile = () => {
           paddingBottom: Platform.isTV
             ? 16
             : insets.bottom + FLOATING_TAB_BAR_CLEARANCE,
+          flexGrow: 1,
         }}
       >
+        {showHero && (
+          <>
+            <View
+              pointerEvents='none'
+              style={{
+                position: "absolute",
+                top: -400,
+                left: 0,
+                right: 0,
+                height: heroPosterBottom + 400,
+                backgroundColor: ambientPalette.topGlow,
+              }}
+            />
+            <LinearGradient
+              pointerEvents='none'
+              colors={[
+                ambientPalette.topGlow,
+                ambientPalette.mid,
+                ambientPalette.base,
+                DEFAULT_HOME_AMBIENT_PALETTE.base,
+              ]}
+              locations={[0, 0.28, 0.65, 1]}
+              style={{
+                position: "absolute",
+                top: heroPosterBottom,
+                left: 0,
+                right: 0,
+                bottom: 0,
+              }}
+            />
+          </>
+        )}
         <View
           className='flex flex-col space-y-4'
           style={{

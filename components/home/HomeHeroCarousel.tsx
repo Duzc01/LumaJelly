@@ -7,15 +7,15 @@ import { getLibraryApi, getShowApi } from "@jellyfin/sdk/lib/utils/api";
 import { useQuery } from "@tanstack/react-query";
 import { useSegments } from "expo-router";
 import { useAtomValue } from "jotai";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useWindowDimensions } from "react-native";
 import {
+  getHeroPosterHeight,
   HERO_DOTS_AREA,
   HERO_LOGO_HEIGHT,
   HERO_MAX_CARD_HEIGHT,
   HERO_MAX_GENRES,
-  HERO_POSTER_ASPECT_RATIO,
   HERO_POSTER_MAX_WIDTH,
 } from "@/constants/Hero";
 import { MAX_IMAGE_SIDE_PX } from "@/constants/Images";
@@ -24,8 +24,6 @@ import { useHaptic } from "@/hooks/useHaptic";
 import { useHeadersForUrl } from "@/hooks/useHeadersForUrl";
 import {
   type HeroCarouselActiveItemChangeEvent,
-  type HeroCarouselFilterSection,
-  type HeroCarouselFilterToggleEvent,
   type HeroCarouselItem,
   type HeroCarouselItemPressEvent,
   HeroCarouselView,
@@ -55,15 +53,9 @@ import { getItemNavigation } from "../common/TouchableItemRouter";
  * rather than once at import: on iPad and foldables the width changes with rotation,
  * Split View, and unfolding.
  */
-const heroMetrics = (windowWidth: number) => {
-  const cardHeight = Math.round(
-    Math.min(
-      Math.max(windowWidth, 1) * HERO_POSTER_ASPECT_RATIO,
-      HERO_MAX_CARD_HEIGHT,
-    ),
-  );
-  return { cardHeight };
-};
+const heroMetrics = (windowWidth: number) => ({
+  cardHeight: getHeroPosterHeight(windowWidth),
+});
 
 const IMAGE_TYPES = ["Primary", "Backdrop", "Logo", "Thumb"] as const;
 
@@ -144,29 +136,11 @@ const SECTION_ICONS: Record<HeroSection, string> = {
 
 type HeroEntry = { item: BaseItemDto; section: HeroSection };
 
-/** Menu row keys, namespaced so one event handler can route every row. */
-const SECTION_KEY_PREFIX = "section:";
-const MEDIA_KEY_PREFIX = "media:";
-/** Turns the whole hero off; also lives in the app's appearance settings. */
-const VISIBILITY_KEY = "visibility:hero";
-
 const ALL_SECTIONS: HomeHeroSection[] = [
   "continueWatching",
   "nextUp",
   "recentlyAdded",
 ];
-const ALL_MEDIA_TYPES: HomeHeroMediaType[] = ["movie", "tv"];
-
-const MEDIA_LABEL_KEYS: Record<HomeHeroMediaType, string> = {
-  movie: "common.movies",
-  tv: "home.hero.tv_shows",
-};
-
-const toggleHidden = <T extends string>(hidden: T[], value: T): T[] =>
-  hidden.includes(value)
-    ? hidden.filter((entry) => entry !== value)
-    : [...hidden, value];
-
 /**
  * Which slide sources survive a filter state. Shared by the query and by the
  * menu's guard so the two can't drift apart.
@@ -190,25 +164,6 @@ const resolveSources = (
     showNextUp,
     showRecentlyAdded,
   };
-};
-
-/**
- * Whether a filter state leaves anything to show. The two hidden-lists have
- * to be judged together, not one at a time: Next Up is episodes-only, so
- * hiding the other two groups and then hiding TV silences every source even
- * though each of those toggles is legal on its own. An empty carousel takes
- * the filter menu down with it, so such a combination is refused.
- */
-const hasAnySource = (
-  hiddenSections: HomeHeroSection[],
-  hiddenMediaTypes: HomeHeroMediaType[],
-): boolean => {
-  const sources = resolveSources(hiddenSections, hiddenMediaTypes);
-  return (
-    sources.showContinueWatching ||
-    sources.showNextUp ||
-    sources.showRecentlyAdded
-  );
 };
 
 const isTvChild = (item: BaseItemDto) =>
@@ -315,7 +270,7 @@ export const HomeHeroCarousel = ({
   const user = useAtomValue(userAtom);
   const router = useRouter();
   const { t } = useTranslation();
-  const { settings, updateSettings, pluginSettings } = useSettings();
+  const { settings } = useSettings();
   const lightHapticFeedback = useHaptic("light");
   const { width: windowWidth } = useWindowDimensions();
   const metrics = useMemo(() => heroMetrics(windowWidth), [windowWidth]);
@@ -573,82 +528,6 @@ export const HomeHeroCarousel = ({
     }));
   }, [api, entries, t]);
 
-  // An admin-locked setting is dropped by updateSettings, so offering its row
-  // would just be a dead tap. Omit those rows the way the settings screen
-  // disables their switches; with all three locked the button disappears.
-  const filterSections = useMemo<HeroCarouselFilterSection[]>(() => {
-    const sections: HeroCarouselFilterSection[] = [];
-    if (pluginSettings?.hiddenHomeHeroSections?.locked !== true) {
-      sections.push({
-        key: "groups",
-        title: t("home.hero.groups"),
-        options: ALL_SECTIONS.map((section) => ({
-          key: `${SECTION_KEY_PREFIX}${section}`,
-          label: t(SECTION_LABEL_KEYS[section]),
-          enabled: !(hiddenSections ?? []).includes(section),
-        })),
-      });
-    }
-    if (pluginSettings?.hiddenHomeHeroMediaTypes?.locked !== true) {
-      sections.push({
-        key: "media",
-        title: t("home.hero.media"),
-        options: ALL_MEDIA_TYPES.map((mediaType) => ({
-          key: `${MEDIA_KEY_PREFIX}${mediaType}`,
-          label: t(MEDIA_LABEL_KEYS[mediaType]),
-          enabled: !(hiddenMediaTypes ?? []).includes(mediaType),
-        })),
-      });
-    }
-    if (pluginSettings?.showHeroCarousel?.locked !== true) {
-      sections.push({
-        // Untitled trailing group: this switches the hero off entirely
-        // rather than filtering it, so it reads as its own thing.
-        key: "visibility",
-        options: [
-          {
-            key: VISIBILITY_KEY,
-            label: t("home.hero.disable"),
-            // Only reachable while the hero is on, so it is a one-way
-            // action rather than something that can show a checkmark.
-            enabled: true,
-            destructive: true,
-          },
-        ],
-      });
-    }
-    return sections;
-  }, [t, hiddenSections, hiddenMediaTypes, pluginSettings]);
-
-  const handleFilterToggle = useCallback(
-    (event: { nativeEvent: HeroCarouselFilterToggleEvent }) => {
-      const { key } = event.nativeEvent;
-      lightHapticFeedback();
-      if (key === VISIBILITY_KEY) {
-        // The row only ever shows checked — the hero is gone once it is off,
-        // so the way back is the appearance settings screen.
-        updateSettings({ showHeroCarousel: false });
-        return;
-      }
-      if (key.startsWith(SECTION_KEY_PREFIX)) {
-        const section = key.slice(SECTION_KEY_PREFIX.length) as HomeHeroSection;
-        const next = toggleHidden(hiddenSections ?? [], section);
-        if (!hasAnySource(next, hiddenMediaTypes ?? [])) return;
-        updateSettings({ hiddenHomeHeroSections: next });
-        return;
-      }
-      if (key.startsWith(MEDIA_KEY_PREFIX)) {
-        const mediaType = key.slice(
-          MEDIA_KEY_PREFIX.length,
-        ) as HomeHeroMediaType;
-        const next = toggleHidden(hiddenMediaTypes ?? [], mediaType);
-        if (!hasAnySource(hiddenSections ?? [], next)) return;
-        updateSettings({ hiddenHomeHeroMediaTypes: next });
-      }
-    },
-    [hiddenSections, hiddenMediaTypes, updateSettings, lightHapticFeedback],
-  );
-
   const handleItemPress = useCallback(
     (event: { nativeEvent: HeroCarouselItemPressEvent }) => {
       const entry = entries?.find(
@@ -727,35 +606,19 @@ export const HomeHeroCarousel = ({
     windowWidth,
   ]);
 
-  // Keep the view mounted when filters emptied it, so the filter button (and
-  // the way back) stays reachable over the empty-state skeleton.
-  const hasActiveFilters =
-    (hiddenSections?.length ?? 0) > 0 || (hiddenMediaTypes?.length ?? 0) > 0;
-  // Once the menu has had a reason to show, it stays: a filter change loads a
-  // new query, and the menu is the way to undo it.
-  const hasOfferedFilters = useRef(false);
-  useEffect(() => {
-    if (entries !== undefined || hasActiveFilters) {
-      hasOfferedFilters.current = true;
-    }
-  }, [entries, hasActiveFilters]);
-  const showFiltersWhileLoading = hasActiveFilters || hasOfferedFilters.current;
   if (!isHeroCarouselAvailable() || !showHeroCarousel) return null;
-  if (!isLoading && items.length === 0 && !hasActiveFilters) return null;
+  if (!isLoading && items.length === 0) return null;
 
   return (
     <HeroCarouselView
       items={items}
       imageHeaders={imageHeaders}
-      filterSections={
-        isLoading && !showFiltersWhileLoading ? [] : filterSections
-      }
+      filterSections={[]}
       filterLabel={t("home.hero.filter")}
       maxFontScale={heroCardMaxFontScale(windowWidth)}
       topInset={topInset}
       backgroundColor={backgroundColor}
       onItemPress={handleItemPress}
-      onFilterToggle={handleFilterToggle}
       onActiveItemChange={handleActiveItemChange}
       style={{
         width: "100%",

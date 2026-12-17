@@ -23,10 +23,10 @@ enum class HyperOSGlassCapability(val jsName: String) {
 
 data class HyperOSGlassConfig(
   val cornerRadiusDp: Float = 32f,
-  val blurRadiusDp: Float = 36f,
-  val tintColor: Int = 0x6B14151B,
-  val refractionIor: Float = 1.65f,
-  val lightIntensity: Float = 0.34f,
+  val blurRadiusDp: Float = 30f,
+  val tintColor: Int = 0x662C303D,
+  val refractionIor: Float = 1.78f,
+  val lightIntensity: Float = 0.68f,
   val preferLiquidGlass: Boolean = true,
 )
 
@@ -223,8 +223,8 @@ internal object HyperOSGlassController {
   ): FloatArray {
     val safeMinDim = max(1f, min(widthPx, heightPx).toFloat())
     val safeCornerRadius = max(1f, min(cornerRadiusPx, safeMinDim * 0.5f))
-    val edgeDepthPx = min(safeCornerRadius * 0.68f, safeMinDim * 0.42f).coerceIn(1f, 52f)
-    val opticalThicknessPx = (safeCornerRadius * 2.1f).coerceIn(18f, 110f)
+    val edgeDepthPx = min(safeCornerRadius * 0.74f, safeMinDim * 0.46f).coerceIn(1f, 58f)
+    val opticalThicknessPx = (safeCornerRadius * 2.25f).coerceIn(20f, 120f)
     val tintRed = Color.red(config.tintColor) / 255f
     val tintGreen = Color.green(config.tintColor) / 255f
     val tintBlue = Color.blue(config.tintColor) / 255f
@@ -252,8 +252,8 @@ internal object HyperOSGlassController {
     cornerRadiusPx: Float,
     config: HyperOSGlassConfig
   ): FloatArray {
-    val edgePx = (cornerRadiusPx * 0.55f).coerceIn(1f, 36f)
-    val bloomIntensity = (config.lightIntensity * 0.35f).coerceIn(0f, 0.4f)
+    val edgePx = (cornerRadiusPx * 0.62f).coerceIn(1f, 42f)
+    val bloomIntensity = (config.lightIntensity * 0.58f).coerceIn(0f, 0.55f)
     return floatArrayOf(
       edgePx, 1.1f, 0f, 0.99999994f, 1f, bloomIntensity, 0f, 0.5f,
       0f, 0f, 0f, 0f

@@ -35,3 +35,16 @@ export const HERO_POSTER_MAX_WIDTH = 520;
 
 /** Maximum number of genres joined into the single-line hero metadata row. */
 export const HERO_MAX_GENRES = 3;
+
+/**
+ * Computes the full-bleed hero poster height (excluding topInset and page dots)
+ * for a given window width so Home's ambient gradient aligns pixel-for-pixel
+ * with the bottom edge of the poster scrim.
+ */
+export const getHeroPosterHeight = (windowWidth: number): number =>
+  Math.round(
+    Math.min(
+      Math.max(windowWidth, 1) * HERO_POSTER_ASPECT_RATIO,
+      HERO_MAX_CARD_HEIGHT,
+    ),
+  );

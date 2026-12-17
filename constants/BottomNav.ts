@@ -35,21 +35,24 @@ export const FLOATING_TAB_PILL_RADIUS =
 
 /** Visual styling tokens aligned with Hills' dark frosted/liquid glass bar. */
 export const FLOATING_TAB_BAR_COLORS = {
-  border: "rgba(255, 255, 255, 0.16)",
-  iosLiquidGlassTint: "rgba(18, 20, 28, 0.42)",
-  iosBlurOverlay: "rgba(16, 18, 26, 0.36)",
-  androidBlurOverlay: "rgba(16, 18, 26, 0.48)",
-  fallbackBackdrop: "rgba(20, 22, 30, 0.86)",
-  activePillBackground: "rgba(255, 255, 255, 0.18)",
-  activePillBorder: "rgba(255, 255, 255, 0.26)",
+  border: "rgba(255, 255, 255, 0.24)",
+  iosLiquidGlassTint: "rgba(38, 42, 54, 0.44)",
+  iosBlurOverlay: "rgba(30, 33, 44, 0.44)",
+  androidBlurOverlay: "rgba(32, 36, 48, 0.56)",
+  fallbackBackdrop: "rgba(30, 33, 43, 0.90)",
+  specularTop: "rgba(255, 255, 255, 0.14)",
+  specularMid: "rgba(255, 255, 255, 0.03)",
+  specularBottom: "rgba(255, 255, 255, 0.06)",
+  activePillBackground: "rgba(255, 255, 255, 0.20)",
+  activePillBorder: "rgba(255, 255, 255, 0.30)",
   activeForeground: "#FFFFFF",
   inactiveForeground: "rgba(255, 255, 255, 0.72)",
 } as const;
 
 /** Xiaomi HyperOS 4 Liquid Glass & HyperOS 1-3 MiBlur material defaults. */
 export const HYPEROS_TAB_GLASS_DEFAULTS = {
-  blurRadiusDp: 36,
-  tintColorHex: "#6B14161E",
-  refractionIor: 1.65,
-  lightIntensity: 0.34,
+  blurRadiusDp: 30,
+  tintColorHex: "#662C303D",
+  refractionIor: 1.78,
+  lightIntensity: 0.68,
 } as const;

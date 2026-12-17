@@ -168,7 +168,7 @@ describe("HomeHeroCarousel", () => {
     );
   });
 
-  it("passes resolved items and filterSections once populated", async () => {
+  it("passes resolved items and hides the top-right filter button", async () => {
     stubServer();
 
     await render(<HomeHeroCarousel />, { wrapper: QueryWrapper });
@@ -181,72 +181,10 @@ describe("HomeHeroCarousel", () => {
 
     const hero = screen.getByTestId("hero-carousel");
     expect(hero.props.items.length).toBe(10);
-    expect(hero.props.filterSections.length).toBeGreaterThan(0);
+    expect(hero.props.filterSections).toEqual([]);
   });
 
-  it("keeps filterSections while removing the last filter loads its replacement", async () => {
-    setMockSettings({ hiddenHomeHeroSections: ["nextUp"] });
-    stubServer();
-    const { rerender } = await render(<HomeHeroCarousel />, {
-      wrapper: QueryWrapper,
-    });
-    await waitFor(() =>
-      expect(
-        screen.getByTestId("hero-carousel").props.items.length,
-      ).toBeGreaterThan(0),
-    );
-
-    let releaseRequests!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      releaseRequests = resolve;
-    });
-    stubServer({ gate });
-    setMockSettings();
-    await rerender(<HomeHeroCarousel />);
-
-    expect(
-      screen.getByTestId("hero-carousel").props.filterSections.length,
-    ).toBeGreaterThan(0);
-
-    await act(async () => {
-      releaseRequests();
-    });
-    await waitFor(() =>
-      expect(
-        screen.getByTestId("hero-carousel").props.items.length,
-      ).toBeGreaterThan(0),
-    );
-  });
-
-  it("keeps filterSections when the last filter is cleared before the first load ends", async () => {
-    setMockSettings({ hiddenHomeHeroSections: ["nextUp"] });
-    let releaseRequests!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      releaseRequests = resolve;
-    });
-    stubServer({ gate });
-    const { rerender } = await render(<HomeHeroCarousel />, {
-      wrapper: QueryWrapper,
-    });
-
-    setMockSettings();
-    await rerender(<HomeHeroCarousel />);
-
-    expect(
-      screen.getByTestId("hero-carousel").props.filterSections.length,
-    ).toBeGreaterThan(0);
-
-    await act(async () => {
-      releaseRequests();
-    });
-    await waitFor(() =>
-      expect(
-        screen.getByTestId("hero-carousel").props.items.length,
-      ).toBeGreaterThan(0),
-    );
-  });
-
-  it("returns null when settled empty with no active filters", async () => {
+  it("returns null when settled empty", async () => {
     stubServer({
       resume: [],
       nextUp: [],
@@ -259,25 +197,6 @@ describe("HomeHeroCarousel", () => {
     await waitFor(() =>
       expect(screen.queryByTestId("hero-carousel")).toBeNull(),
     );
-  });
-
-  it("stays mounted with filterSections when settled empty with active filters", async () => {
-    setMockSettings({ hiddenHomeHeroSections: ["nextUp"] });
-    stubServer({
-      resume: [],
-      nextUp: [],
-      latestMovies: [],
-      latestTv: [],
-    });
-
-    await render(<HomeHeroCarousel />, { wrapper: QueryWrapper });
-
-    await waitFor(() =>
-      expect(
-        screen.getByTestId("hero-carousel").props.filterSections.length,
-      ).toBeGreaterThan(0),
-    );
-    expect(screen.getByTestId("hero-carousel").props.items).toEqual([]);
   });
 
   it("returns null when showHeroCarousel is false", async () => {

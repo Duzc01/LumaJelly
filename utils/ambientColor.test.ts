@@ -39,6 +39,7 @@ describe("ambientColor", () => {
     expect(bluePalette.topGlow).not.toBe(bluePalette.base);
 
     const blueBaseRgb = parseHexColor(bluePalette.base)!;
+    const blueMidRgb = parseHexColor(bluePalette.mid)!;
     const blueGlowRgb = parseHexColor(bluePalette.topGlow)!;
     const warmBaseRgb = parseHexColor(warmPalette.base)!;
 
@@ -46,9 +47,11 @@ describe("ambientColor", () => {
     expect(warmBaseRgb.r).toBeGreaterThan(warmBaseRgb.b);
 
     const blueBaseHsl = rgbToHsl(blueBaseRgb.r, blueBaseRgb.g, blueBaseRgb.b);
+    const blueMidHsl = rgbToHsl(blueMidRgb.r, blueMidRgb.g, blueMidRgb.b);
     const blueGlowHsl = rgbToHsl(blueGlowRgb.r, blueGlowRgb.g, blueGlowRgb.b);
     expect(blueBaseHsl.l).toBeLessThan(0.15);
-    expect(blueGlowHsl.l).toBeGreaterThan(blueBaseHsl.l);
+    expect(blueMidHsl.l).toBeGreaterThan(blueBaseHsl.l);
+    expect(blueGlowHsl.l).toBeGreaterThan(blueMidHsl.l);
     expect(blueGlowHsl.l).toBeLessThan(0.24);
   });
 
