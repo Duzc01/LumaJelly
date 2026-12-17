@@ -122,16 +122,21 @@ struct PlayerTopBar: View {
 						}
 					}
 
-					if viewModel.capabilities.pictureInPicture {
-						barButton(systemName: viewModel.isPipActive ? "pip.exit" : "pip.enter") {
-							viewModel.togglePictureInPicture()
+					if !viewModel.qualityMenu.isEmpty {
+						QualityMenu(viewModel: viewModel) {
+							Image(systemName: "slider.horizontal.3")
+								.font(.system(size: 16, weight: .semibold))
+								.foregroundStyle(HillsPlayerChrome.textPrimary)
+								.frame(width: buttonSize, height: buttonSize)
+								.contentShape(Rectangle())
 						}
+						.accessibilityLabel(viewModel.str("quality", "Quality"))
 					}
 
 					MoreMenu(
 						viewModel: viewModel,
 						compact: false,
-						foldsPictureInPicture: false,
+						foldsPictureInPicture: true,
 						castAnchor: moreFrame
 					) {
 						Image(systemName: "ellipsis")

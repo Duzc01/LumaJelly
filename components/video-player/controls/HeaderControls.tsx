@@ -1,4 +1,4 @@
-import { Ionicons, MaterialIcons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import type {
   BaseItemDto,
   ChapterInfo,
@@ -23,6 +23,7 @@ import {
   resolveHorizontalEdgeInset,
 } from "./constants";
 import DropdownView from "./dropdown/DropdownView";
+import { QualityQuickPicker } from "./QualityQuickPicker";
 import { PlaybackSpeedScope } from "./utils/playback-speed-settings";
 import { shouldShowPlayerMenu } from "./utils/shouldShowPlayerMenu";
 import { type AspectRatio } from "./VideoScalingModeSelector";
@@ -237,25 +238,7 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
             onToggle={onZoomToggle ?? (() => {})}
             disabled={!onZoomToggle}
           />
-          {!Platform.isTV && startPictureInPicture && (
-            <Pressable
-              onPress={startPictureInPicture}
-              style={({ pressed }) => [
-                styles.iconButton,
-                pressed && styles.buttonPressed,
-              ]}
-              accessibilityRole='button'
-              accessibilityLabel={t("player.picture_in_picture", {
-                defaultValue: "Picture in Picture",
-              })}
-            >
-              <MaterialIcons
-                name='picture-in-picture-alt'
-                size={ICON_SIZES.HEADER}
-                color={PLAYER_THEME.TEXT_PRIMARY}
-              />
-            </Pressable>
-          )}
+          <QualityQuickPicker item={item} subtitleDelay={subtitleDelay} />
           {showMoreMenu && (
             <View pointerEvents='auto'>
               <DropdownView
@@ -349,13 +332,6 @@ const styles = StyleSheet.create({
     borderColor: PLAYER_THEME.BORDER,
     paddingHorizontal: PLAYER_PILL.INNER_PADDING,
     gap: 2,
-  },
-  iconButton: {
-    width: PLAYER_PILL.BUTTON_SIZE,
-    height: PLAYER_PILL.BUTTON_SIZE,
-    borderRadius: PLAYER_PILL.BUTTON_RADIUS,
-    alignItems: "center",
-    justifyContent: "center",
   },
   buttonPressed: {
     backgroundColor: PLAYER_THEME.SURFACE_PRESSED,

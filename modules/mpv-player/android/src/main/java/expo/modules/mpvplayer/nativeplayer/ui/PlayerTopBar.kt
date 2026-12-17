@@ -24,8 +24,8 @@ import androidx.compose.material.icons.filled.BatteryAlert
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.BatteryStd
+import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PictureInPicture
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -217,16 +217,18 @@ fun PlayerTopBar(
                     }
                 }
 
-                if (onPipClick != null) {
-                    IconButton(
-                        onClick = { onPipClick() },
-                        modifier = Modifier.size(PlayerPillButtonSize)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.PictureInPicture,
-                            contentDescription = viewModel.str("pictureInPicture", "Picture in picture"),
-                            tint = PlayerTextPrimary
-                        )
+                if (viewModel.qualityMenu.isNotEmpty()) {
+                    QualityMenu(viewModel) { open ->
+                        IconButton(
+                            onClick = open,
+                            modifier = Modifier.size(PlayerPillButtonSize)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.HighQuality,
+                                contentDescription = viewModel.strings.get("quality", "Quality"),
+                                tint = PlayerTextPrimary
+                            )
+                        }
                     }
                 }
 

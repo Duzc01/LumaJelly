@@ -127,11 +127,12 @@ describe("Player control bar layout & touch bounds", () => {
     expect(rootStyle?.paddingLeft).toBe(14);
     expect(rootStyle?.paddingRight).toBe(14);
 
-    // Top-right rounded pill holds only Zoom, PiP, and More (Rotate & Info live inside More)
+    // Top-right rounded pill holds Zoom, Quality, and More (PiP, Rotate & Info live inside More)
     const rightPill = screen.getByTestId("header-right-pill");
     const rightPillStyle = StyleSheet.flatten(rightPill.props.style);
     expect(rightPillStyle?.borderRadius).toBe(21);
     expect(rightPillStyle?.backgroundColor).toBeTruthy();
+    expect(screen.queryByLabelText("player.picture_in_picture")).toBeNull();
     expect(
       screen.queryByLabelText("player.menu.show_technical_info"),
     ).toBeNull();
@@ -142,9 +143,16 @@ describe("Player control bar layout & touch bounds", () => {
     expect(mockDropdownProps).toHaveBeenCalledWith(
       expect.objectContaining({
         onToggleTechnicalInfo,
+        onStartPictureInPicture: startPictureInPicture,
         onOpenEpisodes: expect.any(Function),
       }),
     );
+
+    // Tapping the second top-right button opens a quality-only popover (no subtitles/audio)
+    await fireEvent.press(screen.getByTestId("header-quality-picker"));
+    expect(screen.getByText("player.menu.quality")).toBeTruthy();
+    expect(screen.queryByText("player.menu.subtitles")).toBeNull();
+    expect(screen.queryByText("player.menu.audio")).toBeNull();
 
     await fireEvent.press(screen.getByLabelText("common.close"));
     expect(mockBack).toHaveBeenCalledTimes(1);

@@ -94,6 +94,50 @@ fun SpeedMenu(
     }
 }
 
+/** Quality picker popover (quality options only). */
+@Composable
+fun QualityMenu(
+    viewModel: PlayerViewModel,
+    button: @Composable (open: () -> Unit) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        button {
+            expanded = true
+            viewModel.menuInteractionStarted()
+        }
+        HillsDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = {
+                expanded = false
+                viewModel.scheduleAutoHide()
+            }
+        ) {
+            PopoverSectionHeader(viewModel.strings.get("quality", "Quality"))
+            viewModel.qualityMenu.forEach { q ->
+                DropdownMenuItem(
+                    text = {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(q.label, color = PlayerTextPrimary, modifier = Modifier.weight(1f))
+                            if (q.selected) {
+                                Spacer(modifier = Modifier.width(8.dp))
+                                ChosenCheck()
+                            }
+                        }
+                    },
+                    onClick = {
+                        viewModel.selectQuality(q)
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
+}
+
 private enum class AudioMenuPage { Root, Sync, VolumeBoost }
 
 /** Audio tracks, then mpv's audio sync, volume boost, dialogue boost and mono downmix. */
