@@ -9,6 +9,7 @@ import { createApiWithCustomHeaders } from "@/utils/jellyfin/createApi";
 import {
   getAccountCredential,
   type SavedServer,
+  type SavedServerAccount,
   saveAccountCredential,
 } from "@/utils/secureCredentials";
 import { APP_VERSION } from "@/utils/version";
@@ -24,6 +25,22 @@ export interface ServerSession {
   username: string;
   api: Api;
   isCurrent: boolean;
+}
+
+/**
+ * Flattened saved server entry keyed by `(serverUrl, userId)` so each user on
+ * the same Jellyfin server behaves as an independent server entry.
+ */
+export interface SavedServerEntry {
+  /** `normalizedUrl::userId`, or `normalizedUrl::` when the server has no saved accounts yet. */
+  key: string;
+  server: SavedServer;
+  account: SavedServerAccount | null;
+  /** Base server label without username suffix. */
+  serverName: string;
+  /** Disambiguated label for chips/headers when multiple users share the same server URL. */
+  displayName: string;
+  isPrivate: boolean;
 }
 
 export interface FederatedItem<T extends BaseItemDto = BaseItemDto> {
@@ -74,8 +91,155 @@ export const isServerPrivate = (
   server: Pick<SavedServer, "isPrivate"> | undefined | null,
 ): boolean => Boolean(server?.isPrivate);
 
-export const filterPublicServers = (servers: SavedServer[]): SavedServer[] =>
-  servers.filter((server) => !server.isPrivate);
+export const isAccountPrivate = (
+  server: Pick<SavedServer, "isPrivate"> | undefined | null,
+  account: Pick<SavedServerAccount, "isPrivate"> | undefined | null,
+): boolean => {
+  if (account?.isPrivate !== undefined) return Boolean(account.isPrivate);
+  return Boolean(server?.isPrivate);
+};
+
+export const resolveAccountBaseServerName = (
+  server: Pick<SavedServer, "address" | "name"> | undefined | null,
+  account?: Pick<SavedServerAccount, "serverName"> | null,
+  fallbackUrl?: string | null,
+): string => {
+  const address = server?.address || fallbackUrl || "";
+  return (
+    account?.serverName?.trim() ||
+    server?.name?.trim() ||
+    extractServerHostLabel(address) ||
+    address
+  );
+};
+
+export const formatServerAccountDisplayName = ({
+  baseName,
+  username,
+  disambiguateWithUsername,
+}: {
+  baseName: string;
+  username?: string | null;
+  disambiguateWithUsername: boolean;
+}): string => {
+  const cleanBase = baseName.trim();
+  const cleanUser = username?.trim();
+  if (!disambiguateWithUsername || !cleanUser) return cleanBase;
+  if (cleanBase.toLowerCase().includes(cleanUser.toLowerCase())) {
+    return cleanBase;
+  }
+  return `${cleanBase} (${cleanUser})`;
+};
+
+/**
+ * Flattens saved servers into per-`(serverUrl, userId)` entries.
+ * Servers with zero saved accounts still produce one entry (`account: null`).
+ */
+export const flattenSavedServerEntries = (
+  servers: SavedServer[],
+): SavedServerEntry[] => {
+  const rawEntries: Array<{
+    key: string;
+    normalizedUrl: string;
+    server: SavedServer;
+    account: SavedServerAccount | null;
+    baseName: string;
+    isPrivate: boolean;
+  }> = [];
+
+  const countByUrl = new Map<string, number>();
+
+  for (const server of servers) {
+    const normalizedUrl = normalizeServerUrl(server.address);
+    const accounts = server.accounts ?? [];
+    if (accounts.length === 0) {
+      rawEntries.push({
+        key: buildServerSessionKey(server.address, ""),
+        normalizedUrl,
+        server,
+        account: null,
+        baseName: resolveAccountBaseServerName(server),
+        isPrivate: Boolean(server.isPrivate),
+      });
+      countByUrl.set(normalizedUrl, (countByUrl.get(normalizedUrl) ?? 0) + 1);
+      continue;
+    }
+
+    for (const account of accounts) {
+      rawEntries.push({
+        key: buildServerSessionKey(server.address, account.userId),
+        normalizedUrl,
+        server,
+        account,
+        baseName: resolveAccountBaseServerName(server, account),
+        isPrivate: isAccountPrivate(server, account),
+      });
+      countByUrl.set(normalizedUrl, (countByUrl.get(normalizedUrl) ?? 0) + 1);
+    }
+  }
+
+  return rawEntries.map((entry) => {
+    const hasMultipleOnUrl = (countByUrl.get(entry.normalizedUrl) ?? 0) > 1;
+    return {
+      key: entry.key,
+      server: entry.server,
+      account: entry.account,
+      serverName: entry.baseName,
+      displayName: formatServerAccountDisplayName({
+        baseName: entry.baseName,
+        username: entry.account?.username,
+        disambiguateWithUsername: hasMultipleOnUrl,
+      }),
+      isPrivate: entry.isPrivate,
+    };
+  });
+};
+
+export const filterPublicServerEntries = (
+  entries: SavedServerEntry[],
+): SavedServerEntry[] => {
+  const publicEntries = entries.filter((entry) => !entry.isPrivate);
+  const countByUrl = new Map<string, number>();
+  for (const entry of publicEntries) {
+    const normalizedUrl = normalizeServerUrl(entry.server.address);
+    countByUrl.set(normalizedUrl, (countByUrl.get(normalizedUrl) ?? 0) + 1);
+  }
+  return publicEntries.map((entry) => {
+    const normalizedUrl = normalizeServerUrl(entry.server.address);
+    return {
+      ...entry,
+      displayName: formatServerAccountDisplayName({
+        baseName: entry.serverName,
+        username: entry.account?.username,
+        disambiguateWithUsername: (countByUrl.get(normalizedUrl) ?? 0) > 1,
+      }),
+    };
+  });
+};
+
+/**
+ * Filters saved servers down to public entries only (preserving `SavedServer[]`
+ * shape for legacy callers while stripping individual private accounts).
+ */
+export const filterPublicServers = (servers: SavedServer[]): SavedServer[] => {
+  const result: SavedServer[] = [];
+  for (const server of servers) {
+    const accounts = server.accounts ?? [];
+    if (accounts.length === 0) {
+      if (!server.isPrivate) result.push(server);
+      continue;
+    }
+    const publicAccounts = accounts.filter(
+      (account) => !isAccountPrivate(server, account),
+    );
+    if (publicAccounts.length === 0) continue;
+    result.push({
+      ...server,
+      accounts: publicAccounts,
+    });
+  }
+  return result;
+};
 
 let sharedJellyfin: Jellyfin | null = null;
 
@@ -93,13 +257,12 @@ export const getSharedJellyfinClient = (): Jellyfin => {
 };
 
 /**
- * Resolves all servers that can be queried concurrently: the currently active
- * session plus every other saved account whose stored token requires no extra
- * unlock (`securityType === "none"`).
+ * Resolves all `(serverUrl, userId)` sessions that can be queried concurrently:
+ * the currently active session plus every other saved non-private account whose
+ * stored token requires no extra unlock (`securityType === "none"`).
  *
- * One server per normalized URL is included for background federation (preferring
- * the most recently saved account on that server) so cross-server feeds never
- * duplicate a single server's library twice.
+ * Different users on the same server URL are treated as independent servers,
+ * keyed by `buildServerSessionKey(serverUrl, userId)`.
  */
 export async function resolveConnectedServers({
   currentApi,
@@ -112,8 +275,10 @@ export async function resolveConnectedServers({
   savedServers: SavedServer[];
   jellyfinClient?: Jellyfin;
 }): Promise<ServerSession[]> {
-  const sessions: ServerSession[] = [];
-  const seenServerUrls = new Set<string>();
+  const rawSessions: Array<
+    ServerSession & { normalizedUrl: string; baseName: string }
+  > = [];
+  const seenSessionKeys = new Set<string>();
 
   const currentUrl = currentApi?.basePath
     ? normalizeServerUrl(currentApi.basePath)
@@ -123,55 +288,85 @@ export async function resolveConnectedServers({
         (server) => normalizeServerUrl(server.address) === currentUrl,
       )
     : undefined;
+  const currentMatchedAccount =
+    currentMatched && currentUser?.Id
+      ? currentMatched.accounts?.find(
+          (account) => account.userId === currentUser.Id,
+        )
+      : undefined;
+  const isCurrentPrivate = isAccountPrivate(
+    currentMatched,
+    currentMatchedAccount,
+  );
 
-  if (currentApi?.basePath && currentUser?.Id && !currentMatched?.isPrivate) {
-    const serverName =
-      currentMatched?.name?.trim() ||
-      extractServerHostLabel(currentApi.basePath) ||
-      currentApi.basePath;
-
-    sessions.push({
-      key: buildServerSessionKey(currentApi.basePath, currentUser.Id),
-      serverUrl: currentApi.basePath,
-      serverName,
-      userId: currentUser.Id,
-      username: currentUser.Name || "",
-      api: currentApi,
-      isCurrent: true,
-    });
-    seenServerUrls.add(currentUrl);
-  } else if (currentUrl && currentMatched?.isPrivate) {
-    seenServerUrls.add(currentUrl);
+  if (currentApi?.basePath && currentUser?.Id) {
+    const currentKey = buildServerSessionKey(
+      currentApi.basePath,
+      currentUser.Id,
+    );
+    seenSessionKeys.add(currentKey);
+    if (!isCurrentPrivate) {
+      const baseName = resolveAccountBaseServerName(
+        currentMatched,
+        currentMatchedAccount,
+        currentApi.basePath,
+      );
+      rawSessions.push({
+        key: currentKey,
+        normalizedUrl: currentUrl,
+        baseName,
+        serverUrl: currentApi.basePath,
+        serverName: baseName,
+        userId: currentUser.Id,
+        username: currentUser.Name || currentMatchedAccount?.username || "",
+        api: currentApi,
+        isCurrent: true,
+      });
+    }
   }
 
   const client = jellyfinClient ?? getSharedJellyfinClient();
 
   for (const server of savedServers) {
-    if (server.isPrivate) continue;
     const normalized = normalizeServerUrl(server.address);
-    if (!normalized || seenServerUrls.has(normalized)) continue;
+    if (!normalized) continue;
 
     const unlockedAccounts = (server.accounts ?? [])
-      .filter((account) => account.securityType === "none")
+      .filter(
+        (account) =>
+          account.securityType === "none" && !isAccountPrivate(server, account),
+      )
       .sort((left, right) => (right.savedAt ?? 0) - (left.savedAt ?? 0));
 
     for (const account of unlockedAccounts) {
+      const sessionKey = buildServerSessionKey(server.address, account.userId);
+      if (seenSessionKeys.has(sessionKey)) continue;
+
       const credential = await getAccountCredential(
         server.address,
         account.userId,
       ).catch(() => null);
       if (!credential?.token) continue;
 
-      const serverName =
-        server.name?.trim() ||
+      const resolvedKey = buildServerSessionKey(
+        server.address,
+        credential.userId,
+      );
+      if (seenSessionKeys.has(resolvedKey)) continue;
+
+      const baseName =
+        account.serverName?.trim() ||
         credential.serverName?.trim() ||
+        server.name?.trim() ||
         extractServerHostLabel(server.address) ||
         server.address;
 
-      sessions.push({
-        key: buildServerSessionKey(server.address, credential.userId),
+      rawSessions.push({
+        key: resolvedKey,
+        normalizedUrl: normalized,
+        baseName,
         serverUrl: server.address,
-        serverName,
+        serverName: baseName,
         userId: credential.userId,
         username: credential.username || account.username,
         api: createApiWithCustomHeaders(
@@ -181,12 +376,27 @@ export async function resolveConnectedServers({
         ),
         isCurrent: false,
       });
-      seenServerUrls.add(normalized);
-      break;
+      seenSessionKeys.add(sessionKey);
+      seenSessionKeys.add(resolvedKey);
     }
   }
 
-  return sessions;
+  const countByUrl = new Map<string, number>();
+  for (const session of rawSessions) {
+    countByUrl.set(
+      session.normalizedUrl,
+      (countByUrl.get(session.normalizedUrl) ?? 0) + 1,
+    );
+  }
+
+  return rawSessions.map(({ normalizedUrl, baseName, ...session }) => ({
+    ...session,
+    serverName: formatServerAccountDisplayName({
+      baseName,
+      username: session.username,
+      disambiguateWithUsername: (countByUrl.get(normalizedUrl) ?? 0) > 1,
+    }),
+  }));
 }
 
 /**

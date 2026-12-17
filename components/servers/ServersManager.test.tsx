@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import { atom, createStore, Provider } from "jotai";
 import type { ReactNode } from "react";
 import { ServersManager } from "@/components/servers/ServersManager";
+import { buildServerSessionKey } from "@/utils/multiServer";
 import type { SavedServer } from "@/utils/secureCredentials";
 
 const mockApiAtom = atom<{ basePath: string } | null>(null);
@@ -11,6 +12,7 @@ const mockRouterPush = jest.fn();
 const mockLoginWithSavedCredential = jest.fn();
 const mockLogout = jest.fn();
 const mockUpdateServerPrivacy = jest.fn();
+const mockUpdateAccountPrivacy = jest.fn();
 let mockSavedServers: SavedServer[] = [];
 let capturedHeaderTitle: (() => ReactNode) | undefined;
 
@@ -66,6 +68,8 @@ jest.mock("@/utils/secureCredentials", () => ({
   deleteAccountCredential: jest.fn(() => Promise.resolve()),
   getServerCustomHeaders: jest.fn(() => []),
   removeServerFromList: jest.fn(() => Promise.resolve()),
+  updateAccountPrivacy: (...args: unknown[]) =>
+    mockUpdateAccountPrivacy(...args),
   updateServerCustomHeaders: jest.fn(),
   updateServerPrivacy: (...args: unknown[]) => mockUpdateServerPrivacy(...args),
 }));
@@ -102,6 +106,7 @@ beforeEach(() => {
   mockLoginWithSavedCredential.mockReset();
   mockLogout.mockReset();
   mockUpdateServerPrivacy.mockReset();
+  mockUpdateAccountPrivacy.mockReset();
   capturedHeaderTitle = undefined;
   mockSavedServers = [
     {
@@ -113,6 +118,13 @@ beforeEach(() => {
           username: "Alice",
           securityType: "none",
           savedAt: 100,
+        },
+        {
+          userId: "user-1b",
+          username: "Bob",
+          securityType: "none",
+          savedAt: 150,
+          isPrivate: true,
         },
       ],
     },
@@ -134,6 +146,19 @@ beforeEach(() => {
 
 describe("ServersManager private server unlock", () => {
   test("hides private servers and eye icons by default, reveals all after 7 title taps, and toggles privacy", async () => {
+    const aliceKey = buildServerSessionKey(
+      "https://public.example.com",
+      "user-1",
+    );
+    const bobKey = buildServerSessionKey(
+      "https://public.example.com",
+      "user-1b",
+    );
+    const secretKey = buildServerSessionKey(
+      "https://secret.example.com",
+      "user-2",
+    );
+
     const view = await renderServersManager();
     // Re-render once so HeaderHarness picks up the headerTitle set in useLayoutEffect.
     await view.rerender(
@@ -145,11 +170,14 @@ describe("ServersManager private server unlock", () => {
       </Provider>,
     );
 
+    expect(screen.getByTestId(`server-card-${aliceKey}`)).toBeTruthy();
     expect(screen.getByText("Public Server")).toBeTruthy();
+    expect(screen.queryByTestId(`server-card-${bobKey}`)).toBeNull();
+    expect(screen.queryByTestId(`server-card-${secretKey}`)).toBeNull();
     expect(screen.queryByText("Secret Server")).toBeNull();
     expect(screen.queryByText("HiddenUser")).toBeNull();
     expect(
-      screen.queryByTestId("server-privacy-toggle-https://public.example.com"),
+      screen.queryByTestId(`server-privacy-toggle-${aliceKey}`),
     ).toBeNull();
 
     const headerTitle = screen.getByTestId("servers-header-title");
@@ -160,28 +188,42 @@ describe("ServersManager private server unlock", () => {
 
     await fireEvent.press(headerTitle);
     expect(screen.getByTestId("servers-private-mode-banner")).toBeTruthy();
+    expect(screen.getByText("Public Server (Alice)")).toBeTruthy();
+    expect(screen.getByTestId(`server-card-${bobKey}`)).toBeTruthy();
     expect(screen.getByText("Secret Server")).toBeTruthy();
     expect(screen.queryByText("HiddenUser")).toBeNull();
     expect(
-      screen.getByTestId("server-privacy-toggle-https://public.example.com"),
+      screen.getByTestId(`server-privacy-toggle-${aliceKey}`),
     ).toBeTruthy();
+    expect(screen.getByTestId(`server-privacy-toggle-${bobKey}`)).toBeTruthy();
     expect(
-      screen.getByTestId("server-privacy-toggle-https://secret.example.com"),
+      screen.getByTestId(`server-privacy-toggle-${secretKey}`),
     ).toBeTruthy();
 
     await fireEvent.press(
-      screen.getByTestId("server-privacy-toggle-https://secret.example.com"),
+      screen.getByTestId(`server-privacy-toggle-${bobKey}`),
     );
-    expect(mockUpdateServerPrivacy).toHaveBeenCalledWith(
-      "https://secret.example.com",
+    expect(mockUpdateAccountPrivacy).toHaveBeenCalledWith(
+      "https://public.example.com",
+      "user-1b",
       false,
     );
 
     await fireEvent.press(
-      screen.getByTestId("server-privacy-toggle-https://public.example.com"),
+      screen.getByTestId(`server-privacy-toggle-${secretKey}`),
     );
-    expect(mockUpdateServerPrivacy).toHaveBeenCalledWith(
+    expect(mockUpdateAccountPrivacy).toHaveBeenCalledWith(
+      "https://secret.example.com",
+      "user-2",
+      false,
+    );
+
+    await fireEvent.press(
+      screen.getByTestId(`server-privacy-toggle-${aliceKey}`),
+    );
+    expect(mockUpdateAccountPrivacy).toHaveBeenCalledWith(
       "https://public.example.com",
+      "user-1",
       true,
     );
   });

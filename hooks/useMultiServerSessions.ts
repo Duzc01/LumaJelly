@@ -14,10 +14,14 @@ import useRouter from "@/hooks/useAppRouter";
 import { apiAtom, useJellyfin, userAtom } from "@/providers/JellyfinProvider";
 import {
   buildServerSessionKey,
-  extractServerHostLabel,
+  filterPublicServerEntries,
   filterPublicServers,
+  flattenSavedServerEntries,
+  formatServerAccountDisplayName,
+  isAccountPrivate,
   normalizeServerUrl,
   parseSavedServers,
+  resolveAccountBaseServerName,
   resolveConnectedServers,
   type ServerSession,
 } from "@/utils/multiServer";
@@ -45,6 +49,14 @@ export function useMultiServerSessions() {
     () => filterPublicServers(savedServers),
     [savedServers],
   );
+  const savedEntries = useMemo(
+    () => flattenSavedServerEntries(savedServers),
+    [savedServers],
+  );
+  const publicSavedEntries = useMemo(
+    () => filterPublicServerEntries(savedEntries),
+    [savedEntries],
+  );
 
   const currentSession = useMemo<ServerSession | null>(() => {
     if (!api?.basePath || !user?.Id) return null;
@@ -52,20 +64,32 @@ export function useMultiServerSessions() {
     const matched = savedServers.find(
       (server) => normalizeServerUrl(server.address) === normalized,
     );
-    if (matched?.isPrivate) return null;
+    const matchedAccount = matched?.accounts?.find(
+      (account) => account.userId === user.Id,
+    );
+    if (isAccountPrivate(matched, matchedAccount)) return null;
+    const publicOnSameUrl = publicSavedEntries.filter(
+      (entry) => normalizeServerUrl(entry.server.address) === normalized,
+    );
+    const baseName = resolveAccountBaseServerName(
+      matched,
+      matchedAccount,
+      api.basePath,
+    );
     return {
       key: buildServerSessionKey(api.basePath, user.Id),
       serverUrl: api.basePath,
-      serverName:
-        matched?.name?.trim() ||
-        extractServerHostLabel(api.basePath) ||
-        api.basePath,
+      serverName: formatServerAccountDisplayName({
+        baseName,
+        username: user.Name || matchedAccount?.username || "",
+        disambiguateWithUsername: publicOnSameUrl.length > 1,
+      }),
       userId: user.Id,
-      username: user.Name || "",
+      username: user.Name || matchedAccount?.username || "",
       api,
       isCurrent: true,
     };
-  }, [api, savedServers, user?.Id, user?.Name]);
+  }, [api, publicSavedEntries, savedServers, user?.Id, user?.Name]);
 
   const { data: resolvedServers } = useQuery({
     queryKey: [
@@ -93,25 +117,26 @@ export function useMultiServerSessions() {
   const from = (segments as string[])[2] || "(home)";
 
   const ensureCurrentAccountSaved = useCallback(async () => {
-    if (!currentSession) return;
+    if (!api?.basePath || !user?.Id) return;
+    const normalized = normalizeServerUrl(api.basePath);
     const alreadySaved = savedServers.some(
       (server) =>
-        normalizeServerUrl(server.address) ===
-          normalizeServerUrl(currentSession.serverUrl) &&
-        server.accounts?.some(
-          (account) => account.userId === currentSession.userId,
-        ),
+        normalizeServerUrl(server.address) === normalized &&
+        server.accounts?.some((account) => account.userId === user.Id),
     );
     if (alreadySaved) return;
+    const matched = savedServers.find(
+      (server) => normalizeServerUrl(server.address) === normalized,
+    );
     try {
       await saveCurrentAccount({
         securityType: "none",
-        serverName: currentSession.serverName,
+        serverName: resolveAccountBaseServerName(matched, null, api.basePath),
       });
     } catch {
       // Best effort; never block switching or adding another server.
     }
-  }, [currentSession, saveCurrentAccount, savedServers]);
+  }, [api?.basePath, saveCurrentAccount, savedServers, user?.Id]);
 
   const openServerItem = useCallback(
     async (item: BaseItemDto, server: ServerSession, fromOverride?: string) => {
@@ -149,6 +174,8 @@ export function useMultiServerSessions() {
     servers,
     savedServers,
     publicSavedServers,
+    savedEntries,
+    publicSavedEntries,
     currentSession,
     hasMultipleServers,
     isSwitchingServer,

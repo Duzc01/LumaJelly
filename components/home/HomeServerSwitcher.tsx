@@ -25,15 +25,17 @@ import { useHaptic } from "@/hooks/useHaptic";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { apiAtom, useJellyfin, userAtom } from "@/providers/JellyfinProvider";
 import {
+  buildServerSessionKey,
   extractServerHostLabel,
-  filterPublicServers,
+  filterPublicServerEntries,
+  flattenSavedServerEntries,
+  isAccountPrivate,
   normalizeServerUrl,
   parseSavedServers,
+  resolveAccountBaseServerName,
+  type SavedServerEntry,
 } from "@/utils/multiServer";
-import type {
-  SavedServer,
-  SavedServerAccount,
-} from "@/utils/secureCredentials";
+import type { SavedServer } from "@/utils/secureCredentials";
 
 /**
  * Hills-inspired top-left server switcher pill on the Home header.
@@ -57,35 +59,49 @@ export const HomeServerSwitcher: React.FC = () => {
     () => parseSavedServers(previousServersJson),
     [previousServersJson],
   );
-  const visibleServers = useMemo<SavedServer[]>(
-    () => filterPublicServers(savedServers),
+  const allEntries = useMemo<SavedServerEntry[]>(
+    () => flattenSavedServerEntries(savedServers),
     [savedServers],
+  );
+  const visibleEntries = useMemo<SavedServerEntry[]>(
+    () => filterPublicServerEntries(allEntries),
+    [allEntries],
   );
 
   const currentServerUrl = normalizeServerUrl(api?.basePath);
-  const isCurrentServerPrivate = useMemo(
-    () =>
-      savedServers.some(
-        (server) =>
-          normalizeServerUrl(server.address) === currentServerUrl &&
-          server.isPrivate,
-      ),
-    [currentServerUrl, savedServers],
-  );
+  const currentSessionKey =
+    api?.basePath && user?.Id
+      ? buildServerSessionKey(api.basePath, user.Id)
+      : null;
+
+  const isCurrentServerPrivate = useMemo(() => {
+    const matched = savedServers.find(
+      (server) => normalizeServerUrl(server.address) === currentServerUrl,
+    );
+    if (!matched) return false;
+    const matchedAccount = user?.Id
+      ? matched.accounts?.find((account) => account.userId === user.Id)
+      : undefined;
+    return isAccountPrivate(matched, matchedAccount);
+  }, [currentServerUrl, savedServers, user?.Id]);
 
   const currentServerName = useMemo(() => {
     if (isCurrentServerPrivate) return t("tabs.home");
-    const matched = visibleServers.find(
-      (server) => normalizeServerUrl(server.address) === currentServerUrl,
-    );
+    const matchedEntry = currentSessionKey
+      ? visibleEntries.find((entry) => entry.key === currentSessionKey)
+      : visibleEntries.find(
+          (entry) =>
+            normalizeServerUrl(entry.server.address) === currentServerUrl,
+        );
     return (
-      matched?.name?.trim() ||
+      matchedEntry?.displayName ||
       extractServerHostLabel(api?.basePath) ||
       t("tabs.home")
     );
   }, [
     isCurrentServerPrivate,
-    visibleServers,
+    visibleEntries,
+    currentSessionKey,
     currentServerUrl,
     api?.basePath,
     t,
@@ -126,17 +142,23 @@ export const HomeServerSwitcher: React.FC = () => {
         server.accounts?.some((account) => account.userId === user.Id),
     );
     if (alreadySaved) return;
+    const matchedServer = savedServers.find(
+      (server) => normalizeServerUrl(server.address) === currentServerUrl,
+    );
     try {
       await saveCurrentAccount({
         securityType: "none",
-        serverName: currentServerName,
+        serverName: resolveAccountBaseServerName(
+          matchedServer,
+          null,
+          api.basePath,
+        ),
       });
     } catch {
       // Best effort so switching never blocks.
     }
   }, [
     api?.basePath,
-    currentServerName,
     currentServerUrl,
     saveCurrentAccount,
     savedServers,
@@ -144,10 +166,14 @@ export const HomeServerSwitcher: React.FC = () => {
   ]);
 
   const handleQuickSwitch = useCallback(
-    async (server: SavedServer, account: SavedServerAccount) => {
+    async (entry: SavedServerEntry) => {
+      const { server, account } = entry;
+      if (!account) {
+        handleAddServer();
+        return;
+      }
       const isCurrent =
-        normalizeServerUrl(server.address) === currentServerUrl &&
-        account.userId === user?.Id;
+        currentSessionKey !== null && entry.key === currentSessionKey;
       if (isCurrent) {
         sheetRef.current?.dismiss();
         return;
@@ -159,8 +185,7 @@ export const HomeServerSwitcher: React.FC = () => {
         return;
       }
 
-      const key = `${server.address}:${account.userId}`;
-      setSwitchingKey(key);
+      setSwitchingKey(entry.key);
       try {
         await ensureCurrentSaved();
         await loginWithSavedCredential(server.address, account.userId);
@@ -174,12 +199,12 @@ export const HomeServerSwitcher: React.FC = () => {
       }
     },
     [
-      currentServerUrl,
+      currentSessionKey,
       ensureCurrentSaved,
+      handleAddServer,
       loginWithSavedCredential,
       logout,
       t,
-      user?.Id,
     ],
   );
 
@@ -239,102 +264,59 @@ export const HomeServerSwitcher: React.FC = () => {
             ) : null}
           </View>
 
-          {visibleServers.length > 0 && (
+          {visibleEntries.length > 0 && (
             <View style={styles.serverList}>
-              {visibleServers.map((server) => {
-                const accounts = server.accounts ?? [];
-                const serverLabel =
-                  server.name?.trim() ||
-                  extractServerHostLabel(server.address) ||
-                  server.address;
-
-                if (accounts.length === 0) {
-                  const isCurrentServer =
-                    normalizeServerUrl(server.address) === currentServerUrl;
-                  return (
-                    <Pressable
-                      key={server.address}
-                      onPress={handleAddServer}
-                      style={({ pressed }) => [
-                        styles.serverRow,
-                        pressed && styles.rowPressed,
-                      ]}
-                    >
-                      <View style={styles.rowIcon}>
-                        <Ionicons
-                          name='server-outline'
-                          size={18}
-                          color='#FFFFFF'
-                        />
-                      </View>
-                      <View style={styles.rowText}>
-                        <Text style={styles.rowTitle} numberOfLines={1}>
-                          {serverLabel}
-                        </Text>
-                        <Text style={styles.rowSubtitle} numberOfLines={1}>
-                          {server.address}
-                        </Text>
-                      </View>
-                      {isCurrentServer && (
-                        <Ionicons
-                          name='checkmark-circle'
-                          size={20}
-                          color='#FFFFFF'
-                        />
-                      )}
-                    </Pressable>
-                  );
-                }
-
-                return accounts.map((account) => {
-                  const key = `${server.address}:${account.userId}`;
-                  const isCurrent =
-                    normalizeServerUrl(server.address) === currentServerUrl &&
-                    account.userId === user?.Id;
-                  const isSwitching = switchingKey === key;
-                  return (
-                    <Pressable
-                      key={key}
-                      disabled={switchingKey !== null}
-                      onPress={() => handleQuickSwitch(server, account)}
-                      style={({ pressed }) => [
-                        styles.serverRow,
-                        pressed && styles.rowPressed,
-                      ]}
-                    >
-                      <View style={styles.rowIcon}>
-                        <Ionicons
-                          name='server-outline'
-                          size={18}
-                          color='#FFFFFF'
-                        />
-                      </View>
-                      <View style={styles.rowText}>
-                        <Text style={styles.rowTitle} numberOfLines={1}>
-                          {serverLabel}
-                        </Text>
-                        <Text style={styles.rowSubtitle} numberOfLines={1}>
-                          {account.username} · {server.address}
-                        </Text>
-                      </View>
-                      {isSwitching ? (
-                        <ActivityIndicator size='small' color='#FFFFFF' />
-                      ) : isCurrent ? (
-                        <Ionicons
-                          name='checkmark-circle'
-                          size={20}
-                          color='#FFFFFF'
-                        />
-                      ) : account.securityType !== "none" ? (
-                        <Ionicons
-                          name='lock-closed-outline'
-                          size={16}
-                          color='rgba(255,255,255,0.55)'
-                        />
-                      ) : null}
-                    </Pressable>
-                  );
-                });
+              {visibleEntries.map((entry) => {
+                const { server, account } = entry;
+                const isCurrent = account
+                  ? currentSessionKey !== null &&
+                    entry.key === currentSessionKey
+                  : normalizeServerUrl(server.address) === currentServerUrl;
+                const isSwitching = switchingKey === entry.key;
+                return (
+                  <Pressable
+                    key={entry.key}
+                    disabled={switchingKey !== null}
+                    onPress={() => void handleQuickSwitch(entry)}
+                    style={({ pressed }) => [
+                      styles.serverRow,
+                      pressed && styles.rowPressed,
+                    ]}
+                  >
+                    <View style={styles.rowIcon}>
+                      <Ionicons
+                        name='server-outline'
+                        size={18}
+                        color='#FFFFFF'
+                      />
+                    </View>
+                    <View style={styles.rowText}>
+                      <Text style={styles.rowTitle} numberOfLines={1}>
+                        {entry.displayName}
+                      </Text>
+                      <Text style={styles.rowSubtitle} numberOfLines={1}>
+                        {account
+                          ? `${account.username} · ${server.address}`
+                          : server.address}
+                      </Text>
+                    </View>
+                    {isSwitching ? (
+                      <ActivityIndicator size='small' color='#FFFFFF' />
+                    ) : isCurrent ? (
+                      <Ionicons
+                        name='checkmark-circle'
+                        size={20}
+                        color='#FFFFFF'
+                      />
+                    ) : account && account.securityType !== "none" ? (
+                      <Ionicons
+                        name='lock-closed-outline'
+                        size={16}
+                        color='rgba(255,255,255,0.55)'
+                      />
+                    ) : null}
+                  </Pressable>
+                );
               })}
             </View>
           )}

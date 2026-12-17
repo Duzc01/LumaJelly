@@ -21,8 +21,10 @@ import {
   renameSavedServer,
   type ServerCredential,
   saveAccountCredential,
+  updateAccountPrivacy,
   updateServerCustomHeaders,
   updateServerLocalConfig,
+  updateServerPrivacy,
 } from "./secureCredentials";
 import { getSeerrPassword, saveSeerrPassword } from "./seerrPassword";
 
@@ -490,5 +492,58 @@ describe("makeServerHeadersReadableWhileLocked", () => {
 
     expect(secretOnALockedPhone()).toBe("secret");
     expect(secureStoreValues.size).toBe(2);
+  });
+});
+
+describe("per-account server metadata and privacy", () => {
+  test("stores independent serverName and privacy per (serverUrl, userId)", async () => {
+    await saveAccountCredential({
+      ...credential("alice"),
+      serverName: "Home Alice",
+      username: "Alice",
+    });
+    await saveAccountCredential({
+      ...credential("bob"),
+      serverName: "Home Bob",
+      username: "Bob",
+    });
+
+    updateAccountPrivacy(SERVER, "bob", true);
+
+    const [saved] = getPreviousServers();
+    expect(saved.isPrivate).toBeUndefined();
+    expect(saved.accounts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          userId: "alice",
+          serverName: "Home Alice",
+        }),
+        expect.objectContaining({
+          userId: "bob",
+          serverName: "Home Bob",
+          isPrivate: true,
+        }),
+      ]),
+    );
+    expect(
+      saved.accounts.find((account) => account.userId === "alice")?.isPrivate,
+    ).toBeUndefined();
+  });
+
+  test("migrates legacy server-level isPrivate without unhiding sibling accounts", async () => {
+    await saveAccountCredential(credential("alice"));
+    await saveAccountCredential(credential("bob"));
+    updateServerPrivacy(SERVER, true);
+
+    updateAccountPrivacy(SERVER, "alice", false);
+
+    const [saved] = getPreviousServers();
+    expect(saved.isPrivate).toBeUndefined();
+    expect(
+      saved.accounts.find((account) => account.userId === "alice")?.isPrivate,
+    ).toBeUndefined();
+    expect(
+      saved.accounts.find((account) => account.userId === "bob")?.isPrivate,
+    ).toBe(true);
   });
 });

@@ -120,7 +120,12 @@ export const LibraryItemCard: React.FC<Props> = ({
   }, [library.CollectionType]);
 
   const { data: itemsCount } = useQuery({
-    queryKey: ["library-count", effectiveApi?.basePath, library.Id],
+    queryKey: [
+      "library-count",
+      effectiveApi?.basePath,
+      effectiveUserId,
+      library.Id,
+    ],
     queryFn: async () => {
       if (!effectiveApi) return null;
       // Channels aren't children of the Live TV view, so getItems counts 0.

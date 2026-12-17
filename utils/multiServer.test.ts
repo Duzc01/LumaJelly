@@ -6,7 +6,9 @@ import {
   buildServerSessionKey,
   fetchAcrossServers,
   filterFederatedItemsByServer,
+  filterPublicServerEntries,
   filterPublicServers,
+  flattenSavedServerEntries,
   resolveConnectedServers,
   type ServerSession,
 } from "@/utils/multiServer";
@@ -127,6 +129,103 @@ describe("multiServer", () => {
       userId: "user-2b",
       isCurrent: false,
     });
+  });
+
+  test("resolveConnectedServers treats different users on the same server URL as distinct servers", async () => {
+    const currentApi = {
+      basePath: "https://shared.example.com",
+      accessToken: "token-alice",
+    } as unknown as Api;
+    const currentUser = { Id: "user-alice", Name: "Alice" };
+
+    mockGetAccountCredential.mockImplementation(
+      async (url: string, userId: string) => {
+        if (url === "https://shared.example.com" && userId === "user-bob") {
+          return {
+            serverUrl: url,
+            serverName: "Home NAS",
+            token: "token-bob",
+            userId: "user-bob",
+            username: "Bob",
+            savedAt: 200,
+            securityType: "none",
+          };
+        }
+        if (url === "https://shared.example.com" && userId === "user-secret") {
+          return {
+            serverUrl: url,
+            serverName: "Home NAS",
+            token: "token-secret",
+            userId: "user-secret",
+            username: "Secret",
+            savedAt: 300,
+            securityType: "none",
+          };
+        }
+        return null;
+      },
+    );
+
+    const savedServers = [
+      {
+        address: "https://shared.example.com",
+        name: "Home NAS",
+        accounts: [
+          {
+            userId: "user-alice",
+            username: "Alice",
+            securityType: "none" as const,
+            savedAt: 100,
+          },
+          {
+            userId: "user-bob",
+            username: "Bob",
+            securityType: "none" as const,
+            savedAt: 200,
+          },
+          {
+            userId: "user-secret",
+            username: "Secret",
+            securityType: "none" as const,
+            savedAt: 300,
+            isPrivate: true,
+          },
+        ],
+      },
+    ];
+
+    const allEntries = flattenSavedServerEntries(savedServers);
+    expect(allEntries).toHaveLength(3);
+    const publicEntries = filterPublicServerEntries(allEntries);
+    expect(publicEntries.map((entry) => entry.key)).toEqual([
+      buildServerSessionKey("https://shared.example.com", "user-alice"),
+      buildServerSessionKey("https://shared.example.com", "user-bob"),
+    ]);
+
+    const sessions = await resolveConnectedServers({
+      currentApi,
+      currentUser,
+      savedServers,
+      jellyfinClient: fakeJellyfin,
+    });
+
+    expect(sessions).toHaveLength(2);
+    expect(sessions[0]).toMatchObject({
+      key: buildServerSessionKey("https://shared.example.com", "user-alice"),
+      serverName: "Home NAS (Alice)",
+      userId: "user-alice",
+      isCurrent: true,
+    });
+    expect(sessions[1]).toMatchObject({
+      key: buildServerSessionKey("https://shared.example.com", "user-bob"),
+      serverName: "Home NAS (Bob)",
+      userId: "user-bob",
+      isCurrent: false,
+    });
+    expect(mockGetAccountCredential).not.toHaveBeenCalledWith(
+      "https://shared.example.com",
+      "user-secret",
+    );
   });
 
   test("resolveConnectedServers and filterPublicServers hide private servers by default", async () => {

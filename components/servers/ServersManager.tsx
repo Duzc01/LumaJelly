@@ -33,16 +33,19 @@ import { useAndroidHeaderPadding } from "@/hooks/useTransparentHeaderPadding";
 import { useGlobalModal } from "@/providers/GlobalModalProvider";
 import { apiAtom, useJellyfin, userAtom } from "@/providers/JellyfinProvider";
 import {
+  buildServerSessionKey,
   extractServerHostLabel,
-  filterPublicServers,
+  filterPublicServerEntries,
+  flattenSavedServerEntries,
   normalizeServerUrl,
+  type SavedServerEntry,
 } from "@/utils/multiServer";
 import {
   deleteAccountCredential,
   getServerCustomHeaders,
   removeServerFromList,
   type SavedServer,
-  type SavedServerAccount,
+  updateAccountPrivacy,
   updateServerCustomHeaders,
   updateServerPrivacy,
 } from "@/utils/secureCredentials";
@@ -68,6 +71,10 @@ export const ServersManager: React.FC = () => {
   const tapResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const currentUrl = normalizeServerUrl(api?.basePath);
+  const currentSessionKey =
+    api?.basePath && user?.Id
+      ? buildServerSessionKey(api.basePath, user.Id)
+      : null;
 
   const clearTapTimer = useCallback(() => {
     if (tapResetTimerRef.current) {
@@ -129,19 +136,27 @@ export const ServersManager: React.FC = () => {
     [currentUrl, savedServers, user?.Id],
   );
 
-  const visibleServers = useMemo(
-    () => (showPrivateMode ? savedServers : filterPublicServers(savedServers)),
-    [savedServers, showPrivateMode],
+  const allEntries = useMemo(
+    () => flattenSavedServerEntries(savedServers),
+    [savedServers],
+  );
+
+  const visibleEntries = useMemo(
+    () =>
+      showPrivateMode ? allEntries : filterPublicServerEntries(allEntries),
+    [allEntries, showPrivateMode],
   );
 
   const handleTogglePrivacy = useCallback(
-    async (server: SavedServer) => {
-      const nextPrivate = !server.isPrivate;
-      const label =
-        server.name?.trim() ||
-        extractServerHostLabel(server.address) ||
-        server.address;
-      updateServerPrivacy(server.address, nextPrivate);
+    async (entry: SavedServerEntry) => {
+      const { server, account } = entry;
+      const nextPrivate = !entry.isPrivate;
+      const label = entry.displayName;
+      if (account) {
+        updateAccountPrivacy(server.address, account.userId, nextPrivate);
+      } else {
+        updateServerPrivacy(server.address, nextPrivate);
+      }
       await queryClient.invalidateQueries({
         queryKey: ["multi-server-sessions"],
       });
@@ -151,25 +166,20 @@ export const ServersManager: React.FC = () => {
 
       if (nextPrivate) {
         toast.success(t("servers.marked_private_toast", { name: label }));
-        const isCurrentServer =
-          normalizeServerUrl(server.address) === currentUrl;
-        if (isCurrentServer) {
-          const fallback = savedServers.find(
+        const isCurrentEntry =
+          currentSessionKey !== null && entry.key === currentSessionKey;
+        if (isCurrentEntry) {
+          const fallback = allEntries.find(
             (candidate) =>
               !candidate.isPrivate &&
-              normalizeServerUrl(candidate.address) !== currentUrl &&
-              candidate.accounts?.some(
-                (account) => account.securityType === "none",
-              ),
+              candidate.key !== currentSessionKey &&
+              candidate.account?.securityType === "none",
           );
-          const fallbackAccount = fallback?.accounts?.find(
-            (account) => account.securityType === "none",
-          );
-          if (fallback && fallbackAccount) {
+          if (fallback?.account) {
             try {
               await loginWithSavedCredential(
-                fallback.address,
-                fallbackAccount.userId,
+                fallback.server.address,
+                fallback.account.userId,
               );
             } catch {
               // Keep session intact if fallback switch fails.
@@ -180,14 +190,15 @@ export const ServersManager: React.FC = () => {
         toast.success(t("servers.marked_public_toast", { name: label }));
       }
     },
-    [currentUrl, loginWithSavedCredential, queryClient, savedServers, t],
+    [allEntries, currentSessionKey, loginWithSavedCredential, queryClient, t],
   );
 
   const handleSwitchAccount = useCallback(
-    async (server: SavedServer, account: SavedServerAccount) => {
+    async (entry: SavedServerEntry) => {
+      const { server, account } = entry;
+      if (!account) return;
       const isCurrent =
-        normalizeServerUrl(server.address) === currentUrl &&
-        account.userId === user?.Id;
+        currentSessionKey !== null && entry.key === currentSessionKey;
       if (isCurrent) return;
 
       if (account.securityType !== "none") {
@@ -195,8 +206,7 @@ export const ServersManager: React.FC = () => {
         return;
       }
 
-      const key = `${server.address}:${account.userId}`;
-      setSwitchingKey(key);
+      setSwitchingKey(entry.key);
       try {
         await ensureCurrentAccountSaved();
         await loginWithSavedCredential(server.address, account.userId);
@@ -205,10 +215,7 @@ export const ServersManager: React.FC = () => {
         });
         toast.success(
           t("servers.switched_toast", {
-            name:
-              server.name?.trim() ||
-              extractServerHostLabel(server.address) ||
-              server.address,
+            name: entry.displayName,
           }),
         );
       } catch (error) {
@@ -220,13 +227,12 @@ export const ServersManager: React.FC = () => {
       }
     },
     [
-      currentUrl,
+      currentSessionKey,
       ensureCurrentAccountSaved,
       loginWithSavedCredential,
       logout,
       queryClient,
       t,
-      user?.Id,
     ],
   );
 
@@ -246,16 +252,15 @@ export const ServersManager: React.FC = () => {
     [hideModal, showModal],
   );
 
-  const handleRemoveServer = useCallback(
-    (server: SavedServer) => {
-      const label =
-        server.name?.trim() ||
-        extractServerHostLabel(server.address) ||
-        server.address;
-      const isCurrentServer = normalizeServerUrl(server.address) === currentUrl;
+  const handleRemoveEntry = useCallback(
+    (entry: SavedServerEntry) => {
+      const { server, account } = entry;
+      const label = entry.displayName;
+      const isCurrentEntry =
+        currentSessionKey !== null && entry.key === currentSessionKey;
       Alert.alert(
         t("servers.remove_server_title"),
-        isCurrentServer
+        isCurrentEntry
           ? t("servers.remove_current_server_confirm", { name: label })
           : t("servers.remove_server_confirm", { name: label }),
         [
@@ -264,11 +269,35 @@ export const ServersManager: React.FC = () => {
             text: t("common.delete"),
             style: "destructive",
             onPress: async () => {
-              await removeServerFromList(server.address);
+              const remainingAccounts = (server.accounts ?? []).filter(
+                (candidate) => !account || candidate.userId !== account.userId,
+              );
+              if (!account || remainingAccounts.length === 0) {
+                await removeServerFromList(server.address);
+              } else {
+                await deleteAccountCredential(server.address, account.userId);
+              }
               await queryClient.invalidateQueries({
                 queryKey: ["multi-server-sessions"],
               });
-              if (isCurrentServer) {
+              if (isCurrentEntry) {
+                const fallback = allEntries.find(
+                  (candidate) =>
+                    candidate.key !== entry.key &&
+                    !candidate.isPrivate &&
+                    candidate.account?.securityType === "none",
+                );
+                if (fallback?.account) {
+                  try {
+                    await loginWithSavedCredential(
+                      fallback.server.address,
+                      fallback.account.userId,
+                    );
+                    return;
+                  } catch {
+                    // Fall through to logout if fallback switch fails.
+                  }
+                }
                 await logout();
               }
             },
@@ -276,37 +305,14 @@ export const ServersManager: React.FC = () => {
         ],
       );
     },
-    [currentUrl, logout, queryClient, t],
-  );
-
-  const handleRemoveAccount = useCallback(
-    (server: SavedServer, account: SavedServerAccount) => {
-      const isCurrent =
-        normalizeServerUrl(server.address) === currentUrl &&
-        account.userId === user?.Id;
-      if (isCurrent) {
-        handleRemoveServer(server);
-        return;
-      }
-      Alert.alert(
-        t("servers.remove_account_title"),
-        t("servers.remove_account_confirm", { username: account.username }),
-        [
-          { text: t("common.cancel"), style: "cancel" },
-          {
-            text: t("common.delete"),
-            style: "destructive",
-            onPress: async () => {
-              await deleteAccountCredential(server.address, account.userId);
-              await queryClient.invalidateQueries({
-                queryKey: ["multi-server-sessions"],
-              });
-            },
-          },
-        ],
-      );
-    },
-    [currentUrl, handleRemoveServer, queryClient, t, user?.Id],
+    [
+      allEntries,
+      currentSessionKey,
+      loginWithSavedCredential,
+      logout,
+      queryClient,
+      t,
+    ],
   );
 
   return (
@@ -390,53 +396,81 @@ export const ServersManager: React.FC = () => {
         </View>
       )}
 
-      {visibleServers.map((server) => {
-        const serverLabel =
-          server.name?.trim() ||
-          extractServerHostLabel(server.address) ||
-          server.address;
-        const isCurrentServer =
-          normalizeServerUrl(server.address) === currentUrl;
-        const accounts = server.accounts ?? [];
-        const isPrivate = Boolean(server.isPrivate);
+      {visibleEntries.map((entry) => {
+        const { server, account, isPrivate } = entry;
+        const isCurrentEntry =
+          currentSessionKey !== null && entry.key === currentSessionKey;
+        const isSwitching = switchingKey === entry.key;
+        const canTapToSwitch =
+          Boolean(account) && !isPrivate && !isCurrentEntry;
 
         return (
           <View
-            key={server.address}
-            testID={`server-card-${server.address}`}
+            key={entry.key}
+            testID={`server-card-${entry.key}`}
             style={[styles.card, isPrivate && styles.privateCard]}
           >
             <View style={styles.cardHeader}>
-              <View style={styles.serverIcon}>
-                <Ionicons
-                  name={isCurrentServer ? "server" : "server-outline"}
-                  size={18}
-                  color={HillsTheme.accent}
-                />
-              </View>
-              <View style={styles.serverText}>
-                <View style={styles.serverTitleRow}>
-                  <Text style={styles.serverTitle} numberOfLines={1}>
-                    {serverLabel}
-                  </Text>
-                  {isPrivate && (
-                    <View
-                      testID={`server-private-tag-${server.address}`}
-                      style={styles.privateTag}
-                    >
-                      <Text style={styles.privateTagText}>
-                        {t("servers.private_badge")}
-                      </Text>
-                    </View>
-                  )}
+              <Pressable
+                testID={`server-entry-press-${entry.key}`}
+                disabled={!canTapToSwitch || switchingKey !== null}
+                onPress={() => void handleSwitchAccount(entry)}
+                style={({ pressed }) => [
+                  styles.cardPrimaryArea,
+                  pressed && canTapToSwitch && styles.pressed,
+                ]}
+              >
+                <View style={styles.serverIcon}>
+                  <Ionicons
+                    name={isCurrentEntry ? "server" : "server-outline"}
+                    size={18}
+                    color={HillsTheme.accent}
+                  />
                 </View>
-                <Text style={styles.serverSubtitle} numberOfLines={1}>
-                  {server.address}
-                </Text>
-              </View>
+                <View style={styles.serverText}>
+                  <View style={styles.serverTitleRow}>
+                    <Text style={styles.serverTitle} numberOfLines={1}>
+                      {isPrivate ? entry.serverName : entry.displayName}
+                    </Text>
+                    {isPrivate && (
+                      <View
+                        testID={`server-private-tag-${entry.key}`}
+                        style={styles.privateTag}
+                      >
+                        <Text style={styles.privateTagText}>
+                          {t("servers.private_badge")}
+                        </Text>
+                      </View>
+                    )}
+                    {isCurrentEntry && !isPrivate && (
+                      <View style={styles.activeBadge}>
+                        <Text style={styles.activeBadgeText}>
+                          {t("servers.active_badge")}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text style={styles.serverSubtitle} numberOfLines={1}>
+                    {!isPrivate && account
+                      ? `${account.username} · ${server.address}`
+                      : server.address}
+                  </Text>
+                </View>
+                {isSwitching ? (
+                  <ActivityIndicator size='small' color={HillsTheme.accent} />
+                ) : !isPrivate &&
+                  account?.securityType !== "none" &&
+                  account ? (
+                  <Ionicons
+                    name='lock-closed-outline'
+                    size={15}
+                    color={HillsTheme.textMuted}
+                  />
+                ) : null}
+              </Pressable>
               {showPrivateMode && (
                 <Pressable
-                  testID={`server-privacy-toggle-${server.address}`}
+                  testID={`server-privacy-toggle-${entry.key}`}
                   accessibilityRole='button'
                   accessibilityLabel={
                     isPrivate
@@ -445,7 +479,7 @@ export const ServersManager: React.FC = () => {
                   }
                   accessibilityState={{ selected: isPrivate }}
                   hitSlop={8}
-                  onPress={() => void handleTogglePrivacy(server)}
+                  onPress={() => void handleTogglePrivacy(entry)}
                   style={({ pressed }) => [
                     styles.iconBtn,
                     pressed && styles.pressed,
@@ -475,11 +509,11 @@ export const ServersManager: React.FC = () => {
                 />
               </Pressable>
               <Pressable
-                testID={`server-remove-${server.address}`}
+                testID={`server-remove-${entry.key}`}
                 accessibilityRole='button'
                 accessibilityLabel={t("common.delete")}
                 hitSlop={8}
-                onPress={() => handleRemoveServer(server)}
+                onPress={() => handleRemoveEntry(entry)}
                 style={({ pressed }) => [
                   styles.iconBtn,
                   pressed && styles.pressed,
@@ -488,65 +522,6 @@ export const ServersManager: React.FC = () => {
                 <Ionicons name='trash-outline' size={17} color='#EF4444' />
               </Pressable>
             </View>
-
-            {!isPrivate && accounts.length > 0 && (
-              <View style={styles.accountsList}>
-                {accounts.map((account) => {
-                  const key = `${server.address}:${account.userId}`;
-                  const isCurrent =
-                    isCurrentServer && account.userId === user?.Id;
-                  const isSwitching = switchingKey === key;
-                  return (
-                    <Pressable
-                      key={key}
-                      testID={`server-account-${server.address}-${account.userId}`}
-                      disabled={switchingKey !== null}
-                      onPress={() => void handleSwitchAccount(server, account)}
-                      onLongPress={() => handleRemoveAccount(server, account)}
-                      style={({ pressed }) => [
-                        styles.accountRow,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <Ionicons
-                        name='person-circle-outline'
-                        size={20}
-                        color={
-                          isCurrent
-                            ? HillsTheme.accent
-                            : HillsTheme.textSecondary
-                        }
-                      />
-                      <Text style={styles.accountName} numberOfLines={1}>
-                        {account.username}
-                      </Text>
-                      {isSwitching ? (
-                        <ActivityIndicator
-                          size='small'
-                          color={HillsTheme.accent}
-                        />
-                      ) : isCurrent ? (
-                        <View style={styles.activeBadge}>
-                          <Text style={styles.activeBadgeText}>
-                            {t("servers.active_badge")}
-                          </Text>
-                        </View>
-                      ) : account.securityType !== "none" ? (
-                        <Ionicons
-                          name='lock-closed-outline'
-                          size={15}
-                          color={HillsTheme.textMuted}
-                        />
-                      ) : (
-                        <Text style={styles.switchHint}>
-                          {t("servers.tap_to_switch")}
-                        </Text>
-                      )}
-                    </Pressable>
-                  );
-                })}
-              </View>
-            )}
           </View>
         );
       })}
@@ -624,7 +599,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 14,
     paddingVertical: 13,
+    gap: 6,
+  },
+  cardPrimaryArea: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
     gap: 10,
+    minWidth: 0,
   },
   serverIcon: {
     width: 36,
@@ -671,25 +653,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  accountsList: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: HillsTheme.border,
-  },
-  accountRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "rgba(255,255,255,0.04)",
-  },
-  accountName: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: "500",
-    color: HillsTheme.textPrimary,
-  },
   activeBadge: {
     paddingHorizontal: 9,
     paddingVertical: 3,
@@ -700,10 +663,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "700",
     color: HillsTheme.accentForeground,
-  },
-  switchHint: {
-    fontSize: 12,
-    color: HillsTheme.textSecondary,
   },
   inlineAction: {
     flexDirection: "row",

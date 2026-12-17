@@ -48,6 +48,10 @@ export interface SavedServerAccount {
   securityType: AccountSecurityType;
   savedAt: number;
   primaryImageTag?: string;
+  /** Optional display name for this specific server+user entry. */
+  serverName?: string;
+  /** Hidden from normal server lists and federated views until made public. */
+  isPrivate?: boolean;
 }
 
 /**
@@ -152,6 +156,7 @@ export async function saveAccountCredential(
     securityType: credential.securityType,
     savedAt: credential.savedAt,
     primaryImageTag: credential.primaryImageTag,
+    serverName: credential.serverName,
   });
 }
 
@@ -258,6 +263,7 @@ export function addAccountToServer(
 ): void {
   const previousServers = getPreviousServers();
   let serverFound = false;
+  const normalizedAccountName = (account.serverName ?? serverName)?.trim();
 
   const updatedServers = previousServers.map((server) => {
     if (server.address === serverUrl) {
@@ -268,19 +274,56 @@ export function addAccountToServer(
       );
       if (existingIndex >= 0) {
         // Update existing account
+        const existingAccount = server.accounts[existingIndex];
         const updatedAccounts = [...server.accounts];
-        updatedAccounts[existingIndex] = account;
+        updatedAccounts[existingIndex] = {
+          ...existingAccount,
+          ...account,
+          serverName:
+            normalizedAccountName || existingAccount.serverName || server.name,
+          ...(account.isPrivate !== undefined
+            ? account.isPrivate
+              ? { isPrivate: true }
+              : {}
+            : existingAccount.isPrivate
+              ? { isPrivate: true }
+              : {}),
+        };
+        if (account.isPrivate === false) {
+          delete updatedAccounts[existingIndex].isPrivate;
+        }
         return {
           ...server,
-          name: serverName || server.name,
+          name: server.name || normalizedAccountName,
           accounts: updatedAccounts,
         };
       }
+      // When a legacy server-level `isPrivate` flag exists and a new public
+      // account is added, migrate existing accounts to explicit `isPrivate` so
+      // the newly added account can remain public independently.
+      const baseAccounts = server.isPrivate
+        ? server.accounts.map((existing) => ({
+            ...existing,
+            isPrivate: existing.isPrivate ?? true,
+          }))
+        : server.accounts;
+      const nextAccount: SavedServerAccount = {
+        ...account,
+        ...(normalizedAccountName
+          ? { serverName: normalizedAccountName }
+          : server.name
+            ? { serverName: server.name }
+            : {}),
+      };
+      if (nextAccount.isPrivate === false) {
+        delete nextAccount.isPrivate;
+      }
+      const { isPrivate: _legacyPrivate, ...serverRest } = server;
       // Add new account
       return {
-        ...server,
-        name: serverName || server.name,
-        accounts: [...server.accounts, account],
+        ...(server.isPrivate ? serverRest : server),
+        name: server.name || normalizedAccountName,
+        accounts: [...baseAccounts, nextAccount],
       };
     }
     return server;
@@ -288,10 +331,17 @@ export function addAccountToServer(
 
   // If server not found, add it
   if (!serverFound) {
+    const initialAccount: SavedServerAccount = {
+      ...account,
+      ...(normalizedAccountName ? { serverName: normalizedAccountName } : {}),
+    };
+    if (initialAccount.isPrivate === false) {
+      delete initialAccount.isPrivate;
+    }
     updatedServers.push({
       address: serverUrl,
-      name: serverName,
-      accounts: [account],
+      name: normalizedAccountName || serverName,
+      accounts: [initialAccount],
     });
   }
 
@@ -434,10 +484,63 @@ export function updateServerPrivacy(
       .toLowerCase();
     if (serverNormalized !== normalized) return server;
     if (isPrivate) {
-      return { ...server, isPrivate: true };
+      return {
+        ...server,
+        isPrivate: true,
+        accounts: server.accounts.map((account) => ({
+          ...account,
+          isPrivate: true,
+        })),
+      };
     }
     const { isPrivate: _removed, ...rest } = server;
-    return rest;
+    return {
+      ...rest,
+      accounts: server.accounts.map(
+        ({ isPrivate: _accRemoved, ...acc }) => acc,
+      ),
+    };
+  });
+  storage.set("previousServers", JSON.stringify(updatedServers));
+}
+
+/**
+ * Update whether a specific saved server+account entry is marked private
+ * (hidden by default). Migrates any legacy server-level `isPrivate` flag down
+ * to sibling accounts so each `(serverUrl, userId)` toggles independently.
+ */
+export function updateAccountPrivacy(
+  serverUrl: string,
+  userId: string,
+  isPrivate: boolean,
+): void {
+  const normalized = serverUrl.trim().replace(/\/+$/, "").toLowerCase();
+  const servers = getPreviousServers();
+  const updatedServers = servers.map((server) => {
+    const serverNormalized = server.address
+      .trim()
+      .replace(/\/+$/, "")
+      .toLowerCase();
+    if (serverNormalized !== normalized) return server;
+    const legacyPrivate = Boolean(server.isPrivate);
+    const { isPrivate: _removedServerFlag, ...serverWithoutFlag } = server;
+    const updatedAccounts = server.accounts.map((account) => {
+      if (account.userId === userId) {
+        if (isPrivate) {
+          return { ...account, isPrivate: true };
+        }
+        const { isPrivate: _removedAccFlag, ...accRest } = account;
+        return accRest;
+      }
+      if (legacyPrivate && account.isPrivate === undefined) {
+        return { ...account, isPrivate: true };
+      }
+      return account;
+    });
+    return {
+      ...serverWithoutFlag,
+      accounts: updatedAccounts,
+    };
   });
   storage.set("previousServers", JSON.stringify(updatedServers));
 }
@@ -581,7 +684,12 @@ function mergeAccounts(
   for (const account of moved) {
     const existing = byUser.get(account.userId);
     if (!existing || existing.savedAt < account.savedAt) {
-      byUser.set(account.userId, account);
+      const mergedPrivate = Boolean(existing?.isPrivate || account.isPrivate);
+      byUser.set(account.userId, {
+        ...account,
+        serverName: account.serverName ?? existing?.serverName,
+        ...(mergedPrivate ? { isPrivate: true } : {}),
+      });
     }
   }
   return [...byUser.values()].map((account) => {
