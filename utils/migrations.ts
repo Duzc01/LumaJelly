@@ -1,4 +1,4 @@
-import { MAX_BITRATE_KEY } from "@/constants/Bitrate";
+import { AUTO_BITRATE_KEY, MAX_BITRATE_KEY } from "@/constants/Bitrate";
 import { LOGS_STORAGE_KEY } from "@/constants/Logs";
 import {
   LEGACY_SEERR_COOKIES_STORAGE_KEY,
@@ -6,7 +6,7 @@ import {
   SEERR_COOKIES_STORAGE_KEY,
   SEERR_USER_STORAGE_KEY,
 } from "@/constants/Seerr";
-import { AUTO_BITRATE } from "@/utils/bitrate";
+import { AUTO_BITRATE, MAX_BITRATE } from "@/utils/bitrate";
 import { isPlainObject } from "@/utils/errors";
 import { writeErrorLog, writeInfoLog } from "@/utils/log";
 import { redactStoredLog } from "@/utils/logStorage";
@@ -127,6 +127,17 @@ const MIGRATIONS: Migration[] = [
       // which stay as they are and win over these anyway.
       if (!settings || quality?.key !== MAX_BITRATE_KEY) return;
       settings.defaultBitrate = AUTO_BITRATE;
+      store.set(SETTINGS_KEY, JSON.stringify(settings));
+    },
+  },
+  {
+    version: 6,
+    description: "move the default quality from Auto back to Max",
+    run: (store) => {
+      const settings = readStoredObject(store, SETTINGS_KEY);
+      const quality = settings?.defaultBitrate as { key?: unknown } | undefined;
+      if (!settings || quality?.key !== AUTO_BITRATE_KEY) return;
+      settings.defaultBitrate = MAX_BITRATE;
       store.set(SETTINGS_KEY, JSON.stringify(settings));
     },
   },

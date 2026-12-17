@@ -698,7 +698,7 @@ describe("refreshing the plugin settings", () => {
 
   // The plugin ships its quality unlocked and without a value. Seeded as Max,
   // it wrote Max over Auto on the first refresh of every install.
-  test("leaves the default quality on Auto when the plugin's carries no value", async () => {
+  test("leaves the default quality on Max when the plugin's carries no value", async () => {
     store.set(settingsAtom, null);
     try {
       await refreshAgainst(async () => ({
@@ -706,7 +706,7 @@ describe("refreshing the plugin settings", () => {
       }));
 
       expect(store.get(settingsAtom)?.defaultBitrate).toEqual({
-        key: "Auto",
+        key: "Max",
         value: undefined,
       });
     } finally {
@@ -832,9 +832,9 @@ describe("the default quality", () => {
     store.set(settingsAtom, null);
   });
 
-  test("is Auto", () => {
+  test("is Max", () => {
     expect(defaultValues.defaultBitrate).toEqual({
-      key: "Auto",
+      key: "Max",
       value: undefined,
     });
   });
@@ -868,14 +868,13 @@ describe("the default quality", () => {
   });
 
   // Jellyfin leaves a null out of the plugin's JSON, so a default without a
-  // value is the one the plugin ships: the app's own, Auto. Read as Max, it
-  // kept Auto from ever being the default on a server with the plugin.
-  test("is Auto when the plugin locks it without a value", () => {
+  // value falls back to the app's default, Max.
+  test("is Max when the plugin locks it without a value", () => {
     store.set(pluginSettingsAtom, {
       defaultBitrate: { locked: true },
     } as unknown as PluginLockableSettings);
 
-    expect(effectiveQuality()).toEqual({ key: "Auto", value: undefined });
+    expect(effectiveQuality()).toEqual({ key: "Max", value: undefined });
   });
 
   test("is the one the plugin locks, over the user's Auto", () => {

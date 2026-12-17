@@ -27,9 +27,14 @@ jest.mock("@/hooks/useAutoBitrateMeasure", () => ({
   }),
 }));
 let mockPluginSettings: Record<string, { locked: boolean }> | undefined;
+let mockDefaultBitrate: { key: string; value?: number } = {
+  key: "Auto",
+  value: undefined,
+};
 jest.mock("@/utils/atoms/settings", () => ({
   useSettings: () => ({
     settings: {
+      defaultBitrate: mockDefaultBitrate,
       autoBitrateRatio: 0.7,
       autoBitrateTtlMinutes: 60,
       autoBitrateInNetworkMin: 140_000_000,
@@ -83,12 +88,21 @@ const opened = () => mockShowOptions.mock.calls.at(-1)?.[0] as Options;
 
 beforeEach(() => {
   mockPluginSettings = undefined;
+  mockDefaultBitrate = { key: "Auto", value: undefined };
   mockUpdateSettings.mockClear();
   mockShowOptions.mockClear();
   mockMeasure.mockClear();
 });
 
 describe("the Auto quality settings on TV", () => {
+  test("hide Auto settings when default quality is not Auto", async () => {
+    mockDefaultBitrate = { key: "Max", value: undefined };
+    await render(<TVAutoQualitySettings />);
+
+    expect(screen.queryByText("home.settings.quality.share")).toBeNull();
+    expect(screen.queryByText("home.settings.quality.measure_now")).toBeNull();
+  });
+
   test("show the admin's lock on adapting Auto during playback", async () => {
     mockPluginSettings = { autoBitrateAdapt: { locked: true } };
     await render(<TVAutoQualitySettings />);

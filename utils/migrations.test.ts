@@ -174,31 +174,29 @@ describe("the default quality", () => {
   const storedQuality = () =>
     JSON.parse(data.get("settings") as string).defaultBitrate;
 
-  // An install from before Auto, past every migration that came before it.
+  // An install at schema v5 (Auto default), migrating to Max default (v6).
   beforeEach(() => {
-    data.set("storageSchemaVersion", 4);
+    data.set("storageSchemaVersion", 5);
   });
 
-  // Max was the default, and saving any setting stored the defaults with it:
-  // a Max on the device cannot be told from one nobody picked.
-  test("moves from Max, the old default, to Auto", () => {
-    settings({ defaultBitrate: { key: "Max" }, forwardSkipTime: 15 });
+  test("moves from Auto, the old default, to Max", () => {
+    settings({ defaultBitrate: { key: "Auto" }, forwardSkipTime: 15 });
 
     runStorageMigrations(store);
 
-    expect(storedQuality()).toEqual({ key: "Auto" });
+    expect(storedQuality()).toEqual({ key: "Max" });
     expect(JSON.parse(data.get("settings") as string).forwardSkipTime).toBe(15);
     expect(version()).toBe(LATEST_SCHEMA_VERSION);
   });
 
-  test("moves once: Max picked again afterwards stays Max", () => {
-    settings({ defaultBitrate: { key: "Max" } });
+  test("moves once: Auto picked again afterwards stays Auto", () => {
+    settings({ defaultBitrate: { key: "Auto" } });
     runStorageMigrations(store);
 
-    settings({ defaultBitrate: { key: "Max" } });
+    settings({ defaultBitrate: { key: "Auto" } });
     runStorageMigrations(store);
 
-    expect(storedQuality()).toEqual({ key: "Max" });
+    expect(storedQuality()).toEqual({ key: "Auto" });
   });
 
   test("keeps a fixed quality", () => {
@@ -209,23 +207,21 @@ describe("the default quality", () => {
     expect(storedQuality()).toEqual({ key: "8 Mb/s", value: 8_000_000 });
   });
 
-  // The plugin's Max is a default without a value, which the app now reads as
-  // its own default, Auto: the Max it seeded moves with the others.
-  test("moves a Max the server's plugin set to Auto too", () => {
-    settings({ defaultBitrate: { key: "Max" } });
+  test("moves an Auto the server's plugin set to Max too", () => {
+    settings({ defaultBitrate: { key: "Auto" } });
     data.set(
       "STREAMYFIN_PLUGIN_APPLIED_DEFAULTS",
-      JSON.stringify({ defaultBitrate: { key: "Max" } }),
+      JSON.stringify({ defaultBitrate: { key: "Auto" } }),
     );
 
     runStorageMigrations(store);
 
-    expect(storedQuality()).toEqual({ key: "Auto" });
+    expect(storedQuality()).toEqual({ key: "Max" });
   });
 
   test("leaves the plugin's own settings as they are", () => {
     const locked = JSON.stringify({ defaultBitrate: { locked: true } });
-    settings({ defaultBitrate: { key: "Max" } });
+    settings({ defaultBitrate: { key: "Auto" } });
     data.set("STREAMYFIN_PLUGIN_SETTINGS", locked);
 
     runStorageMigrations(store);

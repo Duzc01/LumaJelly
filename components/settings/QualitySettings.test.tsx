@@ -13,6 +13,10 @@ const mockDetectBitrate = jest.fn();
 const mockLast: { bitrate?: number; at?: number; failure?: string } = {};
 let mockNetworkKnown = true;
 let mockPluginSettings: Record<string, { locked: boolean }> | undefined;
+let mockDefaultBitrate: { key: string; value?: number } = {
+  key: "Auto",
+  value: undefined,
+};
 
 jest.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -29,7 +33,7 @@ jest.mock("@/providers/JellyfinProvider", () => {
 jest.mock("@/utils/atoms/settings", () => ({
   useSettings: () => ({
     settings: {
-      defaultBitrate: { key: "Max", value: undefined },
+      defaultBitrate: mockDefaultBitrate,
       autoBitrateRatio: 0.7,
       autoBitrateTtlMinutes: 60,
       autoBitrateInNetworkMin: 140_000_000,
@@ -105,11 +109,34 @@ const choicesOf = (title: string) =>
 beforeEach(() => {
   mockPluginSettings = undefined;
   mockNetworkKnown = true;
+  mockDefaultBitrate = { key: "Auto", value: undefined };
   mockUpdateSettings.mockClear();
   mockDetectBitrate.mockReset();
   for (const key of Object.keys(mockLast)) {
     delete mockLast[key as keyof typeof mockLast];
   }
+});
+
+describe("hiding Auto measure settings when default quality is not Auto", () => {
+  test("hides measure and adaptive rows when default quality is Max", async () => {
+    mockDefaultBitrate = { key: "Max", value: undefined };
+    await render(<QualitySettings />);
+
+    expect(
+      screen.getByTestId("dropdown-home.settings.other.default_quality"),
+    ).toBeTruthy();
+    expect(
+      screen.queryByTestId("dropdown-home.settings.quality.share"),
+    ).toBeNull();
+    expect(
+      screen.queryByTestId("dropdown-home.settings.quality.remeasure_after"),
+    ).toBeNull();
+    expect(
+      screen.queryByTestId("dropdown-home.settings.quality.in_network_min"),
+    ).toBeNull();
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByText("home.settings.quality.measure_now")).toBeNull();
+  });
 });
 
 describe("the Auto settings of the quality group", () => {
@@ -241,6 +268,10 @@ describe("a list the admin locked", () => {
 });
 
 describe("the default quality setting", () => {
+  beforeEach(() => {
+    mockDefaultBitrate = { key: "Max", value: undefined };
+  });
+
   test("offers Auto first, under its name in the app language", async () => {
     await render(<QualitySettings />);
 

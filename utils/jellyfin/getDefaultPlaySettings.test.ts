@@ -562,9 +562,9 @@ describe("the quality", () => {
   const movie: BaseItemDto = { Id: "movie", Type: "Movie" };
 
   // The player measures what Auto stands for; here it is only handed on.
-  test("is Auto, the default, before the settings are loaded", () => {
+  test("is Max, the default, before the settings are loaded", () => {
     expect(getDefaultPlaySettings(movie, null).bitrate).toEqual({
-      key: "Auto",
+      key: "Max",
       value: undefined,
     });
   });

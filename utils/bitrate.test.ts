@@ -90,8 +90,8 @@ describe("a playback that names no quality", () => {
     expect(withDefaultBitrate(undefined, EIGHT_MBPS)).toBe(8_000_000);
   });
 
-  test("plays at Auto, the app's default, before the settings are read", () => {
-    expect(withDefaultBitrate(undefined, undefined)).toBe("auto");
+  test("plays at Max, the app's default, before the settings are read", () => {
+    expect(withDefaultBitrate(undefined, undefined)).toBe("max");
   });
 
   test("leaves a quality that is named as it is", () => {

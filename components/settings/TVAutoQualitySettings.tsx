@@ -15,6 +15,7 @@ import {
   autoBitrateTtlLabel,
   lastMeasureLabel,
 } from "@/utils/autoBitrateLabels";
+import { isAutoBitrate } from "@/utils/bitrate";
 
 /**
  * The Auto settings of the TV settings page, as the phone has them in its
@@ -26,7 +27,7 @@ export const TVAutoQualitySettings: React.FC = () => {
   const { showOptions } = useTVOptionModal();
   const { last, measuring, measure } = useAutoBitrateMeasure();
 
-  if (!settings) return null;
+  if (!settings || !isAutoBitrate(settings.defaultBitrate)) return null;
 
   const pick = <T extends number>(
     title: string,

@@ -92,8 +92,7 @@ export const parseBitrateParam = (
 export const withDefaultBitrate = (
   request: BitrateRequest | undefined,
   defaultBitrate: Bitrate | null | undefined,
-): BitrateRequest =>
-  request ?? toBitrateRequest(defaultBitrate ?? AUTO_BITRATE);
+): BitrateRequest => request ?? toBitrateRequest(defaultBitrate ?? MAX_BITRATE);
 
 /**
  * The quality the player's route plays at, as its quality menus mark it:

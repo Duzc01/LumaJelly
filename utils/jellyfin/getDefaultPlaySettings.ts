@@ -16,7 +16,7 @@ import type {
 } from "@jellyfin/sdk/lib/generated-client";
 import { SubtitlePlaybackMode } from "@jellyfin/sdk/lib/generated-client";
 import type { Bitrate } from "@/components/BitrateSelector";
-import { AUTO_BITRATE } from "@/utils/bitrate";
+import { MAX_BITRATE } from "@/utils/bitrate";
 import { closestLanguageMatches, langEq } from "@/utils/jellyfin/subtitleUtils";
 import { getSeriesTrackMemory } from "@/utils/seriesTrackMemory";
 import { type Settings } from "../atoms/settings";
@@ -227,7 +227,7 @@ export function getDefaultPlaySettings(
     pickedOn?: { audio?: MediaSourceInfo; subtitle?: MediaSourceInfo };
   },
 ): PlaySettings {
-  const bitrate = settings?.defaultBitrate ?? AUTO_BITRATE;
+  const bitrate = settings?.defaultBitrate ?? MAX_BITRATE;
 
   // Handle undefined/null item
   if (!item) {

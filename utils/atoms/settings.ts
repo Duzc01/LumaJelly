@@ -35,7 +35,7 @@ import {
 } from "@/constants/StillWatching";
 import * as ScreenOrientation from "@/packages/expo-screen-orientation";
 import { apiAtom } from "@/utils/atoms/api";
-import { AUTO_BITRATE, PLAYBACK_BITRATES } from "@/utils/bitrate";
+import { MAX_BITRATE, PLAYBACK_BITRATES } from "@/utils/bitrate";
 import {
   NO_REMOTE_QUALITY,
   type RemotePlaybackQuality,
@@ -229,9 +229,8 @@ const normalizePluginValue = (
       // Anything else falls back to a key of String(value).
       if (settingsKey === "defaultBitrate") {
         // Jellyfin leaves a null out of the plugin's JSON, so a default
-        // without a value is the one the plugin ships: the app's own, Auto.
-        // The plugin names Max by its key, which the lookup below finds.
-        if (value === undefined || value === null) return AUTO_BITRATE;
+        // without a value falls back to the app's default, Max.
+        if (value === undefined || value === null) return MAX_BITRATE;
         const match = PLAYBACK_BITRATES.find(
           (b) => b.key === value || b.value === value,
         );
@@ -698,7 +697,7 @@ export const defaultValues: Settings = {
   streamyStatsPromotedWatchlists: false,
   downloadQuality: DownloadOptions[0],
   showDownloadLiveActivity: true,
-  defaultBitrate: AUTO_BITRATE,
+  defaultBitrate: MAX_BITRATE,
   remotePlaybackQuality: NO_REMOTE_QUALITY,
   autoBitrateRatio: DETECTED_BITRATE_RATIO,
   autoBitrateTtlMinutes: BITRATE_DETECTION_TTL_MS / 60_000,
