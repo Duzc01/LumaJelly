@@ -5,6 +5,11 @@ name: 📦 Build Android APK on Push
 # uploads it as a workflow artifact. Release builds are signed with the
 # LumaJelly release keystore from repository secrets; forks without those
 # secrets fall back to the template's debug keystore.
+#
+# Runs in a single job to avoid paying duplicate runner startup, checkout, and
+# dependency installation: JS-only pushes reuse the latest APK with the same
+# Android native fingerprint plus a cached Metro BuildCacheStore (~1.5-2 min),
+# and fall back in-place to an optimized Gradle build when native code changes.
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -16,6 +21,10 @@ on:
     inputs:
       full_build:
         description: Force a full Gradle build instead of repacking an earlier APK
+        type: boolean
+        default: false
+      minify:
+        description: Enable R8 minification and resource shrinking on full builds (+~5 min)
         type: boolean
         default: false
 
@@ -31,74 +40,14 @@ env:
   EXPO_PUBLIC_UPDATE_REPO: ${{ github.repository }}
 
 jobs:
-  fingerprint:
-    name: 🧬 Native Fingerprint
+  android-apk:
+    name: 🤖 Build Android APK (Phone)
     if: (!contains(github.event.head_commit.message, '[skip ci]'))
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 45
     permissions:
-      contents: read
-      actions: read
-    outputs:
-      android_hash: ${{ steps.hash.outputs.android }}
-      android_apk_source: ${{ steps.find.outputs.android_apk }}
-    steps:
-      - name: 📥 Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          show-progress: false
-          persist-credentials: false
-
-      - name: 🍞 Setup Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          # renovate: datasource=npm depName=bun
-          bun-version: "1.4.5"
-
-      - name: 💾 Cache Bun dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-${{ runner.arch }}-bun-${{ hashFiles('bun.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-bun-
-
-      - name: 📦 Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: 🧬 Hash the Android native project
-        id: hash
-        run: |
-          out=$(EXPO_TV=0 bunx @expo/fingerprint fingerprint:generate --platform android --ignore-path 'scripts/ios/**/*' --ignore-path 'targets/**/*')
-          if ! jq -e 'any(.sources[]; .id == "expoConfig")' <<<"$out" >/dev/null; then
-            echo "::error::The Android fingerprint has no Expo config, so no earlier build is reused."
-            exit 1
-          fi
-          echo "android=$(jq -r .hash <<<"$out")" >> "$GITHUB_OUTPUT"
-
-      - name: 🔎 Find an earlier APK to repack
-        id: find
-        if: ${{ !inputs.full_build }}
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          REPOSITORY_ID: ${{ github.repository_id }}
-          ANDROID: ${{ steps.hash.outputs.android }}
-        run: |
-          bun scripts/ci/find-native-build.ts \
-            "android_apk=luma-jelly-android-apk-fp-$ANDROID" ||
-            echo "::warning::Lookup for an earlier APK failed; falling back to a full Gradle build."
-
-  repack-android-apk:
-    name: ⚡ Fast Repack Android APK (Phone)
-    needs: fingerprint
-    if: ${{ !cancelled() && !contains(github.event.head_commit.message, '[skip ci]') && needs.fingerprint.outputs.android_apk_source != '' }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 15
-    permissions:
-      contents: write
-      actions: read
-    env:
-      FINGERPRINT: ${{ needs.fingerprint.outputs.android_hash }}
+      contents: write # publish the developer snapshot prerelease
+      actions: read # look up and download an earlier APK with the same fingerprint
     steps:
       - name: 📥 Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -113,6 +62,8 @@ jobs:
           bun-version: "1.4.5"
 
       - name: ☕ Set up JDK 17
+        # ubuntu-26.04 defaults to JDK 25, which breaks the RN/AGP native build
+        # and apktool expects JDK 17.
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -126,21 +77,50 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-bun-
 
+      - name: 💾 Restore Metro transform cache
+        id: metro-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/metro-build-cache
+          key: ${{ runner.os }}-${{ runner.arch }}-metro-v1-${{ hashFiles('bun.lock', 'babel.config.js', 'metro.config.js') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-metro-v1-${{ hashFiles('bun.lock', 'babel.config.js', 'metro.config.js') }}-
+            ${{ runner.os }}-${{ runner.arch }}-metro-v1-
+
       - name: 📦 Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: 📥 Download source APK
+      - name: 🧬 Fingerprint & find earlier APK
+        id: fp
         env:
-          GH_TOKEN: ${{ github.token }}
-          SOURCE_RUN_ID: ${{ needs.fingerprint.outputs.android_apk_source }}
-          ARTIFACT_NAME: luma-jelly-android-apk-fp-${{ env.FINGERPRINT }}
+          GITHUB_TOKEN: ${{ github.token }}
+          REPOSITORY_ID: ${{ github.repository_id }}
+          FULL_BUILD: ${{ inputs.full_build || false }}
         run: |
-          for attempt in 1 2 3; do
-            gh run download "$SOURCE_RUN_ID" -R "$GITHUB_REPOSITORY" -n "$ARTIFACT_NAME" -D "$RUNNER_TEMP/source" && break
-            [ "$attempt" = 3 ] && exit 1
-            sleep 5
-          done
-          find "$RUNNER_TEMP/source" -name '*.apk' -print -quit | xargs -I{} mv {} "$RUNNER_TEMP/source.apk"
+          out=$(EXPO_TV=0 bunx @expo/fingerprint fingerprint:generate --platform android --ignore-path 'scripts/ios/**/*' --ignore-path 'targets/**/*')
+          if ! jq -e 'any(.sources[]; .id == "expoConfig")' <<<"$out" >/dev/null; then
+            echo "::error::The Android fingerprint has no Expo config, so no earlier build is reused."
+            exit 1
+          fi
+          android_hash=$(jq -r .hash <<<"$out")
+          echo "android_hash=$android_hash" >> "$GITHUB_OUTPUT"
+          echo "Android native fingerprint: $android_hash"
+
+          # Split the restored Metro cache from the fresh output store so Expo's
+          # BuildCacheStore promotes only active entries and drops stale ones.
+          rm -rf "$RUNNER_TEMP/metro-cache-restore" "$RUNNER_TEMP/metro-cache-output"
+          if [ -d "$HOME/.cache/metro-build-cache" ]; then
+            mv "$HOME/.cache/metro-build-cache" "$RUNNER_TEMP/metro-cache-restore"
+          else
+            mkdir -p "$RUNNER_TEMP/metro-cache-restore"
+          fi
+          mkdir -p "$RUNNER_TEMP/metro-cache-output"
+
+          if [ "$FULL_BUILD" != "true" ]; then
+            bun scripts/ci/find-native-build.ts \
+              "android_apk_source=luma-jelly-android-apk-fp-$android_hash" ||
+              echo "::warning::Lookup for an earlier APK failed; falling back to a full Gradle build."
+          fi
 
       - name: 🔐 Decode release signing keystore
         env:
@@ -150,7 +130,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "::notice::Android signing secrets are not configured; the repacked APK will use the debug keystore."
+            echo "::notice::Android signing secrets are not configured; the APK will use the debug keystore."
             exit 0
           fi
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
@@ -161,10 +141,32 @@ jobs:
             echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
           } >> "$GITHUB_ENV"
 
-      - name: ⚡ Repack APK with current JS bundle
+      # ── Fast path: repack an earlier APK with matching native fingerprint ──
+      - name: 📥 Download source APK
+        id: download-source
+        if: ${{ !inputs.full_build && steps.fp.outputs.android_apk_source != '' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ steps.fp.outputs.android_apk_source }}
+          ARTIFACT_NAME: luma-jelly-android-apk-fp-${{ steps.fp.outputs.android_hash }}
+        run: |
+          for attempt in 1 2 3; do
+            gh run download "$SOURCE_RUN_ID" -R "$GITHUB_REPOSITORY" -n "$ARTIFACT_NAME" -D "$RUNNER_TEMP/source" && break
+            [ "$attempt" = 3 ] && exit 1
+            sleep 5
+          done
+          find "$RUNNER_TEMP/source" -name '*.apk' -print -quit | xargs -I{} mv {} "$RUNNER_TEMP/source.apk"
+
+      - name: ⚡ Fast Repack APK with current JS bundle
+        id: repack
+        if: ${{ !inputs.full_build && steps.fp.outputs.android_apk_source != '' && steps.download-source.outcome == 'success' }}
+        continue-on-error: true
         env:
           NODE_ENV: production
           EXPO_TV: "0"
+          EXPO_METRO_CACHE_RESTORE_DIR: ${{ runner.temp }}/metro-cache-restore
+          EXPO_METRO_CACHE_OUTPUT_DIR: ${{ runner.temp }}/metro-cache-output
         run: |
           mkdir -p android/app/build/outputs/apk/release
           build_tools=$(ls -d "${ANDROID_HOME:?}"/build-tools/*/ | sort -V | tail -n 1)
@@ -174,124 +176,9 @@ jobs:
             android/app/build/outputs/apk/release/app-release.apk \
             "$RUNNER_TEMP/repack"
 
-      - name: 🔍 Verify APK signature
-        if: env.ANDROID_KEYSTORE_FILE != ''
-        run: |
-          apk=android/app/build/outputs/apk/release/app-release.apk
-          apksigner=$(ls -1 "${ANDROID_HOME:?}/build-tools"/*/apksigner 2>/dev/null | sort -V | tail -n 1)
-          if [ -z "$apksigner" ]; then
-            echo "::error::apksigner not found under $ANDROID_HOME/build-tools"
-            exit 1
-          fi
-          certs=$("$apksigner" verify --print-certs "$apk")
-          echo "$certs"
-          actual=$(echo "$certs" | grep -m1 'certificate SHA-256 digest:' | awk '{print $NF}')
-          expected=$(keytool -J-Duser.language=en -list -v \
-            -keystore "$ANDROID_KEYSTORE_FILE" -storepass "$ANDROID_KEYSTORE_PASSWORD" \
-            2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256: *//' \
-            | tr -d ':' | tr 'A-F' 'a-f')
-          if [ -z "$actual" ] || [ "$actual" != "$expected" ]; then
-            echo "::error::APK signer $actual does not match the configured keystore $expected"
-            exit 1
-          fi
-          echo "APK is signed by the configured LumaJelly keystore (SHA-256 $actual)"
-
-      - name: 🏷️ Set build metadata
-        id: meta
-        run: |
-          apk=android/app/build/outputs/apk/release/app-release.apk
-          echo "apk=$apk" >> "$GITHUB_OUTPUT"
-          echo "apk_size=$(du -h "$apk" | cut -f1)" >> "$GITHUB_OUTPUT"
-
-      - name: 📤 Upload APK artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: luma-jelly-android-apk-fp-${{ env.FINGERPRINT }}
-          path: android/app/build/outputs/apk/release/*.apk
-          retention-days: 14
-          if-no-files-found: error
-          overwrite: true
-
-      - name: 🚀 Publish developer snapshot release
-        if: github.ref == 'refs/heads/develop'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: dev-snapshot
-        run: |
-          api_version=$(jq -r '.expo.version' app.json)
-          asset="LumaJelly-${api_version}-dev-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}.apk"
-          cp "${{ steps.meta.outputs.apk }}" "$asset"
-          notes="Developer snapshot from \`${GITHUB_SHA}\` on \`develop\` (run [#${GITHUB_RUN_NUMBER}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}), fast JS repack).
-
-          This is a moving prerelease for developers, not an official release. It is signed with the LumaJelly release keystore (or the template debug keystore if signing secrets are absent), so it cannot update a Google Play install (uninstall first), and it is never advertised as the latest stable release.
-
-          Obtainium (developer device only): enable \"Include prereleases\" and \"Use the latest asset date as release date\" for this source, with version detection off / release date as version."
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release view "$TAG" --json assets --jq '.assets[].name' | while read -r old; do
-              [ -n "$old" ] && gh release delete-asset "$TAG" "$old" --yes
-            done
-            gh release upload "$TAG" "$asset" --clobber
-            gh release edit "$TAG" --prerelease --latest=false \
-              --title "Developer snapshot (develop)" --notes "$notes"
-          else
-            gh release create "$TAG" "$asset" --prerelease --latest=false \
-              --target "$GITHUB_SHA" --title "Developer snapshot (develop)" --notes "$notes"
-          fi
-
-      - name: 📝 Publish build summary
-        run: |
-          {
-            echo "### ⚡ Android APK repacked (native fingerprint reused)"
-            echo ""
-            echo "- Branch: \`${{ github.ref_name }}\`"
-            echo "- Commit: \`${{ github.sha }}\`"
-            echo "- Fingerprint: \`${{ env.FINGERPRINT }}\` (reused from run #${{ needs.fingerprint.outputs.android_apk_source }})"
-            echo "- APK: \`${{ steps.meta.outputs.apk }}\` (${{ steps.meta.outputs.apk_size }})"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: 🧹 Remove decoded signing keystore
-        if: always()
-        run: rm -f "$RUNNER_TEMP/release.keystore"
-
-  android-apk:
-    name: 🤖 Build Android APK (Phone)
-    needs: [fingerprint, repack-android-apk]
-    if: ${{ always() && !cancelled() && !contains(github.event.head_commit.message, '[skip ci]') && (needs.fingerprint.outputs.android_apk_source == '' || needs.repack-android-apk.result != 'success') }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 60
-    permissions:
-      contents: write # publish the developer snapshot prerelease
-    env:
-      FINGERPRINT: ${{ needs.fingerprint.outputs.android_hash }}
-    steps:
-      - name: 📥 Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          show-progress: false
-          persist-credentials: false
-
-      - name: 🍞 Setup Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          # renovate: datasource=npm depName=bun
-          bun-version: "1.4.5"
-
-      - name: ☕ Set up JDK 17
-        # ubuntu-26.04 defaults to JDK 25, which breaks the RN/AGP native build.
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: 💾 Cache Bun dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-${{ runner.arch }}-bun-${{ hashFiles('bun.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-bun-
-
+      # ── Fallback path: full Gradle native build (native changes or first seed) ──
       - name: 💾 Cache Gradle global
+        if: ${{ steps.repack.outcome != 'success' }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -302,41 +189,67 @@ jobs:
             ${{ runner.os }}-${{ runner.arch }}-gradle-
 
       - name: 💾 Cache Gradle build cache
+        if: ${{ steps.repack.outcome != 'success' }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.gradle/caches/build-cache-1
-          key: ${{ runner.os }}-${{ runner.arch }}-gradle-build-cache-${{ env.FINGERPRINT }}
+          key: ${{ runner.os }}-${{ runner.arch }}-gradle-build-cache-${{ steps.fp.outputs.android_hash }}-${{ github.run_id }}
           restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-gradle-build-cache-${{ steps.fp.outputs.android_hash }}-
             ${{ runner.os }}-${{ runner.arch }}-gradle-build-cache-
 
-      - name: 📦 Install dependencies
-        run: bun install --frozen-lockfile
+      - name: 💾 Cache C/C++ native compilation (ccache)
+        if: ${{ steps.repack.outcome != 'success' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ccache
+          key: ${{ runner.os }}-${{ runner.arch }}-ccache-v1-${{ steps.fp.outputs.android_hash }}-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-ccache-v1-${{ steps.fp.outputs.android_hash }}-
+            ${{ runner.os }}-${{ runner.arch }}-ccache-v1-
 
-      - name: 🛠️ Generate project files
-        run: bun run prebuild
-
-      - name: 🔐 Configure release signing
+      - name: 🛠️ Setup ccache, prebuild, and tune Gradle
+        if: ${{ steps.repack.outcome != 'success' }}
         env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ENABLE_MINIFY: ${{ inputs.minify || false }}
         run: |
-          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "::notice::Android signing secrets are not configured; the APK will use the template debug keystore."
-            exit 0
+          if ! command -v ccache >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends ccache
           fi
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
-          {
-            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore"
-            echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
-            echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS"
-            echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
-          } >> "$GITHUB_ENV"
-          ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.keystore" \
+
+          bun run prebuild
+
+          if [ -n "${ANDROID_KEYSTORE_FILE:-}" ]; then
             bun scripts/ci/configure-android-signing.ts
+          fi
+
+          set_prop() {
+            local key="$1"
+            local val="$2"
+            local file="android/gradle.properties"
+            if grep -q "^${key}=" "$file" 2>/dev/null; then
+              sed -i "s|^${key}=.*|${key}=${val}|" "$file"
+            else
+              echo "${key}=${val}" >> "$file"
+            fi
+          }
+
+          set_prop "org.gradle.caching" "true"
+          set_prop "org.gradle.parallel" "true"
+          set_prop "org.gradle.workers.max" "4"
+          set_prop "org.gradle.jvmargs" "-Xmx8192m -XX:MaxMetaspaceSize=1536m -XX:+UseParallelGC"
+
+          # R8 minification + resource shrinking adds ~5 min on GitHub runners.
+          # Skip it by default on personal dev snapshot builds; official releases
+          # and build-apps.yml keep app.json's R8 settings untouched.
+          if [ "$ENABLE_MINIFY" != "true" ]; then
+            set_prop "android.enableMinifyInReleaseBuilds" "false"
+            set_prop "android.enableShrinkResourcesInReleaseBuilds" "false"
+          fi
 
       - name: 💾 Cache project Gradle (.gradle)
+        if: ${{ steps.repack.outcome != 'success' }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: android/.gradle
@@ -344,16 +257,53 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-android-gradle-
 
-      - name: 🚀 Build APK
+      - name: 🚀 Build APK (Full Gradle)
+        if: ${{ steps.repack.outcome != 'success' }}
         env:
           EXPO_TV: "0"
+          NODE_ENV: production
           # CI artifact ships arm64 only (phones); overrides app.json buildArchs
           # for this build only.
           ORG_GRADLE_PROJECT_reactNativeArchitectures: arm64-v8a
+          GRADLE_OPTS: -Xmx8192m -XX:MaxMetaspaceSize=1536m -XX:+UseParallelGC
+          EXPO_METRO_CACHE_RESTORE_DIR: ${{ runner.temp }}/metro-cache-restore
+          EXPO_METRO_CACHE_OUTPUT_DIR: ${{ runner.temp }}/metro-cache-output
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          CCACHE_MAXSIZE: 1G
+          CCACHE_COMPRESS: "1"
+          CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
         run: |
-          mkdir -p ~/.gradle
-          grep -q '^org\.gradle\.caching=' ~/.gradle/gradle.properties 2>/dev/null || echo 'org.gradle.caching=true' >> ~/.gradle/gradle.properties
-          bun run build:android:local
+          export CCACHE_DIR="$HOME/.cache/ccache"
+          cd android
+          ./gradlew assembleRelease \
+            --build-cache \
+            --parallel \
+            --no-daemon \
+            -x lintVitalRelease \
+            -x lintVitalAnalyzeRelease
+          ccache --show-stats || true
+
+      # ── Shared post-build steps ──
+      - name: 💾 Prepare Metro cache for save
+        id: metro-prepare-save
+        if: ${{ steps.metro-cache.outputs.cache-hit != 'true' }}
+        run: |
+          if [ -d "$RUNNER_TEMP/metro-cache-output" ] && [ -n "$(ls -A "$RUNNER_TEMP/metro-cache-output" 2>/dev/null)" ]; then
+            rm -rf "$HOME/.cache/metro-build-cache"
+            mv "$RUNNER_TEMP/metro-cache-output" "$HOME/.cache/metro-build-cache"
+            echo "has_cache=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_cache=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 💾 Save Metro transform cache
+        if: ${{ steps.metro-cache.outputs.cache-hit != 'true' && steps.metro-prepare-save.outputs.has_cache == 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/metro-build-cache
+          key: ${{ runner.os }}-${{ runner.arch }}-metro-v1-${{ hashFiles('bun.lock', 'babel.config.js', 'metro.config.js') }}-${{ github.sha }}
 
       - name: 🔍 Verify APK signature
         if: env.ANDROID_KEYSTORE_FILE != ''
@@ -380,18 +330,23 @@ jobs:
       - name: 🏷️ Set build metadata
         id: meta
         run: |
-          echo "short_sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-          echo "date_tag=$(date -u +%Y%m%d-%H%M%S)" >> "$GITHUB_OUTPUT"
           apk=$(find android/app/build/outputs/apk/release -name '*.apk' | head -n 1)
           echo "apk=$apk" >> "$GITHUB_OUTPUT"
           echo "apk_size=$(du -h "$apk" | cut -f1)" >> "$GITHUB_OUTPUT"
+          if [ "${{ steps.repack.outcome }}" = "success" ]; then
+            echo "build_mode=repack" >> "$GITHUB_OUTPUT"
+          else
+            echo "build_mode=full" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: 📤 Upload APK artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: luma-jelly-android-apk-fp-${{ env.FINGERPRINT }}
+          name: luma-jelly-android-apk-fp-${{ steps.fp.outputs.android_hash }}
           path: android/app/build/outputs/apk/release/*.apk
           retention-days: 14
+          # APKs are already ZIP-compressed; skipping re-compression saves upload time.
+          compression-level: 0
           if-no-files-found: error
           overwrite: true
 
@@ -410,7 +365,11 @@ jobs:
           api_version=$(jq -r '.expo.version' app.json)
           asset="LumaJelly-${api_version}-dev-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}.apk"
           cp "${{ steps.meta.outputs.apk }}" "$asset"
-          notes="Developer snapshot from \`${GITHUB_SHA}\` on \`develop\` (run [#${GITHUB_RUN_NUMBER}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})).
+          mode_suffix=""
+          if [ "${{ steps.meta.outputs.build_mode }}" = "repack" ]; then
+            mode_suffix=", fast JS repack"
+          fi
+          notes="Developer snapshot from \`${GITHUB_SHA}\` on \`develop\` (run [#${GITHUB_RUN_NUMBER}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})${mode_suffix}).
 
           This is a moving prerelease for developers, not an official release. It is signed with the LumaJelly release keystore (or the template debug keystore if signing secrets are absent), so it cannot update a Google Play install (uninstall first), and it is never advertised as the latest stable release.
 
@@ -430,12 +389,18 @@ jobs:
       - name: 📝 Publish build summary
         run: |
           {
-            echo "### 📦 Android APK built"
-            echo ""
+            if [ "${{ steps.meta.outputs.build_mode }}" = "repack" ]; then
+              echo "### ⚡ Android APK repacked (native fingerprint reused)"
+              echo ""
+              echo "- Fingerprint: \`${{ steps.fp.outputs.android_hash }}\` (reused from run #${{ steps.fp.outputs.android_apk_source }})"
+            else
+              echo "### 📦 Android APK built (full Gradle build)"
+              echo ""
+              echo "- Fingerprint: \`${{ steps.fp.outputs.android_hash }}\`"
+            fi
             echo "- Branch: \`${{ github.ref_name }}\`"
             echo "- Commit: \`${{ github.sha }}\`"
             echo "- APK: \`${{ steps.meta.outputs.apk }}\` (${{ steps.meta.outputs.apk_size }})"
-            echo "- Download: Actions run artifacts (retained 14 days)"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: 🧹 Remove decoded signing keystore

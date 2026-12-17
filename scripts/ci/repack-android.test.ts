@@ -7,6 +7,7 @@ import {
   missingAttributes,
   type SpawnAsync,
   withDeclaredAttributes,
+  withMetroCache,
 } from "./repack-android";
 
 // What aapt2 printed when apktool rebuilt an APK that AGP 9 had shrunk.
@@ -101,6 +102,13 @@ describe("repack-app", () => {
     expect(bundle).toMatch(
       /"java",\["-jar",[\w$]+,"build","-o",[\w$]+,[\w$]+\]/,
     );
+  });
+
+  it("still bundles via `npx expo export:embed ... --reset-cache`", () => {
+    const bundle = readFileSync(require.resolve("@expo/repack-app"), "utf8");
+
+    expect(bundle).toMatch(/"expo","export:embed"[^;]*?"--reset-cache"/);
+    expect(bundle).toMatch(/\("npx",[\w$]+,\{cwd:/);
   });
 });
 
@@ -220,5 +228,63 @@ describe("androidSigningOptionsFromEnv", () => {
         ANDROID_KEYSTORE_FILE: "/tmp/release.keystore",
       }),
     ).toThrow("ANDROID_KEYSTORE_PASSWORD");
+  });
+});
+
+describe("withMetroCache", () => {
+  const okResult = {
+    output: [],
+    stdout: "",
+    stderr: "",
+    status: 0,
+    signal: null,
+  };
+  const makeSpawn = () =>
+    jest.fn((() =>
+      Object.assign(Promise.resolve(okResult), {
+        child: {},
+      })) as unknown as SpawnAsync);
+
+  const embedArgs = [
+    "expo",
+    "export:embed",
+    "--platform",
+    "android",
+    "--dev",
+    "false",
+    "--reset-cache",
+  ];
+
+  it("strips --reset-cache from expo export:embed when EXPO_METRO_CACHE_RESTORE_DIR is set", async () => {
+    const spawn = makeSpawn();
+
+    await withMetroCache(spawn, {
+      EXPO_METRO_CACHE_RESTORE_DIR: "/tmp/metro-restore",
+    })("npx", embedArgs, { cwd: "/repo" });
+
+    expect(spawn).toHaveBeenCalledWith(
+      "npx",
+      ["expo", "export:embed", "--platform", "android", "--dev", "false"],
+      { cwd: "/repo" },
+    );
+  });
+
+  it("keeps --reset-cache when EXPO_METRO_CACHE_RESTORE_DIR is absent", async () => {
+    const spawn = makeSpawn();
+
+    await withMetroCache(spawn, {})("npx", embedArgs);
+
+    expect(spawn).toHaveBeenCalledWith("npx", embedArgs, undefined);
+  });
+
+  it("leaves non-export:embed commands unchanged", async () => {
+    const spawn = makeSpawn();
+    const args = ["-jar", "apktool.jar", "build", "--reset-cache"];
+
+    await withMetroCache(spawn, {
+      EXPO_METRO_CACHE_RESTORE_DIR: "/tmp/metro-restore",
+    })("java", args);
+
+    expect(spawn).toHaveBeenCalledWith("java", args, undefined);
   });
 });

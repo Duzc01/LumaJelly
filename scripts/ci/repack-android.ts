@@ -96,6 +96,37 @@ export const withDeclaredAttributes =
     return Object.assign(rebuilt, { child: first.child });
   };
 
+/** Whether a spawn call invokes `expo export:embed` to bundle JS/assets. */
+const isExpoExportEmbed = (command: string, args: string[]) =>
+  (command === "npx" || command === "bunx") &&
+  args[0] === "expo" &&
+  args[1] === "export:embed";
+
+/**
+ * Strips `--reset-cache` from `expo export:embed` when a restored Metro
+ * `BuildCacheStore` directory is provided via `EXPO_METRO_CACHE_RESTORE_DIR`.
+ * Otherwise `@expo/repack-app`'s hardcoded `--reset-cache` calls `clear()` on
+ * both the restored and output stores before bundling starts.
+ */
+export const withMetroCache =
+  (
+    spawnAsync: SpawnAsync,
+    env: Record<string, string | undefined> = process.env,
+  ): SpawnAsync =>
+  (command, args, options) => {
+    if (
+      !env.EXPO_METRO_CACHE_RESTORE_DIR ||
+      !isExpoExportEmbed(command, args)
+    ) {
+      return spawnAsync(command, args, options);
+    }
+    return spawnAsync(
+      command,
+      args.filter((arg) => arg !== "--reset-cache"),
+      options,
+    );
+  };
+
 /** What repack-app spawns with by default: output captured, then resolved. */
 const spawnProcess: SpawnAsync = (command, args, options) => {
   const child = spawn(command, args, { stdio: "pipe", ...options });
@@ -178,7 +209,7 @@ const main = async () => {
     outputPath,
     workingDirectory,
     androidSigningOptions: androidSigningOptionsFromEnv(),
-    spawnAsync: withDeclaredAttributes(spawnProcess),
+    spawnAsync: withMetroCache(withDeclaredAttributes(spawnProcess)),
   });
   console.log(`Updated APK created at ${outputPath}`);
 };
