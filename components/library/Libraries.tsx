@@ -9,7 +9,6 @@ import { Text } from "@/components/common/Text";
 import { Loader } from "@/components/Loader";
 import { LibraryItemCard } from "@/components/library/LibraryItemCard";
 import { ServerFilterChips } from "@/components/servers/ServerFilterChips";
-import useRouter from "@/hooks/useAppRouter";
 import { useMultiServerSessions } from "@/hooks/useMultiServerSessions";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { useAndroidHeaderPadding } from "@/hooks/useTransparentHeaderPadding";
@@ -26,7 +25,6 @@ export const Libraries: React.FC = () => {
   const [user] = useAtom(userAtom);
   const queryClient = useQueryClient();
   const { settings } = useSettings();
-  const router = useRouter();
   const { servers, hasMultipleServers, openServerItem } =
     useMultiServerSessions();
   const [serverFilter, setServerFilter] = useState<string>(ALL_SERVERS_FILTER);
@@ -138,16 +136,13 @@ export const Libraries: React.FC = () => {
         paddingRight: insets.right + 17,
       }}
       ListHeaderComponent={
-        !Platform.isTV ? (
+        !Platform.isTV && hasMultipleServers ? (
           <View style={{ marginBottom: 10, marginHorizontal: -17 }}>
             <ServerFilterChips
               testID='libraries-server-chips'
               servers={activeServers}
               selectedServerKey={serverFilter}
               onSelect={setServerFilter}
-              onAddServer={() =>
-                router.push("/(auth)/(tabs)/(more)/add-server")
-              }
             />
           </View>
         ) : null
