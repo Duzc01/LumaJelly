@@ -1,6 +1,7 @@
 package expo.modules.mpvplayer.nativeplayer.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -115,4 +116,3 @@ fun SubtitleScaleOverlay(viewModel: PlayerViewModel) {
         }
     }
 }
-import androidx.compose.foundation.border
