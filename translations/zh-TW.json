@@ -1584,13 +1584,18 @@
     "remove_account_title": "移除已儲存帳號",
     "remove_account_confirm": "確定要清除帳號「{{username}}」的快速登入憑證嗎？",
     "private_badge": "私密",
+    "temp_public_badge": "暫時公開",
     "make_private": "設為私密伺服器",
     "make_public": "設為公開伺服器",
+    "show_temp_public": "暫時公開顯示（重啟後恢復隱藏）",
+    "hide_temp_public": "恢復隱藏私密伺服器",
     "private_mode_unlocked": "已顯示所有伺服器（含私密）",
     "private_mode_hidden": "已隱藏私密伺服器",
-    "private_mode_banner": "目前已顯示私密伺服器，點擊右側眼睛圖示可切換公開／私密狀態。",
+    "private_mode_banner": "已顯示私密伺服器：鎖頭圖示切換私密屬性，眼睛圖示暫時公開（重啟後自動隱藏）。",
     "private_mode_done": "隱藏",
     "marked_private_toast": "「{{name}}」已設為私密，預設不再顯示",
-    "marked_public_toast": "「{{name}}」已切換為公開狀態"
+    "marked_public_toast": "「{{name}}」已切換為公開狀態",
+    "temp_public_toast": "「{{name}}」已暫時公開，重啟應用程式後自動恢復隱藏",
+    "temp_hidden_toast": "「{{name}}」已恢復隱藏"
   }
 }

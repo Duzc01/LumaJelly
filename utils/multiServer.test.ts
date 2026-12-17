@@ -12,6 +12,7 @@ import {
   resolveConnectedServers,
   type ServerSession,
 } from "@/utils/multiServer";
+import type { SavedServer } from "@/utils/secureCredentials";
 
 const mockGetAccountCredential = jest.fn();
 const mockSaveAccountCredential = jest.fn();
@@ -369,5 +370,74 @@ describe("multiServer", () => {
         securityType: "none",
       }),
     );
+  });
+
+  test("temporarilyRevealedKeys exposes selected private servers in memory without altering persisted privacy", async () => {
+    const savedServers: SavedServer[] = [
+      {
+        address: "https://public.example.com",
+        name: "Public",
+        accounts: [
+          {
+            userId: "u-pub",
+            username: "Alice",
+            securityType: "none",
+            savedAt: 100,
+          },
+        ],
+      },
+      {
+        address: "https://secret.example.com",
+        name: "Secret",
+        accounts: [
+          {
+            userId: "u-sec",
+            username: "Shadow",
+            securityType: "none",
+            savedAt: 200,
+            isPrivate: true,
+          },
+        ],
+      },
+    ];
+    mockGetAccountCredential.mockResolvedValue({
+      serverUrl: "https://secret.example.com",
+      serverName: "Secret",
+      token: "secret-token",
+      userId: "u-sec",
+      username: "Shadow",
+      savedAt: 200,
+      securityType: "none",
+    });
+
+    const secretKey = buildServerSessionKey(
+      "https://secret.example.com",
+      "u-sec",
+    );
+    const allEntries = flattenSavedServerEntries(savedServers);
+
+    // Hidden by default (fresh boot / empty reveal list)
+    expect(filterPublicServerEntries(allEntries)).toHaveLength(1);
+    expect(filterPublicServers(savedServers)).toHaveLength(1);
+
+    // Visible when temporarily revealed in memory
+    const revealedEntries = filterPublicServerEntries(allEntries, [secretKey]);
+    expect(revealedEntries.map((entry) => entry.key)).toContain(secretKey);
+    expect(filterPublicServers(savedServers, [secretKey])).toHaveLength(2);
+
+    const connected = await resolveConnectedServers({
+      currentApi: {
+        basePath: "https://public.example.com",
+        accessToken: "pub-token",
+      } as unknown as Api,
+      currentUser: { Id: "u-pub", Name: "Alice" } as never,
+      savedServers,
+      temporarilyRevealedKeys: [secretKey],
+      jellyfinClient: fakeJellyfin,
+    });
+    expect(connected.map((session) => session.key)).toEqual([
+      buildServerSessionKey("https://public.example.com", "u-pub"),
+      secretKey,
+    ]);
   });
 });

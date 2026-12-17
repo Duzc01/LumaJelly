@@ -61,6 +61,8 @@ import {
   getHillsLibraryTabs,
   type HillsLibraryTab,
   nextLibraryGridDensity,
+  normalizeLibraryGridDensity,
+  resolveLibraryGridCardKind,
   resolveLibraryGridColumns,
 } from "@/utils/library/hillsLibraryTabs";
 
@@ -172,9 +174,17 @@ export const HillsLibraryView: React.FC<Props> = ({
   const { showModal, hideModal } = useGlobalModal();
 
   const [gridDensity, setGridDensity] = useAtom(libraryGridDensityAtom);
+  const normalizedGridDensity = useMemo(
+    () => normalizeLibraryGridDensity(gridDensity),
+    [gridDensity],
+  );
   const nrOfCols = useMemo(
-    () => resolveLibraryGridColumns(windowWidth, gridDensity),
-    [windowWidth, gridDensity],
+    () => resolveLibraryGridColumns(windowWidth, normalizedGridDensity),
+    [windowWidth, normalizedGridDensity],
+  );
+  const gridCardKind = useMemo(
+    () => resolveLibraryGridCardKind(normalizedGridDensity),
+    [normalizedGridDensity],
   );
 
   const tabs = useMemo(() => getHillsLibraryTabs(library), [library]);
@@ -389,6 +399,7 @@ export const HillsLibraryView: React.FC<Props> = ({
   const grid = useCardGrid({
     items: flatData,
     columns: nrOfCols,
+    kind: gridCardKind,
     enableActionSheet: true,
   });
 
@@ -428,6 +439,7 @@ export const HillsLibraryView: React.FC<Props> = ({
                   sortOptions={sortOptions}
                   onChangeSortBy={(next) => setSortBy([next])}
                   onChangeSortOrder={(next) => setSortOrder([next])}
+                  gridDensity={normalizedGridDensity}
                   onToggleGridDensity={handleToggleGridDensity}
                   onOpenFilterSheet={handleOpenFilterSheet}
                   onShuffle={handleShuffle}
@@ -440,7 +452,7 @@ export const HillsLibraryView: React.FC<Props> = ({
 
                 <View style={styles.listContainer}>
                   <FlashList
-                    key={`${orientation}|${nrOfCols}|${listKey}`}
+                    key={`${orientation}|${gridCardKind}|${nrOfCols}|${listKey}`}
                     style={{ opacity: posterOpacity }}
                     ListEmptyComponent={
                       <View style={styles.emptyBox}>
@@ -455,7 +467,7 @@ export const HillsLibraryView: React.FC<Props> = ({
                     }
                     data={grid.data}
                     renderItem={grid.renderItem}
-                    extraData={[orientation, nrOfCols]}
+                    extraData={[orientation, gridCardKind, nrOfCols]}
                     keyExtractor={grid.keyExtractor}
                     numColumns={nrOfCols}
                     onEndReached={() => {
@@ -500,6 +512,7 @@ export const HillsLibraryView: React.FC<Props> = ({
                   libraryId={libraryId}
                   library={library}
                   columns={nrOfCols}
+                  cardKind={gridCardKind}
                   active={isVisited}
                 />
               )}
@@ -508,6 +521,7 @@ export const HillsLibraryView: React.FC<Props> = ({
                   libraryId={libraryId}
                   library={library}
                   columns={nrOfCols}
+                  cardKind={gridCardKind}
                   active={isVisited}
                   sortBy={sortBy}
                   sortOrder={sortOrder}
@@ -519,6 +533,7 @@ export const HillsLibraryView: React.FC<Props> = ({
                   libraryId={libraryId}
                   library={library}
                   columns={nrOfCols}
+                  cardKind={gridCardKind}
                   active={isVisited}
                   kind={tab}
                   sortBy={sortBy}
@@ -531,6 +546,7 @@ export const HillsLibraryView: React.FC<Props> = ({
                   libraryId={libraryId}
                   library={library}
                   columns={nrOfCols}
+                  cardKind={gridCardKind}
                   active={isVisited}
                 />
               )}
@@ -539,6 +555,7 @@ export const HillsLibraryView: React.FC<Props> = ({
                   libraryId={libraryId}
                   library={library}
                   columns={nrOfCols}
+                  cardKind={gridCardKind}
                   active={isVisited}
                 />
               )}

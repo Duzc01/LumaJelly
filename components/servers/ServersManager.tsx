@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigation } from "expo-router";
-import { useAtomValue } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import type React from "react";
 import {
   useCallback,
@@ -34,11 +34,13 @@ import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { useAndroidHeaderPadding } from "@/hooks/useTransparentHeaderPadding";
 import { useGlobalModal } from "@/providers/GlobalModalProvider";
 import { apiAtom, useJellyfin, userAtom } from "@/providers/JellyfinProvider";
+import { temporarilyRevealedServerKeysAtom } from "@/utils/atoms/privateServers";
 import {
   buildServerSessionKey,
   extractServerHostLabel,
   filterPublicServerEntries,
   flattenSavedServerEntries,
+  isServerEntryHidden,
   normalizeServerUrl,
   type SavedServerEntry,
 } from "@/utils/multiServer";
@@ -69,6 +71,9 @@ export const ServersManager: React.FC = () => {
   const { showModal, hideModal } = useGlobalModal();
   const [switchingKey, setSwitchingKey] = useState<string | null>(null);
   const [showPrivateMode, setShowPrivateMode] = useState(false);
+  const [temporarilyRevealedKeys, setTemporarilyRevealedKeys] = useAtom(
+    temporarilyRevealedServerKeysAtom,
+  );
   const tapCountRef = useRef(0);
   const tapResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -152,8 +157,48 @@ export const ServersManager: React.FC = () => {
 
   const visibleEntries = useMemo(
     () =>
-      showPrivateMode ? allEntries : filterPublicServerEntries(allEntries),
-    [allEntries, showPrivateMode],
+      showPrivateMode
+        ? allEntries
+        : filterPublicServerEntries(allEntries, temporarilyRevealedKeys),
+    [allEntries, showPrivateMode, temporarilyRevealedKeys],
+  );
+
+  const invalidateMultiServerQueries = useCallback(async () => {
+    await queryClient.invalidateQueries({
+      queryKey: ["multi-server-sessions"],
+    });
+    await queryClient.invalidateQueries({ queryKey: ["watching"] });
+    await queryClient.invalidateQueries({ queryKey: ["user-views"] });
+    await queryClient.invalidateQueries({ queryKey: ["search"] });
+  }, [queryClient]);
+
+  const fallbackAwayFromHiddenEntry = useCallback(
+    async (hiddenKey: string, nextRevealedKeys: readonly string[]) => {
+      const isCurrentEntry =
+        currentSessionKey !== null && hiddenKey === currentSessionKey;
+      if (!isCurrentEntry) return;
+      const fallback = allEntries.find(
+        (candidate) =>
+          candidate.key !== hiddenKey &&
+          !isServerEntryHidden(
+            candidate.key,
+            candidate.isPrivate,
+            nextRevealedKeys,
+          ) &&
+          candidate.account?.securityType === "none",
+      );
+      if (fallback?.account) {
+        try {
+          await loginWithSavedCredential(
+            fallback.server.address,
+            fallback.account.userId,
+          );
+        } catch {
+          // Keep session intact if fallback switch fails.
+        }
+      }
+    },
+    [allEntries, currentSessionKey, loginWithSavedCredential],
   );
 
   const handleTogglePrivacy = useCallback(
@@ -166,40 +211,57 @@ export const ServersManager: React.FC = () => {
       } else {
         updateServerPrivacy(server.address, nextPrivate);
       }
-      await queryClient.invalidateQueries({
-        queryKey: ["multi-server-sessions"],
-      });
-      await queryClient.invalidateQueries({ queryKey: ["watching"] });
-      await queryClient.invalidateQueries({ queryKey: ["user-views"] });
-      await queryClient.invalidateQueries({ queryKey: ["search"] });
+      const nextRevealedKeys = temporarilyRevealedKeys.filter(
+        (key) => key !== entry.key,
+      );
+      if (nextRevealedKeys.length !== temporarilyRevealedKeys.length) {
+        setTemporarilyRevealedKeys(nextRevealedKeys);
+      }
+      await invalidateMultiServerQueries();
 
       if (nextPrivate) {
         toast.success(t("servers.marked_private_toast", { name: label }));
-        const isCurrentEntry =
-          currentSessionKey !== null && entry.key === currentSessionKey;
-        if (isCurrentEntry) {
-          const fallback = allEntries.find(
-            (candidate) =>
-              !candidate.isPrivate &&
-              candidate.key !== currentSessionKey &&
-              candidate.account?.securityType === "none",
-          );
-          if (fallback?.account) {
-            try {
-              await loginWithSavedCredential(
-                fallback.server.address,
-                fallback.account.userId,
-              );
-            } catch {
-              // Keep session intact if fallback switch fails.
-            }
-          }
-        }
+        await fallbackAwayFromHiddenEntry(entry.key, nextRevealedKeys);
       } else {
         toast.success(t("servers.marked_public_toast", { name: label }));
       }
     },
-    [allEntries, currentSessionKey, loginWithSavedCredential, queryClient, t],
+    [
+      fallbackAwayFromHiddenEntry,
+      invalidateMultiServerQueries,
+      setTemporarilyRevealedKeys,
+      t,
+      temporarilyRevealedKeys,
+    ],
+  );
+
+  const handleToggleTempReveal = useCallback(
+    async (entry: SavedServerEntry) => {
+      const isCurrentlyRevealed = temporarilyRevealedKeys.includes(entry.key);
+      const nextRevealedKeys = isCurrentlyRevealed
+        ? temporarilyRevealedKeys.filter((key) => key !== entry.key)
+        : [...temporarilyRevealedKeys, entry.key];
+      setTemporarilyRevealedKeys(nextRevealedKeys);
+      await invalidateMultiServerQueries();
+
+      if (isCurrentlyRevealed) {
+        toast.success(
+          t("servers.temp_hidden_toast", { name: entry.serverName }),
+        );
+        await fallbackAwayFromHiddenEntry(entry.key, nextRevealedKeys);
+      } else {
+        toast.success(
+          t("servers.temp_public_toast", { name: entry.displayName }),
+        );
+      }
+    },
+    [
+      fallbackAwayFromHiddenEntry,
+      invalidateMultiServerQueries,
+      setTemporarilyRevealedKeys,
+      t,
+      temporarilyRevealedKeys,
+    ],
   );
 
   const handleSwitchAccount = useCallback(
@@ -286,6 +348,9 @@ export const ServersManager: React.FC = () => {
               } else {
                 await deleteAccountCredential(server.address, account.userId);
               }
+              setTemporarilyRevealedKeys((prev) =>
+                prev.filter((key) => key !== entry.key),
+              );
               await queryClient.invalidateQueries({
                 queryKey: ["multi-server-sessions"],
               });
@@ -407,17 +472,19 @@ export const ServersManager: React.FC = () => {
 
       {visibleEntries.map((entry) => {
         const { server, account, isPrivate } = entry;
+        const isTempRevealed =
+          isPrivate && temporarilyRevealedKeys.includes(entry.key);
+        const isHidden = isPrivate && !isTempRevealed;
         const isCurrentEntry =
           currentSessionKey !== null && entry.key === currentSessionKey;
         const isSwitching = switchingKey === entry.key;
-        const canTapToSwitch =
-          Boolean(account) && !isPrivate && !isCurrentEntry;
+        const canTapToSwitch = Boolean(account) && !isHidden && !isCurrentEntry;
 
         return (
           <View
             key={entry.key}
             testID={`server-card-${entry.key}`}
-            style={[styles.card, isPrivate && styles.privateCard]}
+            style={[styles.card, isHidden && styles.privateCard]}
           >
             <View style={styles.cardHeader}>
               <Pressable
@@ -439,9 +506,18 @@ export const ServersManager: React.FC = () => {
                 <View style={styles.serverText}>
                   <View style={styles.serverTitleRow}>
                     <Text style={styles.serverTitle} numberOfLines={1}>
-                      {isPrivate ? entry.serverName : entry.displayName}
+                      {isHidden ? entry.serverName : entry.displayName}
                     </Text>
-                    {isPrivate && (
+                    {isTempRevealed ? (
+                      <View
+                        testID={`server-temp-public-tag-${entry.key}`}
+                        style={styles.tempPublicTag}
+                      >
+                        <Text style={styles.tempPublicTagText}>
+                          {t("servers.temp_public_badge")}
+                        </Text>
+                      </View>
+                    ) : isPrivate ? (
                       <View
                         testID={`server-private-tag-${entry.key}`}
                         style={styles.privateTag}
@@ -450,8 +526,8 @@ export const ServersManager: React.FC = () => {
                           {t("servers.private_badge")}
                         </Text>
                       </View>
-                    )}
-                    {isCurrentEntry && !isPrivate && (
+                    ) : null}
+                    {isCurrentEntry && !isHidden && (
                       <View style={styles.activeBadge}>
                         <Text style={styles.activeBadgeText}>
                           {t("servers.active_badge")}
@@ -460,16 +536,14 @@ export const ServersManager: React.FC = () => {
                     )}
                   </View>
                   <Text style={styles.serverSubtitle} numberOfLines={1}>
-                    {!isPrivate && account
+                    {!isHidden && account
                       ? `${account.username} · ${server.address}`
                       : server.address}
                   </Text>
                 </View>
                 {isSwitching ? (
                   <ActivityIndicator size='small' color={HillsTheme.accent} />
-                ) : !isPrivate &&
-                  account?.securityType !== "none" &&
-                  account ? (
+                ) : !isHidden && account?.securityType !== "none" && account ? (
                   <Ionicons
                     name='lock-closed-outline'
                     size={15}
@@ -477,6 +551,32 @@ export const ServersManager: React.FC = () => {
                   />
                 ) : null}
               </Pressable>
+              {isPrivate && (showPrivateMode || isTempRevealed) && (
+                <Pressable
+                  testID={`server-temp-reveal-toggle-${entry.key}`}
+                  accessibilityRole='button'
+                  accessibilityLabel={
+                    isTempRevealed
+                      ? t("servers.hide_temp_public")
+                      : t("servers.show_temp_public")
+                  }
+                  accessibilityState={{ selected: isTempRevealed }}
+                  hitSlop={8}
+                  onPress={() => void handleToggleTempReveal(entry)}
+                  style={({ pressed }) => [
+                    styles.iconBtn,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Ionicons
+                    name={isTempRevealed ? "eye-outline" : "eye-off-outline"}
+                    size={18}
+                    color={
+                      isTempRevealed ? HillsTheme.accent : HillsTheme.textMuted
+                    }
+                  />
+                </Pressable>
+              )}
               {showPrivateMode && (
                 <Pressable
                   testID={`server-privacy-toggle-${entry.key}`}
@@ -495,9 +595,9 @@ export const ServersManager: React.FC = () => {
                   ]}
                 >
                   <Ionicons
-                    name={isPrivate ? "eye-off-outline" : "eye-outline"}
-                    size={18}
-                    color={isPrivate ? HillsTheme.textMuted : HillsTheme.accent}
+                    name={isPrivate ? "lock-closed" : "lock-open-outline"}
+                    size={17}
+                    color={isPrivate ? HillsTheme.accent : HillsTheme.textMuted}
                   />
                 </Pressable>
               )}
@@ -650,6 +750,19 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "600",
     color: HillsTheme.textSecondary,
+  },
+  tempPublicTag: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.22)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255,255,255,0.38)",
+  },
+  tempPublicTagText: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: HillsTheme.textPrimary,
   },
   serverSubtitle: {
     fontSize: 12,

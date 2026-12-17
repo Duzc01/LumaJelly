@@ -24,12 +24,14 @@ import useRouter from "@/hooks/useAppRouter";
 import { useHaptic } from "@/hooks/useHaptic";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { apiAtom, useJellyfin, userAtom } from "@/providers/JellyfinProvider";
+import { temporarilyRevealedServerKeysAtom } from "@/utils/atoms/privateServers";
 import {
   buildServerSessionKey,
   extractServerHostLabel,
   filterPublicServerEntries,
   flattenSavedServerEntries,
   isAccountPrivate,
+  isServerEntryHidden,
   normalizeServerUrl,
   parseSavedServers,
   resolveAccountBaseServerName,
@@ -52,6 +54,9 @@ export const HomeServerSwitcher: React.FC = () => {
   const insets = useSafeAreaInsets();
   const lightHaptic = useHaptic("light");
   const [previousServersJson] = useMMKVString("previousServers");
+  const temporarilyRevealedKeys = useAtomValue(
+    temporarilyRevealedServerKeysAtom,
+  );
   const sheetRef = useRef<BottomSheetModal>(null);
   const [switchingKey, setSwitchingKey] = useState<string | null>(null);
 
@@ -64,8 +69,8 @@ export const HomeServerSwitcher: React.FC = () => {
     [savedServers],
   );
   const visibleEntries = useMemo<SavedServerEntry[]>(
-    () => filterPublicServerEntries(allEntries),
-    [allEntries],
+    () => filterPublicServerEntries(allEntries, temporarilyRevealedKeys),
+    [allEntries, temporarilyRevealedKeys],
   );
 
   const currentServerUrl = normalizeServerUrl(api?.basePath);
@@ -82,8 +87,17 @@ export const HomeServerSwitcher: React.FC = () => {
     const matchedAccount = user?.Id
       ? matched.accounts?.find((account) => account.userId === user.Id)
       : undefined;
-    return isAccountPrivate(matched, matchedAccount);
-  }, [currentServerUrl, savedServers, user?.Id]);
+    const isPrivate = isAccountPrivate(matched, matchedAccount);
+    if (!isPrivate) return false;
+    const key = currentSessionKey ?? buildServerSessionKey(matched.address, "");
+    return isServerEntryHidden(key, isPrivate, temporarilyRevealedKeys);
+  }, [
+    currentServerUrl,
+    currentSessionKey,
+    savedServers,
+    temporarilyRevealedKeys,
+    user?.Id,
+  ]);
 
   const currentServerName = useMemo(() => {
     if (isCurrentServerPrivate) return t("tabs.home");

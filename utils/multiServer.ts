@@ -99,6 +99,29 @@ export const isAccountPrivate = (
   return Boolean(server?.isPrivate);
 };
 
+/**
+ * Returns whether a saved `(server, account)` entry is currently hidden from
+ * normal UI: it must be marked private AND not temporarily revealed in memory.
+ */
+export const isServerEntryHidden = (
+  entryKey: string,
+  isPrivate: boolean,
+  temporarilyRevealedKeys?: ReadonlySet<string> | readonly string[],
+): boolean => {
+  if (!isPrivate) return false;
+  if (!temporarilyRevealedKeys) return true;
+  if (Array.isArray(temporarilyRevealedKeys)) {
+    return !temporarilyRevealedKeys.includes(entryKey);
+  }
+  return !(temporarilyRevealedKeys as ReadonlySet<string>).has(entryKey);
+};
+
+const toRevealedKeySet = (
+  keys?: ReadonlySet<string> | readonly string[],
+): ReadonlySet<string> => {
+  if (!keys) return new Set();
+  return Array.isArray(keys) ? new Set(keys) : (keys as ReadonlySet<string>);
+};
 export const resolveAccountBaseServerName = (
   server: Pick<SavedServer, "address" | "name"> | undefined | null,
   account?: Pick<SavedServerAccount, "serverName"> | null,
@@ -197,8 +220,12 @@ export const flattenSavedServerEntries = (
 
 export const filterPublicServerEntries = (
   entries: SavedServerEntry[],
+  temporarilyRevealedKeys?: ReadonlySet<string> | readonly string[],
 ): SavedServerEntry[] => {
-  const publicEntries = entries.filter((entry) => !entry.isPrivate);
+  const revealedSet = toRevealedKeySet(temporarilyRevealedKeys);
+  const publicEntries = entries.filter(
+    (entry) => !isServerEntryHidden(entry.key, entry.isPrivate, revealedSet),
+  );
   const countByUrl = new Map<string, number>();
   for (const entry of publicEntries) {
     const normalizedUrl = normalizeServerUrl(entry.server.address);
@@ -219,18 +246,30 @@ export const filterPublicServerEntries = (
 
 /**
  * Filters saved servers down to public entries only (preserving `SavedServer[]`
- * shape for legacy callers while stripping individual private accounts).
+ * shape for legacy callers while stripping individual hidden private accounts).
  */
-export const filterPublicServers = (servers: SavedServer[]): SavedServer[] => {
+export const filterPublicServers = (
+  servers: SavedServer[],
+  temporarilyRevealedKeys?: ReadonlySet<string> | readonly string[],
+): SavedServer[] => {
+  const revealedSet = toRevealedKeySet(temporarilyRevealedKeys);
   const result: SavedServer[] = [];
   for (const server of servers) {
     const accounts = server.accounts ?? [];
     if (accounts.length === 0) {
-      if (!server.isPrivate) result.push(server);
+      const key = buildServerSessionKey(server.address, "");
+      if (!isServerEntryHidden(key, Boolean(server.isPrivate), revealedSet)) {
+        result.push(server);
+      }
       continue;
     }
     const publicAccounts = accounts.filter(
-      (account) => !isAccountPrivate(server, account),
+      (account) =>
+        !isServerEntryHidden(
+          buildServerSessionKey(server.address, account.userId),
+          isAccountPrivate(server, account),
+          revealedSet,
+        ),
     );
     if (publicAccounts.length === 0) continue;
     result.push({
@@ -268,13 +307,16 @@ export async function resolveConnectedServers({
   currentApi,
   currentUser,
   savedServers,
+  temporarilyRevealedKeys,
   jellyfinClient,
 }: {
   currentApi: Api | null;
   currentUser: UserDto | null;
   savedServers: SavedServer[];
+  temporarilyRevealedKeys?: ReadonlySet<string> | readonly string[];
   jellyfinClient?: Jellyfin;
 }): Promise<ServerSession[]> {
+  const revealedSet = toRevealedKeySet(temporarilyRevealedKeys);
   const rawSessions: Array<
     ServerSession & { normalizedUrl: string; baseName: string }
   > = [];
@@ -305,7 +347,7 @@ export async function resolveConnectedServers({
       currentUser.Id,
     );
     seenSessionKeys.add(currentKey);
-    if (!isCurrentPrivate) {
+    if (!isServerEntryHidden(currentKey, isCurrentPrivate, revealedSet)) {
       const baseName = resolveAccountBaseServerName(
         currentMatched,
         currentMatchedAccount,
@@ -334,7 +376,12 @@ export async function resolveConnectedServers({
     const unlockedAccounts = (server.accounts ?? [])
       .filter(
         (account) =>
-          account.securityType === "none" && !isAccountPrivate(server, account),
+          account.securityType === "none" &&
+          !isServerEntryHidden(
+            buildServerSessionKey(server.address, account.userId),
+            isAccountPrivate(server, account),
+            revealedSet,
+          ),
       )
       .sort((left, right) => (right.savedAt ?? 0) - (left.savedAt ?? 0));
 

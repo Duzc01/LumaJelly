@@ -15,6 +15,7 @@ import { useHaptic } from "@/hooks/useHaptic";
 import { useGlobalModal } from "@/providers/GlobalModalProvider";
 import {
   type FilterByOption,
+  type LibraryGridDensity,
   SortByOption,
   type SortOption,
   SortOrderOption,
@@ -32,6 +33,7 @@ interface Props {
   sortOptions: SortOption[];
   onChangeSortBy: (sortBy: SortByOption) => void;
   onChangeSortOrder: (sortOrder: SortOrderOption) => void;
+  gridDensity?: LibraryGridDensity;
   onToggleGridDensity: () => void;
   onOpenFilterSheet: () => void;
   onShuffle: () => void;
@@ -146,6 +148,7 @@ export const HillsLibraryToolbar: React.FC<Props> = ({
   sortOptions,
   onChangeSortBy,
   onChangeSortOrder,
+  gridDensity = "normal",
   onToggleGridDensity,
   onOpenFilterSheet,
   onShuffle,
@@ -262,9 +265,19 @@ export const HillsLibraryToolbar: React.FC<Props> = ({
             activeOpacity={0.7}
           >
             <Ionicons
-              name='grid-outline'
+              name={
+                gridDensity === "landscape"
+                  ? "tablet-landscape-outline"
+                  : gridDensity === "large"
+                    ? "grid"
+                    : "grid-outline"
+              }
               size={17}
-              color={HillsTheme.textSecondary}
+              color={
+                gridDensity === "normal"
+                  ? HillsTheme.textSecondary
+                  : HillsTheme.accent
+              }
             />
           </TouchableOpacity>
 

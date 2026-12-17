@@ -56,8 +56,6 @@ export const SeriesHeader = ({ item, actionSlot, overviewOverride }: Props) => {
     return "";
   }, [startYear, endYear]);
 
-  const genres = item.Genres?.filter(Boolean) ?? [];
-
   return (
     <View style={styles.container}>
       <View style={styles.titleRow}>
@@ -99,12 +97,6 @@ export const SeriesHeader = ({ item, actionSlot, overviewOverride }: Props) => {
         )}
         <AwardsBadge item={item} />
       </View>
-
-      {genres.length > 0 && (
-        <Text style={styles.genresText} numberOfLines={2}>
-          {genres.join(", ")}
-        </Text>
-      )}
 
       {actionSlot ? <View style={styles.actionWrap}>{actionSlot}</View> : null}
 
@@ -173,13 +165,6 @@ const styles = StyleSheet.create({
     color: HillsTheme.textSecondary,
     fontSize: 11,
     fontWeight: "600",
-  },
-  genresText: {
-    color: HillsTheme.textSecondary,
-    fontSize: 13,
-    fontWeight: "500",
-    marginTop: 6,
-    textDecorationLine: "underline",
   },
   actionWrap: {
     marginTop: 16,

@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { useAtomValue } from "jotai";
 import type React from "react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,6 +11,7 @@ import { useMMKVString } from "react-native-mmkv";
 import { Colors } from "@/constants/Colors";
 import { useGlobalModal } from "@/providers/GlobalModalProvider";
 import { useJellyfin } from "@/providers/JellyfinProvider";
+import { temporarilyRevealedServerKeysAtom } from "@/utils/atoms/privateServers";
 import { filterPublicServers, parseSavedServers } from "@/utils/multiServer";
 import {
   getPreviousServers,
@@ -45,6 +47,9 @@ export const PreviousServersList: React.FC<PreviousServersListProps> = ({
 }) => {
   const [_previousServers, setPreviousServers] =
     useMMKVString("previousServers");
+  const temporarilyRevealedKeys = useAtomValue(
+    temporarilyRevealedServerKeysAtom,
+  );
   const [loadingServer, setLoadingServer] = useState<string | null>(null);
 
   // Modal states
@@ -58,8 +63,11 @@ export const PreviousServersList: React.FC<PreviousServersListProps> = ({
     useState<SavedServerAccount | null>(null);
 
   const previousServers = useMemo(() => {
-    return filterPublicServers(parseSavedServers(_previousServers));
-  }, [_previousServers]);
+    return filterPublicServers(
+      parseSavedServers(_previousServers),
+      temporarilyRevealedKeys,
+    );
+  }, [_previousServers, temporarilyRevealedKeys]);
 
   const { t } = useTranslation();
   const { showModal, hideModal } = useGlobalModal();

@@ -1835,13 +1835,18 @@
     "remove_account_title": "Remove saved account",
     "remove_account_confirm": "Forget saved login for {{username}}?",
     "private_badge": "Private",
+    "temp_public_badge": "Temp public",
     "make_private": "Mark server as private",
     "make_public": "Make server public",
+    "show_temp_public": "Temporarily reveal until restart",
+    "hide_temp_public": "Hide private server again",
     "private_mode_unlocked": "Showing all servers (including private)",
     "private_mode_hidden": "Private servers hidden",
-    "private_mode_banner": "Private servers visible. Tap the eye icon to switch between private and public.",
+    "private_mode_banner": "Private servers visible. Use the lock icon to mark private, or the eye icon to temporarily reveal until restart.",
     "private_mode_done": "Hide",
     "marked_private_toast": "{{name}} marked as private",
-    "marked_public_toast": "{{name}} is now public"
+    "marked_public_toast": "{{name}} is now public",
+    "temp_public_toast": "{{name}} temporarily revealed until app restart",
+    "temp_hidden_toast": "{{name}} hidden again"
   }
 }

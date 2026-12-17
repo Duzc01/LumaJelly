@@ -12,6 +12,7 @@ import {
 } from "@/components/common/TouchableItemRouter";
 import useRouter from "@/hooks/useAppRouter";
 import { apiAtom, useJellyfin, userAtom } from "@/providers/JellyfinProvider";
+import { temporarilyRevealedServerKeysAtom } from "@/utils/atoms/privateServers";
 import {
   buildServerSessionKey,
   filterPublicServerEntries,
@@ -19,6 +20,7 @@ import {
   flattenSavedServerEntries,
   formatServerAccountDisplayName,
   isAccountPrivate,
+  isServerEntryHidden,
   normalizeServerUrl,
   parseSavedServers,
   resolveAccountBaseServerName,
@@ -39,35 +41,51 @@ export function useMultiServerSessions() {
   const segments = useSegments();
   const { t } = useTranslation();
   const [previousServersJson] = useMMKVString("previousServers");
+  const temporarilyRevealedKeys = useAtomValue(
+    temporarilyRevealedServerKeysAtom,
+  );
   const [isSwitchingServer, setIsSwitchingServer] = useState(false);
+  const revealedSignature = useMemo(
+    () => [...temporarilyRevealedKeys].sort().join("|"),
+    [temporarilyRevealedKeys],
+  );
 
   const savedServers = useMemo(
     () => parseSavedServers(previousServersJson),
     [previousServersJson],
   );
   const publicSavedServers = useMemo(
-    () => filterPublicServers(savedServers),
-    [savedServers],
+    () => filterPublicServers(savedServers, temporarilyRevealedKeys),
+    [savedServers, temporarilyRevealedKeys],
   );
   const savedEntries = useMemo(
     () => flattenSavedServerEntries(savedServers),
     [savedServers],
   );
   const publicSavedEntries = useMemo(
-    () => filterPublicServerEntries(savedEntries),
-    [savedEntries],
+    () => filterPublicServerEntries(savedEntries, temporarilyRevealedKeys),
+    [savedEntries, temporarilyRevealedKeys],
   );
 
   const currentSession = useMemo<ServerSession | null>(() => {
     if (!api?.basePath || !user?.Id) return null;
     const normalized = normalizeServerUrl(api.basePath);
+    const currentKey = buildServerSessionKey(api.basePath, user.Id);
     const matched = savedServers.find(
       (server) => normalizeServerUrl(server.address) === normalized,
     );
     const matchedAccount = matched?.accounts?.find(
       (account) => account.userId === user.Id,
     );
-    if (isAccountPrivate(matched, matchedAccount)) return null;
+    if (
+      isServerEntryHidden(
+        currentKey,
+        isAccountPrivate(matched, matchedAccount),
+        temporarilyRevealedKeys,
+      )
+    ) {
+      return null;
+    }
     const publicOnSameUrl = publicSavedEntries.filter(
       (entry) => normalizeServerUrl(entry.server.address) === normalized,
     );
@@ -77,7 +95,7 @@ export function useMultiServerSessions() {
       api.basePath,
     );
     return {
-      key: buildServerSessionKey(api.basePath, user.Id),
+      key: currentKey,
       serverUrl: api.basePath,
       serverName: formatServerAccountDisplayName({
         baseName,
@@ -89,7 +107,14 @@ export function useMultiServerSessions() {
       api,
       isCurrent: true,
     };
-  }, [api, publicSavedEntries, savedServers, user?.Id, user?.Name]);
+  }, [
+    api,
+    publicSavedEntries,
+    savedServers,
+    temporarilyRevealedKeys,
+    user?.Id,
+    user?.Name,
+  ]);
 
   const { data: resolvedServers } = useQuery({
     queryKey: [
@@ -97,12 +122,14 @@ export function useMultiServerSessions() {
       api?.basePath,
       user?.Id,
       previousServersJson ?? "",
+      revealedSignature,
     ],
     queryFn: () =>
       resolveConnectedServers({
         currentApi: api,
         currentUser: user,
         savedServers,
+        temporarilyRevealedKeys,
       }),
     enabled: Boolean(api?.basePath && user?.Id),
     staleTime: 30 * 1000,

@@ -14,6 +14,7 @@ import { useAtomValue } from "jotai";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import type { CardKind } from "@/components/cards/CardData";
 import { useCardGrid } from "@/components/cards/useCardGrid";
 import { Text } from "@/components/common/Text";
 import { getItemNavigation } from "@/components/common/TouchableItemRouter";
@@ -44,6 +45,7 @@ const FOLDER_NON_DRILL_TYPES = new Set([
 interface CategoryGridProps {
   items: BaseItemDto[];
   columns: number;
+  cardKind?: CardKind;
   isLoading: boolean;
   totalCount?: number;
   headerLeft?: React.ReactNode;
@@ -54,6 +56,7 @@ interface CategoryGridProps {
 const CategoryPosterGrid: React.FC<CategoryGridProps> = ({
   items,
   columns,
+  cardKind = "portrait",
   isLoading,
   totalCount,
   headerLeft,
@@ -65,6 +68,7 @@ const CategoryPosterGrid: React.FC<CategoryGridProps> = ({
   const grid = useCardGrid({
     items,
     columns,
+    kind: cardKind,
     enableActionSheet: true,
     onPressItem,
   });
@@ -80,9 +84,10 @@ const CategoryPosterGrid: React.FC<CategoryGridProps> = ({
   return (
     <>
       <FlashList
+        key={`${cardKind}|${columns}`}
         data={grid.data}
         renderItem={grid.renderItem}
-        extraData={columns}
+        extraData={[cardKind, columns]}
         keyExtractor={grid.keyExtractor}
         numColumns={columns}
         onEndReached={onEndReached}
@@ -120,6 +125,7 @@ interface SharedTabProps {
   libraryId: string;
   library: BaseItemDto;
   columns: number;
+  cardKind?: CardKind;
   active: boolean;
 }
 
@@ -128,6 +134,7 @@ export const ContinueWatchingTabPage: React.FC<SharedTabProps> = ({
   libraryId,
   library,
   columns,
+  cardKind = "portrait",
   active,
 }) => {
   const api = useAtomValue(apiAtom);
@@ -188,6 +195,7 @@ export const ContinueWatchingTabPage: React.FC<SharedTabProps> = ({
     <CategoryPosterGrid
       items={items}
       columns={columns}
+      cardKind={cardKind}
       isLoading={isLoading}
       totalCount={items.length}
     />
@@ -205,6 +213,7 @@ export const FavoritesTabPage: React.FC<FavoritesTabProps> = ({
   libraryId,
   library,
   columns,
+  cardKind = "portrait",
   active,
   sortBy,
   sortOrder,
@@ -268,6 +277,7 @@ export const FavoritesTabPage: React.FC<FavoritesTabProps> = ({
     <CategoryPosterGrid
       items={items}
       columns={columns}
+      cardKind={cardKind}
       isLoading={isLoading}
       totalCount={totalCount}
       onEndReached={() => {
@@ -292,6 +302,7 @@ export const TaxonomyTabPage: React.FC<TaxonomyTabProps> = ({
   libraryId,
   library,
   columns,
+  cardKind = "portrait",
   active,
   kind,
   sortBy,
@@ -389,6 +400,7 @@ export const TaxonomyTabPage: React.FC<TaxonomyTabProps> = ({
       <CategoryPosterGrid
         items={drilledItems}
         columns={columns}
+        cardKind={cardKind}
         isLoading={drilledQuery.isLoading}
         totalCount={totalCount}
         headerLeft={
@@ -477,6 +489,7 @@ export const TaxonomyTabPage: React.FC<TaxonomyTabProps> = ({
 export const CollectionsTabPage: React.FC<SharedTabProps> = ({
   libraryId,
   columns,
+  cardKind = "portrait",
   active,
 }) => {
   const api = useAtomValue(apiAtom);
@@ -523,6 +536,7 @@ export const CollectionsTabPage: React.FC<SharedTabProps> = ({
     <CategoryPosterGrid
       items={items}
       columns={columns}
+      cardKind={cardKind}
       isLoading={isLoading}
       totalCount={totalCount}
       onEndReached={() => {
@@ -537,6 +551,7 @@ export const FoldersTabPage: React.FC<SharedTabProps> = ({
   libraryId,
   library,
   columns,
+  cardKind = "portrait",
   active,
 }) => {
   const { t } = useTranslation();
@@ -613,6 +628,7 @@ export const FoldersTabPage: React.FC<SharedTabProps> = ({
     <CategoryPosterGrid
       items={items}
       columns={columns}
+      cardKind={cardKind}
       isLoading={isLoading}
       totalCount={totalCount}
       onPressItem={handlePressItem}

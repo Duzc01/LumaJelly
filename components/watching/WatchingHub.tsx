@@ -24,7 +24,6 @@ import {
   type OptionGroup,
   PlatformDropdown,
 } from "@/components/PlatformDropdown";
-import { ServerFilterChips } from "@/components/servers/ServerFilterChips";
 import { FLOATING_TAB_BAR_CLEARANCE } from "@/constants/BottomNav";
 import { HillsTheme } from "@/constants/Colors";
 import useRouter from "@/hooks/useAppRouter";
@@ -50,7 +49,6 @@ import {
 const WATCHING_LIST_LIMIT = 40;
 const WATCHING_FAVORITES_LIMIT = 100;
 const WATCHING_HEADER_HEIGHT = 48;
-const WATCHING_SERVER_CHIPS_HEIGHT = 44;
 const CONTENT_GAP_BELOW_CAPSULE = 12;
 const SEGMENT_ORDER: readonly WatchingSegmentKey[] = ["continue", "favorites"];
 
@@ -345,11 +343,7 @@ export const WatchingHub: React.FC = () => {
   const headerBottomOffset = insets.top + WATCHING_HEADER_HEIGHT;
   const capsuleBottomOffset =
     headerBottomOffset + WATCHING_CAPSULE_TOP_GAP + WATCHING_CAPSULE_HEIGHT;
-  const extraChipsHeight = hasMultipleServers
-    ? WATCHING_SERVER_CHIPS_HEIGHT
-    : 0;
-  const contentPaddingTop =
-    capsuleBottomOffset + extraChipsHeight + CONTENT_GAP_BELOW_CAPSULE;
+  const contentPaddingTop = capsuleBottomOffset + CONTENT_GAP_BELOW_CAPSULE;
   const contentPaddingBottom = insets.bottom + FLOATING_TAB_BAR_CLEARANCE;
   const horizontalInset = Math.max(insets.left, insets.right);
   const hasActiveFilter =
@@ -484,28 +478,6 @@ export const WatchingHub: React.FC = () => {
         topInset={headerBottomOffset}
         horizontalInset={horizontalInset}
       />
-
-      {hasMultipleServers && (
-        <View
-          pointerEvents='box-none'
-          style={[
-            styles.serverChipsOverlay,
-            {
-              top: capsuleBottomOffset + 4,
-              left: insets.left,
-              right: insets.right,
-            },
-          ]}
-        >
-          <ServerFilterChips
-            testID='watching-server-chips'
-            servers={servers}
-            selectedServerKey={serverFilter}
-            onSelect={setServerFilter}
-            onAddServer={() => router.push("/(auth)/add-server")}
-          />
-        </View>
-      )}
     </View>
   );
 };
@@ -546,10 +518,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: HillsTheme.textPrimary,
     letterSpacing: -0.2,
-  },
-  serverChipsOverlay: {
-    position: "absolute",
-    zIndex: 35,
   },
   headerActions: {
     flexDirection: "row",

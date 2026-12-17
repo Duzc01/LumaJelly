@@ -43,7 +43,6 @@ export const ItemHeader: React.FC<Props> = ({ item, ...props }) => {
     : item.ProductionYear
       ? String(item.ProductionYear)
       : null;
-  const genres = item.Genres?.filter(Boolean) ?? [];
 
   return (
     <View className='flex flex-col' {...props}>
@@ -92,12 +91,6 @@ export const ItemHeader: React.FC<Props> = ({ item, ...props }) => {
         )}
         <AwardsBadge item={item} />
       </View>
-
-      {genres.length > 0 && (
-        <Text style={styles.genresText} numberOfLines={2}>
-          {genres.join(", ")}
-        </Text>
-      )}
     </View>
   );
 };
@@ -145,12 +138,5 @@ const styles = StyleSheet.create({
     color: HillsTheme.textSecondary,
     fontSize: 11,
     fontWeight: "600",
-  },
-  genresText: {
-    color: HillsTheme.textSecondary,
-    fontSize: 13,
-    fontWeight: "500",
-    marginTop: 6,
-    textDecorationLine: "underline",
   },
 });

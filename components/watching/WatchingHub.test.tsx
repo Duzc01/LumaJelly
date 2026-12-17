@@ -456,14 +456,15 @@ describe("WatchingHub", () => {
 
     expect(await screen.findByText("Dune")).toBeTruthy();
     expect(await screen.findByText("Blade Runner")).toBeTruthy();
-    expect(screen.getByTestId("watching-server-chips")).toBeTruthy();
+    expect(screen.queryByTestId("watching-server-chips")).toBeNull();
 
     await fireEvent.press(
       screen.getByTestId(
-        "watching-server-chips-https://second.example.com::user-2",
+        "watching-filter-option-server:https://second.example.com::user-2",
       ),
     );
     expect(screen.queryByText("Dune")).toBeNull();
     expect(screen.getByText("Blade Runner")).toBeTruthy();
+    expect(screen.getByTestId("watching-filter-active-dot")).toBeTruthy();
   });
 });

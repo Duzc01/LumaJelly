@@ -1842,13 +1842,18 @@
     "remove_account_title": "移除已保存账号",
     "remove_account_confirm": "确定要清除账号「{{username}}」的快捷登录凭证吗？",
     "private_badge": "私密",
+    "temp_public_badge": "临时公开",
     "make_private": "设为私密服务器",
     "make_public": "设为公开服务器",
+    "show_temp_public": "临时公开显示（重启后恢复隐藏）",
+    "hide_temp_public": "恢复隐藏私密服务器",
     "private_mode_unlocked": "已展示所有服务器（含私密）",
     "private_mode_hidden": "已隐藏私密服务器",
-    "private_mode_banner": "当前已显示私密服务器，点击右侧眼睛图标可切换公开/私密状态。",
+    "private_mode_banner": "已显示私密服务器：锁图标切换私密属性，眼睛图标临时公开（重启后自动隐藏）。",
     "private_mode_done": "隐藏",
     "marked_private_toast": "「{{name}}」已设为私密，默认不再展示",
-    "marked_public_toast": "「{{name}}」已切换为公开状态"
+    "marked_public_toast": "「{{name}}」已切换为公开状态",
+    "temp_public_toast": "「{{name}}」已临时公开，重启应用后自动恢复隐藏",
+    "temp_hidden_toast": "「{{name}}」已恢复隐藏"
   }
 }

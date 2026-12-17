@@ -195,10 +195,52 @@ describe("ServersManager private server unlock", () => {
     expect(
       screen.getByTestId(`server-privacy-toggle-${aliceKey}`),
     ).toBeTruthy();
+    expect(
+      screen.queryByTestId(`server-temp-reveal-toggle-${aliceKey}`),
+    ).toBeNull();
     expect(screen.getByTestId(`server-privacy-toggle-${bobKey}`)).toBeTruthy();
+    expect(
+      screen.getByTestId(`server-temp-reveal-toggle-${bobKey}`),
+    ).toBeTruthy();
     expect(
       screen.getByTestId(`server-privacy-toggle-${secretKey}`),
     ).toBeTruthy();
+    expect(
+      screen.getByTestId(`server-temp-reveal-toggle-${secretKey}`),
+    ).toBeTruthy();
+
+    // Eye icon temporarily reveals a private server in memory without modifying persisted privacy.
+    await fireEvent.press(
+      screen.getByTestId(`server-temp-reveal-toggle-${secretKey}`),
+    );
+    expect(mockUpdateAccountPrivacy).not.toHaveBeenCalled();
+    expect(
+      screen.getByTestId(`server-temp-public-tag-${secretKey}`),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("HiddenUser · https://secret.example.com"),
+    ).toBeTruthy();
+
+    // Exiting 7-tap mode keeps temporarily revealed private server visible with its eye button so it can be re-hidden.
+    await fireEvent.press(screen.getByTestId("servers-private-mode-done"));
+    expect(screen.getByTestId(`server-card-${secretKey}`)).toBeTruthy();
+    expect(
+      screen.getByTestId(`server-temp-reveal-toggle-${secretKey}`),
+    ).toBeTruthy();
+    expect(
+      screen.queryByTestId(`server-privacy-toggle-${secretKey}`),
+    ).toBeNull();
+
+    // Re-hiding via eye icon hides the private server again immediately.
+    await fireEvent.press(
+      screen.getByTestId(`server-temp-reveal-toggle-${secretKey}`),
+    );
+    expect(screen.queryByTestId(`server-card-${secretKey}`)).toBeNull();
+
+    // Re-unlock private mode to verify the lock icon persists privacy changes.
+    for (let index = 0; index < 7; index++) {
+      await fireEvent.press(headerTitle);
+    }
 
     await fireEvent.press(
       screen.getByTestId(`server-privacy-toggle-${bobKey}`),

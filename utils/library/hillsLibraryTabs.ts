@@ -1,4 +1,5 @@
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
+import type { CardKind } from "@/components/cards/CardData";
 import { posterGridColumns } from "@/components/cards/posterGridColumns";
 import type {
   FilterByOption,
@@ -63,14 +64,26 @@ export const getHillsLibraryTabs = (
 };
 
 /**
- * Cycles the mobile poster grid density on tap of the Hills toolbar grid icon:
- * normal (3 cols on phone) -> compact (4 cols) -> large (2 cols) -> normal.
+ * Normalizes any persisted density value (including legacy `"compact"` from
+ * older builds) into one of the three supported layouts.
+ */
+export const normalizeLibraryGridDensity = (
+  density: string | null | undefined,
+): LibraryGridDensity => {
+  if (density === "landscape" || density === "large") return density;
+  return "normal";
+};
+
+/**
+ * Cycles the mobile library grid layout on tap of the Hills toolbar grid icon:
+ * normal (3-col portrait) -> landscape (2-col wide cover) -> large (2-col portrait) -> normal.
  */
 export const nextLibraryGridDensity = (
   current: LibraryGridDensity,
 ): LibraryGridDensity => {
-  if (current === "normal") return "compact";
-  if (current === "compact") return "large";
+  const normalized = normalizeLibraryGridDensity(current);
+  if (normalized === "normal") return "landscape";
+  if (normalized === "landscape") return "large";
   return "normal";
 };
 
@@ -82,11 +95,25 @@ export const resolveLibraryGridColumns = (
   windowWidth: number,
   density: LibraryGridDensity,
 ): number => {
+  const normalized = normalizeLibraryGridDensity(density);
   const base = posterGridColumns(windowWidth);
-  if (density === "compact") return base + 1;
-  if (density === "large") return Math.max(2, base - 1);
+  if (normalized === "landscape") {
+    if (windowWidth < 800) return 2;
+    if (windowWidth < 1200) return 3;
+    return 4;
+  }
+  if (normalized === "large") return Math.max(2, base - 1);
   return base;
 };
+
+/**
+ * Resolves the card aspect kind (`"portrait"` or `"wide"`) for the chosen
+ * library grid density preset.
+ */
+export const resolveLibraryGridCardKind = (
+  density: LibraryGridDensity,
+): CardKind =>
+  normalizeLibraryGridDensity(density) === "landscape" ? "wide" : "portrait";
 
 /** Counts all active filter selections shown on the Hills funnel badge. */
 export const countActiveLibraryFilters = ({

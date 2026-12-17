@@ -5,6 +5,8 @@ import {
   getHillsLibraryTabs,
   getSortOptionTranslationKey,
   nextLibraryGridDensity,
+  normalizeLibraryGridDensity,
+  resolveLibraryGridCardKind,
   resolveLibraryGridColumns,
 } from "./hillsLibraryTabs";
 
@@ -64,18 +66,27 @@ describe("hillsLibraryTabs", () => {
     ]);
   });
 
-  test("cycles grid density normal -> compact -> large -> normal", () => {
-    expect(nextLibraryGridDensity("normal")).toBe("compact");
-    expect(nextLibraryGridDensity("compact")).toBe("large");
+  test("cycles grid density normal -> landscape -> large -> normal", () => {
+    expect(nextLibraryGridDensity("normal")).toBe("landscape");
+    expect(nextLibraryGridDensity("landscape")).toBe("large");
     expect(nextLibraryGridDensity("large")).toBe("normal");
+    // Legacy persisted "compact" normalizes back to "normal" before cycling.
+    expect(normalizeLibraryGridDensity("compact")).toBe("normal");
+    expect(nextLibraryGridDensity("compact" as never)).toBe("landscape");
   });
 
-  test("resolves phone grid columns as 3 (normal), 4 (compact), and 2 (large)", () => {
+  test("resolves phone grid columns as 3 portrait (normal), 2 landscape, and 2 portrait (large)", () => {
     expect(resolveLibraryGridColumns(390, "normal")).toBe(3);
-    expect(resolveLibraryGridColumns(390, "compact")).toBe(4);
+    expect(resolveLibraryGridColumns(390, "landscape")).toBe(2);
     expect(resolveLibraryGridColumns(390, "large")).toBe(2);
+    expect(resolveLibraryGridColumns(390, "compact" as never)).toBe(3);
+    expect(resolveLibraryGridColumns(900, "landscape")).toBe(3);
     // Very narrow screens never drop below 2 columns.
     expect(resolveLibraryGridColumns(280, "large")).toBe(2);
+
+    expect(resolveLibraryGridCardKind("normal")).toBe("portrait");
+    expect(resolveLibraryGridCardKind("landscape")).toBe("wide");
+    expect(resolveLibraryGridCardKind("large")).toBe("portrait");
   });
 
   test("counts active filter selections across all categories", () => {

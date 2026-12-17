@@ -295,7 +295,7 @@ export const subtitleLanguagePreferenceAtom =
     mmkvStorage<MultiFilterPreference>(),
   );
 
-export type LibraryGridDensity = "normal" | "compact" | "large";
+export type LibraryGridDensity = "normal" | "landscape" | "large";
 
 export const libraryGridDensityAtom = atomWithStorage<LibraryGridDensity>(
   "libraryGridDensity",

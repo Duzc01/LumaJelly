@@ -58,6 +58,7 @@ import {
   writeToLog,
 } from "@/utils/log";
 import { storage } from "@/utils/mmkv";
+import { isAccountPrivate, normalizeServerUrl } from "@/utils/multiServer";
 import { onAppForeground } from "@/utils/onAppForeground";
 import { inRegistrationOrder } from "@/utils/pushRegistration";
 import {
@@ -67,6 +68,7 @@ import {
   deleteAccountCredential,
   getAccountCredential,
   getCredentialOrForgetAccount,
+  getPreviousServers,
   getServerAccounts,
   hashPIN,
   makeServerHeadersReadableWhileLocked,
@@ -1147,9 +1149,49 @@ export const JellyfinProvider: React.FC<{ children: ReactNode }> = ({
         makeServerHeadersReadableWhileLocked();
         makeIntegrationHeadersReadableWhileLocked();
 
-        const token = getTokenFromStorage();
-        const serverUrl = getServerUrlFromStorage();
-        const storedUser = getUserFromStorage();
+        let token = getTokenFromStorage();
+        let serverUrl = getServerUrlFromStorage();
+        let storedUser = getUserFromStorage();
+
+        // Temporary public reveals are in-memory only and reset on cold boot.
+        // If the previous run ended on a private server, fall back to the first
+        // available public unlocked saved account before restoring the session.
+        if (serverUrl && token) {
+          const savedServers = getPreviousServers();
+          const normalizedActive = normalizeServerUrl(serverUrl);
+          const activeServer = savedServers.find(
+            (entry) => normalizeServerUrl(entry.address) === normalizedActive,
+          );
+          const activeUserId = storedUser?.Id;
+          const activeAccount = activeUserId
+            ? activeServer?.accounts?.find((acc) => acc.userId === activeUserId)
+            : undefined;
+          if (isAccountPrivate(activeServer, activeAccount)) {
+            for (const candidate of savedServers) {
+              const publicAccount = (candidate.accounts ?? []).find(
+                (acc) =>
+                  acc.securityType === "none" &&
+                  !isAccountPrivate(candidate, acc),
+              );
+              if (!publicAccount) continue;
+              const fallbackCred = await getAccountCredential(
+                candidate.address,
+                publicAccount.userId,
+              ).catch(() => null);
+              if (!fallbackCred?.token) continue;
+              serverUrl = candidate.address;
+              token = fallbackCred.token;
+              storedUser = {
+                Id: fallbackCred.userId,
+                Name: fallbackCred.username,
+              };
+              storage.set("serverUrl", serverUrl);
+              storage.set("token", token);
+              storage.set("user", JSON.stringify(storedUser));
+              break;
+            }
+          }
+        }
 
         if (serverUrl && token) {
           const apiInstance = createApiWithCustomHeaders(
