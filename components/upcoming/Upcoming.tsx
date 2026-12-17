@@ -14,10 +14,18 @@ import { useUpcomingEpisodes } from "@/hooks/useUpcomingEpisodes";
 type Props = {
   /** Library to list. Every library when left out. */
   parentId?: string;
+  /** Overrides default top list padding when embedded below custom chrome. */
+  contentPaddingTop?: number;
+  /** Overrides default bottom list padding (e.g. above floating tab bar). */
+  contentPaddingBottom?: number;
 };
 
 /** Upcoming episodes, one row per air day. The TV screen is `TVUpcoming`. */
-export const Upcoming: React.FC<Props> = ({ parentId }) => {
+export const Upcoming: React.FC<Props> = ({
+  parentId,
+  contentPaddingTop,
+  contentPaddingBottom,
+}) => {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const androidHeaderPadding = useAndroidHeaderPadding(16);
@@ -53,8 +61,8 @@ export const Upcoming: React.FC<Props> = ({ parentId }) => {
       keyExtractor={(group) => group.day}
       contentInsetAdjustmentBehavior='automatic'
       contentContainerStyle={{
-        paddingTop: androidHeaderPadding || 16,
-        paddingBottom: 24,
+        paddingTop: contentPaddingTop ?? (androidHeaderPadding || 16),
+        paddingBottom: contentPaddingBottom ?? 24,
         paddingLeft: insets.left,
         paddingRight: insets.right,
       }}

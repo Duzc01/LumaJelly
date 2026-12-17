@@ -83,6 +83,7 @@ const renderTabs = async () => {
   return {
     nativeSearch: mockTriggers["(search)"],
     floatingSearch: mockTabScreens["(search)"],
+    floatingWatching: mockTabScreens["(watching)"],
   };
 };
 
@@ -93,15 +94,17 @@ beforeEach(() => {
 });
 
 describe("the Search tab", () => {
-  // Phone uses the custom floating capsule Tabs bar, keeping Search as a
-  // regular tab that emits searchTabPressed when pressed.
-  test("registers Search in the floating phone bar and emits searchTabPressed", async () => {
+  // Phone replaces the bottom Search tab with Watching and opens Search from
+  // Home's header, keeping Search hidden in the floating bar.
+  test("hides Search and registers Watching in the floating phone bar", async () => {
     const emitSpy = jest.spyOn(eventBus, "emit");
-    const { floatingSearch, nativeSearch } = await renderTabs();
+    const { floatingSearch, floatingWatching, nativeSearch } =
+      await renderTabs();
     expect(nativeSearch).toBeUndefined();
-    expect(floatingSearch).toBeDefined();
-    floatingSearch.listeners?.tabPress?.();
-    expect(emitSpy).toHaveBeenCalledWith("searchTabPressed");
+    expect(floatingSearch?.options?.href).toBeNull();
+    expect(floatingWatching).toBeDefined();
+    floatingWatching.listeners?.tabPress?.();
+    expect(emitSpy).toHaveBeenCalledWith("scrollToTop");
     emitSpy.mockRestore();
   });
 

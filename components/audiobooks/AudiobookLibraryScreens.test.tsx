@@ -1,5 +1,5 @@
 import { act, render, screen } from "@testing-library/react-native";
-import AudiobookAuthorScreen from "@/app/(auth)/(tabs)/(home,libraries,search,more,tv-favorites,tv-watchlists)/audiobooks/author/[author]";
+import AudiobookAuthorScreen from "@/app/(auth)/(tabs)/(home,libraries,search,more,watching,tv-favorites,tv-watchlists)/audiobooks/author/[author]";
 import AudiobookAuthorsScreen from "@/app/(auth)/(tabs)/(libraries)/audiobooks/[libraryId]/authors";
 import AudiobookBooksScreen from "@/app/(auth)/(tabs)/(libraries)/audiobooks/[libraryId]/books";
 import AudiobookListenNowScreen from "@/app/(auth)/(tabs)/(libraries)/audiobooks/[libraryId]/listen";

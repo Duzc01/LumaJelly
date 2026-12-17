@@ -61,9 +61,10 @@ function makeTabBarProps(
 ): FloatingTabBarProps {
   const routes = [
     { key: "home-key", name: "(home)", state: { key: "home-stack", index: 1 } },
-    { key: "search-key", name: "(search)" },
     { key: "libraries-key", name: "(libraries)" },
+    { key: "watching-key", name: "(watching)" },
     { key: "more-key", name: "(more)" },
+    { key: "search-key", name: "(search)" },
     { key: "tv-fav-key", name: "(tv-favorites)" },
     { key: "index-key", name: "index" },
   ];
@@ -75,11 +76,12 @@ function makeTabBarProps(
         navigation: { dispatch: homeDispatch },
         options: { title: "Home" },
       },
-      "search-key": { options: { title: "Search" } },
       "libraries-key": { options: { title: "Library" } },
+      "watching-key": { options: { title: "Watching" } },
       "more-key": {
         options: { title: "More", tabBarButtonTestID: "more-tab" },
       },
+      "search-key": { options: { title: "Search", href: null } },
       "tv-fav-key": { options: { title: "Favorites", href: null } },
       "index-key": { options: { href: null } },
     },
@@ -107,10 +109,11 @@ describe("FloatingTabBar", () => {
     await render(<FloatingTabBar {...makeTabBarProps()} />);
 
     expect(screen.getByText("Home")).toBeTruthy();
-    expect(screen.getByText("Search")).toBeTruthy();
     expect(screen.getByText("Library")).toBeTruthy();
+    expect(screen.getByText("Watching")).toBeTruthy();
     expect(screen.getByText("More")).toBeTruthy();
     expect(screen.getByTestId("more-tab")).toBeTruthy();
+    expect(screen.queryByText("Search")).toBeNull();
     expect(screen.queryByText("Favorites")).toBeNull();
   });
 
@@ -118,13 +121,13 @@ describe("FloatingTabBar", () => {
     const props = makeTabBarProps();
     await render(<FloatingTabBar {...props} />);
 
-    await fireEvent.press(screen.getByText("Search"));
+    await fireEvent.press(screen.getByText("Watching"));
     expect(props.emitter?.emit).toHaveBeenCalledWith({
       type: "tabPress",
-      target: "search-key",
+      target: "watching-key",
       canPreventDefault: true,
     });
-    expect(props.navigateToTab).toHaveBeenCalledWith("search-key");
+    expect(props.navigateToTab).toHaveBeenCalledWith("watching-key");
 
     await fireEvent.press(screen.getByText("Home"));
     expect(

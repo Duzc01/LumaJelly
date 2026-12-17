@@ -59,6 +59,7 @@ const LAYOUTS: Record<string, () => ComponentType> = {
   "(home)": () => require("@/app/(auth)/(tabs)/(home)/_layout").default,
   "(libraries)": () =>
     require("@/app/(auth)/(tabs)/(libraries)/_layout").default,
+  "(watching)": () => require("@/app/(auth)/(tabs)/(watching)/_layout").default,
   "(search)": () => require("@/app/(auth)/(tabs)/(search)/_layout").default,
   "(more)": () => require("@/app/(auth)/(tabs)/(more)/_layout").default,
   "(tv-watchlists)": () =>
@@ -146,7 +147,13 @@ describe("transparent navigation headers", () => {
     },
   );
 
-  test.each(["(home)", "(libraries)", "(search)", "(more)"] as const)(
+  test.each([
+    "(home)",
+    "(libraries)",
+    "(watching)",
+    "(search)",
+    "(more)",
+  ] as const)(
     "%s registers all screens with transparent headers",
     async (tab) => {
       const Layout = LAYOUTS[tab]();

@@ -1227,9 +1227,20 @@
     "home": "主页",
     "search": "搜索",
     "library": "媒体库",
+    "watching": "在看",
     "custom_links": "自定义链接",
     "favorites": "收藏",
-    "settings": "设置"
+    "settings": "设置",
+    "more": "更多"
+  },
+  "watching": {
+    "empty_continue_title": "暂无正在观看的内容",
+    "empty_continue_subtitle": "开始播放影片或剧集后，会自动显示在这里方便续播。",
+    "empty_next_up_title": "暂时没有下一集",
+    "empty_next_up_subtitle": "在追的剧集有新集可看时会出现在这里。"
+  },
+  "more": {
+    "your_media": "我的媒体"
   },
   "music": {
     "title": "音乐",

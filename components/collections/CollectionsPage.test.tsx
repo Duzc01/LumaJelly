@@ -5,7 +5,7 @@ import {
   screen,
   within,
 } from "@testing-library/react-native";
-import CollectionsPage from "@/app/(auth)/(tabs)/(home,libraries,search,more,tv-favorites,tv-watchlists)/collections/[collectionId]";
+import CollectionsPage from "@/app/(auth)/(tabs)/(home,libraries,search,more,watching,tv-favorites,tv-watchlists)/collections/[collectionId]";
 import type { CardData } from "@/components/cards/CardData";
 import { TVCollectionContent } from "@/components/collections/TVCollectionContent";
 import { TVOS_TAB_BAR_TOP_INSET } from "@/constants/Values";

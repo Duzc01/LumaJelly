@@ -22,8 +22,8 @@ type IoniconName = React.ComponentProps<typeof Ionicons>["name"];
 
 export const MOBILE_TAB_ORDER = [
   "(home)",
-  "(search)",
   "(libraries)",
+  "(watching)",
   "(more)",
 ] as const;
 
@@ -34,8 +34,8 @@ const TAB_ICONS: Record<
   { active: IoniconName; inactive: IoniconName }
 > = {
   "(home)": { active: "home", inactive: "home-outline" },
-  "(search)": { active: "search", inactive: "search-outline" },
   "(libraries)": { active: "albums", inactive: "albums-outline" },
+  "(watching)": { active: "play-circle", inactive: "play-circle-outline" },
   "(more)": {
     active: "ellipsis-horizontal",
     inactive: "ellipsis-horizontal",

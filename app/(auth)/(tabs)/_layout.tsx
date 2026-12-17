@@ -279,18 +279,18 @@ function FloatingTabsLayout() {
             }}
           />
           <Tabs.Screen
-            name='(search)'
-            options={{
-              title: t("tabs.search"),
-            }}
-            listeners={{
-              tabPress: () => eventBus.emit("searchTabPressed"),
-            }}
-          />
-          <Tabs.Screen
             name='(libraries)'
             options={{
               title: t("tabs.library"),
+            }}
+          />
+          <Tabs.Screen
+            name='(watching)'
+            options={{
+              title: t("tabs.watching"),
+            }}
+            listeners={{
+              tabPress: () => eventBus.emit("scrollToTop"),
             }}
           />
           <Tabs.Screen
@@ -300,6 +300,7 @@ function FloatingTabsLayout() {
               tabBarButtonTestID: "more-tab",
             }}
           />
+          <Tabs.Screen name='(search)' options={{ href: null }} />
           <Tabs.Screen name='index' options={{ href: null }} />
           <Tabs.Screen name='(tv-favorites)' options={{ href: null }} />
           <Tabs.Screen name='(tv-watchlists)' options={{ href: null }} />

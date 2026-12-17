@@ -80,6 +80,7 @@ describe("tab routes", () => {
     expect(landing("/series/1", IN("(libraries)", "[libraryId]")).tab).toBe(
       "(libraries)",
     );
+    expect(landing("/series/1", IN("(watching)")).tab).toBe("(watching)");
     expect(landing("/series/1", IN("(search)")).tab).toBe("(search)");
     expect(landing("/series/1", IN("(more)", "favorites")).tab).toBe("(more)");
   });

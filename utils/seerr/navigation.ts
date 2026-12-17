@@ -8,6 +8,7 @@ export const SEERR_TAB_GROUPS = [
   "(libraries)",
   "(search)",
   "(more)",
+  "(watching)",
   "(tv-favorites)",
   "(tv-watchlists)",
 ] as const;

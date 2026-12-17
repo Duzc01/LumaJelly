@@ -1218,9 +1218,20 @@
     "home": "主頁",
     "search": "搜索",
     "library": "媒體庫",
+    "watching": "在看",
     "custom_links": "自定義鏈接",
     "favorites": "收藏",
-    "settings": "設定"
+    "settings": "設定",
+    "more": "更多"
+  },
+  "watching": {
+    "empty_continue_title": "暫無正在觀看的內容",
+    "empty_continue_subtitle": "開始播放影片或劇集後，會自動顯示在這裡方便續播。",
+    "empty_next_up_title": "暫時沒有下一集",
+    "empty_next_up_subtitle": "追看的劇集有新集可看時會出現在這裡。"
+  },
+  "more": {
+    "your_media": "我的媒體"
   },
   "music": {
     "title": "音樂",

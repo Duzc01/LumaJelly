@@ -57,11 +57,22 @@ export default function IndexLayout() {
                 testID='home-header-search'
                 accessibilityRole='button'
                 accessibilityLabel={t("tabs.search")}
-                onPress={() => router.push("/(auth)/(tabs)/(search)")}
+                onPress={() => router.push("/(auth)/(tabs)/(home)/search")}
               >
                 <Ionicons name='search' size={22} color='#FFFFFF' />
               </HeaderButton>
             ),
+        }}
+      />
+      <Stack.Screen
+        name='search'
+        options={{
+          headerShown: !Platform.isTV,
+          headerTitle: t("tabs.search"),
+          headerBlurEffect: "none",
+          headerTransparent: true,
+          headerStyle: { backgroundColor: "transparent" },
+          headerShadowVisible: false,
         }}
       />
       <Stack.Screen

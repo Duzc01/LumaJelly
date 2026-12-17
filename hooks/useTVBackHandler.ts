@@ -14,6 +14,7 @@ export const TAB_ROUTES = [
   "(home)",
   "(search)",
   "(libraries)",
+  "(watching)",
   "(more)",
   "(tv-favorites)",
   "(tv-watchlists)",
