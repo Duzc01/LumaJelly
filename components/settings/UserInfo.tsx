@@ -5,6 +5,7 @@ import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import { getVersionInfo } from "@/utils/version";
 import { ListGroup } from "../list/ListGroup";
 import { ListItem } from "../list/ListItem";
+import { AppUpdateItem } from "./AppUpdateItem";
 
 interface Props extends ViewProps {}
 
@@ -36,6 +37,7 @@ export const UserInfo: React.FC<Props> = ({ ...props }) => {
           title={t("home.settings.user_info.app_version")}
           value={version}
         />
+        <AppUpdateItem />
       </ListGroup>
     </View>
   );

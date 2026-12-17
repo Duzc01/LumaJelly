@@ -21,6 +21,9 @@ env:
   EXPO_PUBLIC_GIT_BRANCH: ${{ github.ref_name }}
   EXPO_PUBLIC_GIT_COMMIT: ${{ github.sha }}
   EXPO_PUBLIC_GIT_RUN_NUMBER: ${{ github.run_number }}
+  # In-app updater: CI snapshot builds follow the developer prerelease.
+  EXPO_PUBLIC_UPDATE_CHANNEL: developer
+  EXPO_PUBLIC_UPDATE_REPO: ${{ github.repository }}
 
 jobs:
   android-apk:

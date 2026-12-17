@@ -43,6 +43,11 @@ const buildMeta = {
     process.env.GITHUB_RUN_NUMBER ||
     process.env.EXPO_PUBLIC_GIT_RUN_NUMBER ||
     null,
+  // The in-app updater reads these: CI snapshot builds opt into the developer
+  // channel (rolling dev-snapshot prerelease) and record which repository to
+  // ask; official builds leave them unset and get the stable channel.
+  updateChannel: process.env.EXPO_PUBLIC_UPDATE_CHANNEL || null,
+  updateRepo: process.env.EXPO_PUBLIC_UPDATE_REPO || null,
   builtAt: new Date().toISOString(),
 };
 

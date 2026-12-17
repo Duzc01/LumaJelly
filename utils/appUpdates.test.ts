@@ -1,0 +1,215 @@
+import axios from "axios";
+import {
+  checkForUpdate,
+  isStableVersionNewer,
+  parseDeveloperRunNumber,
+  pickAndroidPhoneAsset,
+  resolveUpdateSource,
+  selectUpdate,
+} from "./appUpdates";
+
+jest.mock("axios");
+
+const mockedGet = jest.mocked(axios.get);
+const installed = {
+  version: "0.56.0",
+  runNumber: "6",
+  builtAt: "2026-12-17T04:00:00.000Z",
+};
+const apk = (name: string) => ({
+  name,
+  browser_download_url: `https://example.com/${name}`,
+  size: 100,
+  updated_at: "2026-12-17T05:00:00.000Z",
+});
+
+describe("resolveUpdateSource", () => {
+  test("developer builds ask the dev-snapshot release on the build repo", () => {
+    expect(
+      resolveUpdateSource({
+        updateChannel: "developer",
+        updateRepo: "Duzc01/LumaJelly",
+      }),
+    ).toEqual({ channel: "developer", repo: "Duzc01/LumaJelly" });
+  });
+
+  test("builds without a channel follow the stable release of the fallback repo", () => {
+    expect(
+      resolveUpdateSource({ updateChannel: null, updateRepo: null }),
+    ).toEqual({ channel: "stable", repo: "Duzc01/LumaJelly" });
+  });
+});
+
+describe("isStableVersionNewer", () => {
+  test("compares semantic versions, with or without a v prefix", () => {
+    expect(isStableVersionNewer("v0.57.0", "0.56.0")).toBe(true);
+    expect(isStableVersionNewer("0.56.1", "0.56.0")).toBe(true);
+    expect(isStableVersionNewer("v0.56.0", "0.56.0")).toBe(false);
+    expect(isStableVersionNewer("v0.55.9", "0.56.0")).toBe(false);
+  });
+});
+
+describe("parseDeveloperRunNumber", () => {
+  test("reads the Actions run number from the snapshot asset name", () => {
+    expect(parseDeveloperRunNumber("LumaJelly-0.56.0-dev-7-3c77653.apk")).toBe(
+      7,
+    );
+    expect(parseDeveloperRunNumber("LumaJelly-0.56.0-dev-12.apk")).toBe(12);
+    expect(parseDeveloperRunNumber("LumaJelly-0.56.0.apk")).toBeNull();
+  });
+});
+
+describe("pickAndroidPhoneAsset", () => {
+  test("never offers the TV APK when a phone APK exists", () => {
+    const picked = pickAndroidPhoneAsset([
+      apk("streamyfin-android-tv-apk.apk"),
+      apk("streamyfin-android-phone-apk.apk"),
+    ]);
+    expect(picked?.name).toBe("streamyfin-android-phone-apk.apk");
+  });
+
+  test("takes the only snapshot APK and skips non-APK assets", () => {
+    const picked = pickAndroidPhoneAsset([
+      { name: "checksums.txt", browser_download_url: "https://example.com/x" },
+      apk("LumaJelly-0.56.0-dev-7-3c77653.apk"),
+    ]);
+    expect(picked?.name).toBe("LumaJelly-0.56.0-dev-7-3c77653.apk");
+  });
+
+  test("returns null when the release has no APK", () => {
+    expect(
+      pickAndroidPhoneAsset([{ name: "notes.md", browser_download_url: "x" }]),
+    ).toBeNull();
+    expect(pickAndroidPhoneAsset(undefined)).toBeNull();
+  });
+});
+
+describe("selectUpdate", () => {
+  const release = {
+    tag_name: "v0.57.0",
+    prerelease: false,
+    draft: false,
+    assets: [apk("streamyfin-android-phone-apk.apk")],
+  };
+
+  test("offers a newer stable release", () => {
+    expect(selectUpdate(release, installed, "stable")).toMatchObject({
+      version: "0.57.0",
+      tag: "v0.57.0",
+      assetName: "streamyfin-android-phone-apk.apk",
+      runNumber: null,
+    });
+  });
+
+  test("treats the installed version as up to date", () => {
+    expect(
+      selectUpdate({ ...release, tag_name: "v0.56.0" }, installed, "stable"),
+    ).toBeNull();
+  });
+
+  test("ignores prereleases on the stable channel", () => {
+    expect(
+      selectUpdate({ ...release, prerelease: true }, installed, "stable"),
+    ).toBeNull();
+  });
+
+  test("offers a developer snapshot with a higher run number", () => {
+    const devRelease = {
+      tag_name: "dev-snapshot",
+      prerelease: true,
+      assets: [apk("LumaJelly-0.56.0-dev-7-3c77653.apk")],
+    };
+    expect(selectUpdate(devRelease, installed, "developer")).toMatchObject({
+      version: "dev #7",
+      runNumber: 7,
+      channel: "developer",
+    });
+    expect(
+      selectUpdate(
+        { ...devRelease, assets: [apk("LumaJelly-0.56.0-dev-6-1111111.apk")] },
+        installed,
+        "developer",
+      ),
+    ).toBeNull();
+  });
+
+  test("falls back to asset time when no run number is stamped", () => {
+    const devRelease = {
+      tag_name: "dev-snapshot",
+      prerelease: true,
+      assets: [apk("custom.apk")],
+    };
+    expect(selectUpdate(devRelease, installed, "developer")).not.toBeNull();
+    expect(
+      selectUpdate(
+        {
+          ...devRelease,
+          assets: [
+            { ...apk("custom.apk"), updated_at: "2026-12-17T03:00:00.000Z" },
+          ],
+        },
+        installed,
+        "developer",
+      ),
+    ).toBeNull();
+  });
+});
+
+describe("checkForUpdate", () => {
+  afterEach(() => mockedGet.mockReset());
+
+  test("developer builds query the dev-snapshot tag release", async () => {
+    mockedGet.mockResolvedValue({
+      data: {
+        tag_name: "dev-snapshot",
+        prerelease: true,
+        assets: [apk("LumaJelly-0.56.0-dev-7-3c77653.apk")],
+      },
+    } as never);
+
+    const result = await checkForUpdate({
+      ...installed,
+      updateChannel: "developer",
+      updateRepo: "Duzc01/LumaJelly",
+    });
+
+    expect(mockedGet).toHaveBeenCalledWith(
+      "https://api.github.com/repos/Duzc01/LumaJelly/releases/tags/dev-snapshot",
+      expect.objectContaining({
+        timeout: 15_000,
+        headers: expect.objectContaining({
+          Accept: "application/vnd.github+json",
+        }),
+      }),
+    );
+    expect(result).toMatchObject({
+      status: "available",
+      update: { version: "dev #7" },
+    });
+  });
+
+  test("stable builds query the latest non-prerelease release", async () => {
+    mockedGet.mockResolvedValue({
+      data: {
+        tag_name: "v0.57.0",
+        prerelease: false,
+        assets: [apk("streamyfin-android-phone-apk.apk")],
+      },
+    } as never);
+
+    const result = await checkForUpdate({
+      ...installed,
+      updateChannel: null,
+      updateRepo: null,
+    });
+
+    expect(mockedGet).toHaveBeenCalledWith(
+      "https://api.github.com/repos/Duzc01/LumaJelly/releases/latest",
+      expect.anything(),
+    );
+    expect(result).toMatchObject({
+      status: "available",
+      update: { version: "0.57.0" },
+    });
+  });
+});

@@ -229,7 +229,16 @@
         "user": "User",
         "server": "Server",
         "token": "Token",
-        "app_version": "App version"
+        "app_version": "App version",
+        "check_for_updates": "Check for updates",
+        "developer_channel": "Developer channel",
+        "update_checking": "Checking for updates…",
+        "update_up_to_date": "You're on the latest version",
+        "update_available_tap": "Tap to download and install",
+        "update_downloading": "Downloading update…",
+        "update_downloading_progress": "Downloading update… {{progress}}%",
+        "update_check_error": "Could not check for updates",
+        "update_install_error": "Download or install failed"
       },
       "quick_connect": {
         "quick_connect_title": "Quick Connect",

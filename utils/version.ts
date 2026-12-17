@@ -12,6 +12,10 @@ export interface BuildMeta {
   profile?: string | null;
   runNumber?: string | null;
   builtAt?: string | null;
+  /** "developer" on CI snapshot builds, absent/stable on official builds. */
+  updateChannel?: string | null;
+  /** GitHub owner/name the in-app updater reads releases from. */
+  updateRepo?: string | null;
 }
 
 export interface VersionInfo {
@@ -27,6 +31,9 @@ export interface VersionInfo {
   profile: string | null;
   /** GitHub Actions run number the build came from, e.g. "2098". Null outside CI. */
   runNumber: string | null;
+  builtAt: string | null;
+  updateChannel: string | null;
+  updateRepo: string | null;
   isDev: boolean;
   isProduction: boolean;
   /** Graduated label for the Settings "App version" row (see tiering below). */
@@ -68,6 +75,9 @@ export function getVersionInfo(): VersionInfo {
   const branch = text(meta.branch);
   const profile = text(meta.profile);
   const runNumber = text(meta.runNumber);
+  const builtAt = text(meta.builtAt);
+  const updateChannel = text(meta.updateChannel);
+  const updateRepo = text(meta.updateRepo);
   const isDev = __DEV__ === true;
   const isProduction =
     typeof profile === "string" && profile.startsWith("production");
@@ -91,6 +101,9 @@ export function getVersionInfo(): VersionInfo {
     branch,
     profile,
     runNumber,
+    builtAt,
+    updateChannel,
+    updateRepo,
     isDev,
     isProduction,
     display,

@@ -219,7 +219,16 @@
         "user": "用户",
         "server": "服务器",
         "token": "密钥",
-        "app_version": "应用版本"
+        "app_version": "应用版本",
+        "check_for_updates": "检查更新",
+        "developer_channel": "开发者通道",
+        "update_checking": "正在检查更新…",
+        "update_up_to_date": "已是最新版本",
+        "update_available_tap": "点击下载并安装",
+        "update_downloading": "正在下载更新…",
+        "update_downloading_progress": "正在下载更新… {{progress}}%",
+        "update_check_error": "检查更新失败",
+        "update_install_error": "下载或安装失败"
       },
       "quick_connect": {
         "quick_connect_title": "快速连接",
