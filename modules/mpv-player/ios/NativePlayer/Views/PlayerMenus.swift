@@ -156,45 +156,31 @@ struct SubtitleMenu<MenuLabel: View>: View {
 	}
 }
 
-/// Picture in picture and zoom when the bar folds them, speed in a compact bar, quality, chapters, sleep timer,
-/// rotate, lock and technical info.
+/// Secondary player actions not exposed as standalone pills on the local chrome.
+/// RemoteMoreButton sets `includeBarDuplicates = true` so Quality/Chapters stay accessible on the remote screen.
 struct MoreMenu<MenuLabel: View>: View {
 	@ObservedObject var viewModel: PlayerViewModel
 	var compact = false
 	var foldsPictureInPicture = false
+	var includeBarDuplicates = false
 	var castAnchor: CGRect? = nil
 	@ViewBuilder let label: () -> MenuLabel
 
 	var body: some View {
 		Menu {
-			let currentIdx = viewModel.episodeList.firstIndex(where: { $0.isCurrent })
-			let canGoPrevious = viewModel.isSyncPlayActive
-				? (viewModel.syncPlay?.hasPrevious == true)
-				: (currentIdx ?? 0) > 0
-			let canGoNext = viewModel.isSyncPlayActive
-				? (viewModel.syncPlay?.hasNext == true)
-				: (viewModel.nextEpisode != nil || (currentIdx != nil && currentIdx! < viewModel.episodeList.count - 1))
-
-			if !viewModel.qualityMenu.isEmpty {
+			if includeBarDuplicates && !viewModel.qualityMenu.isEmpty {
 				QualityMenu(viewModel: viewModel) {
 					Label(viewModel.str("quality", "Quality"), systemImage: "slider.horizontal.3")
 				}
 			}
-			if viewModel.canChangeSpeed && viewModel.capabilities.speed {
-				Menu {
-					SpeedMenuEntries(viewModel: viewModel)
-				} label: {
-					Label(viewModel.str("speed", "Speed"), systemImage: "speedometer")
-				}
-			}
-			if !viewModel.chapters.isEmpty {
+			if includeBarDuplicates && !viewModel.chapters.isEmpty {
 				ChaptersMenu(viewModel: viewModel) {
 					Label(viewModel.str("chapters", "Chapters"), systemImage: "bookmark")
 				}
 			}
 			if !viewModel.isSyncPlayActive && viewModel.capabilities.sleepTimer { sleepTimerMenu }
-			Divider()
 			if viewModel.capabilities.cast && !viewModel.isSyncPlayActive, let castAnchor {
+				Divider()
 				Button {
 					viewModel.openOutputSheet(anchor: castAnchor)
 				} label: {
@@ -205,46 +191,15 @@ struct MoreMenu<MenuLabel: View>: View {
 				}
 			}
 			if viewModel.isSyncPlayActive {
+				Divider()
 				Button {
 					viewModel.openSyncPlayQueue()
 				} label: {
 					Label(viewModel.syncStr("queue", "Queue"), systemImage: "person.2.fill")
 				}
-			} else if !viewModel.episodeList.isEmpty {
-				Button {
-					viewModel.showEpisodeList = true
-					viewModel.scheduleAutoHide()
-				} label: {
-					Label(viewModel.str("episodes", "Episodes"), systemImage: "list.bullet")
-				}
-			}
-			if canGoPrevious {
-				Button {
-					viewModel.playPreviousEpisode()
-				} label: {
-					Label(viewModel.str("previousEpisode", "Previous"), systemImage: "backward.end")
-				}
-			}
-			if canGoNext {
-				Button {
-					viewModel.playNextEpisode()
-				} label: {
-					Label(viewModel.str("nextEpisode", "Next"), systemImage: "forward.end")
-				}
-			}
-			Divider()
-			if viewModel.capabilities.zoom {
-				Button {
-					viewModel.toggleZoomToFill()
-				} label: {
-					if viewModel.isZoomedToFill {
-						Label(viewModel.str("zoomToFill", "Zoom to fill"), systemImage: "checkmark")
-					} else {
-						Label(viewModel.str("zoomToFill", "Zoom to fill"), systemImage: "arrow.up.left.and.arrow.down.right")
-					}
-				}
 			}
 			if viewModel.capabilities.pictureInPicture {
+				Divider()
 				Button {
 					viewModel.togglePictureInPicture()
 				} label: {
@@ -252,20 +207,6 @@ struct MoreMenu<MenuLabel: View>: View {
 						viewModel.str("pictureInPicture", "Picture in picture"),
 						systemImage: viewModel.isPipActive ? "pip.exit" : "pip.enter"
 					)
-				}
-			}
-			if viewModel.capabilities.rotate {
-				Button {
-					viewModel.requestRotate()
-				} label: {
-					Label(viewModel.str("rotate", "Rotate"), systemImage: "rotate.right")
-				}
-			}
-			if viewModel.capabilities.lockControls {
-				Button {
-					viewModel.lockControls()
-				} label: {
-					Label(viewModel.str("lockControls", "Lock controls"), systemImage: "lock")
 				}
 			}
 			if viewModel.capabilities.technicalInfo {

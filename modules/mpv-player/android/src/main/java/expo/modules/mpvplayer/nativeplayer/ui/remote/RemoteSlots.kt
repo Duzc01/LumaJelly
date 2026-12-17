@@ -318,7 +318,7 @@ private fun RemoteChevron(viewModel: PlayerViewModel) {
 @Composable
 private fun RemoteMoreButton(viewModel: PlayerViewModel) {
     if (!RemoteMore.shows(viewModel.chapters.size, viewModel.qualityMenu.size)) return
-    MoreMenu(viewModel, compact = false) { open ->
+    MoreMenu(viewModel, compact = false, includeBarDuplicates = true) { open ->
         IconButton(onClick = open, modifier = Modifier.size(RemoteButton)) {
             Icon(Icons.Default.MoreVert, contentDescription = viewModel.strings.get("more", "More"), tint = Color.White)
         }

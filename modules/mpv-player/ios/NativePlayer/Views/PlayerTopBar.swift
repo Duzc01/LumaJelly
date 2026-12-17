@@ -122,6 +122,13 @@ struct PlayerTopBar: View {
 						}
 					}
 
+						if viewModel.capabilities.rotate {
+							barButton(systemName: "rotate.right") {
+								viewModel.requestRotate()
+							}
+							.accessibilityLabel(viewModel.str("rotate", "Rotate"))
+						}
+
 					if !viewModel.qualityMenu.isEmpty {
 						QualityMenu(viewModel: viewModel) {
 							Image(systemName: "slider.horizontal.3")

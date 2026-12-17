@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.BatteryStd
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -213,6 +214,19 @@ fun PlayerTopBar(
                             imageVector = Icons.Default.AspectRatio,
                             contentDescription = viewModel.strings.get("zoomToFill", "Zoom to Fill"),
                             tint = if (viewModel.isZoomedToFill) PlayerAccentColor else PlayerTextPrimary
+                        )
+                    }
+                }
+
+                if (viewModel.capabilities.rotate) {
+                    IconButton(
+                        onClick = { viewModel.requestRotate() },
+                        modifier = Modifier.size(PlayerPillButtonSize)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ScreenRotation,
+                            contentDescription = viewModel.strings.get("rotate", "Rotate"),
+                            tint = PlayerTextPrimary
                         )
                     }
                 }

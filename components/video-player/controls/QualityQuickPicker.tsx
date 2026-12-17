@@ -10,54 +10,46 @@ import { useSettings } from "@/utils/atoms/settings";
 import { playerQualityOptions } from "@/utils/bitrate";
 import { subtitleDelayQuery } from "@/utils/directPlayer/subtitleDelayParam";
 import { ICON_SIZES, PLAYER_PILL, PLAYER_THEME } from "./constants";
-import { usePlayerContext } from "./contexts/PlayerContext";
 import { useVideoContext } from "./contexts/VideoContext";
 import { type PlayerPopoverItem, PlayerPopoverMenu } from "./PlayerPopoverMenu";
 
 interface QualityQuickPickerProps {
   item: BaseItemDto;
   subtitleDelay?: number;
+  onBitrateChange?: (bitrate: string) => void;
 }
 
 export const QualityQuickPicker: FC<QualityQuickPickerProps> = ({
   item,
   subtitleDelay = 0,
+  onBitrateChange,
 }) => {
   const { t } = useTranslation();
   const router = useRouter();
   const isOffline = useOfflineMode();
   const { settings } = useSettings();
-  const { mediaSource } = usePlayerContext();
   const { getSubtitleDelay } = useVideoContext();
-  const { subtitleIndex, audioIndex, bitrateValue, playbackPosition } =
-    useLocalSearchParams<{
-      audioIndex: string;
-      subtitleIndex: string;
-      bitrateValue: string;
-      playbackPosition: string;
-    }>();
+  const { bitrateValue, playbackPosition } = useLocalSearchParams<{
+    bitrateValue: string;
+    playbackPosition: string;
+  }>();
 
   const playbackPositionRef = useRef(playbackPosition);
   playbackPositionRef.current = playbackPosition;
-  const itemIdRef = useRef(item.Id);
-  const mediaSourceIdRef = useRef(mediaSource?.Id);
-  itemIdRef.current = item.Id;
-  mediaSourceIdRef.current = mediaSource?.Id;
 
   const changeBitrate = useCallback(
     (bitrate: string) => {
-      const queryParams = new URLSearchParams({
-        itemId: itemIdRef.current ?? "",
-        audioIndex: audioIndex?.toString() ?? "",
-        subtitleIndex: subtitleIndex?.toString() ?? "",
-        mediaSourceId: mediaSourceIdRef.current ?? "",
+      if (onBitrateChange) {
+        onBitrateChange(bitrate);
+        return;
+      }
+      router.setParams({
         bitrateValue: bitrate.toString(),
         playbackPosition: playbackPositionRef.current ?? "",
         ...subtitleDelayQuery(getSubtitleDelay?.() ?? subtitleDelay),
-      }).toString();
-      router.replace(`player/direct-player?${queryParams}` as any);
+      });
     },
-    [audioIndex, subtitleIndex, getSubtitleDelay, subtitleDelay, router],
+    [onBitrateChange, getSubtitleDelay, subtitleDelay, router],
   );
 
   const qualityItems = useMemo<PlayerPopoverItem[]>(() => {

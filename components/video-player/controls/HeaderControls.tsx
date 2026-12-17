@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import type {
   BaseItemDto,
   ChapterInfo,
@@ -54,6 +54,7 @@ interface HeaderControlsProps {
   fallbackBitrate?: number | null;
   playMethod?: "DirectPlay" | "DirectStream" | "Transcode";
   onManualOrientationChange?: () => void;
+  onBitrateChange?: (bitrate: string) => void;
   onLockControls?: () => void;
   chapters?: ChapterInfo[] | null;
   currentTimeMs?: number;
@@ -85,16 +86,16 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
   item,
   showControls,
   startPictureInPicture,
-  switchOnEpisodeMode,
-  goToPreviousItem,
-  goToNextItem,
-  previousItem,
-  nextItem,
+  switchOnEpisodeMode: _switchOnEpisodeMode,
+  goToPreviousItem: _goToPreviousItem,
+  goToNextItem: _goToNextItem,
+  previousItem: _previousItem,
+  nextItem: _nextItem,
   aspectRatio: _aspectRatio = "default",
   isZoomedToFill = false,
   onZoomToggle,
-  playbackSpeed = 1.0,
-  setPlaybackSpeed,
+  playbackSpeed: _playbackSpeed = 1.0,
+  setPlaybackSpeed: _setPlaybackSpeed,
   subtitleDelay = 0,
   onSubtitleDelayChange,
   showTechnicalInfo = false,
@@ -104,10 +105,11 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
   fallbackBitrate,
   playMethod,
   onManualOrientationChange,
-  onLockControls,
-  chapters,
-  currentTimeMs = 0,
-  onSeekToMs,
+  onBitrateChange,
+  onLockControls: _onLockControls,
+  chapters: _chapters,
+  currentTimeMs: _currentTimeMs = 0,
+  onSeekToMs: _onSeekToMs,
 }) => {
   const { t } = useTranslation();
   const router = useRouter();
@@ -187,6 +189,7 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
   const edgeLeft = resolveHorizontalEdgeInset(insets.left);
   const edgeRight = resolveHorizontalEdgeInset(insets.right);
   const showMoreMenu = shouldShowPlayerMenu({ isTV: Platform.isTV });
+  const showRotateButton = !Platform.isTV && Platform.OS === "android";
 
   return (
     <View
@@ -238,39 +241,41 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
             onToggle={onZoomToggle ?? (() => {})}
             disabled={!onZoomToggle}
           />
-          <QualityQuickPicker item={item} subtitleDelay={subtitleDelay} />
+          {showRotateButton && (
+            <Pressable
+              onPress={toggleOrientation}
+              disabled={isTogglingOrientation}
+              style={({ pressed }) => [
+                styles.pillButton,
+                pressed && !isTogglingOrientation && styles.buttonPressed,
+              ]}
+              accessibilityRole='button'
+              accessibilityLabel={t("accessibility.toggle_orientation")}
+              testID='header-rotate-button'
+            >
+              <MaterialIcons
+                name='screen-rotation'
+                size={ICON_SIZES.HEADER - 1}
+                color={PLAYER_THEME.TEXT_PRIMARY}
+              />
+            </Pressable>
+          )}
+          <QualityQuickPicker
+            item={item}
+            subtitleDelay={subtitleDelay}
+            onBitrateChange={onBitrateChange}
+          />
           {showMoreMenu && (
             <View pointerEvents='auto'>
               <DropdownView
-                playbackSpeed={playbackSpeed}
-                setPlaybackSpeed={setPlaybackSpeed}
                 subtitleDelay={subtitleDelay}
                 onSubtitleDelayChange={onSubtitleDelayChange}
                 showTechnicalInfo={showTechnicalInfo}
                 onToggleTechnicalInfo={onToggleTechnicalInfo}
                 onOpenSubtitleScale={onOpenSubtitleScale}
-                onToggleOrientation={
-                  Platform.OS === "android" ? toggleOrientation : undefined
-                }
-                isTogglingOrientation={isTogglingOrientation}
-                onOpenEpisodes={
-                  item?.Type === "Episode" ? switchOnEpisodeMode : undefined
-                }
-                isZoomedToFill={isZoomedToFill}
-                onZoomToggle={onZoomToggle}
                 onStartPictureInPicture={
                   !Platform.isTV ? startPictureInPicture : undefined
                 }
-                onLockControls={onLockControls}
-                onPreviousItem={previousItem ? goToPreviousItem : undefined}
-                onNextItem={
-                  nextItem
-                    ? () => goToNextItem({ isAutoPlay: false })
-                    : undefined
-                }
-                chapters={chapters}
-                currentTimeMs={currentTimeMs}
-                onSeekToMs={onSeekToMs}
               />
             </View>
           )}
@@ -332,6 +337,13 @@ const styles = StyleSheet.create({
     borderColor: PLAYER_THEME.BORDER,
     paddingHorizontal: PLAYER_PILL.INNER_PADDING,
     gap: 2,
+  },
+  pillButton: {
+    width: PLAYER_PILL.BUTTON_SIZE,
+    height: PLAYER_PILL.BUTTON_SIZE,
+    borderRadius: PLAYER_PILL.BUTTON_RADIUS,
+    alignItems: "center",
+    justifyContent: "center",
   },
   buttonPressed: {
     backgroundColor: PLAYER_THEME.SURFACE_PRESSED,

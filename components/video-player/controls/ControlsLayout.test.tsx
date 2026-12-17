@@ -1,6 +1,6 @@
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
 import { fireEvent, render, screen } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { Platform, StyleSheet } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 import { BottomControls } from "@/components/video-player/controls/BottomControls";
 import { CenterControls } from "@/components/video-player/controls/CenterControls";
@@ -127,7 +127,7 @@ describe("Player control bar layout & touch bounds", () => {
     expect(rootStyle?.paddingLeft).toBe(14);
     expect(rootStyle?.paddingRight).toBe(14);
 
-    // Top-right rounded pill holds Zoom, Quality, and More (PiP, Rotate & Info live inside More)
+    // Top-right rounded pill holds Zoom, Rotate (Android), Quality, and More (only non-duplicate actions live inside More)
     const rightPill = screen.getByTestId("header-right-pill");
     const rightPillStyle = StyleSheet.flatten(rightPill.props.style);
     expect(rightPillStyle?.borderRadius).toBe(21);
@@ -136,19 +136,21 @@ describe("Player control bar layout & touch bounds", () => {
     expect(
       screen.queryByLabelText("player.menu.show_technical_info"),
     ).toBeNull();
-    expect(
-      screen.queryByLabelText("accessibility.toggle_orientation"),
-    ).toBeNull();
 
     expect(mockDropdownProps).toHaveBeenCalledWith(
       expect.objectContaining({
         onToggleTechnicalInfo,
         onStartPictureInPicture: startPictureInPicture,
-        onOpenEpisodes: expect.any(Function),
       }),
     );
+    const dropdownCall = mockDropdownProps.mock.calls[0]?.[0] ?? {};
+    expect(dropdownCall.onZoomToggle).toBeUndefined();
+    expect(dropdownCall.onToggleOrientation).toBeUndefined();
+    expect(dropdownCall.onLockControls).toBeUndefined();
+    expect(dropdownCall.onOpenEpisodes).toBeUndefined();
+    expect(dropdownCall.setPlaybackSpeed).toBeUndefined();
 
-    // Tapping the second top-right button opens a quality-only popover (no subtitles/audio)
+    // Tapping the Quality button opens a quality-only popover (no subtitles/audio)
     await fireEvent.press(screen.getByTestId("header-quality-picker"));
     expect(screen.getByText("player.menu.quality")).toBeTruthy();
     expect(screen.queryByText("player.menu.subtitles")).toBeNull();
@@ -161,6 +163,50 @@ describe("Player control bar layout & touch bounds", () => {
     expect(onZoomToggle).toHaveBeenCalledTimes(1);
 
     expect(screen.getByText("HW+")).toBeTruthy();
+  });
+
+  test("Android HeaderControls places Rotate immediately left of Quality and fires lockOrientation", async () => {
+    const originalOS = Platform.OS;
+    Object.defineProperty(Platform, "OS", {
+      value: "android",
+      configurable: true,
+    });
+    try {
+      const onManualOrientationChange = jest.fn();
+      const { toJSON } = await render(
+        <HeaderControls
+          item={episodeItem}
+          showControls={true}
+          switchOnEpisodeMode={jest.fn()}
+          goToPreviousItem={jest.fn()}
+          goToNextItem={jest.fn()}
+          isZoomedToFill={false}
+          onZoomToggle={jest.fn()}
+          onManualOrientationChange={onManualOrientationChange}
+        />,
+      );
+
+      const rotateBtn = screen.getByTestId("header-rotate-button");
+      const qualityBtn = screen.getByTestId("header-quality-picker");
+      const serializedTree = JSON.stringify(toJSON());
+      expect(serializedTree.indexOf("header-rotate-button")).toBeGreaterThan(
+        -1,
+      );
+      expect(serializedTree.indexOf("header-quality-picker")).toBeGreaterThan(
+        serializedTree.indexOf("header-rotate-button"),
+      );
+      expect(rotateBtn).toBeTruthy();
+      expect(qualityBtn).toBeTruthy();
+
+      await fireEvent.press(rotateBtn);
+      expect(onManualOrientationChange).toHaveBeenCalledTimes(1);
+      expect(mockLockOrientation).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(Platform, "OS", {
+        value: originalOS,
+        configurable: true,
+      });
+    }
   });
 
   test("BottomControls does not use position:absolute on its root and responds to play/pause", async () => {

@@ -237,7 +237,7 @@ private struct RemoteMoreButton: View {
 
 	var body: some View {
 		if RemoteMore.shows(chapters: viewModel.chapters.count, qualities: viewModel.qualityMenu.count) {
-			MoreMenu(viewModel: viewModel) {
+			MoreMenu(viewModel: viewModel, includeBarDuplicates: true) {
 				Image(systemName: "ellipsis")
 					.font(.system(size: 20, weight: .semibold))
 					.foregroundStyle(.white)

@@ -127,6 +127,7 @@ interface Props {
   getTechnicalInfo?: () => Promise<TechnicalInfo>;
   playMethod?: "DirectPlay" | "DirectStream" | "Transcode";
   transcodeReasons?: string[];
+  onBitrateChange?: (bitrate: string) => void;
 }
 
 const CONTROLS_ANIMATION_CONFIG = {
@@ -162,6 +163,7 @@ export const Controls: FC<Props> = ({
   api = null,
   downloadedFiles = undefined,
   onManualOrientationChange,
+  onBitrateChange,
   playbackSpeed = 1.0,
   setPlaybackSpeed,
   subtitleDelay = 0,
@@ -977,6 +979,7 @@ export const Controls: FC<Props> = ({
           goToPreviousItem={goToPreviousItem}
           goToNextItem={goToNextItem}
           onManualOrientationChange={onManualOrientationChange}
+          onBitrateChange={onBitrateChange}
           previousItem={previousItem}
           nextItem={nextItem}
           aspectRatio={aspectRatio}

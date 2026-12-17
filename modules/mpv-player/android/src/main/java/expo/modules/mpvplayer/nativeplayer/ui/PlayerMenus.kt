@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Cast
@@ -18,13 +17,8 @@ import androidx.compose.material.icons.filled.CastConnected
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PictureInPicture
-import androidx.compose.material.icons.filled.RotateRight
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.DropdownMenuItem
@@ -71,19 +65,9 @@ fun SpeedMenu(
         ) {
             PopoverSectionHeader(viewModel.strings.get("speed", "Speed"))
             PlayerConstants.SPEED_PRESETS.forEach { opt ->
-                DropdownMenuItem(
-                    text = {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(speedLabel(opt), color = PlayerTextPrimary, modifier = Modifier.weight(1f))
-                            if (kotlin.math.abs(viewModel.speed - opt) < 0.01) {
-                                Spacer(modifier = Modifier.width(8.dp))
-                                ChosenCheck()
-                            }
-                        }
-                    },
+                PopoverActionRow(
+                    label = speedLabel(opt),
+                    selected = kotlin.math.abs(viewModel.speed - opt) < 0.01,
                     onClick = {
                         viewModel.setSpeed(opt)
                         expanded = false
@@ -115,19 +99,9 @@ fun QualityMenu(
         ) {
             PopoverSectionHeader(viewModel.strings.get("quality", "Quality"))
             viewModel.qualityMenu.forEach { q ->
-                DropdownMenuItem(
-                    text = {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(q.label, color = PlayerTextPrimary, modifier = Modifier.weight(1f))
-                            if (q.selected) {
-                                Spacer(modifier = Modifier.width(8.dp))
-                                ChosenCheck()
-                            }
-                        }
-                    },
+                PopoverActionRow(
+                    label = q.label,
+                    selected = q.selected,
                     onClick = {
                         viewModel.selectQuality(q)
                         expanded = false
@@ -467,15 +441,19 @@ fun SubtitleMenu(
     }
 }
 
-private enum class MoreMenuPage { Root, Quality, Chapters, Speed, SleepTimer }
+private enum class MoreMenuPage { Root, Quality, Chapters, SleepTimer }
 
-/** Secondary & restored player actions grouped in Hills-style nested submenus. */
+/**
+ * Secondary player actions that are not already exposed as standalone pills on the local chrome.
+ * [includeBarDuplicates] stays true for RemoteMoreButton where Quality/Chapters are not shown outside.
+ */
 @Composable
 fun MoreMenu(
     viewModel: PlayerViewModel,
     compact: Boolean,
     castAnchor: Rect? = null,
     onPipClick: (() -> Unit)? = null,
+    includeBarDuplicates: Boolean = false,
     button: @Composable (open: () -> Unit) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -499,41 +477,25 @@ fun MoreMenu(
         ) {
             when (page) {
                 MoreMenuPage.Root -> {
-                    val currentIdx = viewModel.episodeList.indexOfFirst { it.isCurrent }
-                    val canGoPrevious = if (viewModel.syncPlayActive) {
-                        viewModel.syncPlay?.hasPrevious == true
-                    } else {
-                        currentIdx > 0
-                    }
-                    val canGoNext = if (viewModel.syncPlayActive) {
-                        viewModel.syncPlay?.hasNext == true
-                    } else {
-                        viewModel.nextEpisode != null || (currentIdx >= 0 && currentIdx < viewModel.episodeList.size - 1)
-                    }
+                    var hasPreviousSection = false
 
-                    if (viewModel.qualityMenu.isNotEmpty()) {
+                    if (includeBarDuplicates && viewModel.qualityMenu.isNotEmpty()) {
                         PopoverSubmenuTrigger(
                             label = viewModel.strings.get("quality", "Quality"),
                             value = viewModel.qualityMenu.firstOrNull { it.selected }?.label,
                             icon = Icons.Default.Tune,
                             onClick = { page = MoreMenuPage.Quality }
                         )
+                        hasPreviousSection = true
                     }
-                    if (viewModel.canChangeSpeed && viewModel.capabilities.speed) {
-                        PopoverSubmenuTrigger(
-                            label = viewModel.strings.get("speed", "Speed"),
-                            value = speedLabel(viewModel.speed),
-                            icon = Icons.Default.Speed,
-                            onClick = { page = MoreMenuPage.Speed }
-                        )
-                    }
-                    if (viewModel.chapters.isNotEmpty()) {
+                    if (includeBarDuplicates && viewModel.chapters.isNotEmpty()) {
                         PopoverSubmenuTrigger(
                             label = viewModel.strings.get("chapters", "Chapters"),
                             value = "${viewModel.chapters.size}",
                             icon = Icons.Default.Bookmarks,
                             onClick = { page = MoreMenuPage.Chapters }
                         )
+                        hasPreviousSection = true
                     }
                     if (!viewModel.syncPlayActive && viewModel.capabilities.sleepTimer) {
                         PopoverSubmenuTrigger(
@@ -542,176 +504,56 @@ fun MoreMenu(
                             icon = Icons.Default.Bedtime,
                             onClick = { page = MoreMenuPage.SleepTimer }
                         )
+                        hasPreviousSection = true
                     }
 
-                    val hasNavOrCast = (viewModel.capabilities.cast && !viewModel.syncPlayActive && castAnchor != null) ||
-                        viewModel.syncPlayActive || viewModel.episodeList.isNotEmpty() || canGoPrevious || canGoNext
-                    if (hasNavOrCast) PopoverDivider()
+                    val hasCast = viewModel.capabilities.cast && !viewModel.syncPlayActive && castAnchor != null
+                    val hasQueue = viewModel.syncPlayActive
+                    if ((hasCast || hasQueue) && hasPreviousSection) PopoverDivider()
 
-                    if (viewModel.capabilities.cast && !viewModel.syncPlayActive && castAnchor != null) {
+                    if (hasCast) {
                         val connected = viewModel.castPhase == TargetPhase.CONNECTED
-                        DropdownMenuItem(
-                            text = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = if (connected) Icons.Default.CastConnected else Icons.Default.Cast,
-                                        contentDescription = null,
-                                        tint = PlayerTextPrimary,
-                                        modifier = Modifier.size(17.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(viewModel.castButtonLabel, color = PlayerTextPrimary)
-                                }
-                            },
+                        PopoverActionRow(
+                            label = viewModel.castButtonLabel,
+                            icon = if (connected) Icons.Default.CastConnected else Icons.Default.Cast,
+                            selected = connected,
                             onClick = {
                                 closeMenu()
-                                viewModel.openOutputSheet(castAnchor)
+                                viewModel.openOutputSheet(castAnchor!!)
                             }
                         )
+                        hasPreviousSection = true
                     }
-                    if (viewModel.syncPlayActive) {
-                        DropdownMenuItem(
-                            text = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.FormatListBulleted, contentDescription = null, tint = PlayerTextPrimary, modifier = Modifier.size(17.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(viewModel.syncStr("queue", "Queue"), color = PlayerTextPrimary)
-                                }
-                            },
+                    if (hasQueue) {
+                        PopoverActionRow(
+                            label = viewModel.syncStr("queue", "Queue"),
+                            icon = Icons.Default.FormatListBulleted,
                             onClick = {
                                 closeMenu()
                                 viewModel.openSyncPlayQueue()
                             }
                         )
-                    } else if (viewModel.episodeList.isNotEmpty()) {
-                        DropdownMenuItem(
-                            text = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.FormatListBulleted, contentDescription = null, tint = PlayerTextPrimary, modifier = Modifier.size(17.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(viewModel.strings.get("episodes", "Episodes"), color = PlayerTextPrimary)
-                                }
-                            },
-                            onClick = {
-                                closeMenu()
-                                viewModel.showEpisodeList = true
-                                viewModel.scheduleAutoHide()
-                            }
-                        )
-                    }
-                    if (canGoPrevious) {
-                        DropdownMenuItem(
-                            text = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.SkipPrevious, contentDescription = null, tint = PlayerTextPrimary, modifier = Modifier.size(17.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(viewModel.strings.get("previousEpisode", "Previous"), color = PlayerTextPrimary)
-                                }
-                            },
-                            onClick = {
-                                closeMenu()
-                                viewModel.playPreviousEpisode()
-                            }
-                        )
-                    }
-                    if (canGoNext) {
-                        DropdownMenuItem(
-                            text = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.SkipNext, contentDescription = null, tint = PlayerTextPrimary, modifier = Modifier.size(17.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(viewModel.strings.get("nextEpisode", "Next"), color = PlayerTextPrimary)
-                                }
-                            },
-                            onClick = {
-                                closeMenu()
-                                viewModel.playNextEpisode()
-                            }
-                        )
+                        hasPreviousSection = true
                     }
 
-                    val hasDisplayControls = viewModel.capabilities.zoom || onPipClick != null ||
-                        viewModel.capabilities.rotate || viewModel.capabilities.lockControls
-                    if (hasDisplayControls) PopoverDivider()
-
-                    if (viewModel.capabilities.zoom) {
-                        DropdownMenuItem(
-                            text = {
-                                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.AspectRatio, contentDescription = null, tint = PlayerTextPrimary, modifier = Modifier.size(17.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(viewModel.strings.get("zoomToFill", "Zoom to Fill"), color = PlayerTextPrimary, modifier = Modifier.weight(1f))
-                                    if (viewModel.isZoomedToFill) {
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        ChosenCheck()
-                                    }
-                                }
-                            },
-                            onClick = {
-                                viewModel.toggleZoomToFill()
-                                closeMenu()
-                            }
-                        )
-                    }
                     if (onPipClick != null) {
-                        DropdownMenuItem(
-                            text = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.PictureInPicture, contentDescription = null, tint = PlayerTextPrimary, modifier = Modifier.size(17.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(viewModel.str("pictureInPicture", "Picture in picture"), color = PlayerTextPrimary)
-                                }
-                            },
+                        if (hasPreviousSection) PopoverDivider()
+                        PopoverActionRow(
+                            label = viewModel.str("pictureInPicture", "Picture in picture"),
+                            icon = Icons.Default.PictureInPicture,
                             onClick = {
                                 closeMenu()
                                 onPipClick()
                             }
                         )
-                    }
-                    if (viewModel.capabilities.rotate) {
-                        DropdownMenuItem(
-                            text = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.RotateRight, contentDescription = null, tint = PlayerTextPrimary, modifier = Modifier.size(17.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(viewModel.strings.get("rotate", "Rotate"), color = PlayerTextPrimary)
-                                }
-                            },
-                            onClick = {
-                                viewModel.requestRotate()
-                                closeMenu()
-                            }
-                        )
-                    }
-                    if (viewModel.capabilities.lockControls) {
-                        DropdownMenuItem(
-                            text = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Lock, contentDescription = null, tint = PlayerTextPrimary, modifier = Modifier.size(17.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(viewModel.strings.get("lockControls", "Lock Controls"), color = PlayerTextPrimary)
-                                }
-                            },
-                            onClick = {
-                                viewModel.lockControls()
-                                closeMenu()
-                            }
-                        )
+                        hasPreviousSection = true
                     }
                     if (viewModel.capabilities.technicalInfo) {
-                        PopoverDivider()
-                        DropdownMenuItem(
-                            text = {
-                                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Info, contentDescription = null, tint = PlayerTextPrimary, modifier = Modifier.size(17.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(viewModel.strings.get("technicalInfo", "Technical Info"), color = PlayerTextPrimary, modifier = Modifier.weight(1f))
-                                    if (viewModel.showTechnicalInfo) {
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        ChosenCheck()
-                                    }
-                                }
-                            },
+                        if (hasPreviousSection) PopoverDivider()
+                        PopoverActionRow(
+                            label = viewModel.strings.get("technicalInfo", "Technical Info"),
+                            icon = Icons.Default.Info,
+                            selected = viewModel.showTechnicalInfo,
                             onClick = {
                                 viewModel.showTechnicalInfo = !viewModel.showTechnicalInfo
                                 closeMenu()
@@ -725,16 +567,9 @@ fun MoreMenu(
                         onBack = { page = MoreMenuPage.Root }
                     )
                     viewModel.qualityMenu.forEach { q ->
-                        DropdownMenuItem(
-                            text = {
-                                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(q.label, color = PlayerTextPrimary, modifier = Modifier.weight(1f))
-                                    if (q.selected) {
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        ChosenCheck()
-                                    }
-                                }
-                            },
+                        PopoverActionRow(
+                            label = q.label,
+                            selected = q.selected,
                             onClick = {
                                 viewModel.selectQuality(q)
                                 closeMenu()
@@ -748,45 +583,11 @@ fun MoreMenu(
                         onBack = { page = MoreMenuPage.Root }
                     )
                     viewModel.chapters.forEachIndexed { i, ch ->
-                        DropdownMenuItem(
-                            text = {
-                                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        ch.name ?: "${i + 1}",
-                                        color = PlayerTextPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(formatTimeSec(ch.startSec), color = PlayerTextSecondary, fontSize = 12.sp)
-                                }
-                            },
+                        PopoverActionRow(
+                            label = ch.name ?: "${i + 1}",
+                            value = formatTimeSec(ch.startSec),
                             onClick = {
                                 viewModel.seekTo(ch.startSec)
-                                closeMenu()
-                            }
-                        )
-                    }
-                }
-                MoreMenuPage.Speed -> {
-                    PopoverSubmenuHeader(
-                        title = viewModel.strings.get("speed", "Speed"),
-                        onBack = { page = MoreMenuPage.Root }
-                    )
-                    PlayerConstants.SPEED_PRESETS.forEach { opt ->
-                        DropdownMenuItem(
-                            text = {
-                                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(speedLabel(opt), color = PlayerTextPrimary, modifier = Modifier.weight(1f))
-                                    if (kotlin.math.abs(viewModel.speed - opt) < 0.01) {
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        ChosenCheck()
-                                    }
-                                }
-                            },
-                            onClick = {
-                                viewModel.setSpeed(opt)
                                 closeMenu()
                             }
                         )
@@ -798,8 +599,9 @@ fun MoreMenu(
                         onBack = { page = MoreMenuPage.Root }
                     )
                     if (viewModel.sleepTimerMinutes != null) {
-                        DropdownMenuItem(
-                            text = { Text(viewModel.strings.get("sleepTimerOff", "Turn Off"), color = PlayerDangerTint) },
+                        PopoverActionRow(
+                            label = viewModel.strings.get("sleepTimerOff", "Turn Off"),
+                            labelColor = PlayerDangerTint,
                             onClick = {
                                 viewModel.cancelSleepTimer()
                                 closeMenu()
@@ -807,16 +609,9 @@ fun MoreMenu(
                         )
                     }
                     PlayerConstants.SLEEP_TIMER_PRESET_MINUTES.forEach { mins ->
-                        DropdownMenuItem(
-                            text = {
-                                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(sleepTimerLabel(mins), color = PlayerTextPrimary, modifier = Modifier.weight(1f))
-                                    if (viewModel.sleepTimerMinutes == mins) {
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        ChosenCheck()
-                                    }
-                                }
-                            },
+                        PopoverActionRow(
+                            label = sleepTimerLabel(mins),
+                            selected = viewModel.sleepTimerMinutes == mins,
                             onClick = {
                                 viewModel.setSleepTimer(mins)
                                 closeMenu()

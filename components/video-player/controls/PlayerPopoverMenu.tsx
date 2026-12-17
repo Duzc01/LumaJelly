@@ -366,25 +366,33 @@ export const PlayerPopoverMenu: FC<PlayerPopoverMenuProps> = ({
                       ]}
                     >
                       {entry.icon && (
-                        <Ionicons
-                          name={entry.icon}
-                          size={17}
-                          color={PLAYER_THEME.TEXT_PRIMARY}
-                        />
+                        <View style={styles.leadingIconSlot}>
+                          <Ionicons
+                            name={entry.icon}
+                            size={17}
+                            color={PLAYER_THEME.TEXT_PRIMARY}
+                          />
+                        </View>
                       )}
-                      <Text style={styles.rowLabel} numberOfLines={1}>
-                        {entry.label}
-                      </Text>
-                      {entry.value ? (
-                        <Text style={styles.rowValue} numberOfLines={1}>
-                          {entry.value}
+                      <View style={styles.rowTextWrap}>
+                        <Text style={styles.rowLabel} numberOfLines={1}>
+                          {entry.label}
                         </Text>
-                      ) : null}
-                      <Ionicons
-                        name='chevron-forward'
-                        size={15}
-                        color={PLAYER_THEME.TEXT_SECONDARY}
-                      />
+                      </View>
+                      <View style={styles.rowTrailing}>
+                        {entry.value ? (
+                          <Text style={styles.rowValue} numberOfLines={1}>
+                            {entry.value}
+                          </Text>
+                        ) : null}
+                        <View style={styles.trailingIconSlot}>
+                          <Ionicons
+                            name='chevron-forward'
+                            size={15}
+                            color={PLAYER_THEME.TEXT_SECONDARY}
+                          />
+                        </View>
+                      </View>
                     </Pressable>
                   );
                 }
@@ -404,11 +412,13 @@ export const PlayerPopoverMenu: FC<PlayerPopoverMenuProps> = ({
                     ]}
                   >
                     {entry.icon && (
-                      <Ionicons
-                        name={entry.icon}
-                        size={17}
-                        color={PLAYER_THEME.TEXT_PRIMARY}
-                      />
+                      <View style={styles.leadingIconSlot}>
+                        <Ionicons
+                          name={entry.icon}
+                          size={17}
+                          color={PLAYER_THEME.TEXT_PRIMARY}
+                        />
+                      </View>
                     )}
                     <View style={styles.rowTextWrap}>
                       <Text style={styles.rowLabel} numberOfLines={1}>
@@ -420,17 +430,23 @@ export const PlayerPopoverMenu: FC<PlayerPopoverMenuProps> = ({
                         </Text>
                       ) : null}
                     </View>
-                    {entry.value ? (
-                      <Text style={styles.rowValue} numberOfLines={1}>
-                        {entry.value}
-                      </Text>
-                    ) : null}
-                    {entry.selected ? (
-                      <Ionicons
-                        name='checkmark'
-                        size={16}
-                        color={PLAYER_THEME.ACCENT}
-                      />
+                    {entry.value || entry.selected ? (
+                      <View style={styles.rowTrailing}>
+                        {entry.value ? (
+                          <Text style={styles.rowValue} numberOfLines={1}>
+                            {entry.value}
+                          </Text>
+                        ) : null}
+                        {entry.selected ? (
+                          <View style={styles.trailingIconSlot}>
+                            <Ionicons
+                              name='checkmark'
+                              size={16}
+                              color={PLAYER_THEME.ACCENT}
+                            />
+                          </View>
+                        ) : null}
+                      </View>
                     ) : null}
                   </Pressable>
                 );
@@ -480,15 +496,21 @@ const styles = StyleSheet.create({
   headerTitle: {
     color: PLAYER_THEME.TEXT_PRIMARY,
     fontSize: 13,
+    lineHeight: 18,
     fontWeight: "600",
     flex: 1,
+    includeFontPadding: false,
+    textAlignVertical: "center",
   },
   headerStaticTitle: {
     color: PLAYER_THEME.TEXT_SECONDARY,
     fontSize: 12,
+    lineHeight: 16,
     fontWeight: "600",
     paddingHorizontal: 10,
     paddingVertical: 5,
+    includeFontPadding: false,
+    textAlignVertical: "center",
   },
   scrollContent: {
     gap: 2,
@@ -496,10 +518,12 @@ const styles = StyleSheet.create({
   sectionHeader: {
     color: PLAYER_THEME.TEXT_SECONDARY,
     fontSize: 11,
+    lineHeight: 15,
     fontWeight: "600",
     paddingHorizontal: 10,
     paddingTop: 6,
     paddingBottom: 3,
+    includeFontPadding: false,
   },
   divider: {
     height: StyleSheet.hairlineWidth,
@@ -513,7 +537,7 @@ const styles = StyleSheet.create({
     gap: 8,
     minHeight: PLAYER_POPOVER.ROW_MIN_HEIGHT,
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 8,
     borderRadius: PLAYER_POPOVER.ROW_RADIUS,
   },
   rowSelected: {
@@ -525,26 +549,55 @@ const styles = StyleSheet.create({
   rowDisabled: {
     opacity: 0.4,
   },
+  leadingIconSlot: {
+    width: 20,
+    height: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
   rowTextWrap: {
     flex: 1,
     minWidth: 0,
+    justifyContent: "center",
   },
   rowLabel: {
     color: PLAYER_THEME.TEXT_PRIMARY,
     fontSize: 13.5,
+    lineHeight: 18,
     fontWeight: "500",
-    flexShrink: 1,
-    flexGrow: 1,
+    includeFontPadding: false,
+    textAlignVertical: "center",
   },
   rowSubtitle: {
     color: PLAYER_THEME.TEXT_SECONDARY,
     fontSize: 11.5,
-    marginTop: 1,
+    lineHeight: 15,
+    marginTop: 2,
+    includeFontPadding: false,
+    textAlignVertical: "center",
+  },
+  rowTrailing: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 4,
+    flexShrink: 0,
   },
   rowValue: {
     color: PLAYER_THEME.TEXT_SECONDARY,
     fontSize: 12,
+    lineHeight: 16,
     fontVariant: ["tabular-nums"],
     maxWidth: 96,
+    includeFontPadding: false,
+    textAlignVertical: "center",
+  },
+  trailingIconSlot: {
+    width: 18,
+    height: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
   },
 });

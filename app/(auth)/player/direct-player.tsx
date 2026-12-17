@@ -266,7 +266,7 @@ export default function DirectPlayerPage() {
     playbackPosition: playbackPositionFromUrl,
     subtitlePath,
   } = routeParams;
-  const { lockOrientation, unlockOrientation } = useOrientation();
+  const { lockOrientation } = useOrientation();
   // A video is on screen for as long as this page is: the music player reads
   // it to leave a remote's shuffle or repeat command to the video.
   useVideoSession();
@@ -524,9 +524,13 @@ export default function DirectPlayerPage() {
   const activeOrientationLockRef = useRef(
     resolveVideoOrientationLock(settings?.defaultVideoOrientation),
   );
+  const appliedOrientationLockRef = useRef<ReturnType<
+    typeof resolveVideoOrientationLock
+  > | null>(null);
 
   useEffect(() => {
     manualOrientationRef.current = false;
+    appliedOrientationLockRef.current = null;
   }, [itemId]);
 
   interface Stream {
@@ -553,6 +557,8 @@ export default function DirectPlayerPage() {
       mediaSourceId,
     );
     activeOrientationLockRef.current = targetLock;
+    if (appliedOrientationLockRef.current === targetLock) return;
+    appliedOrientationLockRef.current = targetLock;
     void Promise.resolve(lockOrientation(targetLock)).finally(() => {
       setAndroidImmersiveMode(true);
     });
@@ -581,9 +587,8 @@ export default function DirectPlayerPage() {
 
     return () => {
       subscription.remove();
-      unlockOrientation();
     };
-  }, [lockOrientation, unlockOrientation]);
+  }, [lockOrientation]);
 
   // Ref to store the stream fetch function for refreshing subtitle tracks
   const refetchStreamRef = useRef<(() => Promise<Stream | null>) | null>(null);
@@ -1595,6 +1600,27 @@ export default function DirectPlayerPage() {
     [replaceWithTrackSelection],
   );
 
+  // Mobile in-place quality switch: updates route params without unmounting
+  // the player screen so landscape orientation lock and immersive mode stay
+  // uninterrupted while the new stream negotiates at the live position.
+  const handleInlineBitrateChange = useCallback(
+    (bitrate: string) => {
+      const liveTicks = getSessionPositionTicks();
+      initialPlaybackTicksRef.current = liveTicks;
+      initialSeekDoneRef.current = false;
+      livePositionStreamRef.current = null;
+      setTracksReady(false);
+      setHasPlaybackStarted(false);
+      videoRef.current?.destroy().catch(() => {});
+      router.setParams({
+        bitrateValue: bitrate,
+        playbackPosition: liveTicks.toString(),
+        ...subtitleDelayQuery(getSubtitleDelay()),
+      });
+    },
+    [getSessionPositionTicks, getSubtitleDelay, router],
+  );
+
   // Subtitle changes from TV menus and automatic selection on mute.
   const handleSubtitleIndexChange = useCallback(
     async (
@@ -2191,6 +2217,7 @@ export default function DirectPlayerPage() {
                   onManualOrientationChange={() => {
                     manualOrientationRef.current = true;
                   }}
+                  onBitrateChange={handleInlineBitrateChange}
                   showControls={showControls}
                   setShowControls={setShowControls}
                   startPictureInPicture={startPictureInPicture}
