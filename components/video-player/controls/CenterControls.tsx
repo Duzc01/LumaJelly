@@ -1,7 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { FC } from "react";
 import { useTranslation } from "react-i18next";
-import { Platform, StyleSheet, TouchableOpacity, View } from "react-native";
+import {
+  Platform,
+  StyleSheet,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { Text } from "@/components/common/Text";
 import { Loader } from "@/components/Loader";
 import { useControlsSafeAreaInsets } from "@/hooks/useControlsSafeAreaInsets";
@@ -52,141 +58,156 @@ export const CenterControls: FC<CenterControlsProps> = ({
   const { settings } = useSettings();
   const { t } = useTranslation();
   const insets = useControlsSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const isCompact = windowWidth < 500;
 
   return (
     <View
-      style={{
-        position: "absolute",
-        top: "50%",
-        left: insets.left,
-        right: insets.right,
-        flexDirection: "row",
-        justifyContent: "center",
-        alignItems: "center",
-        transform: [{ translateY: -36 }],
-        paddingHorizontal: 16,
-      }}
+      style={[
+        styles.container,
+        {
+          paddingLeft: insets.left + 16,
+          paddingRight: insets.right + 16,
+        },
+      ]}
       pointerEvents={showControls ? "box-none" : "none"}
     >
-      {/* Left edge: Hills-style lock button */}
-      {!Platform.isTV && onLockControls && (
-        <View style={styles.leftEdge} pointerEvents='box-none'>
-          <TouchableOpacity
-            onPress={onLockControls}
-            style={styles.sideCircleButton}
-            accessibilityLabel={t("player.lock_controls")}
-          >
-            <Ionicons name='lock-open-outline' size={20} color='white' />
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {/* Center transport cluster — clean translucent circular pills */}
-      <View style={styles.transportRow} pointerEvents='box-none'>
-        {!Platform.isTV && (
-          <TouchableOpacity
-            onPress={handleSkipBackward}
-            style={styles.skipButton}
-            hitSlop={8}
-          >
-            <View style={styles.skipInner}>
-              <Ionicons
-                name='refresh-outline'
-                size={ICON_SIZES.CENTER}
-                color='white'
-                style={{
-                  transform: [{ scaleY: -1 }, { rotate: "180deg" }],
-                }}
-              />
-              <Text style={styles.skipLabel}>{settings?.rewindSkipTime}</Text>
-            </View>
-          </TouchableOpacity>
+      <View style={styles.centerBand} pointerEvents='box-none'>
+        {/* Left edge: Hills-style lock button */}
+        {!Platform.isTV && onLockControls && (
+          <View style={styles.leftEdge} pointerEvents='box-none'>
+            <TouchableOpacity
+              onPress={onLockControls}
+              style={styles.sideCircleButton}
+              accessibilityLabel={t("player.lock_controls")}
+            >
+              <Ionicons name='lock-open-outline' size={20} color='white' />
+            </TouchableOpacity>
+          </View>
         )}
 
-        {!Platform.isTV && hasChapters && (
-          <TouchableOpacity
-            onPress={goToPreviousChapter}
-            disabled={!hasPreviousChapter}
-            style={[
-              styles.chapterButton,
-              { opacity: hasPreviousChapter ? 1 : 0.3 },
-            ]}
-          >
-            <Ionicons name='play-back' size={22} color='white' />
-          </TouchableOpacity>
-        )}
-
-        <TouchableOpacity
-          onPress={togglePlay}
-          style={styles.playButton}
-          accessibilityLabel={isPlaying ? "Pause" : "Play"}
+        {/* Center transport cluster — clean translucent circular pills */}
+        <View
+          style={[styles.transportRow, isCompact && styles.transportRowCompact]}
+          pointerEvents='box-none'
         >
-          {!isBuffering ? (
-            <Ionicons
-              name={isPlaying ? "pause" : "play"}
-              size={34}
-              color='white'
-              style={!isPlaying ? { marginLeft: 3 } : undefined}
-            />
-          ) : (
-            <Loader size={"large"} />
+          {!Platform.isTV && (
+            <TouchableOpacity
+              onPress={handleSkipBackward}
+              style={styles.skipButton}
+              hitSlop={8}
+            >
+              <View style={styles.skipInner}>
+                <Ionicons
+                  name='refresh-outline'
+                  size={ICON_SIZES.CENTER}
+                  color='white'
+                  style={{
+                    transform: [{ scaleY: -1 }, { rotate: "180deg" }],
+                  }}
+                />
+                <Text style={styles.skipLabel}>{settings?.rewindSkipTime}</Text>
+              </View>
+            </TouchableOpacity>
           )}
-        </TouchableOpacity>
 
-        {!Platform.isTV && hasChapters && (
-          <TouchableOpacity
-            onPress={goToNextChapter}
-            disabled={!hasNextChapter}
-            style={[
-              styles.chapterButton,
-              { opacity: hasNextChapter ? 1 : 0.3 },
-            ]}
-          >
-            <Ionicons name='play-forward' size={22} color='white' />
-          </TouchableOpacity>
-        )}
+          {!Platform.isTV && hasChapters && (
+            <TouchableOpacity
+              onPress={goToPreviousChapter}
+              disabled={!hasPreviousChapter}
+              style={[
+                styles.chapterButton,
+                { opacity: hasPreviousChapter ? 1 : 0.3 },
+              ]}
+            >
+              <Ionicons name='play-back' size={22} color='white' />
+            </TouchableOpacity>
+          )}
 
-        {!Platform.isTV && (
           <TouchableOpacity
-            onPress={handleSkipForward}
-            style={styles.skipButton}
-            hitSlop={8}
+            onPress={togglePlay}
+            style={styles.playButton}
+            accessibilityLabel={isPlaying ? "Pause" : "Play"}
           >
-            <View style={styles.skipInner}>
+            {!isBuffering ? (
               <Ionicons
-                name='refresh-outline'
-                size={ICON_SIZES.CENTER}
+                name={isPlaying ? "pause" : "play"}
+                size={34}
                 color='white'
+                style={!isPlaying ? { marginLeft: 3 } : undefined}
               />
-              <Text style={styles.skipLabel}>{settings?.forwardSkipTime}</Text>
-            </View>
+            ) : (
+              <Loader size={"large"} />
+            )}
           </TouchableOpacity>
+
+          {!Platform.isTV && hasChapters && (
+            <TouchableOpacity
+              onPress={goToNextChapter}
+              disabled={!hasNextChapter}
+              style={[
+                styles.chapterButton,
+                { opacity: hasNextChapter ? 1 : 0.3 },
+              ]}
+            >
+              <Ionicons name='play-forward' size={22} color='white' />
+            </TouchableOpacity>
+          )}
+
+          {!Platform.isTV && (
+            <TouchableOpacity
+              onPress={handleSkipForward}
+              style={styles.skipButton}
+              hitSlop={8}
+            >
+              <View style={styles.skipInner}>
+                <Ionicons
+                  name='refresh-outline'
+                  size={ICON_SIZES.CENTER}
+                  color='white'
+                />
+                <Text style={styles.skipLabel}>
+                  {settings?.forwardSkipTime}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {/* Right edge: Hills-style vertical speed pill (+ / 1.0x / -) */}
+        {!Platform.isTV && setPlaybackSpeed && (
+          <View style={styles.rightEdge} pointerEvents='box-none'>
+            <SpeedPill
+              playbackSpeed={playbackSpeed}
+              setPlaybackSpeed={setPlaybackSpeed}
+            />
+          </View>
         )}
       </View>
-
-      {/* Right edge: Hills-style vertical speed pill (+ / 1.0x / -) */}
-      {!Platform.isTV && setPlaybackSpeed && (
-        <View style={styles.rightEdge} pointerEvents='box-none'>
-          <SpeedPill
-            playbackSpeed={playbackSpeed}
-            setPlaybackSpeed={setPlaybackSpeed}
-          />
-        </View>
-      )}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    justifyContent: "center",
+  },
+  centerBand: {
+    minHeight: 112,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   leftEdge: {
     position: "absolute",
-    left: 20,
+    left: 4,
     alignItems: "center",
     justifyContent: "center",
   },
   rightEdge: {
     position: "absolute",
-    right: 20,
+    right: 4,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -204,6 +225,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 24,
+  },
+  transportRowCompact: {
+    gap: 12,
   },
   playButton: {
     width: 68,

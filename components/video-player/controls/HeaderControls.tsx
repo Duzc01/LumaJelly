@@ -165,154 +165,174 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
 
   return (
     <View
-      style={[
-        {
-          position: "absolute",
-          top: insets.top,
-          left: insets.left,
-          right: insets.right,
-          paddingHorizontal: HEADER_LAYOUT.CONTAINER_PADDING + 4,
-          paddingVertical: HEADER_LAYOUT.CONTAINER_PADDING - 2,
-        },
-      ]}
-      pointerEvents={showControls ? "auto" : "none"}
-      className='flex flex-row items-center justify-between'
+      style={{
+        paddingTop: insets.top + HEADER_LAYOUT.CONTAINER_PADDING - 2,
+        paddingBottom: HEADER_LAYOUT.CONTAINER_PADDING - 2,
+        paddingLeft: insets.left + HEADER_LAYOUT.CONTAINER_PADDING + 4,
+        paddingRight: insets.right + HEADER_LAYOUT.CONTAINER_PADDING + 4,
+      }}
+      pointerEvents={showControls ? "box-none" : "none"}
     >
-      {/* Left: Back arrow (Hills style) */}
-      <View className='flex flex-row items-center gap-2'>
-        <TouchableOpacity
-          onPress={onClose}
-          style={styles.iconButton}
-          accessibilityLabel={t("common.close")}
-        >
-          <Ionicons name='arrow-back' size={ICON_SIZES.HEADER} color='white' />
-        </TouchableOpacity>
-        {playMethod && (
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>
-              {playMethod === "Transcode" ? "TC" : "HW+"}
-            </Text>
-          </View>
-        )}
-      </View>
-
-      {/* Center: Compact live wall-clock + throughput/bitrate (Hills style) */}
-      <View pointerEvents='none' style={styles.clockContainer}>
-        <View style={styles.statusCluster}>
-          <Text style={styles.clockText}>{clock}</Text>
-          {throughputText && (
-            <Text style={styles.throughputText}>{throughputText}</Text>
+      <View
+        style={styles.barRow}
+        pointerEvents={showControls ? "box-none" : "none"}
+      >
+        {/* Left: Back arrow (Hills style) */}
+        <View style={styles.leftGroup} pointerEvents='box-none'>
+          <TouchableOpacity
+            onPress={onClose}
+            style={styles.iconButton}
+            accessibilityLabel={t("common.close")}
+          >
+            <Ionicons
+              name='arrow-back'
+              size={ICON_SIZES.HEADER}
+              color='white'
+            />
+          </TouchableOpacity>
+          {playMethod && (
+            <View style={styles.badge} pointerEvents='none'>
+              <Text style={styles.badgeText}>
+                {playMethod === "Transcode" ? "TC" : "HW+"}
+              </Text>
+            </View>
           )}
         </View>
-      </View>
 
-      {/* Right: Compact utility row */}
-      <View className='flex flex-row items-center gap-1'>
-        {/* Rotate toggle is Android-only: iOS does not reliably rotate the
-            player back to portrait programmatically. */}
-        {Platform.OS === "android" && (
-          <TouchableOpacity
-            onPress={toggleOrientation}
-            disabled={isTogglingOrientation}
-            style={styles.iconButton}
-            accessibilityLabel={t("accessibility.toggle_orientation")}
-            accessibilityHint={t("accessibility.toggle_orientation_hint")}
-          >
-            <MaterialIcons
-              name='screen-rotation'
-              size={ICON_SIZES.HEADER}
-              color='white'
-              style={{ opacity: isTogglingOrientation ? 0.5 : 1 }}
-            />
-          </TouchableOpacity>
-        )}
-        {item?.Type === "Episode" && (
-          <TouchableOpacity
-            onPress={switchOnEpisodeMode}
-            style={styles.iconButton}
-          >
-            <Ionicons name='list' size={ICON_SIZES.HEADER} color='white' />
-          </TouchableOpacity>
-        )}
-        {previousItem && (
-          <TouchableOpacity
-            onPress={goToPreviousItem}
-            style={styles.iconButton}
-          >
-            <Ionicons
-              name='play-skip-back'
-              size={ICON_SIZES.HEADER - 2}
-              color='white'
-            />
-          </TouchableOpacity>
-        )}
-        {nextItem && (
-          <TouchableOpacity
-            onPress={() => goToNextItem({ isAutoPlay: false })}
-            style={styles.iconButton}
-          >
-            <Ionicons
-              name='play-skip-forward'
-              size={ICON_SIZES.HEADER - 2}
-              color='white'
-            />
-          </TouchableOpacity>
-        )}
-        {!Platform.isTV && startPictureInPicture && (
-          <TouchableOpacity
-            onPress={startPictureInPicture}
-            style={styles.iconButton}
-          >
-            <MaterialIcons
-              name='picture-in-picture-alt'
-              size={ICON_SIZES.HEADER}
-              color='white'
-            />
-          </TouchableOpacity>
-        )}
-        <ZoomToggle
-          isZoomedToFill={isZoomedToFill}
-          onToggle={onZoomToggle ?? (() => {})}
-          disabled={!onZoomToggle}
-        />
-        {onToggleTechnicalInfo && (
-          <TouchableOpacity
-            onPress={() => {
-              lightHapticFeedback();
-              onToggleTechnicalInfo();
-            }}
-            style={[
-              styles.iconButton,
-              showTechnicalInfo && styles.activeIconButton,
-            ]}
-            accessibilityLabel={t("player.menu.show_technical_info")}
-          >
-            <Ionicons
-              name='information-circle-outline'
-              size={ICON_SIZES.HEADER}
-              color='white'
-            />
-          </TouchableOpacity>
-        )}
-        {shouldShowPlayerMenu({ isTV: Platform.isTV }) && (
-          <View pointerEvents='auto'>
-            <DropdownView
-              playbackSpeed={playbackSpeed}
-              setPlaybackSpeed={setPlaybackSpeed}
-              subtitleDelay={subtitleDelay}
-              onSubtitleDelayChange={onSubtitleDelayChange}
-              showTechnicalInfo={showTechnicalInfo}
-              onToggleTechnicalInfo={onToggleTechnicalInfo}
-              onOpenSubtitleScale={onOpenSubtitleScale}
-            />
+        {/* Center: Compact live wall-clock + throughput/bitrate (Hills style) */}
+        <View pointerEvents='none' style={styles.clockContainer}>
+          <View style={styles.statusCluster}>
+            <Text style={styles.clockText}>{clock}</Text>
+            {throughputText && (
+              <Text style={styles.throughputText}>{throughputText}</Text>
+            )}
           </View>
-        )}
+        </View>
+
+        {/* Right: Compact utility row */}
+        <View style={styles.rightGroup} pointerEvents='box-none'>
+          {/* Rotate toggle is Android-only: iOS does not reliably rotate the
+            player back to portrait programmatically. */}
+          {Platform.OS === "android" && (
+            <TouchableOpacity
+              onPress={toggleOrientation}
+              disabled={isTogglingOrientation}
+              style={styles.iconButton}
+              accessibilityLabel={t("accessibility.toggle_orientation")}
+              accessibilityHint={t("accessibility.toggle_orientation_hint")}
+            >
+              <MaterialIcons
+                name='screen-rotation'
+                size={ICON_SIZES.HEADER}
+                color='white'
+                style={{ opacity: isTogglingOrientation ? 0.5 : 1 }}
+              />
+            </TouchableOpacity>
+          )}
+          {item?.Type === "Episode" && (
+            <TouchableOpacity
+              onPress={switchOnEpisodeMode}
+              style={styles.iconButton}
+            >
+              <Ionicons name='list' size={ICON_SIZES.HEADER} color='white' />
+            </TouchableOpacity>
+          )}
+          {previousItem && (
+            <TouchableOpacity
+              onPress={goToPreviousItem}
+              style={styles.iconButton}
+            >
+              <Ionicons
+                name='play-skip-back'
+                size={ICON_SIZES.HEADER - 2}
+                color='white'
+              />
+            </TouchableOpacity>
+          )}
+          {nextItem && (
+            <TouchableOpacity
+              onPress={() => goToNextItem({ isAutoPlay: false })}
+              style={styles.iconButton}
+            >
+              <Ionicons
+                name='play-skip-forward'
+                size={ICON_SIZES.HEADER - 2}
+                color='white'
+              />
+            </TouchableOpacity>
+          )}
+          {!Platform.isTV && startPictureInPicture && (
+            <TouchableOpacity
+              onPress={startPictureInPicture}
+              style={styles.iconButton}
+            >
+              <MaterialIcons
+                name='picture-in-picture-alt'
+                size={ICON_SIZES.HEADER}
+                color='white'
+              />
+            </TouchableOpacity>
+          )}
+          <ZoomToggle
+            isZoomedToFill={isZoomedToFill}
+            onToggle={onZoomToggle ?? (() => {})}
+            disabled={!onZoomToggle}
+          />
+          {onToggleTechnicalInfo && (
+            <TouchableOpacity
+              onPress={() => {
+                lightHapticFeedback();
+                onToggleTechnicalInfo();
+              }}
+              style={[
+                styles.iconButton,
+                showTechnicalInfo && styles.activeIconButton,
+              ]}
+              accessibilityLabel={t("player.menu.show_technical_info")}
+            >
+              <Ionicons
+                name='information-circle-outline'
+                size={ICON_SIZES.HEADER}
+                color='white'
+              />
+            </TouchableOpacity>
+          )}
+          {shouldShowPlayerMenu({ isTV: Platform.isTV }) && (
+            <View pointerEvents='auto'>
+              <DropdownView
+                playbackSpeed={playbackSpeed}
+                setPlaybackSpeed={setPlaybackSpeed}
+                subtitleDelay={subtitleDelay}
+                onSubtitleDelayChange={onSubtitleDelayChange}
+                showTechnicalInfo={showTechnicalInfo}
+                onToggleTechnicalInfo={onToggleTechnicalInfo}
+                onOpenSubtitleScale={onOpenSubtitleScale}
+              />
+            </View>
+          )}
+        </View>
       </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
+  barRow: {
+    position: "relative",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  leftGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  rightGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
   iconButton: {
     width: 38,
     height: 38,
@@ -341,6 +361,8 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 0,
     right: 0,
+    top: 0,
+    bottom: 0,
     alignItems: "center",
     justifyContent: "center",
   },

@@ -137,15 +137,14 @@ export const BottomControls: FC<BottomControlsProps> = ({
 
   return (
     <View
-      style={[
-        {
-          position: "absolute",
-          right: insets.right,
-          left: insets.left,
-          bottom: Math.max(insets.bottom, 10),
-        },
-      ]}
-      className={"flex flex-col px-5"}
+      style={{
+        paddingLeft: insets.left + 20,
+        paddingRight: insets.right + 20,
+        paddingBottom: Math.max(insets.bottom, 10),
+        paddingTop: 8,
+      }}
+      className={"flex flex-col"}
+      pointerEvents={showControls ? "box-none" : "none"}
       onTouchStart={handleControlsInteraction}
     >
       {/* Hills-style info row above scrubber: Title + inline 00:28 / 10:34 */}

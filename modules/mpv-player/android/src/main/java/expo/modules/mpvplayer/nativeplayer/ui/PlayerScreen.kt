@@ -111,12 +111,13 @@ fun PlayerScreen(
 
                 CenterControls(
                     viewModel = viewModel,
+                    style = if (isCompact) TransportStyle(gap = 14.dp) else TransportStyle(),
                     modifier = Modifier
                         .align(Alignment.Center)
                         .windowInsetsPadding(
                             WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
                         )
-                        .padding(horizontal = 64.dp)
+                        .padding(horizontal = if (isCompact) 60.dp else 64.dp)
                 )
 
                 // Hills-style floating left lock button

@@ -281,6 +281,16 @@ export const Controls: FC<Props> = ({
     zIndex: 10,
   }));
 
+  const scrimAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: controlsOpacity.value,
+    position: "absolute" as const,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 2,
+  }));
+
   const centerAnimatedStyle = useAnimatedStyle(() => ({
     opacity: controlsOpacity.value,
     position: "absolute" as const,
@@ -874,10 +884,7 @@ export const Controls: FC<Props> = ({
             </View>
           )}
           {/* Soft Hills-style top and bottom edge gradients when controls show */}
-          <Animated.View
-            style={[centerAnimatedStyle, { zIndex: 2 }]}
-            pointerEvents='none'
-          >
+          <Animated.View style={scrimAnimatedStyle} pointerEvents='none'>
             <LinearGradient
               colors={[PLAYER_THEME.SCRIM_TOP, "transparent"]}
               style={styles.topGradient}
@@ -908,7 +915,9 @@ export const Controls: FC<Props> = ({
           )}
           <Animated.View
             style={headerAnimatedStyle}
-            pointerEvents={showControls && !controlsLocked ? "auto" : "none"}
+            pointerEvents={
+              showControls && !controlsLocked ? "box-none" : "none"
+            }
           >
             <HeaderControls
               item={item}
@@ -962,7 +971,9 @@ export const Controls: FC<Props> = ({
           </Animated.View>
           <Animated.View
             style={bottomAnimatedStyle}
-            pointerEvents={showControls && !controlsLocked ? "auto" : "none"}
+            pointerEvents={
+              showControls && !controlsLocked ? "box-none" : "none"
+            }
           >
             <BottomControls
               item={item}
