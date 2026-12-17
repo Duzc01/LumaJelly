@@ -6,6 +6,7 @@ import { HeaderIcon } from "@/components/common/HeaderIcon";
 import {
   nestedTabPageScreenOptions,
   stackScreenOptions,
+  transparentHeaderOptions,
   watchlistSheetScreenOptions,
 } from "@/components/stacks/NestedTabPageStack";
 import useRouter from "@/hooks/useAppRouter";
@@ -30,9 +31,7 @@ export default function MoreLayout() {
         options={{
           headerShown: !Platform.isTV,
           headerTitle: t("tabs.more"),
-          headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
-          headerShadowVisible: false,
+          ...transparentHeaderOptions,
         }}
       />
       <Stack.Screen
@@ -40,9 +39,7 @@ export default function MoreLayout() {
         options={{
           headerShown: !Platform.isTV,
           headerTitle: t("tabs.favorites"),
-          headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
-          headerShadowVisible: false,
+          ...transparentHeaderOptions,
         }}
       />
       <Stack.Screen
@@ -50,9 +47,7 @@ export default function MoreLayout() {
         options={{
           headerShown: !Platform.isTV,
           headerTitle: t("watchlists.title"),
-          headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
-          headerShadowVisible: false,
+          ...transparentHeaderOptions,
           headerRight: streamystatsEnabled
             ? () => (
                 <HeaderButton onPress={() => router.push("/watchlists/create")}>
@@ -67,9 +62,7 @@ export default function MoreLayout() {
         options={{
           title: t("home.sessions.title"),
           headerShown: !Platform.isTV,
-          headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
-          headerShadowVisible: false,
+          ...transparentHeaderOptions,
         }}
       />
       <Stack.Screen
@@ -77,9 +70,7 @@ export default function MoreLayout() {
         options={{
           title: t("home.settings.settings_title"),
           headerShown: !Platform.isTV,
-          headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
-          headerShadowVisible: false,
+          ...transparentHeaderOptions,
         }}
       />
       <Stack.Screen
@@ -87,9 +78,7 @@ export default function MoreLayout() {
         options={{
           title: t("companion_login.title"),
           headerShown: !Platform.isTV,
-          headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
-          headerShadowVisible: false,
+          ...transparentHeaderOptions,
         }}
       />
       <Stack.Screen
@@ -97,9 +86,7 @@ export default function MoreLayout() {
         options={{
           title: t("home.settings.playback_controls.title"),
           headerShown: !Platform.isTV,
-          headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
-          headerShadowVisible: false,
+          ...transparentHeaderOptions,
         }}
       />
       <Stack.Screen
@@ -107,9 +94,7 @@ export default function MoreLayout() {
         options={{
           title: t("home.settings.audio_subtitles.title"),
           headerShown: !Platform.isTV,
-          headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
-          headerShadowVisible: false,
+          ...transparentHeaderOptions,
         }}
       />
       <Stack.Screen
@@ -117,9 +102,7 @@ export default function MoreLayout() {
         options={{
           title: t("home.settings.other.segment_skip_settings"),
           headerShown: !Platform.isTV,
-          headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
-          headerShadowVisible: false,
+          ...transparentHeaderOptions,
         }}
       />
       <Stack.Screen
@@ -127,9 +110,7 @@ export default function MoreLayout() {
         options={{
           title: t("home.settings.appearance.title"),
           headerShown: !Platform.isTV,
-          headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
-          headerShadowVisible: false,
+          ...transparentHeaderOptions,
         }}
       />
       <Stack.Screen
@@ -137,9 +118,7 @@ export default function MoreLayout() {
         options={{
           title: t("home.settings.music.title"),
           headerShown: !Platform.isTV,
-          headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
-          headerShadowVisible: false,
+          ...transparentHeaderOptions,
         }}
       />
       <Stack.Screen
@@ -147,9 +126,7 @@ export default function MoreLayout() {
         options={{
           title: t("audiobooks.title"),
           headerShown: !Platform.isTV,
-          headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
-          headerShadowVisible: false,
+          ...transparentHeaderOptions,
         }}
       />
       <Stack.Screen
@@ -157,9 +134,7 @@ export default function MoreLayout() {
         options={{
           title: t("home.settings.other.hide_libraries"),
           headerShown: !Platform.isTV,
-          headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
-          headerShadowVisible: false,
+          ...transparentHeaderOptions,
         }}
       />
       <Stack.Screen
@@ -167,9 +142,7 @@ export default function MoreLayout() {
         options={{
           title: t("home.settings.plugins.plugins_title"),
           headerShown: !Platform.isTV,
-          headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
-          headerShadowVisible: false,
+          ...transparentHeaderOptions,
         }}
       />
       <Stack.Screen
@@ -177,9 +150,7 @@ export default function MoreLayout() {
         options={{
           title: "Marlin Search",
           headerShown: !Platform.isTV,
-          headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
-          headerShadowVisible: false,
+          ...transparentHeaderOptions,
         }}
       />
       <Stack.Screen
@@ -187,9 +158,7 @@ export default function MoreLayout() {
         options={{
           title: "Seerr",
           headerShown: !Platform.isTV,
-          headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
-          headerShadowVisible: false,
+          ...transparentHeaderOptions,
         }}
       />
       <Stack.Screen
@@ -197,9 +166,7 @@ export default function MoreLayout() {
         options={{
           title: "Streamystats",
           headerShown: !Platform.isTV,
-          headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
-          headerShadowVisible: false,
+          ...transparentHeaderOptions,
         }}
       />
       <Stack.Screen
@@ -207,9 +174,7 @@ export default function MoreLayout() {
         options={{
           title: "KefinTweaks",
           headerShown: !Platform.isTV,
-          headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
-          headerShadowVisible: false,
+          ...transparentHeaderOptions,
         }}
       />
       <Stack.Screen
@@ -217,9 +182,7 @@ export default function MoreLayout() {
         options={{
           title: t("home.settings.intro.title"),
           headerShown: !Platform.isTV,
-          headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
-          headerShadowVisible: false,
+          ...transparentHeaderOptions,
         }}
       />
       <Stack.Screen
@@ -227,9 +190,7 @@ export default function MoreLayout() {
         options={{
           title: t("home.settings.logs.logs_title"),
           headerShown: !Platform.isTV,
-          headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
-          headerShadowVisible: false,
+          ...transparentHeaderOptions,
         }}
       />
       <Stack.Screen
@@ -237,9 +198,7 @@ export default function MoreLayout() {
         options={{
           title: t("home.settings.network.title"),
           headerShown: !Platform.isTV,
-          headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
-          headerShadowVisible: false,
+          ...transparentHeaderOptions,
         }}
       />
       <Stack.Screen
@@ -247,9 +206,7 @@ export default function MoreLayout() {
         options={{
           title: t("home.settings.notifications.title"),
           headerShown: !Platform.isTV,
-          headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
-          headerShadowVisible: false,
+          ...transparentHeaderOptions,
         }}
       />
       {Object.entries(nestedTabPageScreenOptions).map(([name, options]) => (
@@ -263,9 +220,7 @@ export default function MoreLayout() {
         options={{
           title: "",
           headerShown: !Platform.isTV,
-          headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
-          headerShadowVisible: false,
+          ...transparentHeaderOptions,
         }}
       />
     </Stack>

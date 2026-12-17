@@ -1,12 +1,16 @@
 import { Slot, Stack } from "expo-router";
 import TopTabs from "expo-router/js-top-tabs";
-import { Platform } from "react-native";
+import { Platform, View } from "react-native";
+import { transparentHeaderOptions } from "@/components/stacks/NestedTabPageStack";
+import { useTransparentHeaderHeight } from "@/hooks/useTransparentHeaderPadding";
 
 // Opens on Programs. Expo Router 58 dropped initialRouteName; without an
 // anchor the tabs open on the first route by name, Channels.
 export const unstable_settings = { anchor: "programs" };
 
 const Layout = () => {
+  const headerHeight = useTransparentHeaderHeight();
+
   // On TV, skip the Material Top Tab Navigator and render children directly
   // The TV version handles its own tab navigation internally
   if (Platform.isTV) {
@@ -19,8 +23,13 @@ const Layout = () => {
   }
 
   return (
-    <>
-      <Stack.Screen options={{ title: "Live TV" }} />
+    <View style={{ flex: 1, paddingTop: headerHeight }}>
+      <Stack.Screen
+        options={{
+          title: "Live TV",
+          ...transparentHeaderOptions,
+        }}
+      />
       <TopTabs
         keyboardDismissMode='none'
         screenOptions={{
@@ -29,7 +38,7 @@ const Layout = () => {
           tabBarItemStyle: {
             width: 100,
           },
-          tabBarStyle: { backgroundColor: "black" },
+          tabBarStyle: { backgroundColor: "transparent", elevation: 0 },
           animationEnabled: true,
           lazy: true,
           swipeEnabled: true,
@@ -42,7 +51,7 @@ const Layout = () => {
         <TopTabs.Screen name='channels' />
         <TopTabs.Screen name='recordings' />
       </TopTabs>
-    </>
+    </View>
   );
 };
 

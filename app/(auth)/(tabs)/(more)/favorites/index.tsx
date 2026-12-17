@@ -4,6 +4,7 @@ import { Favorites } from "@/components/home/Favorites";
 import { Favorites as TVFavorites } from "@/components/home/Favorites.tv";
 import { useInvalidatePlaybackProgressCache } from "@/hooks/useRevalidatePlaybackProgressCache";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useAndroidHeaderPadding } from "@/hooks/useTransparentHeaderPadding";
 
 export default function FavoritesPage() {
   const invalidateCache = useInvalidatePlaybackProgressCache();
@@ -15,6 +16,7 @@ export default function FavoritesPage() {
     setLoading(false);
   }, []);
   const insets = useSafeAreaInsets();
+  const androidHeaderPadding = useAndroidHeaderPadding(10);
 
   if (Platform.isTV) {
     return <TVFavorites />;
@@ -33,7 +35,7 @@ export default function FavoritesPage() {
         paddingBottom: 16,
       }}
     >
-      <View style={{ paddingTop: Platform.OS === "android" ? 10 : 0 }}>
+      <View style={{ paddingTop: androidHeaderPadding }}>
         <Favorites />
       </View>
     </ScrollView>

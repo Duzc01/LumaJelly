@@ -9,6 +9,7 @@ import { Text } from "@/components/common/Text";
 import { Loader } from "@/components/Loader";
 import { LibraryItemCard } from "@/components/library/LibraryItemCard";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useAndroidHeaderPadding } from "@/hooks/useTransparentHeaderPadding";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import { useSettings } from "@/utils/atoms/settings";
 
@@ -62,6 +63,7 @@ export const Libraries: React.FC = () => {
   }, [data, api, queryClient, user?.Id]);
 
   const insets = useSafeAreaInsets();
+  const androidHeaderPadding = useAndroidHeaderPadding(17);
 
   if (isLoading)
     return (
@@ -84,7 +86,7 @@ export const Libraries: React.FC = () => {
       extraData={settings}
       contentInsetAdjustmentBehavior='automatic'
       contentContainerStyle={{
-        paddingTop: Platform.OS === "android" ? 17 : 0,
+        paddingTop: androidHeaderPadding,
         paddingHorizontal: settings?.libraryOptions?.display === "row" ? 0 : 17,
         paddingBottom: 150,
         paddingLeft: insets.left + 17,

@@ -10,11 +10,13 @@ import { Stack, useLocalSearchParams } from "expo-router";
 import { t } from "i18next";
 import { useAtom } from "jotai";
 import { useCallback, useMemo } from "react";
-import { Platform, useWindowDimensions, View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import { useCardGrid } from "@/components/cards/useCardGrid";
 import { Text } from "@/components/common/Text";
 import { Loader } from "@/components/Loader";
+import { transparentHeaderOptions } from "@/components/stacks/NestedTabPageStack";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useAndroidHeaderPadding } from "@/hooks/useTransparentHeaderPadding";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 
 type FavoriteTypes =
@@ -43,6 +45,7 @@ function isFavoriteType(value: unknown): value is FavoriteTypes {
 
 export default function FavoritesSeeAllScreen() {
   const insets = useSafeAreaInsets();
+  const androidHeaderPadding = useAndroidHeaderPadding(8);
   const { width: windowWidth } = useWindowDimensions();
   const [api] = useAtom(apiAtom);
   const [user] = useAtom(userAtom);
@@ -129,12 +132,7 @@ export default function FavoritesSeeAllScreen() {
       <Stack.Screen
         options={{
           headerTitle: headerTitle,
-          headerBlurEffect: "none",
-          // Only iOS lays the list out under a transparent header
-          // (contentInsetAdjustmentBehavior); on Android the first row of
-          // posters would sit beneath it.
-          headerTransparent: Platform.OS === "ios",
-          headerShadowVisible: false,
+          ...transparentHeaderOptions,
         }}
       />
       {!itemType ? (
@@ -155,6 +153,7 @@ export default function FavoritesSeeAllScreen() {
           onEndReachedThreshold={0.8}
           contentInsetAdjustmentBehavior='automatic'
           contentContainerStyle={{
+            paddingTop: androidHeaderPadding,
             paddingBottom: 24,
             paddingLeft: insets.left,
             paddingRight: insets.right,

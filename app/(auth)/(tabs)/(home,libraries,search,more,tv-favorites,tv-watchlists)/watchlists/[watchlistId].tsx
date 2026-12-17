@@ -30,6 +30,7 @@ import { useScaledTVTypography } from "@/constants/TVTypography";
 import useRouter from "@/hooks/useAppRouter";
 import { useOrientation } from "@/hooks/useOrientation";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useAndroidHeaderPadding } from "@/hooks/useTransparentHeaderPadding";
 import { useTVItemActionModal } from "@/hooks/useTVItemActionModal";
 import {
   useDeleteWatchlist,
@@ -52,6 +53,7 @@ export default function WatchlistDetailScreen() {
   const { showItemActions } = useTVItemActionModal();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const androidHeaderPadding = useAndroidHeaderPadding();
   const { watchlistId } = useLocalSearchParams<{ watchlistId: string }>();
   const user = useAtomValue(userAtom);
   const { width: windowWidth } = useWindowDimensions();
@@ -391,6 +393,7 @@ export default function WatchlistDetailScreen() {
         extraData={[orientation, nrOfCols]}
         keyExtractor={grid.keyExtractor}
         contentContainerStyle={{
+          paddingTop: androidHeaderPadding,
           paddingBottom: 24,
           paddingLeft: insets.left,
           paddingRight: insets.right,

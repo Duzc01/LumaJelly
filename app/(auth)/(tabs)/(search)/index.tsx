@@ -57,6 +57,7 @@ import useRouter from "@/hooks/useAppRouter";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { useSeerr } from "@/hooks/useSeerr";
 import { useServerVersion } from "@/hooks/useServerVersion";
+import { useAndroidHeaderPadding } from "@/hooks/useTransparentHeaderPadding";
 import { useTVItemActionModal } from "@/hooks/useTVItemActionModal";
 import { useTVOptionModal } from "@/hooks/useTVOptionModal";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
@@ -94,6 +95,7 @@ const SEARCH_ARTWORK_SIZE = 112;
 export default function SearchPage() {
   const params = useLocalSearchParams();
   const insets = useSafeAreaInsets();
+  const androidHeaderPadding = useAndroidHeaderPadding(10);
   const router = useRouter();
   const { showItemActions } = useTVItemActionModal();
   const { showOptions } = useTVOptionModal();
@@ -827,7 +829,7 @@ export default function SearchPage() {
     >
       <View
         className='flex flex-col'
-        style={{ paddingTop: Platform.OS === "android" ? 10 : 0 }}
+        style={{ paddingTop: androidHeaderPadding }}
       >
         {/* The tabs come with Seerr; the sort with any search, so the Library
             results sort without Seerr too. */}

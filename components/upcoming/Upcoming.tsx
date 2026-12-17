@@ -8,6 +8,7 @@ import { Text } from "@/components/common/Text";
 import { Loader } from "@/components/Loader";
 import { useEpisodeAirLabels } from "@/hooks/useEpisodeAirLabels";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useAndroidHeaderPadding } from "@/hooks/useTransparentHeaderPadding";
 import { useUpcomingEpisodes } from "@/hooks/useUpcomingEpisodes";
 
 type Props = {
@@ -19,6 +20,7 @@ type Props = {
 export const Upcoming: React.FC<Props> = ({ parentId }) => {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const androidHeaderPadding = useAndroidHeaderPadding(16);
   const { groups, isLoading, isError, isFetchingNextPage, loadMore } =
     useUpcomingEpisodes(parentId);
   const { dayLabel, timeLabel } = useEpisodeAirLabels();
@@ -51,7 +53,7 @@ export const Upcoming: React.FC<Props> = ({ parentId }) => {
       keyExtractor={(group) => group.day}
       contentInsetAdjustmentBehavior='automatic'
       contentContainerStyle={{
-        paddingTop: 16,
+        paddingTop: androidHeaderPadding || 16,
         paddingBottom: 24,
         paddingLeft: insets.left,
         paddingRight: insets.right,

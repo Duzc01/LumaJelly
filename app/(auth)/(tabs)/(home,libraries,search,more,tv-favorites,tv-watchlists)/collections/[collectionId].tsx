@@ -24,6 +24,7 @@ import { FilterButton } from "@/components/filters/FilterButton";
 import { ResetFiltersButton } from "@/components/filters/ResetFiltersButton";
 import { Loader } from "@/components/Loader";
 import { useServerVersion } from "@/hooks/useServerVersion";
+import { useAndroidHeaderPadding } from "@/hooks/useTransparentHeaderPadding";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import {
   audioLanguageFilterAtom,
@@ -58,6 +59,7 @@ const page: React.FC = () => {
   const [user] = useAtom(userAtom);
   const serverVersion = useServerVersion();
   const navigation = useNavigation();
+  const androidHeaderPadding = useAndroidHeaderPadding();
   const { width: windowWidth } = useWindowDimensions();
 
   const { t } = useTranslation();
@@ -425,7 +427,10 @@ const page: React.FC = () => {
         }}
         onEndReachedThreshold={0.5}
         ListHeaderComponent={ListHeaderComponent}
-        contentContainerStyle={{ paddingBottom: 24 }}
+        contentContainerStyle={{
+          paddingTop: androidHeaderPadding,
+          paddingBottom: 24,
+        }}
         ItemSeparatorComponent={() => <View style={{ height: grid.rowGap }} />}
       />
       {grid.actionSheet}

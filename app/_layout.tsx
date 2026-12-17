@@ -395,7 +395,19 @@ function Layout() {
                                         {CastFailureNotice && (
                                           <CastFailureNotice />
                                         )}
-                                        <Stack>
+                                        <Stack
+                                          screenOptions={{
+                                            headerTintColor: "white",
+                                            headerTransparent: true,
+                                            headerStyle: {
+                                              backgroundColor: "transparent",
+                                            },
+                                            headerBackground: () => null,
+                                            headerShadowVisible: false,
+                                            headerBlurEffect: "none",
+                                            statusBarStyle: "light",
+                                          }}
+                                        >
                                           <Stack.Screen
                                             name='(auth)/(tabs)'
                                             options={{
@@ -429,8 +441,13 @@ function Layout() {
                                             options={{
                                               headerShown: true,
                                               title: "",
-                                              headerTransparent:
-                                                Platform.OS === "ios",
+                                              headerTransparent: true,
+                                              headerStyle: {
+                                                backgroundColor: "transparent",
+                                              },
+                                              headerBackground: () => null,
+                                              headerShadowVisible: false,
+                                              headerBlurEffect: "none",
                                             }}
                                           />
                                           <Stack.Screen name='+not-found' />

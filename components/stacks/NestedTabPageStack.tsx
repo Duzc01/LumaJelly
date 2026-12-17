@@ -2,9 +2,21 @@ import { Stack } from "expo-router";
 import type { TFunction } from "i18next";
 import type { ComponentProps } from "react";
 import { Platform } from "react-native";
-import { HeaderGradient } from "@/components/common/HeaderGradient";
 
 type ICommonScreenOptions = ComponentProps<typeof Stack.Screen>["options"];
+
+/**
+ * Fully transparent navigation bar options shared across all phone/tablet
+ * stack screens on both iOS and Android.
+ */
+export const transparentHeaderOptions: ICommonScreenOptions = {
+  headerTransparent: true,
+  headerStyle: { backgroundColor: "transparent" },
+  headerBackground: () => null,
+  headerShadowVisible: false,
+  headerBlurEffect: "none",
+  statusBarStyle: "light",
+};
 
 /**
  * Applied via `<Stack screenOptions={...}>` in every tab layout.
@@ -16,37 +28,29 @@ type ICommonScreenOptions = ComponentProps<typeof Stack.Screen>["options"];
  *
  * `scrollEdgeEffects.top` is hidden because on iOS 26 UIKit paints a soft blur
  * under the navigation bar of any inset-adjusted scroll view, which defeats the
- * fully transparent headers this app uses. Readability over content comes from
- * `headerBackground` instead: a dark-to-transparent scrim behind every header.
+ * fully transparent headers this app uses.
  */
 export const stackScreenOptions: ICommonScreenOptions = {
   headerTintColor: "white",
   headerBackButtonDisplayMode: "minimal",
   scrollEdgeEffects: { top: "hidden" },
+  ...transparentHeaderOptions,
   // On TV, UINavigationController must never lay out its opaque bar: it first
   // frames the stack at the bar's 104pt height, then relayouts full-screen,
   // which is the visible upward jump on tab mount.
-  ...(Platform.isTV
-    ? { headerShown: false, headerTransparent: Platform.OS === "ios" }
-    : {}),
-  headerBackground:
-    Platform.OS === "ios" && !Platform.isTV
-      ? () => <HeaderGradient />
-      : undefined,
+  ...(Platform.isTV ? { headerShown: false, headerTransparent: true } : {}),
 };
 
 /** Index screens of the TV tab stacks — same reason as `stackScreenOptions`. */
 export const tvTabIndexScreenOptions: ICommonScreenOptions = {
   headerShown: false,
-  headerTransparent: Platform.OS === "ios",
+  headerTransparent: true,
 };
 
 export const commonScreenOptions: ICommonScreenOptions = {
   title: "",
   headerShown: !Platform.isTV,
-  headerTransparent: Platform.OS === "ios",
-  headerShadowVisible: false,
-  headerBlurEffect: "none",
+  ...transparentHeaderOptions,
 };
 
 const routes = [
@@ -74,7 +78,7 @@ export const nestedTabPageScreenOptions: Record<string, ICommonScreenOptions> =
 const watchlistSheetOptions: ICommonScreenOptions = {
   presentation: "modal",
   headerShown: !Platform.isTV,
-  headerStyle: { backgroundColor: "#171717" },
+  ...transparentHeaderOptions,
   headerTintColor: "white",
   contentStyle: { backgroundColor: "#171717" },
 };

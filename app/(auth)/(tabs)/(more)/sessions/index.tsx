@@ -10,7 +10,7 @@ import { FlashList } from "@shopify/flash-list";
 import { useAtomValue } from "jotai";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Platform, TouchableOpacity, View } from "react-native";
+import { TouchableOpacity, View } from "react-native";
 import { Badge } from "@/components/Badge";
 import { Text } from "@/components/common/Text";
 import { Loader } from "@/components/Loader";
@@ -18,6 +18,7 @@ import Poster from "@/components/posters/Poster";
 import { SessionModeControls } from "@/components/sessions/SessionModeControls";
 import { useInterval } from "@/hooks/useInterval";
 import { useSessions, type useSessionsProps } from "@/hooks/useSessions";
+import { useAndroidHeaderPadding } from "@/hooks/useTransparentHeaderPadding";
 import { apiAtom } from "@/providers/JellyfinProvider";
 import { formatBitrate } from "@/utils/bitrate";
 import { getItemImageUrl } from "@/utils/jellyfin/image/getItemImageUrl";
@@ -26,6 +27,7 @@ import { formatTimeString } from "@/utils/time";
 export default function SessionsPage() {
   const { sessions, isLoading } = useSessions({} as useSessionsProps);
   const { t } = useTranslation();
+  const androidHeaderPadding = useAndroidHeaderPadding(17);
 
   if (isLoading)
     return (
@@ -47,7 +49,7 @@ export default function SessionsPage() {
     <FlashList
       contentInsetAdjustmentBehavior='automatic'
       contentContainerStyle={{
-        paddingTop: Platform.OS === "android" ? 17 : 0,
+        paddingTop: androidHeaderPadding,
         paddingHorizontal: 17,
         paddingBottom: 150,
       }}

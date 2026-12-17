@@ -20,6 +20,7 @@ import {
 import useRouter from "@/hooks/useAppRouter";
 import { useDismissKeyboardOnLeave } from "@/hooks/useDismissKeyboardOnLeave";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useAndroidHeaderPadding } from "@/hooks/useTransparentHeaderPadding";
 import { useCreateWatchlist } from "@/hooks/useWatchlistMutations";
 import type {
   StreamystatsWatchlistAllowedItemType,
@@ -33,6 +34,7 @@ export default function CreateWatchlistScreen() {
   const sortOptions = watchlistSortOptions(t);
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const androidHeaderPadding = useAndroidHeaderPadding();
   const createWatchlist = useCreateWatchlist();
 
   const [name, setName] = useState("");
@@ -76,7 +78,9 @@ export default function CreateWatchlistScreen() {
     >
       <ScrollView
         className='flex-1'
+        contentInsetAdjustmentBehavior='automatic'
         contentContainerStyle={{
+          paddingTop: androidHeaderPadding,
           paddingBottom: insets.bottom + 20,
         }}
         keyboardShouldPersistTaps='handled'

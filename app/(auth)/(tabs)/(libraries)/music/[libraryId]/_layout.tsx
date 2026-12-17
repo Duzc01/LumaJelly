@@ -1,7 +1,10 @@
 import { Stack, useLocalSearchParams } from "expo-router";
 import TopTabs from "expo-router/js-top-tabs";
 import { useTranslation } from "react-i18next";
+import { View } from "react-native";
 import { MusicLibraryIdContext } from "@/components/music/MusicLibraryContext";
+import { transparentHeaderOptions } from "@/components/stacks/NestedTabPageStack";
+import { useTransparentHeaderHeight } from "@/hooks/useTransparentHeaderPadding";
 
 const TAB_LABEL_FONT_SIZE = 13;
 const TAB_ITEM_HORIZONTAL_PADDING = 12;
@@ -13,14 +16,14 @@ export const unstable_settings = { anchor: "suggestions" };
 const Layout = () => {
   const { libraryId } = useLocalSearchParams<{ libraryId: string }>();
   const { t } = useTranslation();
+  const headerHeight = useTransparentHeaderHeight();
 
   return (
-    <>
+    <View style={{ flex: 1, paddingTop: headerHeight }}>
       <Stack.Screen
         options={{
           title: t("music.title"),
-          headerStyle: { backgroundColor: "black" },
-          headerShadowVisible: false,
+          ...transparentHeaderOptions,
         }}
       />
       <MusicLibraryIdContext value={libraryId}>
@@ -39,7 +42,7 @@ const Layout = () => {
               width: "auto",
               paddingHorizontal: TAB_ITEM_HORIZONTAL_PADDING,
             },
-            tabBarStyle: { backgroundColor: "black" },
+            tabBarStyle: { backgroundColor: "transparent", elevation: 0 },
             animationEnabled: true,
             lazy: true,
             swipeEnabled: true,
@@ -65,7 +68,7 @@ const Layout = () => {
           />
         </TopTabs>
       </MusicLibraryIdContext>
-    </>
+    </View>
   );
 };
 

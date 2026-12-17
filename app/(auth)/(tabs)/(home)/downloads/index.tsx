@@ -27,6 +27,7 @@ import useRouter from "@/hooks/useAppRouter";
 import { useConfirmDelete } from "@/hooks/useConfirmDelete";
 import { useDownloadedBooksRevision } from "@/hooks/useDownloadedBooksRevision";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useAndroidHeaderPadding } from "@/hooks/useTransparentHeaderPadding";
 import { useDownload } from "@/providers/DownloadProvider";
 import { type DownloadedItem } from "@/providers/Downloads/types";
 import { OfflineModeProvider } from "@/providers/OfflineModeProvider";
@@ -61,6 +62,7 @@ export default function DownloadsPage() {
   const [showMigration, setShowMigration] = useState(false);
 
   const _insets = useSafeAreaInsets();
+  const androidHeaderPadding = useAndroidHeaderPadding(17);
 
   const migration_20241124 = () => {
     Alert.alert(
@@ -311,7 +313,7 @@ export default function DownloadsPage() {
         showsVerticalScrollIndicator={false}
         contentInsetAdjustmentBehavior='automatic'
       >
-        <View style={{ paddingTop: Platform.OS === "android" ? 17 : 0 }}>
+        <View style={{ paddingTop: androidHeaderPadding }}>
           <View className='mb-4 flex flex-col space-y-4 px-4'>
             <ActiveDownloads />
           </View>

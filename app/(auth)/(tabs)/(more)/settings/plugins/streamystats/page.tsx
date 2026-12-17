@@ -16,11 +16,13 @@ import { Text } from "@/components/common/Text";
 import { ListGroup } from "@/components/list/ListGroup";
 import { ListItem } from "@/components/list/ListItem";
 import { CustomHeaderSelector } from "@/components/settings/CustomHeaderSelector";
+import { FLOATING_TAB_BAR_CLEARANCE } from "@/constants/BottomNav";
 import { useDismissKeyboardOnLeave } from "@/hooks/useDismissKeyboardOnLeave";
 import { useIntegrationHeaders } from "@/hooks/useIntegrationHeaders";
 import { useNetworkAwareQueryClient } from "@/hooks/useNetworkAwareQueryClient";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { useServerUrlResolver } from "@/hooks/useServerUrlResolver";
+import { useAndroidHeaderPadding } from "@/hooks/useTransparentHeaderPadding";
 import { useSettings } from "@/utils/atoms/settings";
 import { reachabilityProbe } from "@/utils/serverUrl/probes/reachability";
 
@@ -29,6 +31,7 @@ export default function StreamystatsPage() {
   const { t } = useTranslation();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const androidHeaderPadding = useAndroidHeaderPadding(10);
 
   const { settings, updateSettings, pluginSettings } = useSettings();
   const queryClient = useNetworkAwareQueryClient();
@@ -152,6 +155,8 @@ export default function StreamystatsPage() {
       contentContainerStyle={{
         paddingLeft: insets.left,
         paddingRight: insets.right,
+        paddingTop: androidHeaderPadding,
+        paddingBottom: insets.bottom + FLOATING_TAB_BAR_CLEARANCE,
       }}
     >
       <View className='px-4 pt-4'>

@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useAtomValue } from "jotai";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Platform, ScrollView, View } from "react-native";
+import { Alert, ScrollView, View } from "react-native";
 import { toast } from "sonner-native";
 import { SettingSwitch } from "@/components/common/SettingSwitch";
 import { Text } from "@/components/common/Text";
@@ -17,6 +17,7 @@ import {
 import { useDownloadedBooksRevision } from "@/hooks/useDownloadedBooksRevision";
 import { useHaptic } from "@/hooks/useHaptic";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useAndroidHeaderPadding } from "@/hooks/useTransparentHeaderPadding";
 import { userAtom } from "@/utils/atoms/api";
 import { type Settings, useSettings } from "@/utils/atoms/settings";
 import { deleteBookDownload } from "@/utils/audiobooks/downloads";
@@ -36,6 +37,7 @@ type NumberSetting =
  */
 export default function AudiobookSettingsPage() {
   const insets = useSafeAreaInsets();
+  const androidHeaderPadding = useAndroidHeaderPadding(10);
   const { t } = useTranslation();
   const { settings, updateSettings, pluginSettings } = useSettings();
   const user = useAtomValue(userAtom);
@@ -141,7 +143,7 @@ export default function AudiobookSettingsPage() {
     >
       <View
         className='p-4 flex flex-col'
-        style={{ paddingTop: Platform.OS === "android" ? 10 : 0 }}
+        style={{ paddingTop: androidHeaderPadding }}
       >
         <ListGroup
           title={t("audiobooks.settings.playback_title")}

@@ -12,10 +12,12 @@ import { AppLanguageSelector } from "@/components/settings/AppLanguageSelector";
 import { QuickConnect } from "@/components/settings/QuickConnect";
 import { StorageSettings } from "@/components/settings/StorageSettings";
 import { UserInfo } from "@/components/settings/UserInfo";
+import { FLOATING_TAB_BAR_CLEARANCE } from "@/constants/BottomNav";
 import { NOTIFICATIONS_SETTINGS_ROUTE } from "@/constants/Notifications";
 import useRouter from "@/hooks/useAppRouter";
 import { useMyNotifications } from "@/hooks/useMyNotifications";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useAndroidHeaderPadding } from "@/hooks/useTransparentHeaderPadding";
 import { useJellyfin, userAtom } from "@/providers/JellyfinProvider";
 import { useSyncPlay } from "@/providers/SyncPlayProvider";
 import { useSettings } from "@/utils/atoms/settings";
@@ -29,6 +31,7 @@ function SettingsMobile() {
   const { available: syncPlayAvailable } = useSyncPlay();
   const { settings, updateSettings } = useSettings();
   const insets = useSafeAreaInsets();
+  const androidHeaderPadding = useAndroidHeaderPadding(10);
   const { supported: notificationsSupported, mine: notifications } =
     useMyNotifications();
   const [_user] = useAtom(userAtom);
@@ -58,11 +61,12 @@ function SettingsMobile() {
       contentContainerStyle={{
         paddingLeft: insets.left,
         paddingRight: insets.right,
+        paddingBottom: insets.bottom + FLOATING_TAB_BAR_CLEARANCE,
       }}
     >
       <View
         className='p-4 flex flex-col'
-        style={{ paddingTop: Platform.OS === "android" ? 10 : 0 }}
+        style={{ paddingTop: androidHeaderPadding }}
       >
         <View className='mb-4'>
           <UserInfo />

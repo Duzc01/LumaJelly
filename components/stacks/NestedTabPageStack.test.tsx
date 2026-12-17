@@ -11,6 +11,9 @@ type ScreenProps = {
     presentation?: string;
     headerShown?: boolean;
     headerTransparent?: boolean;
+    headerStyle?: { backgroundColor?: string };
+    headerShadowVisible?: boolean;
+    headerBlurEffect?: string;
   };
 };
 
@@ -116,4 +119,45 @@ describe("tv tab index screens", () => {
     expect(options.headerShown).toBe(false);
     expect(options.headerTransparent).toBe(true);
   });
+});
+
+describe("transparent navigation headers", () => {
+  beforeEach(() => {
+    mockScreens.length = 0;
+  });
+
+  test.each(["ios", "android"] as const)(
+    "stackScreenOptions and commonScreenOptions are fully transparent on %s phone",
+    (os) => {
+      const { stackScreenOptions, commonScreenOptions } = requireOnPlatform(
+        { OS: os, isTV: false },
+        () => require("@/components/stacks/NestedTabPageStack"),
+      );
+      for (const options of [stackScreenOptions, commonScreenOptions]) {
+        expect(options.headerTransparent).toBe(true);
+        expect(options.headerStyle).toEqual({ backgroundColor: "transparent" });
+        expect(options.headerShadowVisible).toBe(false);
+        expect(options.headerBlurEffect).toBe("none");
+        expect(options.headerBackground?.()).toBeNull();
+      }
+    },
+  );
+
+  test.each(["(home)", "(libraries)", "(search)", "(more)"] as const)(
+    "%s registers all screens with transparent headers",
+    async (tab) => {
+      const Layout = LAYOUTS[tab]();
+      await render(<Layout />);
+
+      expect(mockScreens.length).toBeGreaterThan(0);
+      for (const screen of mockScreens) {
+        expect(screen.options?.headerTransparent).toBe(true);
+        expect(screen.options?.headerStyle).toEqual({
+          backgroundColor: "transparent",
+        });
+        expect(screen.options?.headerShadowVisible).toBe(false);
+        expect(screen.options?.headerBlurEffect).toBe("none");
+      }
+    },
+  );
 });

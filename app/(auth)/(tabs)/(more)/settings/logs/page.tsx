@@ -11,7 +11,9 @@ import { HeaderButton } from "@/components/common/HeaderButton";
 import { Text } from "@/components/common/Text";
 import { FilterButton } from "@/components/filters/FilterButton";
 import { Loader } from "@/components/Loader";
+import { FLOATING_TAB_BAR_CLEARANCE } from "@/constants/BottomNav";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useAndroidHeaderPadding } from "@/hooks/useTransparentHeaderPadding";
 import { LogLevel, useLog, writeErrorLog } from "@/utils/log";
 
 // Conditionally import expo-sharing only on non-TV platforms
@@ -45,6 +47,7 @@ export default function Page() {
   const _orderId = useId();
   const _levelsId = useId();
   const insets = useSafeAreaInsets();
+  const androidHeaderPadding = useAndroidHeaderPadding();
 
   const filteredLogs = useMemo(
     () =>
@@ -118,7 +121,10 @@ export default function Page() {
       // sticky header so it stays pinned just under the header while logs scroll.
       contentInsetAdjustmentBehavior='automatic'
       stickyHeaderIndices={[0]}
-      contentContainerStyle={{ paddingBottom: insets.bottom }}
+      contentContainerStyle={{
+        paddingTop: androidHeaderPadding,
+        paddingBottom: insets.bottom + FLOATING_TAB_BAR_CLEARANCE,
+      }}
     >
       <View className='flex flex-row justify-end py-2 px-4 space-x-2 bg-black'>
         <FilterButton

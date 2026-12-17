@@ -9,6 +9,7 @@ import { Text } from "@/components/common/Text";
 import { ListGroup } from "@/components/list/ListGroup";
 import { ListItem } from "@/components/list/ListItem";
 import { PlatformDropdown } from "@/components/PlatformDropdown";
+import { FLOATING_TAB_BAR_CLEARANCE } from "@/constants/BottomNav";
 import {
   MUSIC_LOOKAHEAD_COUNTS,
   MUSIC_NORMALIZATION_MODES,
@@ -16,6 +17,7 @@ import {
 import { useHaptic } from "@/hooks/useHaptic";
 import { useNetworkAwareQueryClient } from "@/hooks/useNetworkAwareQueryClient";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useAndroidHeaderPadding } from "@/hooks/useTransparentHeaderPadding";
 import {
   clearCache,
   clearPermanentDownloads,
@@ -39,6 +41,7 @@ const NORMALIZATION_LABEL_KEYS = {
 
 export default function MusicSettingsPage() {
   const insets = useSafeAreaInsets();
+  const androidHeaderPadding = useAndroidHeaderPadding(10);
   const { settings, updateSettings, pluginSettings } = useSettings();
   const { t } = useTranslation();
   const queryClient = useNetworkAwareQueryClient();
@@ -140,11 +143,12 @@ export default function MusicSettingsPage() {
       contentContainerStyle={{
         paddingLeft: insets.left,
         paddingRight: insets.right,
+        paddingBottom: insets.bottom + FLOATING_TAB_BAR_CLEARANCE,
       }}
     >
       <View
         className='p-4 flex flex-col'
-        style={{ paddingTop: Platform.OS === "android" ? 10 : 0 }}
+        style={{ paddingTop: androidHeaderPadding }}
       >
         <ListGroup
           title={t("home.settings.music.playback_title")}

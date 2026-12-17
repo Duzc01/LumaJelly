@@ -11,6 +11,7 @@ import { watchlistTypeLabel } from "@/components/watchlists/watchlistOptions";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import useRouter from "@/hooks/useAppRouter";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useAndroidHeaderPadding } from "@/hooks/useTransparentHeaderPadding";
 import {
   useStreamystatsEnabled,
   useWatchlistsQuery,
@@ -170,6 +171,7 @@ export default function WatchlistsScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const androidHeaderPadding = useAndroidHeaderPadding(10);
   const user = useAtomValue(userAtom);
   const streamystatsEnabled = useStreamystatsEnabled();
   const {
@@ -278,7 +280,7 @@ export default function WatchlistsScreen() {
       data={sections}
       contentInsetAdjustmentBehavior='automatic'
       contentContainerStyle={{
-        paddingTop: Platform.OS === "android" ? 10 : 0,
+        paddingTop: androidHeaderPadding,
         paddingBottom: 100,
         paddingLeft: insets.left,
         paddingRight: insets.right,

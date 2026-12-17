@@ -174,7 +174,8 @@ export default function IndexLayout() {
           headerShown: !Platform.isTV,
           headerTitle: t("tabs.library"),
           headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
+          headerTransparent: true,
+          headerStyle: { backgroundColor: "transparent" },
           headerShadowVisible: false,
           headerRight: () =>
             !pluginSettings?.libraryOptions?.locked &&
@@ -204,7 +205,8 @@ export default function IndexLayout() {
           title: "",
           headerShown: !Platform.isTV,
           headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
+          headerTransparent: true,
+          headerStyle: { backgroundColor: "transparent" },
           headerShadowVisible: false,
         }}
       />
@@ -214,7 +216,8 @@ export default function IndexLayout() {
           title: t("upcoming.title"),
           headerShown: !Platform.isTV,
           headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
+          headerTransparent: true,
+          headerStyle: { backgroundColor: "transparent" },
           headerShadowVisible: false,
         }}
       />
@@ -230,7 +233,8 @@ export default function IndexLayout() {
           title: "",
           headerShown: !Platform.isTV,
           headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
+          headerTransparent: true,
+          headerStyle: { backgroundColor: "transparent" },
           headerShadowVisible: false,
         }}
       />

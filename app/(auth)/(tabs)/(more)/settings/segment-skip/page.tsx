@@ -2,12 +2,14 @@ import { Ionicons } from "@expo/vector-icons";
 import { TFunction } from "i18next";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Platform, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { Text } from "@/components/common/Text";
 import { ListGroup } from "@/components/list/ListGroup";
 import { ListItem } from "@/components/list/ListItem";
 import { PlatformDropdown } from "@/components/PlatformDropdown";
+import { FLOATING_TAB_BAR_CLEARANCE } from "@/constants/BottomNav";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useAndroidHeaderPadding } from "@/hooks/useTransparentHeaderPadding";
 import { SegmentSkipMode, useSettings } from "@/utils/atoms/settings";
 
 type SkipSettingKey =
@@ -37,6 +39,7 @@ export default function SegmentSkipPage() {
   const { settings, updateSettings, pluginSettings } = useSettings();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const androidHeaderPadding = useAndroidHeaderPadding(10);
 
   const options = useMemo(() => SEGMENT_SKIP_OPTIONS(t), [t]);
 
@@ -48,11 +51,12 @@ export default function SegmentSkipPage() {
       contentContainerStyle={{
         paddingLeft: insets.left,
         paddingRight: insets.right,
+        paddingBottom: insets.bottom + FLOATING_TAB_BAR_CLEARANCE,
       }}
     >
       <View
         className='p-4 flex flex-col'
-        style={{ paddingTop: Platform.OS === "android" ? 10 : 0 }}
+        style={{ paddingTop: androidHeaderPadding }}
       >
         <ListGroup>
           {SEGMENTS.map(({ key, labelKey }) => {

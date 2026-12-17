@@ -80,9 +80,9 @@ export const CompanionLoginScreen: React.FC = () => {
   // view and sets the id on it again only when the id changed.
   const instanceId = useId();
   const toolbarId = `${NO_KEYBOARD_TOOLBAR}-${instanceId}`;
-  // The home stack draws a transparent header over the screen on iOS.
+  // Both iOS and Android draw a transparent header over the screen.
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
-  const headerInset = Platform.OS === "ios" ? headerHeight : 0;
+  const headerInset = headerHeight;
 
   const server = serverLabel(api?.basePath ?? "");
 

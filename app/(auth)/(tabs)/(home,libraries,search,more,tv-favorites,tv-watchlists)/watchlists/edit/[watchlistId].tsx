@@ -21,6 +21,7 @@ import {
 import useRouter from "@/hooks/useAppRouter";
 import { useDismissKeyboardOnLeave } from "@/hooks/useDismissKeyboardOnLeave";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useAndroidHeaderPadding } from "@/hooks/useTransparentHeaderPadding";
 import { useUpdateWatchlist } from "@/hooks/useWatchlistMutations";
 import { useWatchlistDetailQuery } from "@/hooks/useWatchlists";
 import type {
@@ -35,6 +36,7 @@ export default function EditWatchlistScreen() {
   const sortOptions = watchlistSortOptions(t);
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const androidHeaderPadding = useAndroidHeaderPadding();
   const { watchlistId } = useLocalSearchParams<{ watchlistId: string }>();
   const watchlistIdNum = watchlistId
     ? Number.parseInt(watchlistId, 10)
@@ -130,7 +132,9 @@ export default function EditWatchlistScreen() {
     >
       <ScrollView
         className='flex-1'
+        contentInsetAdjustmentBehavior='automatic'
         contentContainerStyle={{
+          paddingTop: androidHeaderPadding,
           paddingBottom: insets.bottom + 20,
         }}
         keyboardShouldPersistTaps='handled'

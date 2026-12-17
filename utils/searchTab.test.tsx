@@ -1,17 +1,51 @@
 import { render } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { stubReactNative } from "@/test-utils/reactNative";
+import { eventBus } from "@/utils/eventBus";
 
 jest.mock("@/components/tv/TVNavBar", () => ({ TVNavBar: () => null }));
+jest.mock("@/components/navigation/FloatingTabBar", () => ({
+  createFloatingTabBarBridge: () => ({}),
+  FloatingTabBarBridgeSync: () => null,
+  FloatingTabBarHost: () => null,
+}));
+jest.mock("expo-blur", () => ({
+  BlurTargetView: ({ children }: { children?: ReactNode }) => children,
+}));
+jest.mock("react-native-edge-to-edge", () => ({
+  SystemBars: () => null,
+}));
+
+const mockTabScreens: Record<
+  string,
+  {
+    name: string;
+    options?: Record<string, unknown>;
+    listeners?: { tabPress?: () => void };
+  }
+> = {};
+
 // The unit config maps expo-router to a stub with no navigators. The layout
 // renders a Stack on TV and a Redirect, which none of these tests look at, and
 // redirects from the group's own route: these tests sit on the Home tab.
-jest.mock("expo-router", () => ({
-  ...jest.requireActual("@/test-utils/expoRouterModule"),
-  Redirect: () => null,
-  Stack: () => null,
-  useSegments: () => ["(auth)", "(tabs)", "(home)"],
-}));
+jest.mock("expo-router", () => {
+  const Tabs = ({ children }: { children?: ReactNode }) => children;
+  Tabs.Screen = (props: {
+    name: string;
+    options?: Record<string, unknown>;
+    listeners?: { tabPress?: () => void };
+  }) => {
+    mockTabScreens[props.name] = props;
+    return null;
+  };
+  return {
+    ...jest.requireActual("@/test-utils/expoRouterModule"),
+    Redirect: () => null,
+    Stack: () => null,
+    Tabs,
+    useSegments: () => ["(auth)", "(tabs)", "(home)"],
+  };
+});
 jest.mock("@/utils/atoms/settings", () => ({
   useSettings: () => ({ settings: {} }),
 }));
@@ -46,34 +80,36 @@ jest.mock("expo-router/native-tabs", () => {
 const renderTabs = async () => {
   const TabsLayout = jest.requireActual("@/app/(auth)/(tabs)/_layout").default;
   await render(<TabsLayout />);
-  return mockTriggers["(search)"];
+  return {
+    nativeSearch: mockTriggers["(search)"],
+    floatingSearch: mockTabScreens["(search)"],
+  };
 };
 
 beforeEach(() => {
   for (const name of Object.keys(mockTriggers)) delete mockTriggers[name];
+  for (const name of Object.keys(mockTabScreens)) delete mockTabScreens[name];
   stubReactNative();
 });
 
 describe("the Search tab", () => {
-  // Selecting a search tab that activates its field turns closing the field
-  // into leaving the tab: iOS goes back to the tab you came from.
-  test("does not activate its field when selected, so closing it stays on Search", async () => {
-    const search = await renderTabs();
-    expect(search.role).toBe("search");
-    expect(search.disableAutomaticSearchActivation).toBe(true);
-  });
-
-  // On iOS 27 a search tab that is not activated on selection loses its own
-  // place in the bar; prominent puts it back on its own surface.
-  test("keeps its own surface in the phone bar", async () => {
-    const search = await renderTabs();
-    expect(search.prominent).toBe(true);
+  // Phone uses the custom floating capsule Tabs bar, keeping Search as a
+  // regular tab that emits searchTabPressed when pressed.
+  test("registers Search in the floating phone bar and emits searchTabPressed", async () => {
+    const emitSpy = jest.spyOn(eventBus, "emit");
+    const { floatingSearch, nativeSearch } = await renderTabs();
+    expect(nativeSearch).toBeUndefined();
+    expect(floatingSearch).toBeDefined();
+    floatingSearch.listeners?.tabPress?.();
+    expect(emitSpy).toHaveBeenCalledWith("searchTabPressed");
+    emitSpy.mockRestore();
   });
 
   test("stays a plain labelled tab on TV", async () => {
     stubReactNative({ isTV: true });
-    const search = await renderTabs();
-    expect(search.role).toBeUndefined();
-    expect(search.prominent).toBe(false);
+    const { nativeSearch, floatingSearch } = await renderTabs();
+    expect(floatingSearch).toBeUndefined();
+    expect(nativeSearch.role).toBeUndefined();
+    expect(nativeSearch.prominent).toBe(false);
   });
 });

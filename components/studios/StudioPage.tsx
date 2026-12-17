@@ -8,6 +8,7 @@ import { Text } from "@/components/common/Text";
 import { Loader } from "@/components/Loader";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { useStudioItems } from "@/hooks/useStudioItems";
+import { useAndroidHeaderPadding } from "@/hooks/useTransparentHeaderPadding";
 
 const COLUMNS = 3;
 
@@ -16,6 +17,7 @@ export const StudioPage: React.FC<{ studioId: string }> = ({ studioId }) => {
   const { t } = useTranslation();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const androidHeaderPadding = useAndroidHeaderPadding(16);
   const { studio, items, isLoading, loadMore } = useStudioItems(studioId);
 
   useEffect(() => {
@@ -55,7 +57,7 @@ export const StudioPage: React.FC<{ studioId: string }> = ({ studioId }) => {
         onEndReachedThreshold={0.5}
         // The grid sizes its cards for the width between the side insets.
         contentContainerStyle={{
-          paddingTop: 16,
+          paddingTop: androidHeaderPadding || 16,
           paddingBottom: 24,
           paddingLeft: insets.left,
           paddingRight: insets.right,

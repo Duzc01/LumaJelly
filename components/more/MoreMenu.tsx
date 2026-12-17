@@ -7,6 +7,7 @@ import { CustomLinksGroup } from "@/components/more/CustomLinksGroup";
 import { FLOATING_TAB_BAR_CLEARANCE } from "@/constants/BottomNav";
 import useRouter from "@/hooks/useAppRouter";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
+import { useAndroidHeaderPadding } from "@/hooks/useTransparentHeaderPadding";
 import { userAtom } from "@/providers/JellyfinProvider";
 import { useSettings } from "@/utils/atoms/settings";
 
@@ -18,6 +19,7 @@ export const MoreMenu: React.FC = () => {
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const androidHeaderPadding = useAndroidHeaderPadding(10);
   const { settings } = useSettings();
   const user = useAtomValue(userAtom);
 
@@ -37,7 +39,7 @@ export const MoreMenu: React.FC = () => {
     >
       <View
         className='p-4 flex flex-col gap-y-4'
-        style={{ paddingTop: Platform.OS === "android" ? 10 : 0 }}
+        style={{ paddingTop: androidHeaderPadding }}
       >
         <ListGroup title={t("more.your_media")}>
           <ListItem

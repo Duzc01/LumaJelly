@@ -42,7 +42,11 @@ import {
   TVLibraryContent,
   TVLibraryNotFound,
 } from "@/components/library/TVLibraryContent";
-import { TAB_HEIGHT } from "@/constants/Values";
+import {
+  FLOATING_TAB_BAR_BOTTOM_GAP,
+  FLOATING_TAB_BAR_CLEARANCE,
+  FLOATING_TAB_BAR_HEIGHT,
+} from "@/constants/BottomNav";
 import useRouter from "@/hooks/useAppRouter";
 import { useLanguageFilters } from "@/hooks/useLanguageFilters";
 import { useLibraryFilters } from "@/hooks/useLibraryFilters";
@@ -52,6 +56,7 @@ import { useOrientation } from "@/hooks/useOrientation";
 import { useRefreshLibraryOnFocus } from "@/hooks/useRefreshLibraryOnFocus";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { useServerVersion } from "@/hooks/useServerVersion";
+import { useAndroidHeaderPadding } from "@/hooks/useTransparentHeaderPadding";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import {
   audioLanguageFilterAtom,
@@ -870,6 +875,7 @@ const LibraryPage = () => {
 
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
+  const androidHeaderPadding = useAndroidHeaderPadding();
   // The tabs and the filter bar, which the letter rail has to start below.
   const [listHeaderHeight, setListHeaderHeight] = useState(0);
 
@@ -1004,7 +1010,10 @@ const LibraryPage = () => {
           </View>
         }
         contentContainerStyle={{
-          paddingBottom: 24,
+          paddingTop: androidHeaderPadding,
+          paddingBottom: Platform.isTV
+            ? 24
+            : insets.bottom + FLOATING_TAB_BAR_CLEARANCE,
           paddingLeft: insets.left,
           paddingRight: insets.right,
         }}
@@ -1014,12 +1023,13 @@ const LibraryPage = () => {
         <AlphabetRail
           active={jumpLetter}
           onSelect={jumpTo}
-          // Only iOS draws its bars over the list, a transparent header and
-          // a floating tab bar. On Android the screen ends where they begin,
-          // and clearing them again there left the rail centred too high.
+          // Both iOS and Android render a transparent header and floating tab bar.
           style={{
-            top: Platform.OS === "ios" ? headerHeight : 0,
-            bottom: Platform.OS === "ios" ? TAB_HEIGHT + insets.bottom : 0,
+            top: headerHeight,
+            bottom:
+              FLOATING_TAB_BAR_HEIGHT +
+              FLOATING_TAB_BAR_BOTTOM_GAP +
+              insets.bottom,
             right: insets.right,
           }}
           clearTop={listHeaderHeight}

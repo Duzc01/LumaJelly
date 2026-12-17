@@ -64,7 +64,9 @@ export default function IndexLayout() {
         options={{
           headerShown: !Platform.isTV,
           headerBlurEffect: "none",
-          headerTransparent: Platform.OS === "ios",
+          headerTransparent: true,
+          headerStyle: { backgroundColor: "transparent" },
+          headerShadowVisible: false,
           title: t("home.downloads.downloads_title"),
         }}
       />
@@ -79,8 +81,9 @@ export default function IndexLayout() {
         options={{
           title: "",
           headerShown: !Platform.isTV,
-          headerBlurEffect: "prominent",
-          headerTransparent: Platform.OS === "ios",
+          headerBlurEffect: "none",
+          headerTransparent: true,
+          headerStyle: { backgroundColor: "transparent" },
           headerShadowVisible: false,
         }}
       />
