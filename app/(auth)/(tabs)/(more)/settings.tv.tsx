@@ -275,6 +275,7 @@ export default function SettingsTV() {
               // 2. Clear expo-image cache (memory & disk)
               await Image.clearDiskCache();
               Image.clearMemoryCache();
+              await clearHeroImageCache();
 
               // 3. Clear AudioStorage (music) cache
               await clearAudioCache();
@@ -1632,3 +1633,5 @@ export default function SettingsTV() {
     </View>
   );
 }
+
+import { clearHeroImageCache } from "@/modules/hero-carousel";

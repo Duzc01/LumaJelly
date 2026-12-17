@@ -11,13 +11,20 @@ import {
   getJellyfinHeadersForUrl,
   optionsWithOptionalHeaders,
 } from "@/utils/customHeaders";
+import { getImageCacheKey, isRemoteImageUrl } from "@/utils/imageCacheKey";
 
-function ServerImage({ source, ...props }: ImageProps) {
+function ServerImage({
+  source,
+  cachePolicy = "memory-disk",
+  ...props
+}: ImageProps) {
   const objectSource =
     source && !Array.isArray(source) && typeof source === "object"
       ? (source as ImageSource)
       : undefined;
   const uri = typeof source === "string" ? source : objectSource?.uri;
+  const derivedCacheKey =
+    objectSource?.cacheKey !== undefined ? undefined : getImageCacheKey(uri);
 
   // A source built by getItemImage already carries them; resolving again would
   // give two answers for the same image.
@@ -25,14 +32,24 @@ function ServerImage({ source, ...props }: ImageProps) {
     objectSource?.headers ? undefined : uri,
   );
 
-  const sourceWithHeaders = useMemo(() => {
-    if (!resolvedHeaders || !uri) return source;
-    return typeof source === "string"
-      ? { uri: source, headers: resolvedHeaders }
-      : { ...(source as ImageSource), headers: resolvedHeaders };
-  }, [source, uri, resolvedHeaders]);
+  const resolvedSource = useMemo(() => {
+    if (!uri || (!resolvedHeaders && !derivedCacheKey)) return source;
+    const base: ImageSource =
+      typeof source === "string"
+        ? { uri: source }
+        : { ...(source as ImageSource) };
+    if (resolvedHeaders) {
+      base.headers = resolvedHeaders;
+    }
+    if (derivedCacheKey && !base.cacheKey) {
+      base.cacheKey = derivedCacheKey;
+    }
+    return base;
+  }, [source, uri, resolvedHeaders, derivedCacheKey]);
 
-  return <ExpoImage source={sourceWithHeaders} {...props} />;
+  return (
+    <ExpoImage source={resolvedSource} cachePolicy={cachePolicy} {...props} />
+  );
 }
 
 /**
@@ -44,6 +61,7 @@ export async function prefetchServerImage(
   jellyfinBaseUrl: string | null | undefined,
   cachePolicy: ImagePrefetchOptions["cachePolicy"] = "memory-disk",
 ): Promise<boolean> {
+  if (!isRemoteImageUrl(uri)) return false;
   const headers = getJellyfinHeadersForUrl(uri, jellyfinBaseUrl);
   return ExpoImage.prefetch(
     uri,
@@ -81,11 +99,19 @@ export const Image = Object.assign(ServerImage, {
     urls: string | string[],
     options?: ImagePrefetchOptions,
   ): Promise<boolean> => {
+    const uniqueUrls = Array.from(
+      new Set((Array.isArray(urls) ? urls : [urls]).filter(isRemoteImageUrl)),
+    );
+    if (uniqueUrls.length === 0) return true;
+    const baseOptions: ImagePrefetchOptions = {
+      cachePolicy: "memory-disk",
+      ...options,
+    };
     const results = await Promise.all(
-      (Array.isArray(urls) ? urls : [urls]).map((url) =>
+      uniqueUrls.map((url) =>
         ExpoImage.prefetch(
           url,
-          optionsWithOptionalHeaders(options ?? {}, getHeadersForUrl(url, {})),
+          optionsWithOptionalHeaders(baseOptions, getHeadersForUrl(url, {})),
         ),
       ),
     );

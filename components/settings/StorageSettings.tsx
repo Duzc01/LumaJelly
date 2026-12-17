@@ -7,6 +7,7 @@ import { Colors } from "@/constants/Colors";
 import { useConfirmDelete } from "@/hooks/useConfirmDelete";
 import { useHaptic } from "@/hooks/useHaptic";
 import { useDownload } from "@/providers/DownloadProvider";
+import { clearAllImageCaches } from "@/utils/imageCache";
 import { ListGroup } from "../list/ListGroup";
 import { ListItem } from "../list/ListItem";
 
@@ -50,6 +51,25 @@ export const StorageSettings = () => {
         } finally {
           // Reflect the freed space immediately instead of waiting for
           // the next poll.
+          queryClient.invalidateQueries({ queryKey: ["appSize"] });
+        }
+      },
+    });
+  };
+
+  const onClearImageCacheClicked = () => {
+    confirmDelete({
+      title: t("home.settings.storage.clear_image_cache_confirm"),
+      message: t("home.settings.storage.clear_image_cache_confirm_desc"),
+      onConfirm: async () => {
+        try {
+          await clearAllImageCaches();
+          successHapticFeedback();
+          toast.success(t("home.settings.storage.image_cache_cleared"));
+        } catch (_e) {
+          errorHapticFeedback();
+          toast.error(t("home.settings.storage.clear_all_cache_error_desc"));
+        } finally {
           queryClient.invalidateQueries({ queryKey: ["appSize"] });
         }
       },
@@ -120,6 +140,10 @@ export const StorageSettings = () => {
       </View>
       {!Platform.isTV && (
         <ListGroup className='mt-4'>
+          <ListItem
+            onPress={onClearImageCacheClicked}
+            title={t("home.settings.storage.clear_image_cache")}
+          />
           <ListItem
             textColor='red'
             onPress={onDeleteClicked}

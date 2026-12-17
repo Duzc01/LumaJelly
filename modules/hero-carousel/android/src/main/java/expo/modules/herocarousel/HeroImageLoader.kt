@@ -19,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.ByteBuffer
@@ -54,6 +55,8 @@ internal object HeroImageLoader {
 
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
   private val configured = AtomicBoolean(false)
+  @Volatile
+  private var diskCache: HeroImageDiskCache? = null
 
   // Defaults to the iOS 64 MiB cap and scales down in configure() on low-RAM
   // devices. Cropped hardware backdrops stay smaller, while posters and logos
@@ -74,17 +77,27 @@ internal object HeroImageLoader {
     // retains a destroyed Activity or View context.
     val appContext = context.applicationContext ?: context
     val activityManager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+    var isLowRam = false
     if (activityManager != null) {
+      isLowRam = activityManager.isLowRamDevice
       val memInfo = ActivityManager.MemoryInfo()
       activityManager.getMemoryInfo(memInfo)
       val targetBytes = resolveHeroCacheBytes(
-        isLowRamDevice = activityManager.isLowRamDevice,
+        isLowRamDevice = isLowRam,
         totalRamBytes = memInfo.totalMem
       )
       if (targetBytes != cache.maxSize()) {
         cache.resize(targetBytes)
       }
     }
+    diskCache = HeroImageDiskCache(
+      cacheDir = File(appContext.cacheDir, HERO_DISK_CACHE_DIR_NAME),
+      maxBytes = if (isLowRam) {
+        HERO_DISK_CACHE_MAX_BYTES_LOW_RAM
+      } else {
+        HERO_DISK_CACHE_MAX_BYTES_STANDARD
+      }
+    )
     appContext.registerComponentCallbacks(
       object : ComponentCallbacks2 {
         override fun onTrimMemory(level: Int) {
@@ -105,23 +118,35 @@ internal object HeroImageLoader {
     )
   }
 
+  fun clearCache(context: Context? = null) {
+    cache.evictAll()
+    val activeDiskCache = diskCache
+    if (activeDiskCache != null) {
+      activeDiskCache.clear()
+    } else if (context != null) {
+      val appContext = context.applicationContext ?: context
+      HeroImageDiskCache(File(appContext.cacheDir, HERO_DISK_CACHE_DIR_NAME)).clear()
+    }
+  }
+
   fun cached(url: String): Bitmap? =
-    (cache.get(CacheKey(url, target = null)) as? CacheEntry.Image)?.bitmap
+    (cache.get(CacheKey(canonicalHeroImageCacheKey(url), target = null)) as? CacheEntry.Image)?.bitmap
 
   fun cachedBackdrop(url: String, target: HeroImageTarget): HeroBackdropPair? =
-    (cache.get(CacheKey(url, target)) as? CacheEntry.Backdrop)?.pair
+    (cache.get(CacheKey(canonicalHeroImageCacheKey(url), target)) as? CacheEntry.Backdrop)?.pair
 
   suspend fun load(
     url: String,
     headers: Map<String, String>
-  ): Bitmap? = (loadEntry(CacheKey(url, target = null), headers) as? CacheEntry.Image)?.bitmap
+  ): Bitmap? =
+    (loadEntry(CacheKey(canonicalHeroImageCacheKey(url), target = null), url, headers) as? CacheEntry.Image)?.bitmap
 
   suspend fun loadBackdrop(
     url: String,
     headers: Map<String, String>,
     target: HeroImageTarget
   ): HeroBackdropPair? =
-    (loadEntry(CacheKey(url, target), headers) as? CacheEntry.Backdrop)?.pair
+    (loadEntry(CacheKey(canonicalHeroImageCacheKey(url), target), url, headers) as? CacheEntry.Backdrop)?.pair
 
   /** Starts a best-effort load without suspending the caller. */
   fun prefetch(
@@ -146,18 +171,22 @@ internal object HeroImageLoader {
     target: HeroImageTarget?
   ) {
     if (url.isNullOrEmpty()) return
-    val key = CacheKey(url, target)
+    val key = CacheKey(canonicalHeroImageCacheKey(url), target)
     if (cache.get(key) != null || inflight.containsKey(key)) return
     scope.launch {
-      loadEntry(key, headers)
+      loadEntry(key, url, headers)
     }
   }
 
-  private suspend fun loadEntry(key: CacheKey, headers: Map<String, String>): CacheEntry? {
+  private suspend fun loadEntry(
+    key: CacheKey,
+    requestUrl: String,
+    headers: Map<String, String>
+  ): CacheEntry? {
     cache.get(key)?.let { return it }
 
     val deferred = inflight[key] ?: run {
-      val fetch = scope.async(start = CoroutineStart.LAZY) { fetch(key, headers) }
+      val fetch = scope.async(start = CoroutineStart.LAZY) { fetch(key, requestUrl, headers) }
       // Another caller may have registered between the read and the write;
       // whoever lands first owns the fetch and the loser is never started.
       val existing = inflight.putIfAbsent(key, fetch)
@@ -172,36 +201,61 @@ internal object HeroImageLoader {
     return deferred.await()
   }
 
-  private fun fetch(key: CacheKey, headers: Map<String, String>): CacheEntry? {
+  private fun fetch(
+    key: CacheKey,
+    requestUrl: String,
+    headers: Map<String, String>
+  ): CacheEntry? {
     return try {
-      val connection = (URL(key.url).openConnection() as HttpURLConnection).apply {
-        connectTimeout = 10_000
-        readTimeout = 20_000
-        for ((name, value) in headers) {
-          setRequestProperty(name, value)
+      // L2: check persistent URL disk cache before opening a network connection.
+      val cachedBytes = diskCache?.get(key.url)
+      if (cachedBytes != null) {
+        decodeEntry(cachedBytes, key.target)?.also {
+          cache.put(key, it)
+          return it
         }
       }
-      try {
-        if (connection.responseCode !in 200..299) {
-          return null
-        }
-        val bytes = connection.inputStream.use { it.readBytes() }
-        val target = key.target
-        val decoded: CacheEntry? = if (target == null) {
-          decodeImage(bytes, target = null)?.let(CacheEntry::Image)
-        } else {
-          decodeBackdropPair(bytes, target)?.let(CacheEntry::Backdrop)
-        }
-        decoded?.also { cache.put(key, it) }
-      } finally {
-        connection.disconnect()
-      }
+
+      // L3: download from network and persist raw bytes to L2 disk cache.
+      val bytes = downloadBytes(requestUrl, headers) ?: return null
+      val decoded = decodeEntry(bytes, key.target) ?: return null
+      diskCache?.put(key.url, bytes)
+      cache.put(key, decoded)
+      decoded
     } catch (_: Exception) {
       null
     } finally {
       inflight.remove(key)
     }
   }
+
+  private fun downloadBytes(
+    requestUrl: String,
+    headers: Map<String, String>
+  ): ByteArray? {
+    val connection = (URL(requestUrl).openConnection() as HttpURLConnection).apply {
+      connectTimeout = 10_000
+      readTimeout = 20_000
+      for ((name, value) in headers) {
+        setRequestProperty(name, value)
+      }
+    }
+    return try {
+      if (connection.responseCode !in 200..299) {
+        return null
+      }
+      connection.inputStream.use { it.readBytes() }
+    } finally {
+      connection.disconnect()
+    }
+  }
+
+  private fun decodeEntry(bytes: ByteArray, target: HeroImageTarget?): CacheEntry? =
+    if (target == null) {
+      decodeImage(bytes, target = null)?.let(CacheEntry::Image)
+    } else {
+      decodeBackdropPair(bytes, target)?.let(CacheEntry::Backdrop)
+    }
 
   private fun decodeBackdropPair(bytes: ByteArray, target: HeroImageTarget): HeroBackdropPair? {
     val sharp = decodeImage(bytes, target) ?: return null

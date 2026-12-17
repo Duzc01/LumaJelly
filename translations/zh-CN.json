@@ -559,7 +559,11 @@
         "clear_all_cache": "清除所有缓存",
         "clear_all_cache_confirm": "清除所有缓存？",
         "clear_all_cache_confirm_desc": "确定要清除所有缓存数据吗？这将清除所有缓存的图片、音乐文件、字幕和查询缓存。你的设置和登录状态会保留。",
-        "clear_all_cache_error_desc": "清除缓存时发生错误。"
+        "clear_all_cache_error_desc": "清除缓存时发生错误。",
+        "clear_image_cache": "清除图片缓存",
+        "clear_image_cache_confirm": "清除图片缓存？",
+        "clear_image_cache_confirm_desc": "将清除内存和磁盘中缓存的封面、海报与背景图，后续浏览时会按需重新下载。",
+        "image_cache_cleared": "已清除图片缓存"
       },
       "intro": {
         "title": "片头",

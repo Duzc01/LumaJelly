@@ -558,7 +558,11 @@
         "clear_all_cache": "Clear all cache",
         "clear_all_cache_confirm": "Clear all cache?",
         "clear_all_cache_confirm_desc": "Are you sure you want to clear all cached data? This will clear all cached images, music files, subtitles, and query caches. Your settings and login session will be kept.",
-        "clear_all_cache_error_desc": "An error occurred while clearing the cache."
+        "clear_all_cache_error_desc": "An error occurred while clearing the cache.",
+        "clear_image_cache": "Clear image cache",
+        "clear_image_cache_confirm": "Clear image cache?",
+        "clear_image_cache_confirm_desc": "This clears cached posters, backdrops, and artwork from memory and disk. Images will re-download as you browse.",
+        "image_cache_cleared": "Image cache cleared"
       },
       "intro": {
         "title": "Intro",

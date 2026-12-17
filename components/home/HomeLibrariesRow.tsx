@@ -6,9 +6,15 @@ import type {
 import { LinearGradient } from "expo-linear-gradient";
 import { useAtomValue } from "jotai";
 import type React from "react";
-import { useCallback } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
 import { SectionHeader } from "@/components/common/SectionHeader";
 import { Image } from "@/components/common/ServerImage";
 import { Text } from "@/components/common/Text";
@@ -16,6 +22,7 @@ import { HillsTheme } from "@/constants/Colors";
 import useRouter from "@/hooks/useAppRouter";
 import { useHaptic } from "@/hooks/useHaptic";
 import { apiAtom } from "@/providers/JellyfinProvider";
+import { prefetchImageUrls } from "@/utils/imageCache";
 import { getItemImageUrl } from "@/utils/jellyfin/image/getItemImageUrl";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
@@ -81,6 +88,23 @@ export const HomeLibrariesRow: React.FC<Props> = ({ libraries }) => {
     router.push("/(auth)/(tabs)/(libraries)" as any);
   }, [lightHaptic, router]);
 
+  const libraryImageUrls = useMemo(
+    () =>
+      libraries.map((library) =>
+        getItemImageUrl(api, library, "primary", {
+          width: CARD_WIDTH * 2,
+          height: CARD_HEIGHT * 2,
+          pixels: true,
+        }),
+      ),
+    [api, libraries],
+  );
+
+  useEffect(() => {
+    if (Platform.isTV || libraryImageUrls.length === 0) return;
+    prefetchImageUrls(libraryImageUrls, 8);
+  }, [libraryImageUrls]);
+
   if (libraries.length === 0) return null;
 
   return (
@@ -94,12 +118,8 @@ export const HomeLibrariesRow: React.FC<Props> = ({ libraries }) => {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {libraries.map((library) => {
-          const imageUrl = getItemImageUrl(api, library, "primary", {
-            width: CARD_WIDTH * 2,
-            height: CARD_HEIGHT * 2,
-            pixels: true,
-          });
+        {libraries.map((library, index) => {
+          const imageUrl = libraryImageUrls[index];
           const iconName =
             (library.CollectionType && LIBRARY_ICONS[library.CollectionType]) ||
             "folder-outline";

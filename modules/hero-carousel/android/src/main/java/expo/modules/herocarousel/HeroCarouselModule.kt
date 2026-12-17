@@ -7,6 +7,10 @@ class HeroCarouselModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("HeroCarousel")
 
+    AsyncFunction("clearImageCache") {
+      HeroImageLoader.clearCache(appContext.reactContext)
+    }
+
     View(HeroCarouselExpoView::class) {
       Events("onItemPress", "onFilterToggle", "onActiveItemChange")
 

@@ -22,10 +22,16 @@ type NativeProps = {
 // how SwiftUI and Jetpack Compose can both render it under the same
 // "HeroCarousel" name. Phones/tablets only — the TV home has its own hero.
 let NativeHeroCarouselView: React.ComponentType<NativeProps> | null = null;
+type HeroCarouselNativeModule = {
+  clearImageCache?: () => Promise<void>;
+};
+const NativeHeroCarouselModule = !Platform.isTV
+  ? requireOptionalNativeModule<HeroCarouselNativeModule>("HeroCarousel")
+  : null;
 
 // requireOptionalNativeModule returns null instead of throwing when the
 // module isn't in this binary (an old build, or Expo Go).
-if (!Platform.isTV && requireOptionalNativeModule("HeroCarousel")) {
+if (NativeHeroCarouselModule) {
   try {
     NativeHeroCarouselView = requireNativeView<NativeProps>("HeroCarousel");
   } catch {
@@ -91,5 +97,14 @@ const HeroCarouselView: React.FC<HeroCarouselViewProps> = ({
 };
 
 export const isHeroCarouselAvailable = () => NativeHeroCarouselView != null;
+
+export async function clearHeroImageCache(): Promise<void> {
+  if (!NativeHeroCarouselModule?.clearImageCache) return;
+  try {
+    await NativeHeroCarouselModule.clearImageCache();
+  } catch {
+    // Older native binaries may not expose clearImageCache yet.
+  }
+}
 
 export default HeroCarouselView;

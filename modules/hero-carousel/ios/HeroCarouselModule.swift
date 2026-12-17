@@ -4,6 +4,10 @@ public class HeroCarouselModule: Module {
   public func definition() -> ModuleDefinition {
     Name("HeroCarousel")
 
+    AsyncFunction("clearImageCache") {
+      HeroImageLoader.shared.clearCache()
+    }
+
     View(HeroCarouselExpoView.self) {
       Events("onItemPress", "onFilterToggle", "onActiveItemChange")
 

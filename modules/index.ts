@@ -19,7 +19,11 @@ export type {
   HeroCarouselItemPressEvent,
   HeroCarouselViewProps,
 } from "./hero-carousel";
-export { HeroCarouselView, isHeroCarouselAvailable } from "./hero-carousel";
+export {
+  clearHeroImageCache,
+  HeroCarouselView,
+  isHeroCarouselAvailable,
+} from "./hero-carousel";
 // HyperOS Glass (Android HyperOS 4 Liquid Glass + HyperOS 1-3 MiBlur)
 export type {
   HyperOSGlassCapability,

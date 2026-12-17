@@ -1,10 +1,16 @@
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
 import { FlashList, type FlashListRef } from "@shopify/flash-list";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, View, type ViewProps } from "react-native";
+import {
+  ActivityIndicator,
+  Platform,
+  View,
+  type ViewProps,
+} from "react-native";
 import { SectionHeader } from "@/components/common/SectionHeader";
 import { Text } from "@/components/common/Text";
 import { Colors } from "@/constants/Colors";
+import { prefetchImageUrls } from "@/utils/imageCache";
 import { Card } from "./Card";
 import {
   CARD_LAYOUTS,
@@ -172,6 +178,15 @@ export const CardRow: React.FC<Props> = ({
   );
 
   const isEmpty = cards.length === 0;
+
+  useEffect(() => {
+    if (Platform.isTV || cards.length === 0) return;
+    prefetchImageUrls(
+      cards.map((card) => card.imageUrl),
+      8,
+    );
+  }, [cards]);
+
   if (hideIfEmpty && isEmpty && !loading) return null;
 
   return (

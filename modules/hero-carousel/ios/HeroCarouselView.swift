@@ -982,9 +982,15 @@ final class HeroImageLoader: @unchecked Sendable {
 
   private let cache = NSCache<NSString, UIImage>()
   private let inflight = HeroImageInflight()
+  private let diskCache = HeroImageDiskCache.shared
 
   private init() {
     cache.totalCostLimit = 64 * 1024 * 1024
+  }
+
+  func clearCache() {
+    cache.removeAllObjects()
+    diskCache.clear()
   }
 
   func cached(
@@ -992,7 +998,10 @@ final class HeroImageLoader: @unchecked Sendable {
     headers: [String: String],
     target: HeroImageTarget? = nil
   ) -> UIImage? {
-    cache.object(forKey: heroImageCacheKey(url: urlString, headers: headers, target: target) as NSString)
+    let canonicalUrl = canonicalHeroImageCacheKey(urlString)
+    return cache.object(
+      forKey: heroImageCacheKey(url: canonicalUrl, headers: headers, target: target) as NSString
+    )
   }
 
   func load(
@@ -1006,12 +1015,14 @@ final class HeroImageLoader: @unchecked Sendable {
     guard let url = URL(string: urlString) else {
       return nil
     }
-    let key = heroImageCacheKey(url: urlString, headers: headers, target: target)
+    let canonicalUrl = canonicalHeroImageCacheKey(urlString)
+    let key = heroImageCacheKey(url: canonicalUrl, headers: headers, target: target)
     // The shared task is detached from every SwiftUI view task: cancelling a
     // wrap clone's view must not cancel the fetch its real twin is awaiting.
     let task = await inflight.task(for: key) {
       await self.fetchDecodeAndCache(
         url: url,
+        canonicalUrl: canonicalUrl,
         headers: headers,
         target: target,
         key: key
@@ -1022,6 +1033,7 @@ final class HeroImageLoader: @unchecked Sendable {
 
   private func fetchDecodeAndCache(
     url: URL,
+    canonicalUrl: String,
     headers: [String: String],
     target: HeroImageTarget?,
     key: String
@@ -1030,6 +1042,15 @@ final class HeroImageLoader: @unchecked Sendable {
     if let hit = cache.object(forKey: key as NSString) {
       return hit
     }
+
+    // L2: check persistent URL disk cache before opening a network request.
+    if let cachedData = diskCache.get(urlString: canonicalUrl),
+      let decoded = await decodeLoadedData(cachedData, target: target)
+    {
+      storeInMemory(decoded, forKey: key)
+      return decoded
+    }
+
     var request = URLRequest(url: url)
     for (key, value) in headers {
       request.setValue(value, forHTTPHeaderField: key)
@@ -1042,14 +1063,23 @@ final class HeroImageLoader: @unchecked Sendable {
       return nil
     }
 
-    let image: UIImage?
-    if let target {
-      image = await decodeBackdrop(data: data, target: target)
-    } else {
-      image = await decodeImage(data: data)
+    guard let image = await decodeLoadedData(data, target: target) else {
+      return nil
     }
-    guard let image else { return nil }
 
+    diskCache.put(urlString: canonicalUrl, data: data)
+    storeInMemory(image, forKey: key)
+    return image
+  }
+
+  private func decodeLoadedData(_ data: Data, target: HeroImageTarget?) async -> UIImage? {
+    if let target {
+      return await decodeBackdrop(data: data, target: target)
+    }
+    return await decodeImage(data: data)
+  }
+
+  private func storeInMemory(_ image: UIImage, forKey key: String) {
     // Cost is the decoded footprint, not the compressed download: a backdrop
     // JPEG is an order of magnitude smaller than its bitmap, so charging
     // `data.count` against the limit means eviction would never trigger.
@@ -1060,7 +1090,6 @@ final class HeroImageLoader: @unchecked Sendable {
         cost: cgImage.bytesPerRow * cgImage.height
       )
     }
-    return image
   }
 
   private func decodeBackdrop(data: Data, target: HeroImageTarget) async -> UIImage? {
