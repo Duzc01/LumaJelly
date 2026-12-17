@@ -12,8 +12,8 @@ name: 📦 Build Android APK on Push
 # and fall back in-place to an optimized Gradle build when native code changes.
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'push' }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 on:
   push:
