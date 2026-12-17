@@ -111,6 +111,28 @@ jobs:
           ORG_GRADLE_PROJECT_reactNativeArchitectures: arm64-v8a
         run: bun run build:android:local
 
+      - name: 🔍 Verify APK signature
+        if: env.ANDROID_KEYSTORE_FILE != ''
+        run: |
+          apk=$(find android/app/build/outputs/apk/release -name '*.apk' | head -n 1)
+          apksigner=$(ls -1 "${ANDROID_HOME:?}/build-tools"/*/apksigner 2>/dev/null | sort -V | tail -n 1)
+          if [ -z "$apksigner" ]; then
+            echo "::error::apksigner not found under $ANDROID_HOME/build-tools"
+            exit 1
+          fi
+          certs=$("$apksigner" verify --print-certs "$apk")
+          echo "$certs"
+          actual=$(echo "$certs" | grep -m1 'certificate SHA-256 digest:' | awk '{print $NF}')
+          expected=$(keytool -J-Duser.language=en -list -v \
+            -keystore "$ANDROID_KEYSTORE_FILE" -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256: *//' \
+            | tr -d ':' | tr 'A-F' 'a-f')
+          if [ -z "$actual" ] || [ "$actual" != "$expected" ]; then
+            echo "::error::APK signer $actual does not match the configured keystore $expected"
+            exit 1
+          fi
+          echo "APK is signed by the configured LumaJelly keystore (SHA-256 $actual)"
+
       - name: 🏷️ Set build metadata
         id: meta
         run: |
