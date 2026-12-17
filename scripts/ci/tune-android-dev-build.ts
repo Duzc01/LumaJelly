@@ -7,13 +7,56 @@
  * `android/` directory.
  */
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, relative, resolve } from "node:path";
 
 export interface TuneOptions {
   enableMinify: boolean;
   disableSentry: boolean;
   skipHermesSourceMap: boolean;
 }
+
+export interface NativeProjectPaths {
+  entryFile: string;
+  reactNativeDir: string;
+  hermesCompilerDir: string;
+  codegenDir: string;
+  expoCli: string;
+}
+
+export const resolveNativeProjectPaths = (
+  projectRoot: string,
+): NativeProjectPaths => {
+  const projectRequire = createRequire(resolve(projectRoot, "package.json"));
+  const reactNativePackage = projectRequire.resolve(
+    "react-native/package.json",
+  );
+  const reactNativeRequire = createRequire(reactNativePackage);
+  const expoPackage = projectRequire.resolve("expo/package.json");
+  const expoRequire = createRequire(expoPackage);
+  const { resolveEntryPoint } = expoRequire("@expo/config/paths") as {
+    resolveEntryPoint: (root: string, options: { platform: string }) => string;
+  };
+  const entryFile = resolveEntryPoint(projectRoot, { platform: "android" });
+
+  const relativePath = (absolutePath: string) =>
+    relative(projectRoot, absolutePath).replaceAll("\\", "/");
+
+  return {
+    entryFile: relativePath(entryFile),
+    reactNativeDir: relativePath(dirname(reactNativePackage)),
+    hermesCompilerDir: relativePath(
+      dirname(reactNativeRequire.resolve("hermes-compiler/package.json")),
+    ),
+    codegenDir: relativePath(
+      dirname(reactNativeRequire.resolve("@react-native/codegen/package.json")),
+    ),
+    expoCli: relativePath(
+      projectRequire.resolve("@expo/cli", { paths: [expoPackage] }),
+    ),
+  };
+};
 
 const setGradleProperty = (
   lines: string[],
@@ -113,8 +156,33 @@ export const tuneRootBuildGradle = (
 export const tuneAppBuildGradle = (
   contents: string,
   options: Pick<TuneOptions, "disableSentry" | "skipHermesSourceMap">,
+  paths?: NativeProjectPaths,
 ): string => {
   let result = contents;
+
+  if (paths) {
+    result = result
+      .replace(
+        /^[ \t]*entryFile\s*=.*resolveAppEntry.*$/m,
+        `    entryFile = file("$projectRoot/${paths.entryFile}")`,
+      )
+      .replace(
+        /^[ \t]*reactNativeDir\s*=.*react-native\/package\.json.*$/m,
+        `    reactNativeDir = file("$projectRoot/${paths.reactNativeDir}")`,
+      )
+      .replace(
+        /^[ \t]*hermesCommand\s*=.*hermes-compiler.*$/m,
+        `    hermesCommand = "$projectRoot/${paths.hermesCompilerDir}/hermesc/%OS-BIN%/hermesc"`,
+      )
+      .replace(
+        /^[ \t]*codegenDir\s*=.*@react-native\/codegen.*$/m,
+        `    codegenDir = file("$projectRoot/${paths.codegenDir}")`,
+      )
+      .replace(
+        /^[ \t]*cliFile\s*=.*@expo\/cli.*$/m,
+        `    cliFile = file("$projectRoot/${paths.expoCli}")`,
+      );
+  }
 
   if (options.disableSentry) {
     result = result.replace(
@@ -152,6 +220,12 @@ export const tuneAppBuildGradle = (
   return result;
 };
 
+export const tuneNetInfoBuildGradle = (contents: string): string =>
+  contents.replace(
+    /^[ \t]*def reactNativePackage = file\(\["node", "--print", "require\.resolve\('react-native\/package\.json'\)"\]\.execute\(null, rootDir\)\.text\.trim\(\)\)$/m,
+    '    def reactNativePackage = file("$rootDir/../node_modules/react-native/package.json")',
+  );
+
 export const optionsFromEnv = (
   env: Record<string, string | undefined> = process.env,
 ): TuneOptions => {
@@ -169,6 +243,8 @@ export const optionsFromEnv = (
 
 const main = () => {
   const options = optionsFromEnv();
+  const projectRoot = process.cwd();
+  const paths = resolveNativeProjectPaths(projectRoot);
   const rootGradlePath = "android/build.gradle";
   const appGradlePath = "android/app/build.gradle";
   const propsPath = "android/gradle.properties";
@@ -180,7 +256,7 @@ const main = () => {
   );
   writeFileSync(
     appGradlePath,
-    tuneAppBuildGradle(readFileSync(appGradlePath, "utf8"), options),
+    tuneAppBuildGradle(readFileSync(appGradlePath, "utf8"), options, paths),
     "utf8",
   );
   writeFileSync(
@@ -188,6 +264,18 @@ const main = () => {
     tuneGradleProperties(readFileSync(propsPath, "utf8"), options),
     "utf8",
   );
+
+  const netInfoGradlePath = resolve(
+    projectRoot,
+    "node_modules/@react-native-community/netinfo/android/build.gradle",
+  );
+  if (existsSync(netInfoGradlePath)) {
+    writeFileSync(
+      netInfoGradlePath,
+      tuneNetInfoBuildGradle(readFileSync(netInfoGradlePath, "utf8")),
+      "utf8",
+    );
+  }
 
   console.log(
     `Tuned Android dev build (minify=${options.enableMinify}, disableSentry=${options.disableSentry}, skipHermesSourceMap=${options.skipHermesSourceMap})`,
