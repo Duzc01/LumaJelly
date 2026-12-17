@@ -28,6 +28,8 @@ jobs:
     if: (!contains(github.event.head_commit.message, '[skip ci]'))
     runs-on: ubuntu-26.04
     timeout-minutes: 60
+    permissions:
+      contents: write # publish the developer snapshot prerelease
     steps:
       - name: 📥 Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -104,6 +106,38 @@ jobs:
           path: android/app/build/outputs/apk/release/*.apk
           retention-days: 14
           if-no-files-found: error
+
+      # Developer channel: a rolling prerelease on develop. Never marked
+      # "latest", so stable/Obtainium users stay on official releases;
+      # Obtainium ignores prereleases unless "Include prereleases" is enabled.
+      # The debug signing key differs from the official release key, so this
+      # APK cannot replace an official install (Android rejects the update)
+      # and official installs cannot be updated by it.
+      - name: 🚀 Publish developer snapshot release
+        if: github.ref == 'refs/heads/develop'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: dev-snapshot
+        run: |
+          api_version=$(jq -r '.expo.version' app.json)
+          asset="LumaJelly-${api_version}-dev-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}.apk"
+          cp "${{ steps.meta.outputs.apk }}" "$asset"
+          notes="Developer snapshot from \`${GITHUB_SHA}\` on \`develop\` (run [#${GITHUB_RUN_NUMBER}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})).
+
+          This is a moving prerelease for developers, not an official release. It is signed with the React Native debug keystore, so it cannot update an official/Play install (uninstall first), and it is never advertised as the latest stable release.
+
+          Obtainium (developer device only): enable \"Include prereleases\" and \"Use the latest asset date as release date\" for this source, with version detection off / release date as version."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release view "$TAG" --json assets --jq '.assets[].name' | while read -r old; do
+              [ -n "$old" ] && gh release delete-asset "$TAG" "$old" --yes
+            done
+            gh release upload "$TAG" "$asset" --clobber
+            gh release edit "$TAG" --prerelease --latest=false \
+              --title "Developer snapshot (develop)" --notes "$notes"
+          else
+            gh release create "$TAG" "$asset" --prerelease --latest=false \
+              --target "$GITHUB_SHA" --title "Developer snapshot (develop)" --notes "$notes"
+          fi
 
       - name: 📝 Publish build summary
         run: |
