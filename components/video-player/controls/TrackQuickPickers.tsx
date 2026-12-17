@@ -3,16 +3,13 @@ import { useLocalSearchParams } from "expo-router";
 import { type FC, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, StyleSheet, View } from "react-native";
-import {
-  type OptionGroup,
-  PlatformDropdown,
-} from "@/components/PlatformDropdown";
 import { useOfflineMode } from "@/providers/OfflineModeProvider";
 import { useSettings } from "@/utils/atoms/settings";
 import { resolveRouteTrackIndexes } from "@/utils/directPlayer/routeTrackIndexes";
 import { ICON_SIZES, PLAYER_PILL, PLAYER_THEME } from "./constants";
 import { usePlayerContext } from "./contexts/PlayerContext";
 import { useVideoContext } from "./contexts/VideoContext";
+import { type PlayerPopoverItem, PlayerPopoverMenu } from "./PlayerPopoverMenu";
 
 interface TrackQuickPickersProps {
   subtitleDelay?: number;
@@ -44,62 +41,58 @@ export const TrackQuickPickers: FC<TrackQuickPickersProps> = ({
     downloaded: downloadedItem?.userData,
   });
 
-  const audioGroups = useMemo<OptionGroup[]>(() => {
+  const audioItems = useMemo<PlayerPopoverItem[]>(() => {
     if (!audioTracks || audioTracks.length === 0) return [];
-    return [
-      {
-        title: t("player.menu.audio"),
-        options: audioTracks.map((track) => ({
-          type: "radio" as const,
-          label: track.name,
-          value: track.index.toString(),
-          selected: selected.audioIndex === track.index,
-          onPress: () => track.setTrack(),
-        })),
-      },
-    ];
-  }, [audioTracks, selected.audioIndex, t]);
+    return audioTracks.map((track) => ({
+      type: "action" as const,
+      id: `audio-${track.index}`,
+      label: track.name,
+      selected: selected.audioIndex === track.index,
+      onPress: () => track.setTrack(),
+    }));
+  }, [audioTracks, selected.audioIndex]);
 
-  const subtitleGroups = useMemo<OptionGroup[]>(() => {
+  const subtitleItems = useMemo<PlayerPopoverItem[]>(() => {
     if (!subtitleTracks || subtitleTracks.length === 0) return [];
-    const groups: OptionGroup[] = [
-      {
-        title: t("player.menu.subtitles"),
-        options: subtitleTracks.map((sub) => ({
-          type: "radio" as const,
-          label: sub.name,
-          value: sub.index.toString(),
-          selected: selected.subtitleIndex === sub.index,
-          onPress: () => sub.setTrack(),
-        })),
-      },
-    ];
+    const items: PlayerPopoverItem[] = subtitleTracks.map((sub) => ({
+      type: "action" as const,
+      id: `sub-${sub.index}`,
+      label: sub.name,
+      selected: selected.subtitleIndex === sub.index,
+      onPress: () => sub.setTrack(),
+    }));
+
+    if (onOpenSubtitleScale || onSubtitleDelayChange) {
+      items.push({ type: "divider", id: "sub-tools-divider" });
+    }
     if (onOpenSubtitleScale) {
-      groups.push({
-        title: t("player.menu.subtitle_scale"),
-        options: [
-          {
-            type: "action" as const,
-            label: `${t("player.menu.subtitle_scale")}: ${settings.subtitleSize.toFixed(1)}×`,
-            disabled: pluginSettings?.subtitleSize?.locked,
-            onPress: onOpenSubtitleScale,
-          },
-        ],
+      items.push({
+        type: "action",
+        id: "sub-scale",
+        label: t("player.menu.subtitle_scale"),
+        value: `${settings.subtitleSize.toFixed(1)}×`,
+        icon: "text-outline",
+        disabled: pluginSettings?.subtitleSize?.locked,
+        onPress: onOpenSubtitleScale,
       });
     }
     if (onSubtitleDelayChange) {
-      groups.push({
-        title: t("player.subtitle_sync"),
-        options: SUBTITLE_SYNC_OFFSETS.map((seconds) => ({
-          type: "radio" as const,
+      items.push({
+        type: "submenu",
+        id: "sub-sync",
+        label: t("player.subtitle_sync"),
+        value: `${subtitleDelay > 0 ? "+" : ""}${subtitleDelay} s`,
+        icon: "time-outline",
+        items: SUBTITLE_SYNC_OFFSETS.map((seconds) => ({
+          type: "action" as const,
+          id: `sub-delay-${seconds}`,
           label: `${seconds > 0 ? "+" : ""}${seconds} s`,
-          value: seconds.toString(),
           selected: subtitleDelay === seconds,
           onPress: () => onSubtitleDelayChange(seconds),
         })),
       });
     }
-    return groups;
+    return items;
   }, [
     subtitleTracks,
     selected.subtitleIndex,
@@ -118,10 +111,14 @@ export const TrackQuickPickers: FC<TrackQuickPickersProps> = ({
 
   return (
     <View style={styles.row}>
-      {audioGroups.length > 0 && (
-        <PlatformDropdown
+      {audioItems.length > 0 && (
+        <PlayerPopoverMenu
           title={t("player.menu.audio")}
-          groups={audioGroups}
+          items={audioItems}
+          placement='top-end'
+          size='standard'
+          accessibilityLabel={t("player.menu.audio")}
+          testID='audio-quick-picker'
           trigger={
             <View style={styles.iconButton}>
               <Ionicons
@@ -131,13 +128,16 @@ export const TrackQuickPickers: FC<TrackQuickPickersProps> = ({
               />
             </View>
           }
-          bottomSheetConfig={{ enablePanDownToClose: true }}
         />
       )}
-      {subtitleGroups.length > 0 && (
-        <PlatformDropdown
+      {subtitleItems.length > 0 && (
+        <PlayerPopoverMenu
           title={t("player.menu.subtitles")}
-          groups={subtitleGroups}
+          items={subtitleItems}
+          placement='top-end'
+          size='standard'
+          accessibilityLabel={t("player.menu.subtitles")}
+          testID='subtitle-quick-picker'
           trigger={
             <View
               style={[
@@ -152,7 +152,6 @@ export const TrackQuickPickers: FC<TrackQuickPickersProps> = ({
               />
             </View>
           }
-          bottomSheetConfig={{ enablePanDownToClose: true }}
         />
       )}
     </View>

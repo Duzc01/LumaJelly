@@ -3,10 +3,6 @@ import { type FC, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/common/Text";
-import {
-  type OptionGroup,
-  PlatformDropdown,
-} from "@/components/PlatformDropdown";
 import { useHaptic } from "@/hooks/useHaptic";
 import {
   PLAYER_PILL,
@@ -16,6 +12,7 @@ import {
   SPEED_PRESETS,
   SPEED_STEP,
 } from "./constants";
+import { type PlayerPopoverItem, PlayerPopoverMenu } from "./PlayerPopoverMenu";
 import { PlaybackSpeedScope } from "./utils/playback-speed-settings";
 
 interface SpeedPillProps {
@@ -38,24 +35,19 @@ export const SpeedPill: FC<SpeedPillProps> = ({
   const { t } = useTranslation();
   const lightHaptic = useHaptic("light");
 
-  const speedGroups = useMemo<OptionGroup[]>(() => {
+  const speedItems = useMemo<PlayerPopoverItem[]>(() => {
     if (!setPlaybackSpeed) return [];
-    return [
-      {
-        title: t("player.menu.speed"),
-        options: SPEED_PRESETS.map((preset) => ({
-          type: "radio" as const,
-          label: formatSpeed(preset),
-          value: preset.toString(),
-          selected: Math.abs(playbackSpeed - preset) < 0.01,
-          onPress: () => {
-            lightHaptic();
-            setPlaybackSpeed(preset, PlaybackSpeedScope.All);
-          },
-        })),
+    return SPEED_PRESETS.map((preset) => ({
+      type: "action" as const,
+      id: `speed-${preset}`,
+      label: formatSpeed(preset),
+      selected: Math.abs(playbackSpeed - preset) < 0.01,
+      onPress: () => {
+        lightHaptic();
+        setPlaybackSpeed(preset, PlaybackSpeedScope.All);
       },
-    ];
-  }, [playbackSpeed, setPlaybackSpeed, lightHaptic, t]);
+    }));
+  }, [playbackSpeed, setPlaybackSpeed, lightHaptic]);
 
   if (!setPlaybackSpeed) return null;
 
@@ -87,9 +79,13 @@ export const SpeedPill: FC<SpeedPillProps> = ({
         <Ionicons name='add' size={16} color={PLAYER_THEME.TEXT_PRIMARY} />
       </Pressable>
 
-      <PlatformDropdown
+      <PlayerPopoverMenu
         title={t("player.menu.speed")}
-        groups={speedGroups}
+        items={speedItems}
+        placement='left-center'
+        size='compact'
+        accessibilityLabel={`${t("player.menu.speed")} ${formatted}`}
+        testID='speed-pill-menu'
         trigger={
           <View
             style={styles.labelButton}
@@ -100,7 +96,6 @@ export const SpeedPill: FC<SpeedPillProps> = ({
             </Text>
           </View>
         }
-        bottomSheetConfig={{ enablePanDownToClose: true }}
       />
 
       <Pressable

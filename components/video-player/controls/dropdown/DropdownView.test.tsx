@@ -1,11 +1,11 @@
 import { act, render } from "@testing-library/react-native";
-import type { OptionGroup } from "@/components/PlatformDropdown";
+import type { PlayerPopoverItem } from "@/components/video-player/controls/PlayerPopoverMenu";
 import { router } from "@/test-utils/expoRouter";
 import DropdownView from "./DropdownView";
 
 let mockParams: Record<string, string> = {};
 let mockOffline = false;
-let mockGroups: OptionGroup[] = [];
+let mockItems: PlayerPopoverItem[] = [];
 let mockSubtitleDelay = 0;
 
 jest.mock("expo-router", () => ({
@@ -16,9 +16,9 @@ jest.mock(
   "expo-router/react-navigation",
   () => jest.requireActual("@/test-utils/expoRouter").reactNavigationModule,
 );
-jest.mock("@/components/PlatformDropdown", () => ({
-  PlatformDropdown: ({ groups }: { groups: OptionGroup[] }) => {
-    mockGroups = groups;
+jest.mock("@/components/video-player/controls/PlayerPopoverMenu", () => ({
+  PlayerPopoverMenu: ({ items }: { items: PlayerPopoverItem[] }) => {
+    mockItems = items;
     return null;
   },
 }));
@@ -62,14 +62,20 @@ jest.mock("@/utils/atoms/settings", () => ({
   useSettings: () => ({ settings: { subtitleSize: 1 }, pluginSettings: {} }),
 }));
 
-const checked = (title: string) =>
-  mockGroups
-    .find((g) => g.title === title)
-    ?.options.filter((o) => "selected" in o && o.selected)
-    .map((o) => o.label);
+const submenuItems = (id: string) => {
+  const entry = mockItems.find(
+    (item) => item.type === "submenu" && item.id === id,
+  );
+  return entry && entry.type === "submenu" ? entry.items : [];
+};
+
+const checked = (id: string) =>
+  submenuItems(id)
+    .filter((item) => item.type === "action" && item.selected)
+    .map((item) => (item.type === "action" ? item.label : ""));
 
 beforeEach(() => {
-  mockGroups = [];
+  mockItems = [];
   mockSubtitleDelay = 0;
 });
 
@@ -81,8 +87,8 @@ test("checks the tracks a download was made with", async () => {
   mockParams = { itemId: "item-1", audioIndex: "", subtitleIndex: "" };
   await render(<DropdownView />);
 
-  expect(checked("player.menu.audio")).toEqual(["AAC"]);
-  expect(checked("player.menu.subtitles")).toEqual(["English"]);
+  expect(checked("audio")).toEqual(["AAC"]);
+  expect(checked("subtitles")).toEqual(["English"]);
 });
 
 test("checks the tracks the route asks for", async () => {
@@ -90,8 +96,8 @@ test("checks the tracks the route asks for", async () => {
   mockParams = { itemId: "item-1", audioIndex: "1", subtitleIndex: "-1" };
   await render(<DropdownView />);
 
-  expect(checked("player.menu.audio")).toEqual(["AAC"]);
-  expect(checked("player.menu.subtitles")).toEqual(["Disable"]);
+  expect(checked("audio")).toEqual(["AAC"]);
+  expect(checked("subtitles")).toEqual(["Disable"]);
 });
 
 // A quality change reloads the same item, which keeps its subtitle delay as in
@@ -107,17 +113,16 @@ test("carries a delay picked before the retained quality choice runs in the same
       }}
     />,
   );
-  const quality = mockGroups.find((g) => g.title === "player.menu.quality");
-  const option = quality?.options[0];
-  if (!option || !("onPress" in option)) throw new Error("no quality option");
-  const delay = mockGroups
-    .find((g) => g.title === "player.subtitle_sync")
-    ?.options.find((o) => o.label === "-0.5 s");
-  if (!delay || !("onPress" in delay)) throw new Error("no delay option");
+  const option = submenuItems("quality")[0];
+  if (option?.type !== "action") throw new Error("no quality option");
+  const delay = submenuItems("subtitle-sync").find(
+    (item) => item.type === "action" && item.label === "-0.5 s",
+  );
+  if (delay?.type !== "action") throw new Error("no delay option");
 
   await act(async () => {
-    delay.onPress?.();
-    option.onPress?.();
+    delay.onPress();
+    option.onPress();
   });
 
   expect(router.replace).toHaveBeenCalledTimes(1);
@@ -125,4 +130,48 @@ test("carries a delay picked before the retained quality choice runs in the same
   expect(
     new URLSearchParams(String(href).split("?")[1]).get("subtitleDelay"),
   ).toBe("-0.5");
+});
+
+test("restores all secondary player actions inside the More menu", async () => {
+  mockOffline = false;
+  mockParams = { itemId: "item-1", audioIndex: "1", subtitleIndex: "-1" };
+  await render(
+    <DropdownView
+      playbackSpeed={1.25}
+      setPlaybackSpeed={jest.fn()}
+      subtitleDelay={0}
+      onSubtitleDelayChange={jest.fn()}
+      onToggleTechnicalInfo={jest.fn()}
+      onToggleOrientation={jest.fn()}
+      onOpenEpisodes={jest.fn()}
+      onZoomToggle={jest.fn()}
+      onStartPictureInPicture={jest.fn(() => Promise.resolve())}
+      onLockControls={jest.fn()}
+      onPreviousItem={jest.fn()}
+      onNextItem={jest.fn()}
+      chapters={[{ Name: "Intro", StartPositionTicks: 0 }]}
+      onSeekToMs={jest.fn()}
+    />,
+  );
+
+  const ids = mockItems.map((item) => item.id);
+  expect(ids).toEqual(
+    expect.arrayContaining([
+      "quality",
+      "audio",
+      "subtitles",
+      "subtitle-scale",
+      "subtitle-sync",
+      "speed",
+      "zoom-to-fill",
+      "pip",
+      "rotate-screen",
+      "lock-controls",
+      "episodes",
+      "previous-item",
+      "next-item",
+      "chapters",
+      "technical-info",
+    ]),
+  );
 });

@@ -934,6 +934,7 @@
     "chromecast_server_unreachable": "Chromecast 無法連線至您的 Jellyfin 伺服器",
     "chromecast_did_not_start": "Chromecast 沒有開始播放。請確認它能連線至您的 Jellyfin 伺服器。",
     "message_from_server": "來自伺服器的訊息：{{message}}",
+    "previous_episode": "上一集",
     "next_episode": "下一集",
     "up_next": "接下來播放",
     "continue_watching": "繼續觀看",

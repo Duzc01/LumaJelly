@@ -3,19 +3,21 @@ import type {
   BaseItemDto,
   ChapterInfo,
 } from "@jellyfin/sdk/lib/generated-client";
-import { type FC, useMemo, useState } from "react";
+import { type FC, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Slider } from "react-native-awesome-slider";
 import { type SharedValue } from "react-native-reanimated";
-import { ChapterList } from "@/components/chapters/ChapterList";
 import { ChapterTicks } from "@/components/chapters/ChapterTicks";
 import { Text } from "@/components/common/Text";
 import { useControlsSafeAreaInsets } from "@/hooks/useControlsSafeAreaInsets";
 import {
   chapterMarkers,
   chapterNameAt,
+  chapterStartsMs,
+  formatChapterTime,
   hasChapterMarkers,
+  sortedChapters,
 } from "@/utils/chapters";
 import { episodeSubtitle } from "@/utils/episodeLabel";
 import { formatPlayerTimestamp } from "@/utils/time";
@@ -27,6 +29,7 @@ import {
   resolveHorizontalEdgeInset,
 } from "./constants";
 import { useVideoContext } from "./contexts/VideoContext";
+import { type PlayerPopoverItem, PlayerPopoverMenu } from "./PlayerPopoverMenu";
 import { TrackQuickPickers } from "./TrackQuickPickers";
 import { TrickplayBubble } from "./TrickplayBubble";
 
@@ -126,7 +129,6 @@ export const BottomControls: FC<BottomControlsProps> = ({
   const { t } = useTranslation();
   const insets = useControlsSafeAreaInsets();
   const { audioTracks, subtitleTracks } = useVideoContext();
-  const [chapterListVisible, setChapterListVisible] = useState(false);
 
   const chapterMarkerList = useMemo(
     () => chapterMarkers(chapters, durationMs),
@@ -135,6 +137,31 @@ export const BottomControls: FC<BottomControlsProps> = ({
   const hasChapters = useMemo(
     () => hasChapterMarkers(chapters, durationMs),
     [chapters, durationMs],
+  );
+  const chapterEntries = useMemo(() => sortedChapters(chapters), [chapters]);
+  const chapterStarts = useMemo(() => chapterStartsMs(chapters), [chapters]);
+  const activeChapterIndex = useMemo(() => {
+    let idx = -1;
+    for (let i = 0; i < chapterStarts.length; i++) {
+      if (currentTime >= chapterStarts[i]) idx = i;
+      else break;
+    }
+    return idx;
+  }, [chapterStarts, currentTime]);
+
+  const chapterPopoverItems = useMemo<PlayerPopoverItem[]>(
+    () =>
+      chapterEntries.map((entry, index) => ({
+        type: "action" as const,
+        id: `chapter-${entry.positionMs}-${index}`,
+        label:
+          entry.chapter.Name ||
+          t("chapters.chapter_number", { number: index + 1 }),
+        value: formatChapterTime(entry.positionMs),
+        selected: index === activeChapterIndex,
+        onPress: () => seekTo(entry.positionMs),
+      })),
+    [chapterEntries, activeChapterIndex, seekTo, t],
   );
 
   // Current chapter name for the always-visible header label (live playback).
@@ -354,21 +381,23 @@ export const BottomControls: FC<BottomControlsProps> = ({
         {hasRightActions && (
           <View style={styles.capsulePill} testID='bottom-right-pill'>
             {hasChapters && (
-              <Pressable
-                onPress={() => setChapterListVisible(true)}
-                style={({ pressed }) => [
-                  styles.pillButton,
-                  pressed && styles.actionPressed,
-                ]}
-                accessibilityRole='button'
+              <PlayerPopoverMenu
+                title={t("chapters.title")}
+                items={chapterPopoverItems}
+                placement='top-end'
+                size='standard'
                 accessibilityLabel={t("chapters.open")}
-              >
-                <Ionicons
-                  name='bookmarks-outline'
-                  size={ICON_SIZES.BOTTOM - 1}
-                  color={PLAYER_THEME.TEXT_PRIMARY}
-                />
-              </Pressable>
+                testID='chapters-quick-picker'
+                trigger={
+                  <View style={styles.pillButton}>
+                    <Ionicons
+                      name='bookmarks-outline'
+                      size={ICON_SIZES.BOTTOM - 1}
+                      color={PLAYER_THEME.TEXT_PRIMARY}
+                    />
+                  </View>
+                }
+              />
             )}
             <TrackQuickPickers
               subtitleDelay={subtitleDelay}
@@ -383,9 +412,7 @@ export const BottomControls: FC<BottomControlsProps> = ({
                   pressed && styles.actionPressed,
                 ]}
                 accessibilityRole='button'
-                accessibilityLabel={t("item_card.episodes", {
-                  defaultValue: "Episodes",
-                })}
+                accessibilityLabel={t("common.episodes")}
               >
                 <Ionicons
                   name='list'
@@ -397,13 +424,6 @@ export const BottomControls: FC<BottomControlsProps> = ({
           </View>
         )}
       </View>
-      <ChapterList
-        visible={chapterListVisible}
-        chapters={chapters}
-        currentPositionMs={currentTime}
-        onSeek={seekTo}
-        onClose={() => setChapterListVisible(false)}
-      />
     </View>
   );
 };

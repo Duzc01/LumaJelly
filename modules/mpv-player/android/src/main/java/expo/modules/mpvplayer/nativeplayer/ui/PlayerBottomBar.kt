@@ -391,7 +391,7 @@ private fun BottomTrackActions(viewModel: PlayerViewModel) {
                         modifier = Modifier.size(19.dp)
                     )
                 }
-                DropdownMenu(
+                HillsDropdownMenu(
                     expanded = chaptersExpanded,
                     onDismissRequest = {
                         chaptersExpanded = false

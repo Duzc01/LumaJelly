@@ -828,211 +828,207 @@ export const Controls: FC<Props> = ({
         return false;
       }}
     >
-      {episodeView ? (
+      {controlsLocked ? (
+        <Pressable style={StyleSheet.absoluteFill} onPress={revealUnlockPill} />
+      ) : (
+        <GestureOverlay
+          showControls={showControls}
+          onToggleControls={toggleControls}
+          onSkipForward={handleSkipForward}
+          onSkipBackward={handleSkipBackward}
+          onHoldSpeedStart={handleHoldSpeedStart}
+          onHoldSpeedEnd={handleHoldSpeedEnd}
+          isPlaying={isPlaying}
+          videoTopOffset={videoTopOffset}
+        />
+      )}
+      {controlsLocked && unlockRevealed && (
+        <View
+          pointerEvents='box-none'
+          style={[
+            styles.unlockContainer,
+            { left: resolveHorizontalEdgeInset(insets.left) },
+          ]}
+        >
+          <Pressable
+            onPress={unlockControls}
+            style={({ pressed }) => [
+              styles.unlockPill,
+              pressed && styles.unlockPillPressed,
+            ]}
+            accessibilityRole='button'
+            accessibilityLabel={t("player.unlock")}
+          >
+            <Ionicons
+              name='lock-closed'
+              size={16}
+              color={PLAYER_THEME.TEXT_PRIMARY}
+            />
+            <Text style={styles.unlockText}>{t("player.unlock")}</Text>
+          </Pressable>
+        </View>
+      )}
+      {/* Soft Hills-style top and bottom edge gradients when controls show */}
+      <Animated.View
+        style={[styles.scrimLayer, scrimAnimatedStyle]}
+        pointerEvents='none'
+      >
+        <LinearGradient
+          colors={[PLAYER_THEME.SCRIM_TOP, "transparent"]}
+          style={styles.topGradient}
+        />
+        <LinearGradient
+          colors={["transparent", PLAYER_THEME.SCRIM_BOTTOM]}
+          style={styles.bottomGradient}
+        />
+      </Animated.View>
+      {Platform.OS === "android" && (
+        <AndroidSubtitleScaleOverlay
+          visible={showSubtitleScale}
+          onClose={closeSubtitleScale}
+          onBackgroundPress={hideControls}
+        />
+      )}
+      {/* Technical Info Overlay - rendered outside animated views to stay visible */}
+      {getTechnicalInfo && (
+        <TechnicalInfoOverlay
+          showControls={showControls}
+          visible={showTechnicalInfo}
+          getTechnicalInfo={getTechnicalInfo}
+          playMethod={playMethod}
+          transcodeReasons={transcodeReasons}
+          mediaSource={mediaSource}
+          item={item}
+        />
+      )}
+      {/* CenterControls mounts BEFORE HeaderControls and BottomControls and stays
+              inset clear of both bar strips so it can never shadow top/bottom touches on Android Fabric. */}
+      <Animated.View
+        style={[styles.centerLayer, centerAnimatedStyle]}
+        pointerEvents={showControls && !controlsLocked ? "box-none" : "none"}
+      >
+        <CenterControls
+          showControls={showControls && !controlsLocked}
+          isPlaying={isPlaying}
+          isBuffering={isBuffering}
+          showAudioSlider={showAudioSlider}
+          setShowAudioSlider={setShowAudioSlider}
+          togglePlay={togglePlay}
+          handleSkipBackward={handleSkipBackward}
+          handleSkipForward={handleSkipForward}
+          hasChapters={hasChapters}
+          hasPreviousChapter={hasPreviousChapter}
+          hasNextChapter={hasNextChapter}
+          goToPreviousChapter={goToPreviousChapter}
+          goToNextChapter={goToNextChapter}
+          onLockControls={lockControls}
+          playbackSpeed={playbackSpeed}
+          setPlaybackSpeed={setPlaybackSpeed}
+        />
+      </Animated.View>
+      <Animated.View
+        style={[styles.bottomLayer, bottomAnimatedStyle]}
+        pointerEvents={showControls && !controlsLocked ? "auto" : "none"}
+      >
+        <BottomControls
+          item={item}
+          chapters={item.Chapters}
+          durationMs={maxMs}
+          showControls={showControls && !controlsLocked}
+          isPlaying={isPlaying}
+          togglePlay={togglePlay}
+          previousItem={previousItem}
+          goToPreviousItem={goToPreviousItem}
+          nextItem={nextItem}
+          goToNextItem={goToNextItem}
+          switchOnEpisodeMode={switchOnEpisodeMode}
+          isSliding={isSliding}
+          showRemoteBubble={showRemoteBubble}
+          currentTime={currentTime}
+          remainingTime={remainingTime}
+          handleControlsInteraction={handleControlsInteraction}
+          min={min}
+          max={max}
+          effectiveProgress={effectiveProgress}
+          cacheProgress={cacheProgress}
+          handleSliderStart={handleSliderStart}
+          handleSliderComplete={handleSliderComplete}
+          handleSliderChange={handleSliderChange}
+          handleTouchStart={handleTouchStart}
+          handleTouchEnd={handleTouchEnd}
+          seekTo={seekTo}
+          trickPlayUrl={trickPlayUrl}
+          trickplayInfo={trickplayInfo}
+          time={isSliding || showRemoteBubble ? time : remoteTime}
+          subtitleDelay={subtitleDelay}
+          onSubtitleDelayChange={onSubtitleDelayChange}
+          onOpenSubtitleScale={openSubtitleScale}
+        />
+      </Animated.View>
+      <Animated.View
+        style={[styles.headerLayer, headerAnimatedStyle]}
+        pointerEvents={showControls && !controlsLocked ? "auto" : "none"}
+      >
+        <HeaderControls
+          item={item}
+          showControls={showControls && !controlsLocked}
+          startPictureInPicture={startPictureInPicture}
+          switchOnEpisodeMode={switchOnEpisodeMode}
+          goToPreviousItem={goToPreviousItem}
+          goToNextItem={goToNextItem}
+          onManualOrientationChange={onManualOrientationChange}
+          previousItem={previousItem}
+          nextItem={nextItem}
+          aspectRatio={aspectRatio}
+          isZoomedToFill={isZoomedToFill}
+          onZoomToggle={onZoomToggle}
+          playbackSpeed={playbackSpeed}
+          setPlaybackSpeed={setPlaybackSpeed}
+          subtitleDelay={subtitleDelay}
+          onSubtitleDelayChange={onSubtitleDelayChange}
+          showTechnicalInfo={showTechnicalInfo}
+          onToggleTechnicalInfo={onToggleTechnicalInfo}
+          onOpenSubtitleScale={openSubtitleScale}
+          getTechnicalInfo={getTechnicalInfo}
+          fallbackBitrate={mediaSource?.Bitrate}
+          playMethod={playMethod}
+          onLockControls={lockControls}
+          chapters={item.Chapters}
+          currentTimeMs={currentTime}
+          onSeekToMs={seekTo}
+        />
+      </Animated.View>
+      {/* Skip Intro / Skip Credits float independently of the controls so
+              they're visible (and tappable) without summoning the controls. */}
+      {!controlsLocked && (
+        <SkipSegmentOverlay
+          showSkipButton={showSkipSegmentButton}
+          skipButtonText={skipSegmentButtonText}
+          showSkipCreditButton={showSkipOutroButton}
+          skipCreditButtonText={skipOutroButtonText}
+          hasContentAfterCredits={hasContentAfterCredits}
+          willShowNextEpisode={willShowNextEpisode}
+          showNextEpisode={showNextEpisode}
+          autoAdvanceNextEpisode={autoAdvanceNextEpisode}
+          remainingTime={remainingTime}
+          isPlaying={isPlaying}
+          itemId={item.Id}
+          nextIsEpisode={nextItem?.Type === "Episode"}
+          skipIntro={onSkipSegment}
+          skipCredit={onSkipOutro}
+          onNextEpisodeFinish={handleNextEpisodeAutoPlay}
+          onNextEpisodePress={handleNextEpisodeManual}
+          controlsVisible={showControls}
+          hasChapters={showsChapterIcon}
+        />
+      )}
+      <SegmentSkippedNotice segment={skippedNotice} />
+      {episodeView && (
         <EpisodeList
           item={item}
           close={() => setEpisodeView(false)}
           goToItem={goToItemByUser}
         />
-      ) : (
-        <>
-          {controlsLocked ? (
-            <Pressable
-              style={StyleSheet.absoluteFill}
-              onPress={revealUnlockPill}
-            />
-          ) : (
-            <GestureOverlay
-              showControls={showControls}
-              onToggleControls={toggleControls}
-              onSkipForward={handleSkipForward}
-              onSkipBackward={handleSkipBackward}
-              onHoldSpeedStart={handleHoldSpeedStart}
-              onHoldSpeedEnd={handleHoldSpeedEnd}
-              isPlaying={isPlaying}
-              videoTopOffset={videoTopOffset}
-            />
-          )}
-          {controlsLocked && unlockRevealed && (
-            <View
-              pointerEvents='box-none'
-              style={[
-                styles.unlockContainer,
-                { left: resolveHorizontalEdgeInset(insets.left) },
-              ]}
-            >
-              <Pressable
-                onPress={unlockControls}
-                style={({ pressed }) => [
-                  styles.unlockPill,
-                  pressed && styles.unlockPillPressed,
-                ]}
-                accessibilityRole='button'
-                accessibilityLabel={t("player.unlock")}
-              >
-                <Ionicons
-                  name='lock-closed'
-                  size={16}
-                  color={PLAYER_THEME.TEXT_PRIMARY}
-                />
-                <Text style={styles.unlockText}>{t("player.unlock")}</Text>
-              </Pressable>
-            </View>
-          )}
-          {/* Soft Hills-style top and bottom edge gradients when controls show */}
-          <Animated.View
-            style={[styles.scrimLayer, scrimAnimatedStyle]}
-            pointerEvents='none'
-          >
-            <LinearGradient
-              colors={[PLAYER_THEME.SCRIM_TOP, "transparent"]}
-              style={styles.topGradient}
-            />
-            <LinearGradient
-              colors={["transparent", PLAYER_THEME.SCRIM_BOTTOM]}
-              style={styles.bottomGradient}
-            />
-          </Animated.View>
-          {Platform.OS === "android" && (
-            <AndroidSubtitleScaleOverlay
-              visible={showSubtitleScale}
-              onClose={closeSubtitleScale}
-              onBackgroundPress={hideControls}
-            />
-          )}
-          {/* Technical Info Overlay - rendered outside animated views to stay visible */}
-          {getTechnicalInfo && (
-            <TechnicalInfoOverlay
-              showControls={showControls}
-              visible={showTechnicalInfo}
-              getTechnicalInfo={getTechnicalInfo}
-              playMethod={playMethod}
-              transcodeReasons={transcodeReasons}
-              mediaSource={mediaSource}
-              item={item}
-            />
-          )}
-          {/* CenterControls mounts BEFORE HeaderControls and BottomControls and stays
-              inset clear of both bar strips so it can never shadow top/bottom touches on Android Fabric. */}
-          <Animated.View
-            style={[styles.centerLayer, centerAnimatedStyle]}
-            pointerEvents={
-              showControls && !controlsLocked ? "box-none" : "none"
-            }
-          >
-            <CenterControls
-              showControls={showControls && !controlsLocked}
-              isPlaying={isPlaying}
-              isBuffering={isBuffering}
-              showAudioSlider={showAudioSlider}
-              setShowAudioSlider={setShowAudioSlider}
-              togglePlay={togglePlay}
-              handleSkipBackward={handleSkipBackward}
-              handleSkipForward={handleSkipForward}
-              hasChapters={hasChapters}
-              hasPreviousChapter={hasPreviousChapter}
-              hasNextChapter={hasNextChapter}
-              goToPreviousChapter={goToPreviousChapter}
-              goToNextChapter={goToNextChapter}
-              onLockControls={lockControls}
-              playbackSpeed={playbackSpeed}
-              setPlaybackSpeed={setPlaybackSpeed}
-            />
-          </Animated.View>
-          <Animated.View
-            style={[styles.bottomLayer, bottomAnimatedStyle]}
-            pointerEvents={showControls && !controlsLocked ? "auto" : "none"}
-          >
-            <BottomControls
-              item={item}
-              chapters={item.Chapters}
-              durationMs={maxMs}
-              showControls={showControls && !controlsLocked}
-              isPlaying={isPlaying}
-              togglePlay={togglePlay}
-              previousItem={previousItem}
-              goToPreviousItem={goToPreviousItem}
-              nextItem={nextItem}
-              goToNextItem={goToNextItem}
-              switchOnEpisodeMode={switchOnEpisodeMode}
-              isSliding={isSliding}
-              showRemoteBubble={showRemoteBubble}
-              currentTime={currentTime}
-              remainingTime={remainingTime}
-              handleControlsInteraction={handleControlsInteraction}
-              min={min}
-              max={max}
-              effectiveProgress={effectiveProgress}
-              cacheProgress={cacheProgress}
-              handleSliderStart={handleSliderStart}
-              handleSliderComplete={handleSliderComplete}
-              handleSliderChange={handleSliderChange}
-              handleTouchStart={handleTouchStart}
-              handleTouchEnd={handleTouchEnd}
-              seekTo={seekTo}
-              trickPlayUrl={trickPlayUrl}
-              trickplayInfo={trickplayInfo}
-              time={isSliding || showRemoteBubble ? time : remoteTime}
-              subtitleDelay={subtitleDelay}
-              onSubtitleDelayChange={onSubtitleDelayChange}
-              onOpenSubtitleScale={openSubtitleScale}
-            />
-          </Animated.View>
-          <Animated.View
-            style={[styles.headerLayer, headerAnimatedStyle]}
-            pointerEvents={showControls && !controlsLocked ? "auto" : "none"}
-          >
-            <HeaderControls
-              item={item}
-              showControls={showControls && !controlsLocked}
-              startPictureInPicture={startPictureInPicture}
-              switchOnEpisodeMode={switchOnEpisodeMode}
-              goToPreviousItem={goToPreviousItem}
-              goToNextItem={goToNextItem}
-              onManualOrientationChange={onManualOrientationChange}
-              previousItem={previousItem}
-              nextItem={nextItem}
-              aspectRatio={aspectRatio}
-              isZoomedToFill={isZoomedToFill}
-              onZoomToggle={onZoomToggle}
-              playbackSpeed={playbackSpeed}
-              setPlaybackSpeed={setPlaybackSpeed}
-              subtitleDelay={subtitleDelay}
-              onSubtitleDelayChange={onSubtitleDelayChange}
-              showTechnicalInfo={showTechnicalInfo}
-              onToggleTechnicalInfo={onToggleTechnicalInfo}
-              onOpenSubtitleScale={openSubtitleScale}
-              getTechnicalInfo={getTechnicalInfo}
-              fallbackBitrate={mediaSource?.Bitrate}
-              playMethod={playMethod}
-            />
-          </Animated.View>
-          {/* Skip Intro / Skip Credits float independently of the controls so
-              they're visible (and tappable) without summoning the controls. */}
-          {!controlsLocked && (
-            <SkipSegmentOverlay
-              showSkipButton={showSkipSegmentButton}
-              skipButtonText={skipSegmentButtonText}
-              showSkipCreditButton={showSkipOutroButton}
-              skipCreditButtonText={skipOutroButtonText}
-              hasContentAfterCredits={hasContentAfterCredits}
-              willShowNextEpisode={willShowNextEpisode}
-              showNextEpisode={showNextEpisode}
-              autoAdvanceNextEpisode={autoAdvanceNextEpisode}
-              remainingTime={remainingTime}
-              isPlaying={isPlaying}
-              itemId={item.Id}
-              nextIsEpisode={nextItem?.Type === "Episode"}
-              skipIntro={onSkipSegment}
-              skipCredit={onSkipOutro}
-              onNextEpisodeFinish={handleNextEpisodeAutoPlay}
-              onNextEpisodePress={handleNextEpisodeManual}
-              controlsVisible={showControls}
-              hasChapters={showsChapterIcon}
-            />
-          )}
-          <SegmentSkippedNotice segment={skippedNotice} />
-        </>
       )}
       {stillWatchingVisible && (
         <ContinueWatchingOverlay goToNextItem={goToNextItem} />

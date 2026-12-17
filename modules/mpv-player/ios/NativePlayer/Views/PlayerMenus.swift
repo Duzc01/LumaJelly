@@ -167,6 +167,33 @@ struct MoreMenu<MenuLabel: View>: View {
 
 	var body: some View {
 		Menu {
+			let currentIdx = viewModel.episodeList.firstIndex(where: { $0.isCurrent })
+			let canGoPrevious = viewModel.isSyncPlayActive
+				? (viewModel.syncPlay?.hasPrevious == true)
+				: (currentIdx ?? 0) > 0
+			let canGoNext = viewModel.isSyncPlayActive
+				? (viewModel.syncPlay?.hasNext == true)
+				: (viewModel.nextEpisode != nil || (currentIdx != nil && currentIdx! < viewModel.episodeList.count - 1))
+
+			if !viewModel.qualityMenu.isEmpty {
+				QualityMenu(viewModel: viewModel) {
+					Label(viewModel.str("quality", "Quality"), systemImage: "slider.horizontal.3")
+				}
+			}
+			if viewModel.canChangeSpeed && viewModel.capabilities.speed {
+				Menu {
+					SpeedMenuEntries(viewModel: viewModel)
+				} label: {
+					Label(viewModel.str("speed", "Speed"), systemImage: "speedometer")
+				}
+			}
+			if !viewModel.chapters.isEmpty {
+				ChaptersMenu(viewModel: viewModel) {
+					Label(viewModel.str("chapters", "Chapters"), systemImage: "bookmark")
+				}
+			}
+			if !viewModel.isSyncPlayActive && viewModel.capabilities.sleepTimer { sleepTimerMenu }
+			Divider()
 			if viewModel.capabilities.cast && !viewModel.isSyncPlayActive, let castAnchor {
 				Button {
 					viewModel.openOutputSheet(anchor: castAnchor)
@@ -191,7 +218,33 @@ struct MoreMenu<MenuLabel: View>: View {
 					Label(viewModel.str("episodes", "Episodes"), systemImage: "list.bullet")
 				}
 			}
-			if foldsPictureInPicture && viewModel.capabilities.pictureInPicture {
+			if canGoPrevious {
+				Button {
+					viewModel.playPreviousEpisode()
+				} label: {
+					Label(viewModel.str("previousEpisode", "Previous"), systemImage: "backward.end")
+				}
+			}
+			if canGoNext {
+				Button {
+					viewModel.playNextEpisode()
+				} label: {
+					Label(viewModel.str("nextEpisode", "Next"), systemImage: "forward.end")
+				}
+			}
+			Divider()
+			if viewModel.capabilities.zoom {
+				Button {
+					viewModel.toggleZoomToFill()
+				} label: {
+					if viewModel.isZoomedToFill {
+						Label(viewModel.str("zoomToFill", "Zoom to fill"), systemImage: "checkmark")
+					} else {
+						Label(viewModel.str("zoomToFill", "Zoom to fill"), systemImage: "arrow.up.left.and.arrow.down.right")
+					}
+				}
+			}
+			if viewModel.capabilities.pictureInPicture {
 				Button {
 					viewModel.togglePictureInPicture()
 				} label: {
@@ -201,37 +254,6 @@ struct MoreMenu<MenuLabel: View>: View {
 					)
 				}
 			}
-			if compact {
-				if viewModel.capabilities.zoom {
-					Button {
-						viewModel.toggleZoomToFill()
-					} label: {
-						if viewModel.isZoomedToFill {
-							Label(viewModel.str("zoomToFill", "Zoom to fill"), systemImage: "checkmark")
-						} else {
-							Label(viewModel.str("zoomToFill", "Zoom to fill"), systemImage: "arrow.up.left.and.arrow.down.right")
-						}
-					}
-				}
-				if viewModel.canChangeSpeed {
-					Menu {
-						SpeedMenuEntries(viewModel: viewModel)
-					} label: {
-						Label(viewModel.str("speed", "Speed"), systemImage: "speedometer")
-					}
-				}
-			}
-			if !viewModel.qualityMenu.isEmpty {
-				QualityMenu(viewModel: viewModel) {
-					Label(viewModel.str("quality", "Quality"), systemImage: "slider.horizontal.3")
-				}
-			}
-			if !viewModel.chapters.isEmpty {
-				ChaptersMenu(viewModel: viewModel) {
-					Label(viewModel.str("chapters", "Chapters"), systemImage: "bookmark")
-				}
-			}
-			if !viewModel.isSyncPlayActive && viewModel.capabilities.sleepTimer { sleepTimerMenu }
 			if viewModel.capabilities.rotate {
 				Button {
 					viewModel.requestRotate()
@@ -247,6 +269,7 @@ struct MoreMenu<MenuLabel: View>: View {
 				}
 			}
 			if viewModel.capabilities.technicalInfo {
+				Divider()
 				Button {
 					viewModel.showTechnicalInfo.toggle()
 					viewModel.scheduleAutoHide()

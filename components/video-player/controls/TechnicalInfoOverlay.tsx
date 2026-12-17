@@ -31,7 +31,6 @@ import {
   getPlayMethodLabel,
   type PlayMethod,
 } from "@/utils/jellyfin/media/technicalInfoFormat";
-import { HEADER_LAYOUT } from "./constants";
 
 interface TechnicalInfoOverlayProps {
   showControls: boolean;
@@ -226,8 +225,8 @@ export const TechnicalInfoOverlay: FC<TechnicalInfoOverlayProps> = memo(
           left: Math.max(insets.left, 48) + 20,
         }
       : {
-          top: safeInsets.top + HEADER_LAYOUT.CONTAINER_PADDING + 4,
-          left: safeInsets.left + HEADER_LAYOUT.CONTAINER_PADDING + 20,
+          top: Math.max(safeInsets.top, 8) + 72,
+          left: Math.max(safeInsets.left, 14),
         };
 
     const textStyle = Platform.isTV
@@ -414,10 +413,12 @@ const styles = StyleSheet.create({
     zIndex: 15,
   },
   infoBox: {
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
-    borderRadius: 8,
+    backgroundColor: "rgba(22, 27, 35, 0.88)",
+    borderRadius: 12,
+    borderWidth: 0.75,
+    borderColor: "rgba(255, 255, 255, 0.12)",
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 9,
     minWidth: 150,
   },
   infoBoxTV: {

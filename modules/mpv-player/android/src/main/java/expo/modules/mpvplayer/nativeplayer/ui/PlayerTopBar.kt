@@ -230,7 +230,12 @@ fun PlayerTopBar(
                     }
                 }
 
-                MoreMenu(viewModel, compact = compact, castAnchor = moreAnchor) { open ->
+                MoreMenu(
+                    viewModel = viewModel,
+                    compact = compact,
+                    castAnchor = moreAnchor,
+                    onPipClick = onPipClick
+                ) { open ->
                     IconButton(
                         onClick = open,
                         modifier = Modifier

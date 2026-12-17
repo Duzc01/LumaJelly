@@ -4,6 +4,7 @@ import {
   type BottomSheetBackdropProps,
   BottomSheetModal,
 } from "@gorhom/bottom-sheet";
+import type { ChapterInfo } from "@jellyfin/sdk/lib/generated-client";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -20,20 +21,21 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSharedValue } from "react-native-reanimated";
 import { Text } from "@/components/common/Text";
 import { Stepper } from "@/components/inputs/Stepper";
-import {
-  type OptionGroup,
-  PlatformDropdown,
-} from "@/components/PlatformDropdown";
 import { PLAYBACK_SPEEDS } from "@/components/PlaybackSpeedSelector";
 import useRouter from "@/hooks/useAppRouter";
 import { useOfflineMode } from "@/providers/OfflineModeProvider";
 import { useSettings } from "@/utils/atoms/settings";
 import { playerQualityOptions } from "@/utils/bitrate";
+import { formatChapterTime, sortedChapters } from "@/utils/chapters";
 import { resolveRouteTrackIndexes } from "@/utils/directPlayer/routeTrackIndexes";
 import { subtitleDelayQuery } from "@/utils/directPlayer/subtitleDelayParam";
 import { ICON_SIZES, PLAYER_PILL, PLAYER_THEME } from "../constants";
 import { usePlayerContext } from "../contexts/PlayerContext";
 import { useVideoContext } from "../contexts/VideoContext";
+import {
+  type PlayerPopoverItem,
+  PlayerPopoverMenu,
+} from "../PlayerPopoverMenu";
 import { PlaybackSpeedScope } from "../utils/playback-speed-settings";
 
 const SUBTITLE_SYNC_OFFSETS = [-5, -2, -1, -0.5, -0.25, 0, 0.25, 0.5, 1, 2, 5];
@@ -81,6 +83,15 @@ const SubtitleScaleControl = ({
             <Text className='text-base text-neutral-300'>
               {settings.subtitleSize.toFixed(1)}×
             </Text>
+          )}
+          {!disabled && Math.abs(settings.subtitleSize - 1) > 0.05 && (
+            <TouchableOpacity
+              onPress={() => updateSubtitleScale(1.0)}
+              style={styles.resetChip}
+              accessibilityLabel={t("library.filters.reset")}
+            >
+              <Text style={styles.resetChipText}>1.0×</Text>
+            </TouchableOpacity>
           )}
           {onClose && (
             <TouchableOpacity
@@ -220,6 +231,16 @@ interface DropdownViewProps {
   onToggleOrientation?: () => void;
   isTogglingOrientation?: boolean;
   onOpenEpisodes?: () => void;
+  isZoomedToFill?: boolean;
+  onZoomToggle?: () => void;
+  onStartPictureInPicture?: () => Promise<void>;
+  onLockControls?: () => void;
+  onPreviousItem?: () => void;
+  onNextItem?: () => void;
+  chapters?: ChapterInfo[] | null;
+  currentTimeMs?: number;
+  onSeekToMs?: (ms: number) => void;
+  onMenuOpenChange?: (open: boolean) => void;
 }
 
 const DropdownView = ({
@@ -233,6 +254,16 @@ const DropdownView = ({
   onToggleOrientation,
   isTogglingOrientation = false,
   onOpenEpisodes,
+  isZoomedToFill = false,
+  onZoomToggle,
+  onStartPictureInPicture,
+  onLockControls,
+  onPreviousItem,
+  onNextItem,
+  chapters,
+  currentTimeMs = 0,
+  onSeekToMs,
+  onMenuOpenChange,
 }: DropdownViewProps) => {
   const { subtitleTracks, audioTracks, getSubtitleDelay } = useVideoContext();
   const { item, mediaSource, downloadedItem } = usePlayerContext();
@@ -316,129 +347,246 @@ const DropdownView = ({
     [],
   );
 
-  // Transform sections into OptionGroup format
-  const optionGroups = useMemo<OptionGroup[]>(() => {
-    const groups: OptionGroup[] = [];
+  const chapterEntries = useMemo(() => sortedChapters(chapters), [chapters]);
 
-    // Quality Section. A route that names no quality plays at the default
-    // one, marked as such.
+  // Build Hills-style anchored popover items with nested submenus and all restored player actions.
+  const popoverItems = useMemo<PlayerPopoverItem[]>(() => {
+    const items: PlayerPopoverItem[] = [];
+
     if (!isOffline) {
-      groups.push({
-        title: t("player.menu.quality"),
-        options: playerQualityOptions(
-          t,
-          bitrateValue,
-          settings.defaultBitrate,
-          item,
-        ).map((option) => ({
-          type: "radio" as const,
-          ...option,
+      const qualityOptions = playerQualityOptions(
+        t,
+        bitrateValue,
+        settings.defaultBitrate,
+        item,
+      );
+      const activeQuality = qualityOptions.find((option) => option.selected);
+      items.push({
+        type: "submenu",
+        id: "quality",
+        label: t("player.menu.quality"),
+        value: activeQuality?.label,
+        icon: "options-outline",
+        items: qualityOptions.map((option) => ({
+          type: "action" as const,
+          id: `quality-${option.value}`,
+          label: option.label,
+          selected: option.selected,
           onPress: () => changeBitrate(option.value),
         })),
       });
     }
 
-    // Subtitle Section
-    if (subtitleTracks && subtitleTracks.length > 0) {
-      groups.push({
-        title: t("player.menu.subtitles"),
-        options: subtitleTracks.map((sub) => ({
-          type: "radio" as const,
-          label: sub.name,
-          value: sub.index.toString(),
-          selected: selected.subtitleIndex === sub.index,
-          onPress: () => sub.setTrack(),
-        })),
-      });
-    }
-
-    // Subtitle Scale Section
-    groups.push({
-      title: t("player.menu.subtitle_scale"),
-      options: [
-        {
-          type: "action" as const,
-          label:
-            Platform.OS === "android"
-              ? `${settings.subtitleSize.toFixed(1)}×`
-              : `${t("player.menu.subtitle_scale")}: ${settings.subtitleSize.toFixed(1)}×`,
-          disabled: pluginSettings?.subtitleSize?.locked,
-          onPress: openSubtitleScale,
-        },
-      ],
-    });
-
-    if (onSubtitleDelayChange) {
-      groups.push({
-        title: t("player.subtitle_sync"),
-        options: SUBTITLE_SYNC_OFFSETS.map((seconds) => ({
-          type: "radio" as const,
-          label: `${seconds > 0 ? "+" : ""}${seconds} s`,
-          value: seconds.toString(),
-          selected: subtitleDelay === seconds,
-          onPress: () => onSubtitleDelayChange(seconds),
-        })),
-      });
-    }
-
-    // Audio Section
     if (audioTracks && audioTracks.length > 0) {
-      groups.push({
-        title: t("player.menu.audio"),
-        options: audioTracks.map((track) => ({
-          type: "radio" as const,
+      const activeAudio = audioTracks.find(
+        (track) => selected.audioIndex === track.index,
+      );
+      items.push({
+        type: "submenu",
+        id: "audio",
+        label: t("player.menu.audio"),
+        value: activeAudio?.name,
+        icon: "musical-notes-outline",
+        items: audioTracks.map((track) => ({
+          type: "action" as const,
+          id: `audio-${track.index}`,
           label: track.name,
-          value: track.index.toString(),
           selected: selected.audioIndex === track.index,
           onPress: () => track.setTrack(),
         })),
       });
     }
 
-    // Speed Section
+    if (subtitleTracks && subtitleTracks.length > 0) {
+      const activeSub = subtitleTracks.find(
+        (sub) => selected.subtitleIndex === sub.index,
+      );
+      items.push({
+        type: "submenu",
+        id: "subtitles",
+        label: t("player.menu.subtitles"),
+        value: activeSub?.name,
+        icon: "text-outline",
+        items: subtitleTracks.map((sub) => ({
+          type: "action" as const,
+          id: `subtitle-${sub.index}`,
+          label: sub.name,
+          selected: selected.subtitleIndex === sub.index,
+          onPress: () => sub.setTrack(),
+        })),
+      });
+    }
+
+    items.push({
+      type: "action",
+      id: "subtitle-scale",
+      label: t("player.menu.subtitle_scale"),
+      value: `${settings.subtitleSize.toFixed(1)}×`,
+      icon: "resize-outline",
+      disabled: pluginSettings?.subtitleSize?.locked,
+      onPress: openSubtitleScale,
+    });
+
+    if (onSubtitleDelayChange) {
+      items.push({
+        type: "submenu",
+        id: "subtitle-sync",
+        label: t("player.subtitle_sync"),
+        value: `${subtitleDelay > 0 ? "+" : ""}${subtitleDelay} s`,
+        icon: "time-outline",
+        items: SUBTITLE_SYNC_OFFSETS.map((seconds) => ({
+          type: "action" as const,
+          id: `subtitle-delay-${seconds}`,
+          label: `${seconds > 0 ? "+" : ""}${seconds} s`,
+          selected: subtitleDelay === seconds,
+          onPress: () => onSubtitleDelayChange(seconds),
+        })),
+      });
+    }
+
     if (setPlaybackSpeed) {
-      groups.push({
-        title: t("player.menu.speed"),
-        options: PLAYBACK_SPEEDS.map((speed) => ({
-          type: "radio" as const,
+      const speedText =
+        Number.isInteger(playbackSpeed) ||
+        Math.abs((playbackSpeed * 10) % 1) < 0.001
+          ? `${playbackSpeed.toFixed(1)}×`
+          : `${playbackSpeed}×`;
+      items.push({
+        type: "submenu",
+        id: "speed",
+        label: t("player.menu.speed"),
+        value: speedText,
+        icon: "speedometer-outline",
+        items: PLAYBACK_SPEEDS.map((speed) => ({
+          type: "action" as const,
+          id: `speed-${speed.value}`,
           label: speed.label,
-          value: speed.value.toString(),
           selected: playbackSpeed === speed.value,
           onPress: () => setPlaybackSpeed(speed.value, PlaybackSpeedScope.All),
         })),
       });
     }
 
-    const utilityOptions: OptionGroup["options"] = [];
+    const displayActions: PlayerPopoverItem[] = [];
+    if (onZoomToggle) {
+      displayActions.push({
+        type: "action",
+        id: "zoom-to-fill",
+        label: t("player.zoom_to_fill"),
+        icon: isZoomedToFill ? "contract-outline" : "expand-outline",
+        selected: isZoomedToFill,
+        onPress: onZoomToggle,
+      });
+    }
+    if (onStartPictureInPicture) {
+      displayActions.push({
+        type: "action",
+        id: "pip",
+        label: t("player.picture_in_picture"),
+        icon: "browsers-outline",
+        onPress: () => {
+          void onStartPictureInPicture();
+        },
+      });
+    }
     if (onToggleOrientation) {
-      utilityOptions.push({
-        type: "action" as const,
-        label: t("accessibility.toggle_orientation"),
+      displayActions.push({
+        type: "action",
+        id: "rotate-screen",
+        label: t("player.rotate"),
+        icon: "phone-landscape-outline",
         disabled: isTogglingOrientation,
         onPress: onToggleOrientation,
       });
     }
+    if (onLockControls) {
+      displayActions.push({
+        type: "action",
+        id: "lock-controls",
+        label: t("player.lock_controls"),
+        icon: "lock-closed-outline",
+        onPress: onLockControls,
+      });
+    }
+    if (displayActions.length > 0) {
+      items.push({ type: "divider", id: "display-divider" }, ...displayActions);
+    }
+
+    const navActions: PlayerPopoverItem[] = [];
     if (onOpenEpisodes) {
-      utilityOptions.push({
-        type: "action" as const,
-        label: t("item_card.episodes", { defaultValue: "Episodes" }),
+      navActions.push({
+        type: "action",
+        id: "episodes",
+        label: t("common.episodes"),
+        icon: "list-outline",
         onPress: onOpenEpisodes,
       });
     }
-    if (onToggleTechnicalInfo) {
-      utilityOptions.push({
-        type: "action" as const,
-        label: showTechnicalInfo
-          ? t("player.menu.hide_technical_info")
-          : t("player.menu.show_technical_info"),
-        onPress: onToggleTechnicalInfo,
+    if (onPreviousItem) {
+      navActions.push({
+        type: "action",
+        id: "previous-item",
+        label: t("player.previous_episode", { defaultValue: "Previous" }),
+        icon: "play-skip-back-outline",
+        onPress: onPreviousItem,
       });
     }
-    if (utilityOptions.length > 0) {
-      groups.push({ options: utilityOptions });
+    if (onNextItem) {
+      navActions.push({
+        type: "action",
+        id: "next-item",
+        label: t("player.next_episode"),
+        icon: "play-skip-forward-outline",
+        onPress: onNextItem,
+      });
+    }
+    if (chapterEntries.length > 0 && onSeekToMs) {
+      let activeChapterIdx = -1;
+      for (let i = 0; i < chapterEntries.length; i++) {
+        if (currentTimeMs >= chapterEntries[i].positionMs) {
+          activeChapterIdx = i;
+        } else {
+          break;
+        }
+      }
+      navActions.push({
+        type: "submenu",
+        id: "chapters",
+        label: t("chapters.title"),
+        value: `${chapterEntries.length}`,
+        icon: "bookmarks-outline",
+        items: chapterEntries.map((entry, idx) => ({
+          type: "action" as const,
+          id: `chapter-${entry.positionMs}-${idx}`,
+          label:
+            entry.chapter.Name ||
+            t("chapters.chapter_number", { number: idx + 1 }),
+          value: formatChapterTime(entry.positionMs),
+          selected: idx === activeChapterIdx,
+          onPress: () => onSeekToMs(entry.positionMs),
+        })),
+      });
+    }
+    if (navActions.length > 0) {
+      items.push({ type: "divider", id: "nav-divider" }, ...navActions);
     }
 
-    return groups;
+    if (onToggleTechnicalInfo) {
+      items.push(
+        { type: "divider", id: "info-divider" },
+        {
+          type: "action",
+          id: "technical-info",
+          label: showTechnicalInfo
+            ? t("player.menu.hide_technical_info")
+            : t("player.menu.show_technical_info"),
+          icon: "information-circle-outline",
+          selected: showTechnicalInfo,
+          onPress: onToggleTechnicalInfo,
+        },
+      );
+    }
+
+    return items;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     t,
@@ -462,6 +610,15 @@ const DropdownView = ({
     onToggleOrientation,
     isTogglingOrientation,
     onOpenEpisodes,
+    isZoomedToFill,
+    onZoomToggle,
+    onStartPictureInPicture,
+    onLockControls,
+    onPreviousItem,
+    onNextItem,
+    chapterEntries,
+    currentTimeMs,
+    onSeekToMs,
     // Note: subtitleTracks and audioTracks are intentionally excluded
     // because we use subtitleTracksKey and audioTracksKey for stability
   ]);
@@ -493,14 +650,15 @@ const DropdownView = ({
 
   return (
     <>
-      <PlatformDropdown
+      <PlayerPopoverMenu
         title={t("player.menu.playback_options")}
-        groups={optionGroups}
+        items={popoverItems}
         trigger={trigger}
-        expoUIConfig={{}}
-        bottomSheetConfig={{
-          enablePanDownToClose: true,
-        }}
+        placement='bottom-end'
+        size='standard'
+        accessibilityLabel={t("player.menu.playback_options")}
+        onOpenChange={onMenuOpenChange}
+        testID='player-more-menu'
       />
       {Platform.OS !== "android" && (
         <BottomSheetModal
@@ -523,16 +681,29 @@ const styles = StyleSheet.create({
   subtitleScaleModal: {
     flex: 1,
     alignItems: "center",
-    paddingTop: 64,
-    backgroundColor: "rgba(0,0,0,0.15)",
+    paddingTop: 56,
+    backgroundColor: "rgba(4, 7, 12, 0.36)",
   },
   subtitleScaleOverlay: {
-    width: "50%",
-    maxWidth: 520,
-    minWidth: 360,
+    width: "56%",
+    maxWidth: 460,
+    minWidth: 320,
     borderRadius: 16,
-    backgroundColor: "rgba(23,23,23,0.94)",
-    elevation: 12,
+    backgroundColor: PLAYER_THEME.POPOVER_SURFACE,
+    borderWidth: PLAYER_PILL.BORDER_WIDTH,
+    borderColor: PLAYER_THEME.BORDER,
+    elevation: 14,
+  },
+  resetChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    backgroundColor: "rgba(255, 255, 255, 0.12)",
+  },
+  resetChipText: {
+    color: PLAYER_THEME.TEXT_PRIMARY,
+    fontSize: 12,
+    fontWeight: "600",
   },
 });
 

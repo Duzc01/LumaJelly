@@ -1011,6 +1011,7 @@
     "play_here": "在此设备播放",
     "download_plays_here": "已下载内容在此设备播放",
     "message_from_server": "来自服务器的消息：{{message}}",
+    "previous_episode": "上一集",
     "next_episode": "下一集",
     "up_next": "接下来播放",
     "continue_watching": "继续观看",

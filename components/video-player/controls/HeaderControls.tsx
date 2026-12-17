@@ -1,5 +1,8 @@
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
-import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client";
+import type {
+  BaseItemDto,
+  ChapterInfo,
+} from "@jellyfin/sdk/lib/generated-client";
 import { type FC, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
@@ -50,6 +53,10 @@ interface HeaderControlsProps {
   fallbackBitrate?: number | null;
   playMethod?: "DirectPlay" | "DirectStream" | "Transcode";
   onManualOrientationChange?: () => void;
+  onLockControls?: () => void;
+  chapters?: ChapterInfo[] | null;
+  currentTimeMs?: number;
+  onSeekToMs?: (ms: number) => void;
 }
 
 const formatClock = () =>
@@ -78,10 +85,10 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
   showControls,
   startPictureInPicture,
   switchOnEpisodeMode,
-  goToPreviousItem: _goToPreviousItem,
-  goToNextItem: _goToNextItem,
-  previousItem: _previousItem,
-  nextItem: _nextItem,
+  goToPreviousItem,
+  goToNextItem,
+  previousItem,
+  nextItem,
   aspectRatio: _aspectRatio = "default",
   isZoomedToFill = false,
   onZoomToggle,
@@ -96,6 +103,10 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
   fallbackBitrate,
   playMethod,
   onManualOrientationChange,
+  onLockControls,
+  chapters,
+  currentTimeMs = 0,
+  onSeekToMs,
 }) => {
   const { t } = useTranslation();
   const router = useRouter();
@@ -262,6 +273,21 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
                 onOpenEpisodes={
                   item?.Type === "Episode" ? switchOnEpisodeMode : undefined
                 }
+                isZoomedToFill={isZoomedToFill}
+                onZoomToggle={onZoomToggle}
+                onStartPictureInPicture={
+                  !Platform.isTV ? startPictureInPicture : undefined
+                }
+                onLockControls={onLockControls}
+                onPreviousItem={previousItem ? goToPreviousItem : undefined}
+                onNextItem={
+                  nextItem
+                    ? () => goToNextItem({ isAutoPlay: false })
+                    : undefined
+                }
+                chapters={chapters}
+                currentTimeMs={currentTimeMs}
+                onSeekToMs={onSeekToMs}
               />
             </View>
           )}

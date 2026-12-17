@@ -218,7 +218,7 @@ describe("Player control bar layout & touch bounds", () => {
     await fireEvent.press(screen.getByLabelText("player.next_episode"));
     expect(goToNextItem).toHaveBeenCalledWith({ isAutoPlay: false });
 
-    await fireEvent.press(screen.getByLabelText("item_card.episodes"));
+    await fireEvent.press(screen.getByLabelText("common.episodes"));
     expect(switchOnEpisodeMode).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(/ends_at/i)).toBeNull();
   });

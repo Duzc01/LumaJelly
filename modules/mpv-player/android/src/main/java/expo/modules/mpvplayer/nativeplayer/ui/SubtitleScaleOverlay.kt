@@ -59,7 +59,8 @@ fun SubtitleScaleOverlay(viewModel: PlayerViewModel) {
             modifier = Modifier
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
-                .background(Color(0xF21C1C1E), RoundedCornerShape(18.dp))
+                .background(PlayerPopoverSurface, RoundedCornerShape(16.dp))
+                .border(PlayerPillBorderWidth, PlayerPillBorder, RoundedCornerShape(16.dp))
                 .pointerInput(Unit) { detectTapGestures { } }
                 .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -114,3 +115,4 @@ fun SubtitleScaleOverlay(viewModel: PlayerViewModel) {
         }
     }
 }
+import androidx.compose.foundation.border

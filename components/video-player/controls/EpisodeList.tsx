@@ -4,16 +4,16 @@ import { getShowApi } from "@jellyfin/sdk/lib/utils/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { atom, useAtom } from "jotai";
 import { useEffect, useMemo } from "react";
-import { TouchableOpacity, View } from "react-native";
-import { buildItemCards, type CardData } from "@/components/cards/CardData";
-import { CardRow } from "@/components/cards/CardRow";
+import { useTranslation } from "react-i18next";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
+import { buildItemCards } from "@/components/cards/CardData";
+import { Image } from "@/components/common/ServerImage";
 import { Text } from "@/components/common/Text";
 import { Loader } from "@/components/Loader";
 import {
   SeasonDropdown,
   type SeasonIndexState,
 } from "@/components/series/SeasonDropdown";
-import { useControlsSafeAreaInsets } from "@/hooks/useControlsSafeAreaInsets";
 import { useDownload } from "@/providers/DownloadProvider";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import { useOfflineMode } from "@/providers/OfflineModeProvider";
@@ -23,7 +23,8 @@ import {
 } from "@/utils/downloads/offline-series";
 import { getUserItemData } from "@/utils/jellyfin/user-library/getUserItemData";
 import { runtimeTicksToSeconds } from "@/utils/time";
-import { HEADER_LAYOUT, ICON_SIZES } from "./constants";
+import { PLAYER_THEME } from "./constants";
+import { PlayerSideDrawer } from "./PlayerSideDrawer";
 
 type Props = {
   item: BaseItemDto;
@@ -33,18 +34,12 @@ type Props = {
 
 export const seasonIndexAtom = atom<SeasonIndexState>({});
 
-/**
- * Room under each card for the title, the S:E line, the runtime and up to
- * seven lines of overview. The row reserves it; it cannot measure a slot.
- */
-const FOOTER_HEIGHT = 190;
-
 export const EpisodeList: React.FC<Props> = ({ item, close, goToItem }) => {
+  const { t } = useTranslation();
   const [api] = useAtom(apiAtom);
   const [user] = useAtom(userAtom);
   const [seasonIndexState, setSeasonIndexState] = useAtom(seasonIndexAtom);
   const isOffline = useOfflineMode();
-  const insets = useControlsSafeAreaInsets();
 
   // Set the initial season index
   useEffect(() => {
@@ -154,38 +149,6 @@ export const EpisodeList: React.FC<Props> = ({ item, close, goToItem }) => {
     }));
   }, [episodes, api, item.Id, episodeById]);
 
-  const slots = useMemo(
-    () => ({
-      overlay: (card: CardData) =>
-        card.id === item.Id ? null : (
-          <View
-            pointerEvents='none'
-            style={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Ionicons name='play-circle' size={40} color='white' />
-          </View>
-        ),
-      footer: (card: CardData) => {
-        const overview = episodeById.get(card.id)?.Overview;
-        if (!overview) return null;
-        return (
-          <Text numberOfLines={7} className='text-xs text-neutral-500 mt-1'>
-            {overview}
-          </Text>
-        );
-      },
-    }),
-    [episodeById, item.Id],
-  );
-
   const queryClient = useQueryClient();
   useEffect(() => {
     // Don't prefetch when offline - data is already local
@@ -209,22 +172,11 @@ export const EpisodeList: React.FC<Props> = ({ item, close, goToItem }) => {
   }, [episodes, isOffline]);
 
   return (
-    <View
-      style={{
-        position: "absolute",
-        backgroundColor: "black",
-        height: "100%",
-        width: "100%",
-        paddingTop: insets.top,
-        paddingLeft: insets.left,
-        paddingRight: insets.right,
-      }}
-    >
-      <View
-        style={{ padding: HEADER_LAYOUT.CONTAINER_PADDING }}
-        className='flex-row items-center z-10'
-      >
-        {seasons && seasons.length > 0 && !episodesLoading && episodes && (
+    <PlayerSideDrawer
+      title={t("common.episodes")}
+      onClose={close}
+      headerLeft={
+        seasons && seasons.length > 0 && !episodesLoading && episodes ? (
           <SeasonDropdown
             item={item}
             seasons={seasons}
@@ -236,41 +188,231 @@ export const EpisodeList: React.FC<Props> = ({ item, close, goToItem }) => {
               }));
             }}
           />
-        )}
-        <TouchableOpacity
-          onPress={async () => {
-            close();
-          }}
-          className='aspect-square flex flex-col rounded-xl items-center justify-center p-2 ml-auto'
-        >
-          <Ionicons name='close' size={ICON_SIZES.HEADER} color='white' />
-        </TouchableOpacity>
-      </View>
-
+        ) : undefined
+      }
+    >
       {!episodes || episodesLoading ? (
-        <View
-          style={{ flex: 1, justifyContent: "center", alignItems: "center" }}
-        >
+        <View style={styles.loaderWrap}>
           <Loader />
         </View>
       ) : (
-        <CardRow
-          items={episodes}
-          kind='wide'
-          useEpisodePoster
-          cards={episodeCards}
-          // Everything but the episode playing is faded back, and the current
-          // one is brought into view once the row has measured.
-          selectedId={item.Id}
-          scrollToId={item.Id}
-          textPlacement='below'
-          slots={slots}
-          footerHeight={FOOTER_HEIGHT}
-          // Deliberately not the shared navigation: the player swaps items with
-          // router.setParams so the MPV surface is never remounted.
-          onPressItem={goToItem}
+        <FlatList
+          data={episodeCards}
+          keyExtractor={(card) => card.id}
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
+          renderItem={({ item: card }) => {
+            const episode = episodeById.get(card.id);
+            const isCurrent = card.id === item.Id;
+            const isWatched = Boolean(episode?.UserData?.Played);
+            const playedPct = episode?.UserData?.PlayedPercentage ?? 0;
+            const epLabel =
+              typeof episode?.IndexNumber === "number"
+                ? `E${episode.IndexNumber}`
+                : null;
+
+            return (
+              <Pressable
+                onPress={() => {
+                  if (episode) goToItem(episode);
+                }}
+                style={({ pressed }) => [
+                  styles.row,
+                  isCurrent && styles.rowCurrent,
+                  pressed && styles.rowPressed,
+                ]}
+              >
+                <View style={styles.thumbWrap}>
+                  {card.imageUrl ? (
+                    <Image
+                      source={{ uri: card.imageUrl }}
+                      style={styles.thumb}
+                      contentFit='cover'
+                    />
+                  ) : (
+                    <View style={[styles.thumb, styles.thumbPlaceholder]}>
+                      <Ionicons
+                        name='film-outline'
+                        size={20}
+                        color={PLAYER_THEME.TEXT_SECONDARY}
+                      />
+                    </View>
+                  )}
+                  {isCurrent && (
+                    <View style={styles.playingBadge}>
+                      <Ionicons name='play' size={10} color='#101114' />
+                    </View>
+                  )}
+                  {!isCurrent && isWatched && (
+                    <View style={styles.watchedBadge}>
+                      <Ionicons name='checkmark' size={11} color='#FFFFFF' />
+                    </View>
+                  )}
+                  {playedPct > 0 && playedPct < 98 && (
+                    <View style={styles.progressTrack}>
+                      <View
+                        style={[
+                          styles.progressFill,
+                          { width: `${Math.min(100, playedPct)}%` },
+                        ]}
+                      />
+                    </View>
+                  )}
+                </View>
+                <View style={styles.meta}>
+                  <View style={styles.titleRow}>
+                    {epLabel ? (
+                      <Text
+                        style={[
+                          styles.epNumber,
+                          isCurrent && styles.epNumberCurrent,
+                        ]}
+                      >
+                        {epLabel}
+                      </Text>
+                    ) : null}
+                    <Text
+                      style={[
+                        styles.epTitle,
+                        isCurrent && styles.epTitleCurrent,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {episode?.Name ?? card.title}
+                    </Text>
+                  </View>
+                  {card.detail ? (
+                    <Text style={styles.epDetail} numberOfLines={1}>
+                      {card.detail}
+                    </Text>
+                  ) : null}
+                  {episode?.Overview ? (
+                    <Text style={styles.epOverview} numberOfLines={2}>
+                      {episode.Overview}
+                    </Text>
+                  ) : null}
+                </View>
+              </Pressable>
+            );
+          }}
         />
       )}
-    </View>
+    </PlayerSideDrawer>
   );
 };
+
+const styles = StyleSheet.create({
+  loaderWrap: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    minHeight: 160,
+  },
+  listContent: {
+    padding: 10,
+    gap: 6,
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 8,
+    borderRadius: 12,
+  },
+  rowCurrent: {
+    backgroundColor: PLAYER_THEME.POPOVER_ROW_SELECTED,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: PLAYER_THEME.BORDER,
+  },
+  rowPressed: {
+    backgroundColor: PLAYER_THEME.POPOVER_ROW_PRESSED,
+  },
+  thumbWrap: {
+    width: 96,
+    height: 54,
+    borderRadius: 10,
+    overflow: "hidden",
+    backgroundColor: "rgba(255,255,255,0.06)",
+    position: "relative",
+  },
+  thumb: {
+    width: "100%",
+    height: "100%",
+  },
+  thumbPlaceholder: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  playingBadge: {
+    position: "absolute",
+    top: 4,
+    left: 4,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  watchedBadge: {
+    position: "absolute",
+    top: 4,
+    right: 4,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: "rgba(18, 22, 29, 0.8)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  progressTrack: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 3,
+    backgroundColor: "rgba(255,255,255,0.22)",
+  },
+  progressFill: {
+    height: "100%",
+    backgroundColor: "#FFFFFF",
+  },
+  meta: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  epNumber: {
+    color: PLAYER_THEME.TEXT_SECONDARY,
+    fontSize: 11.5,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  epNumberCurrent: {
+    color: PLAYER_THEME.ACCENT,
+  },
+  epTitle: {
+    color: PLAYER_THEME.TEXT_PRIMARY,
+    fontSize: 13.5,
+    fontWeight: "500",
+    flex: 1,
+  },
+  epTitleCurrent: {
+    fontWeight: "700",
+  },
+  epDetail: {
+    color: PLAYER_THEME.TEXT_SECONDARY,
+    fontSize: 11,
+    fontVariant: ["tabular-nums"],
+  },
+  epOverview: {
+    color: "rgba(187, 193, 201, 0.72)",
+    fontSize: 11,
+    lineHeight: 15,
+  },
+});
