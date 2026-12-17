@@ -2,9 +2,9 @@ name: 📦 Build Android APK on Push
 
 # Lightweight counterpart to build-apps.yml, intended for a personal fork:
 # every push to any branch builds an installable arm64-v8a phone APK and
-# uploads it as a workflow artifact. No secrets, signing or native iOS/macOS
-# toolchain needed (release is signed with the generated debug keystore, same
-# as the upstream "Build Android APK (Phone)" job).
+# uploads it as a workflow artifact. Release builds are signed with the
+# LumaJelly release keystore from repository secrets; forks without those
+# secrets fall back to the template's debug keystore.
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -74,6 +74,26 @@ jobs:
       - name: 🛠️ Generate project files
         run: bun run prebuild
 
+      - name: 🔐 Configure release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::notice::Android signing secrets are not configured; the APK will use the template debug keystore."
+            exit 0
+          fi
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          {
+            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore"
+            echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+          bun scripts/ci/configure-android-signing.ts
+
       - name: 💾 Cache project Gradle (.gradle)
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -110,9 +130,9 @@ jobs:
       # Developer channel: a rolling prerelease on develop. Never marked
       # "latest", so stable/Obtainium users stay on official releases;
       # Obtainium ignores prereleases unless "Include prereleases" is enabled.
-      # The debug signing key differs from the official release key, so this
-      # APK cannot replace an official install (Android rejects the update)
-      # and official installs cannot be updated by it.
+      # A Play-distributed install is signed by Google and cannot be updated
+      # by this APK; self-hosted builds signed with the same LumaJelly
+      # keystore share one upgrade lineage.
       - name: 🚀 Publish developer snapshot release
         if: github.ref == 'refs/heads/develop'
         env:
@@ -124,7 +144,7 @@ jobs:
           cp "${{ steps.meta.outputs.apk }}" "$asset"
           notes="Developer snapshot from \`${GITHUB_SHA}\` on \`develop\` (run [#${GITHUB_RUN_NUMBER}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})).
 
-          This is a moving prerelease for developers, not an official release. It is signed with the React Native debug keystore, so it cannot update an official/Play install (uninstall first), and it is never advertised as the latest stable release.
+          This is a moving prerelease for developers, not an official release. It is signed with the LumaJelly release keystore (or the template debug keystore if signing secrets are absent), so it cannot update a Google Play install (uninstall first), and it is never advertised as the latest stable release.
 
           Obtainium (developer device only): enable \"Include prereleases\" and \"Use the latest asset date as release date\" for this source, with version detection off / release date as version."
           if gh release view "$TAG" >/dev/null 2>&1; then
@@ -149,3 +169,7 @@ jobs:
             echo "- APK: \`${{ steps.meta.outputs.apk }}\` (${{ steps.meta.outputs.apk_size }})"
             echo "- Download: Actions run artifacts (retained 14 days)"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 🧹 Remove decoded signing keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
