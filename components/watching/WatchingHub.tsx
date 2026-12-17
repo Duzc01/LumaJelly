@@ -3,12 +3,14 @@ import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
 import { getLibraryApi, getShowApi } from "@jellyfin/sdk/lib/utils/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BlurTargetView } from "expo-blur";
+import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { useAtom } from "jotai";
 import type { ComponentRef } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  Animated,
   type FlatList,
   Platform,
   Pressable,
@@ -18,6 +20,11 @@ import {
   Text,
   View,
 } from "react-native";
+import PagerView, {
+  type PagerViewOnPageScrollEvent,
+  type PagerViewOnPageSelectedEvent,
+  type PagerViewRef,
+} from "react-native-pager-view";
 import type { CardData } from "@/components/cards/CardData";
 import {
   Favorites,
@@ -46,6 +53,7 @@ import {
 const WATCHING_LIST_LIMIT = 40;
 const WATCHING_HEADER_HEIGHT = 48;
 const CONTENT_GAP_BELOW_CAPSULE = 14;
+const SEGMENT_ORDER: readonly WatchingSegmentKey[] = ["continue", "favorites"];
 
 const sortByRecentActivity = (items: BaseItemDto[]): BaseItemDto[] =>
   [...items].sort((left, right) => {
@@ -87,8 +95,10 @@ export const WatchingHub: React.FC = () => {
   const [refreshing, setRefreshing] = useState(false);
 
   const blurTargetRef = useRef<ComponentRef<typeof View>>(null);
+  const pagerRef = useRef<PagerViewRef>(null);
   const continueListRef = useRef<FlatList<CardData>>(null);
   const favoritesScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrollProgress = useRef(new Animated.Value(0)).current;
 
   const hasSession = Boolean(api && user?.Id);
 
@@ -182,6 +192,44 @@ export const WatchingHub: React.FC = () => {
     }
   }, [invalidateCache, queryClient]);
 
+  const handleSelectSegment = useCallback(
+    (key: WatchingSegmentKey) => {
+      const targetIndex = SEGMENT_ORDER.indexOf(key);
+      if (targetIndex < 0) return;
+      setActiveSegment(key);
+      if (pagerRef.current?.setPage) {
+        pagerRef.current.setPage(targetIndex);
+      } else {
+        scrollProgress.setValue(targetIndex);
+      }
+    },
+    [scrollProgress],
+  );
+
+  const handlePageScroll = useCallback(
+    (event: PagerViewOnPageScrollEvent) => {
+      const { position, offset } = event.nativeEvent;
+      scrollProgress.setValue(position + offset);
+    },
+    [scrollProgress],
+  );
+
+  const handlePageSelected = useCallback(
+    (event: PagerViewOnPageSelectedEvent) => {
+      const nextIndex = event.nativeEvent.position;
+      const nextKey = SEGMENT_ORDER[nextIndex];
+      if (!nextKey) return;
+      scrollProgress.setValue(nextIndex);
+      setActiveSegment((previous) => {
+        if (previous !== nextKey) {
+          void Haptics.selectionAsync().catch(() => {});
+        }
+        return nextKey;
+      });
+    },
+    [scrollProgress],
+  );
+
   useEffect(() => {
     const unsubscribe = eventBus.on("scrollToTop", () => {
       if (activeSegment === "continue") {
@@ -207,43 +255,54 @@ export const WatchingHub: React.FC = () => {
   return (
     <View style={styles.root}>
       <BlurTargetView ref={blurTargetRef} style={styles.contentHost}>
-        {activeSegment === "continue" ? (
-          <WatchingMediaList
-            listRef={continueListRef}
-            items={filteredContinueItems}
-            isLoading={continueQuery.isLoading}
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            emptyIcon='play-circle-outline'
-            emptyTitle={t("watching.empty_continue_title")}
-            emptySubtitle={t("watching.empty_continue_subtitle")}
-            paddingTop={contentPaddingTop}
-            paddingBottom={contentPaddingBottom}
-            paddingLeft={insets.left}
-            paddingRight={insets.right}
-          />
-        ) : (
-          <ScrollView
-            ref={favoritesScrollRef}
-            nestedScrollEnabled
-            contentInsetAdjustmentBehavior='never'
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={handleRefresh}
-                progressViewOffset={contentPaddingTop}
-              />
-            }
-            contentContainerStyle={{
-              paddingTop: contentPaddingTop,
-              paddingBottom: contentPaddingBottom,
-              paddingLeft: insets.left,
-              paddingRight: insets.right,
-            }}
-          >
-            <Favorites mediaFilter={mediaFilter} />
-          </ScrollView>
-        )}
+        <PagerView
+          ref={pagerRef}
+          testID='watching-pager'
+          style={styles.pager}
+          initialPage={0}
+          offscreenPageLimit={1}
+          onPageScroll={handlePageScroll}
+          onPageSelected={handlePageSelected}
+        >
+          <View key='continue' style={styles.page} collapsable={false}>
+            <WatchingMediaList
+              listRef={continueListRef}
+              items={filteredContinueItems}
+              isLoading={continueQuery.isLoading}
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              emptyIcon='play-circle-outline'
+              emptyTitle={t("watching.empty_continue_title")}
+              emptySubtitle={t("watching.empty_continue_subtitle")}
+              paddingTop={contentPaddingTop}
+              paddingBottom={contentPaddingBottom}
+              paddingLeft={insets.left}
+              paddingRight={insets.right}
+            />
+          </View>
+          <View key='favorites' style={styles.page} collapsable={false}>
+            <ScrollView
+              ref={favoritesScrollRef}
+              nestedScrollEnabled
+              contentInsetAdjustmentBehavior='never'
+              refreshControl={
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={handleRefresh}
+                  progressViewOffset={contentPaddingTop}
+                />
+              }
+              contentContainerStyle={{
+                paddingTop: contentPaddingTop,
+                paddingBottom: contentPaddingBottom,
+                paddingLeft: insets.left,
+                paddingRight: insets.right,
+              }}
+            >
+              <Favorites mediaFilter={mediaFilter} />
+            </ScrollView>
+          </View>
+        </PagerView>
       </BlurTargetView>
 
       <LinearGradient
@@ -315,7 +374,8 @@ export const WatchingHub: React.FC = () => {
       <WatchingSegmentCapsule
         segments={segments}
         activeKey={activeSegment}
-        onSelect={setActiveSegment}
+        onSelect={handleSelectSegment}
+        scrollProgress={scrollProgress}
         topInset={headerBottomOffset}
         horizontalInset={horizontalInset}
         blurTarget={Platform.OS === "android" ? blurTargetRef : undefined}
@@ -330,6 +390,12 @@ const styles = StyleSheet.create({
     backgroundColor: HillsTheme.background,
   },
   contentHost: {
+    flex: 1,
+  },
+  pager: {
+    flex: 1,
+  },
+  page: {
     flex: 1,
   },
   topScrim: {

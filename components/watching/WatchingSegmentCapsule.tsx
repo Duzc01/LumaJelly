@@ -1,6 +1,14 @@
 import * as Haptics from "expo-haptics";
-import type { ComponentRef, RefObject } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { type ComponentRef, type RefObject, useState } from "react";
+import {
+  Animated,
+  type LayoutChangeEvent,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { GlassSurface } from "@/components/common/GlassSurface";
 import {
   FLOATING_TAB_BAR_COLORS,
@@ -23,6 +31,7 @@ interface Props {
   segments: WatchingSegmentOption[];
   activeKey: WatchingSegmentKey;
   onSelect: (key: WatchingSegmentKey) => void;
+  scrollProgress?: Animated.Value;
   topInset: number;
   horizontalInset?: number;
   blurTarget?: RefObject<ComponentRef<typeof View> | null>;
@@ -37,14 +46,37 @@ export const WatchingSegmentCapsule: React.FC<Props> = ({
   segments,
   activeKey,
   onSelect,
+  scrollProgress,
   topInset,
   horizontalInset = 0,
   blurTarget,
 }) => {
+  const [rowWidth, setRowWidth] = useState(0);
   const horizontalPadding = Math.max(
     FLOATING_TAB_BAR_HORIZONTAL_MARGIN - 4,
     horizontalInset,
   );
+  const segmentCount = Math.max(segments.length, 1);
+  const segmentWidth = rowWidth / segmentCount;
+  const useSlidingPill = Boolean(
+    scrollProgress && rowWidth > 0 && segments.length > 1,
+  );
+
+  const handleRowLayout = (event: LayoutChangeEvent) => {
+    const nextWidth = event.nativeEvent.layout.width;
+    if (nextWidth > 0 && nextWidth !== rowWidth) {
+      setRowWidth(nextWidth);
+    }
+  };
+
+  const pillTranslateX =
+    useSlidingPill && scrollProgress
+      ? scrollProgress.interpolate({
+          inputRange: [0, segments.length - 1],
+          outputRange: [0, (segments.length - 1) * segmentWidth],
+          extrapolate: "clamp",
+        })
+      : undefined;
 
   return (
     <View
@@ -72,7 +104,23 @@ export const WatchingSegmentCapsule: React.FC<Props> = ({
           }
           style={styles.capsule}
         >
-          <View style={styles.row} accessibilityRole='tablist'>
+          <View
+            style={styles.row}
+            accessibilityRole='tablist'
+            onLayout={handleRowLayout}
+          >
+            {useSlidingPill && pillTranslateX ? (
+              <Animated.View
+                pointerEvents='none'
+                style={[
+                  styles.slidingPill,
+                  {
+                    width: segmentWidth,
+                    transform: [{ translateX: pillTranslateX }],
+                  },
+                ]}
+              />
+            ) : null}
             {segments.map((segment) => {
               const isActive = segment.key === activeKey;
               return (
@@ -89,7 +137,7 @@ export const WatchingSegmentCapsule: React.FC<Props> = ({
                   }}
                   style={({ pressed }) => [
                     styles.segmentButton,
-                    isActive && styles.segmentButtonActive,
+                    !useSlidingPill && isActive && styles.segmentButtonActive,
                     pressed && !isActive && styles.segmentButtonPressed,
                   ]}
                 >
@@ -149,6 +197,17 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
+    position: "relative",
+  },
+  slidingPill: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: (WATCHING_CAPSULE_HEIGHT - 8) / 2,
+    backgroundColor: FLOATING_TAB_BAR_COLORS.activePillBackground,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: FLOATING_TAB_BAR_COLORS.activePillBorder,
   },
   segmentButton: {
     flex: 1,

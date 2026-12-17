@@ -8,6 +8,38 @@ import { WatchingHub } from "./WatchingHub";
 const mockApiAtom = atom<{ basePath: string } | null>(null);
 const mockUserAtom = atom<{ Id: string } | null>(null);
 const mockRouterPush = jest.fn();
+const mockSetPage = jest.fn();
+let capturedOnPageSelected:
+  | ((event: { nativeEvent: { position: number } }) => void)
+  | undefined;
+
+jest.mock("react-native-pager-view", () => {
+  const { createElement, forwardRef, useImperativeHandle } = require("react");
+  const { View } = require("react-native");
+  const MockPagerView = forwardRef(
+    (
+      {
+        children,
+        onPageSelected,
+        ...rest
+      }: {
+        children?: ReactNode;
+        onPageSelected?: (event: { nativeEvent: { position: number } }) => void;
+      },
+      ref: unknown,
+    ) => {
+      capturedOnPageSelected = onPageSelected;
+      useImperativeHandle(ref, () => ({
+        setPage: mockSetPage,
+      }));
+      return createElement(View, rest, children);
+    },
+  );
+  return {
+    __esModule: true,
+    default: MockPagerView,
+  };
+});
 
 jest.mock("@/hooks/useAppRouter", () => ({
   __esModule: true,
@@ -171,6 +203,8 @@ beforeEach(() => {
   mockGetResumeItems.mockReset();
   mockGetNextUp.mockReset();
   mockRouterPush.mockReset();
+  mockSetPage.mockReset();
+  capturedOnPageSelected = undefined;
   mockGetResumeItems.mockResolvedValue({
     data: {
       Items: [
@@ -232,7 +266,36 @@ describe("WatchingHub", () => {
     expect(screen.getByText("Severance")).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId("watching-segment-favorites"));
+    expect(mockSetPage).toHaveBeenCalledWith(1);
     expect(screen.getByTestId("favorites-view")).toBeTruthy();
     expect(screen.getByText("Favorites:tv")).toBeTruthy();
+  });
+
+  test("syncs active capsule segment when swiping horizontally between pages", async () => {
+    const { act } = require("@testing-library/react-native");
+    await renderWatchingHub();
+
+    expect(
+      screen.getByTestId("watching-segment-continue").props.accessibilityState,
+    ).toEqual({ selected: true });
+
+    await act(async () => {
+      capturedOnPageSelected?.({ nativeEvent: { position: 1 } });
+    });
+
+    expect(
+      screen.getByTestId("watching-segment-favorites").props.accessibilityState,
+    ).toEqual({ selected: true });
+    expect(
+      screen.getByTestId("watching-segment-continue").props.accessibilityState,
+    ).toEqual({ selected: false });
+
+    await act(async () => {
+      capturedOnPageSelected?.({ nativeEvent: { position: 0 } });
+    });
+
+    expect(
+      screen.getByTestId("watching-segment-continue").props.accessibilityState,
+    ).toEqual({ selected: true });
   });
 });
