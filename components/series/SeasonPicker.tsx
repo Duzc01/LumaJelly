@@ -55,9 +55,17 @@ export const seasonIndexAtom = atom<SeasonIndexState>({});
 
 const EPISODE_CARD_WIDTH = 168;
 const EPISODE_CARD_ASPECT_RATIO = 16 / 9;
-const EPISODE_CARD_HEIGHT = Math.round(
-  EPISODE_CARD_WIDTH / EPISODE_CARD_ASPECT_RATIO,
+const EPISODE_FRAME_BORDER_WIDTH = 2;
+// artworkFrame uses border-box sizing inside EPISODE_CARD_WIDTH, so the
+// artwork must subtract both horizontal borders to avoid covering the right
+// edge of the selection ring.
+const EPISODE_ARTWORK_WIDTH =
+  EPISODE_CARD_WIDTH - EPISODE_FRAME_BORDER_WIDTH * 2;
+const EPISODE_ARTWORK_HEIGHT = Math.round(
+  EPISODE_ARTWORK_WIDTH / EPISODE_CARD_ASPECT_RATIO,
 );
+const EPISODE_FRAME_HEIGHT =
+  EPISODE_ARTWORK_HEIGHT + EPISODE_FRAME_BORDER_WIDTH * 2;
 const EPISODE_CARD_GAP = 10;
 const EPISODE_LOADING_HEIGHT = 160;
 
@@ -96,8 +104,8 @@ const EpisodeHorizontalCard: React.FC<{
       >
         <CardArtwork
           card={card}
-          width={EPISODE_CARD_WIDTH}
-          height={EPISODE_CARD_HEIGHT}
+          width={EPISODE_ARTWORK_WIDTH}
+          height={EPISODE_ARTWORK_HEIGHT}
           cornerRadius={CARD_LAYOUTS.wide.cornerRadius}
           edgeProgress
           overlay={availability ? <CardPill label={availability} /> : null}
@@ -502,9 +510,12 @@ const styles = StyleSheet.create({
   },
   artworkFrame: {
     position: "relative",
-    borderRadius: CARD_LAYOUTS.wide.cornerRadius + 2,
-    borderWidth: 2,
+    width: EPISODE_CARD_WIDTH,
+    height: EPISODE_FRAME_HEIGHT,
+    borderRadius: CARD_LAYOUTS.wide.cornerRadius + EPISODE_FRAME_BORDER_WIDTH,
+    borderWidth: EPISODE_FRAME_BORDER_WIDTH,
     borderColor: "transparent",
+    overflow: "hidden",
   },
   artworkFrameSelected: {
     borderColor: HillsTheme.accent,

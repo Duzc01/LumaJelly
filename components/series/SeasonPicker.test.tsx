@@ -58,12 +58,28 @@ jest.mock("../cards/useItemCardBehavior", () => ({
   }),
 }));
 jest.mock("@/components/cards/CardArtwork", () => ({
-  CardArtwork: ({ card }: { card: { title?: string } }) => {
+  CardArtwork: ({
+    card,
+    width,
+    height,
+    cornerRadius,
+  }: {
+    card: { id?: string; title?: string };
+    width?: number;
+    height?: number;
+    cornerRadius?: number;
+  }) => {
     const { useEffect } = jest.requireActual("react");
+    const { View } = jest.requireActual("react-native");
     useEffect(() => {
       mockRowMounts.push(card.title ?? "");
     }, []);
-    return null;
+    return (
+      <View
+        testID={`season-episode-artwork-${card.id}`}
+        style={{ width, height, borderRadius: cornerRadius }}
+      />
+    );
   },
 }));
 jest.mock("../Loader", () => ({
@@ -504,5 +520,51 @@ describe("SeasonPicker Hills in-place selection and direct play", () => {
       screen.getByTestId(`season-episode-play-${ep2.item.Id}`),
     );
     expect(onPlayEpisode).toHaveBeenCalledWith(ep2.item);
+  });
+
+  // Regression: artworkFrame uses a 2px border inside the 168px episode card,
+  // so passing the full 168px width to CardArtwork caused the cover to overflow
+  // 4px to the right and hide the right edge of the white selection border.
+  test("sizes episode artwork inside the selection border frame without overflowing the right edge", async () => {
+    const { StyleSheet } = jest.requireActual("react-native");
+    mockOffline = true;
+    const ep1 = episode(1, "Pilot");
+    mockDownloads = [ep1];
+    const store = createStore();
+    store.set(seasonIndexAtom, { [SERIES.Id!]: 1 });
+
+    const client = new QueryClient({
+      defaultOptions: {
+        queries: { gcTime: Number.POSITIVE_INFINITY, retry: false },
+      },
+    });
+
+    await render(
+      <QueryClientProvider client={client}>
+        <JotaiProvider store={store}>
+          <SeasonPicker item={SERIES} selectedEpisodeId={ep1.item.Id} />
+        </JotaiProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByText("Pilot")).toBeTruthy());
+
+    const card = screen.getByTestId(`season-episode-card-${ep1.item.Id}`);
+    const artwork = screen.getByTestId(`season-episode-artwork-${ep1.item.Id}`);
+    const frame = artwork.parent;
+
+    const cardStyle = StyleSheet.flatten(card.props.style);
+    const frameStyle = StyleSheet.flatten(frame?.props.style);
+    const artworkStyle = StyleSheet.flatten(artwork.props.style);
+
+    const borderWidth = frameStyle.borderWidth ?? 0;
+    expect(borderWidth).toBeGreaterThan(0);
+    expect(frameStyle.width).toBe(cardStyle.width);
+    expect(artworkStyle.width + borderWidth * 2).toBe(frameStyle.width);
+    expect(artworkStyle.height + borderWidth * 2).toBe(frameStyle.height);
+    expect(frameStyle.borderRadius).toBe(
+      artworkStyle.borderRadius + borderWidth,
+    );
+    expect(frameStyle.overflow).toBe("hidden");
   });
 });
