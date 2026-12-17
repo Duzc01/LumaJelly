@@ -5,17 +5,24 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
 // Hills minimalist dark-glass visual tokens.
 val PlayerDarkScrim = Color(0x9E080C12)
-val PlayerPillBackground = Color(0x8F121418)
+val PlayerPillBackground = Color(0xA81C2128)
 val PlayerPillHover = Color(0xB82B3139)
 val PlayerPillPressed = Color(0xC7343B43)
-val PlayerPillBorder = Color(0x1AFFFFFF)
+val PlayerPillBorder = Color(0x1FFFFFFF)
 val PlayerTextPrimary = Color(0xFFF5F7FA)
 val PlayerTextSecondary = Color(0xFFBBC1C9)
+val PlayerIconDisabled = Color(0x57F5F7FA)
 val PlayerSurfaceDark = Color(0xFF181D25)
 val PlayerDangerTint = Color(0xFFEF9298)
+val PlayerPillHeight = 42.dp
+val PlayerPillRadius = 21.dp
+val PlayerPillButtonSize = 36.dp
+val PlayerPillBorderWidth = 0.75.dp
+val PlayerEdgeHorizontalMin = 14.dp
 // Primary Hills white accent — keep in sync with constants/Colors.ts `primary`.
 val PlayerAccentColor = Color(0xFFFFFFFF)
 val PlayerTrackBackground = Color(0x3DFFFFFF)

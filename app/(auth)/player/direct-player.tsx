@@ -86,6 +86,7 @@ import {
   withDefaultBitrate,
 } from "@/utils/bitrate";
 import { getJellyfinHeadersForUrl } from "@/utils/customHeaders";
+import { setAndroidImmersiveMode } from "@/utils/directPlayer/immersiveMode";
 import { resolveRouteTrackIndexes } from "@/utils/directPlayer/routeTrackIndexes";
 import {
   isPlaceholderTick,
@@ -552,7 +553,9 @@ export default function DirectPlayerPage() {
       mediaSourceId,
     );
     activeOrientationLockRef.current = targetLock;
-    lockOrientation(targetLock);
+    void Promise.resolve(lockOrientation(targetLock)).finally(() => {
+      setAndroidImmersiveMode(true);
+    });
   }, [
     settings?.defaultVideoOrientation,
     item,
@@ -563,8 +566,16 @@ export default function DirectPlayerPage() {
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (nextAppState) => {
-      if (nextAppState === "active" && !manualOrientationRef.current) {
-        lockOrientation(activeOrientationLockRef.current);
+      if (nextAppState === "active") {
+        if (!manualOrientationRef.current) {
+          void Promise.resolve(
+            lockOrientation(activeOrientationLockRef.current),
+          ).finally(() => {
+            setAndroidImmersiveMode(true);
+          });
+        } else {
+          setAndroidImmersiveMode(true);
+        }
       }
     });
 

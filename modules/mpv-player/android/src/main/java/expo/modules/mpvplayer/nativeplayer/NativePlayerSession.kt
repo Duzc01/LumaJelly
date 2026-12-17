@@ -33,9 +33,6 @@ import androidx.compose.ui.unit.Density
 import androidx.core.app.OnPictureInPictureModeChangedProvider
 import androidx.core.app.PictureInPictureModeChangedInfo
 import androidx.core.util.Consumer
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.setViewTreeLifecycleOwner
@@ -44,6 +41,7 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import expo.modules.kotlin.Promise
 import expo.modules.mpvplayer.DeviceKind
+import expo.modules.mpvplayer.ImmersiveModeController
 import expo.modules.mpvplayer.MPVLayerRenderer
 import expo.modules.mpvplayer.cast.CastExpandedControllerActivity
 import expo.modules.mpvplayer.cast.output.OutputPickerPresenter
@@ -434,20 +432,11 @@ class NativePlayerSession(
         container.addView(cView)
 
         // Immersive full-screen window insets
+        ImmersiveModeController.enable(activity)
         try {
-            val window = activity.window
-            WindowCompat.setDecorFitsSystemWindows(window, false)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                window.attributes.layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            }
-            val insetsController = WindowCompat.getInsetsController(window, window.decorView)
-            insetsController.systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            insetsController.hide(WindowInsetsCompat.Type.systemBars())
-            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } catch (e: Exception) {
-            Log.w(TAG, "Could not set immersive window insets: ${e.message}")
+            Log.w(TAG, "Could not set keep-screen-on flag: ${e.message}")
         }
 
         // Add overlay to activity window
@@ -542,6 +531,7 @@ class NativePlayerSession(
             }
             override fun onActivityResumed(activity: Activity) {
                 if (activity !== hostActivity) return
+                ImmersiveModeController.reapply(activity)
                 if (!rendererStarted) return
                 // Post past the resume/surfaceCreated race so the holder has a
                 // valid surface, then check pipeline health.
@@ -1107,12 +1097,10 @@ class NativePlayerSession(
             accessibility.restore()
 
             // Restore window state
+            ImmersiveModeController.disable(activity)
             if (activity != null) {
                 try {
-                    val window = activity.window
-                    val insetsController = WindowCompat.getInsetsController(window, window.decorView)
-                    insetsController.show(WindowInsetsCompat.Type.systemBars())
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 } catch (e: Exception) {
                     // Ignored
                 }
@@ -1152,6 +1140,14 @@ class NativePlayerSession(
             composeView = null
             accessibility.restore()
             activity?.let { teardownPiP(it) }
+            ImmersiveModeController.disable(activity)
+            if (activity != null) {
+                try {
+                    activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } catch (e: Exception) {
+                    // Ignored
+                }
+            }
             restoreDisplayMode()
             viewModel.brightnessController?.restore()
             viewModel.volumeController?.unregister()

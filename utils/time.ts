@@ -70,6 +70,41 @@ export const formatTimeString = (
   return `${minutes}m ${remainingSeconds}s`;
 };
 
+export const formatPlayerTimestamp = (
+  t: number | null | undefined,
+  unit: "s" | "ms" | "tick" = "ms",
+): string => {
+  if (t === null || t === undefined || !Number.isFinite(t)) return "00:00";
+
+  let seconds: number;
+  switch (unit) {
+    case "s":
+      seconds = Math.floor(t);
+      break;
+    case "ms":
+      seconds = Math.floor(t / 1000);
+      break;
+    case "tick":
+      seconds = Math.floor(t / 10000000);
+      break;
+    default:
+      seconds = Math.floor(t / 1000);
+  }
+
+  if (seconds < 0) return "00:00";
+
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainingSeconds = Math.floor(seconds % 60);
+  const paddedSeconds = remainingSeconds.toString().padStart(2, "0");
+  const paddedMinutes = minutes.toString().padStart(2, "0");
+
+  if (hours > 0) {
+    return `${hours}:${paddedMinutes}:${paddedSeconds}`;
+  }
+  return `${paddedMinutes}:${paddedSeconds}`;
+};
+
 export const secondsToTicks = (seconds?: number | undefined) => {
   if (!seconds) return 0;
   return Math.floor(seconds * 10000000);

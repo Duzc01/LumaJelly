@@ -18,8 +18,15 @@ import {
   hasChapterMarkers,
 } from "@/utils/chapters";
 import { episodeSubtitle } from "@/utils/episodeLabel";
-import { ICON_SIZES, PLAYER_THEME } from "./constants";
-import { TimeDisplay } from "./TimeDisplay";
+import { formatPlayerTimestamp } from "@/utils/time";
+import {
+  ICON_SIZES,
+  PLAYER_EDGE_INSETS,
+  PLAYER_PILL,
+  PLAYER_THEME,
+  resolveHorizontalEdgeInset,
+} from "./constants";
+import { useVideoContext } from "./contexts/VideoContext";
 import { TrackQuickPickers } from "./TrackQuickPickers";
 import { TrickplayBubble } from "./TrickplayBubble";
 
@@ -35,8 +42,11 @@ interface BottomControlsProps {
   showControls: boolean;
   isPlaying: boolean;
   togglePlay: () => void;
+  previousItem?: BaseItemDto | null;
+  goToPreviousItem?: () => void;
   nextItem?: BaseItemDto | null;
   goToNextItem?: (options: { isAutoPlay?: boolean }) => void;
+  switchOnEpisodeMode?: () => void;
   isSliding: boolean;
   showRemoteBubble: boolean;
   currentTime: number;
@@ -86,8 +96,11 @@ export const BottomControls: FC<BottomControlsProps> = ({
   showControls,
   isPlaying,
   togglePlay,
+  previousItem,
+  goToPreviousItem,
   nextItem,
   goToNextItem,
+  switchOnEpisodeMode,
   isSliding,
   showRemoteBubble,
   currentTime,
@@ -112,6 +125,7 @@ export const BottomControls: FC<BottomControlsProps> = ({
 }) => {
   const { t } = useTranslation();
   const insets = useControlsSafeAreaInsets();
+  const { audioTracks, subtitleTracks } = useVideoContext();
   const [chapterListVisible, setChapterListVisible] = useState(false);
 
   const chapterMarkerList = useMemo(
@@ -139,19 +153,41 @@ export const BottomControls: FC<BottomControlsProps> = ({
     return chapterNameAt(scrubMs, chapters);
   }, [hasChapters, time.hours, time.minutes, time.seconds, chapters]);
 
+  const totalMs =
+    typeof durationMs === "number" && durationMs > 0
+      ? durationMs
+      : currentTime + Math.max(0, remainingTime);
+  const edgeLeft = resolveHorizontalEdgeInset(insets.left);
+  const edgeRight = resolveHorizontalEdgeInset(insets.right);
+  const canGoPrevious = Boolean(previousItem && goToPreviousItem);
+  const canGoNext = Boolean(nextItem && goToNextItem);
+  const showEpisodesButton =
+    item?.Type === "Episode" && Boolean(switchOnEpisodeMode);
+  const hasAudioPicker = (audioTracks?.length ?? 0) > 0;
+  const hasSubtitlePicker = (subtitleTracks?.length ?? 0) > 0;
+  const hasRightActions =
+    hasChapters || hasAudioPicker || hasSubtitlePicker || showEpisodesButton;
+
+  const hasEpisodeNumbers =
+    item?.Type === "Episode" &&
+    typeof item.ParentIndexNumber === "number" &&
+    typeof item.IndexNumber === "number";
+  const titleText = hasEpisodeNumbers
+    ? `S${item.ParentIndexNumber}:E${item.IndexNumber}: ${item?.Name ?? ""}`
+    : (item?.Name ?? "");
+
   return (
     <View
       style={{
-        paddingLeft: insets.left + 20,
-        paddingRight: insets.right + 20,
-        paddingBottom: Math.max(insets.bottom, 10),
+        paddingLeft: edgeLeft,
+        paddingRight: edgeRight,
+        paddingBottom: Math.max(insets.bottom, PLAYER_EDGE_INSETS.BOTTOM_MIN),
         paddingTop: 8,
       }}
       className={"flex flex-col"}
       pointerEvents={showControls ? "auto" : "none"}
       onTouchStart={handleControlsInteraction}
     >
-      {/* Hills-style info row above scrubber: Title + inline 00:28 / 10:34 */}
       <View
         style={styles.headerRow}
         pointerEvents={showControls ? "box-none" : "none"}
@@ -159,12 +195,12 @@ export const BottomControls: FC<BottomControlsProps> = ({
         <View style={styles.titleBlock}>
           <View style={styles.titleLine}>
             <Text
-              className='font-semibold text-[16px] text-white shrink'
+              className='font-semibold text-[15px] text-white shrink'
               numberOfLines={1}
             >
-              {item?.Name}
+              {titleText}
             </Text>
-            {item?.Type === "Episode" && (
+            {item?.Type === "Episode" && !hasEpisodeNumbers && (
               <Text
                 className='text-[12px] text-white/65 ml-2 shrink-0'
                 numberOfLines={1}
@@ -172,13 +208,6 @@ export const BottomControls: FC<BottomControlsProps> = ({
                 {episodeSubtitle(t, item)}
               </Text>
             )}
-          </View>
-          <View style={styles.metaLine}>
-            <TimeDisplay
-              currentTime={currentTime}
-              remainingTime={remainingTime}
-              durationMs={durationMs}
-            />
             {currentChapterName ? (
               <Text
                 className='text-[11px] text-white/60 ml-2 shrink'
@@ -191,64 +220,101 @@ export const BottomControls: FC<BottomControlsProps> = ({
         </View>
       </View>
 
-      {/* Hills-style sleek scrubber with crisp circular white thumb */}
       <View
-        style={styles.scrubberWrap}
+        style={styles.progressRow}
         pointerEvents={showControls ? "box-none" : "none"}
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
       >
-        <Slider
-          theme={{
-            maximumTrackTintColor: PLAYER_THEME.TRACK_BG,
-            minimumTrackTintColor: PLAYER_THEME.TRACK_FILL,
-            cacheTrackTintColor: PLAYER_THEME.TRACK_CACHE,
-            bubbleBackgroundColor: "#fff",
-            bubbleTextColor: "#666",
-            heartbeatColor: "#999",
-          }}
-          renderThumb={() => (
-            <View style={[styles.thumb, isSliding && styles.thumbActive]} />
-          )}
-          cache={cacheProgress}
-          onSlidingStart={handleSliderStart}
-          onSlidingComplete={handleSliderComplete}
-          onValueChange={handleSliderChange}
-          containerStyle={{
-            borderRadius: 100,
-          }}
-          renderBubble={() =>
-            (isSliding || showRemoteBubble) && (
-              <TrickplayBubble
-                trickPlayUrl={trickPlayUrl}
-                trickplayInfo={trickplayInfo}
-                time={time}
-                chapterName={scrubChapterName}
-              />
-            )
-          }
-          sliderHeight={4}
-          thumbWidth={12}
-          progress={effectiveProgress}
-          minimumValue={min}
-          maximumValue={max}
-        />
-        <ChapterTicks markers={chapterMarkerList} height={TICK_HEIGHT} />
+        <Text
+          style={[styles.timeText, styles.elapsedText]}
+          testID='elapsed-time'
+        >
+          {formatPlayerTimestamp(currentTime, "ms")}
+        </Text>
+        <View
+          style={styles.scrubberWrap}
+          pointerEvents={showControls ? "box-none" : "none"}
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+        >
+          <Slider
+            theme={{
+              maximumTrackTintColor: PLAYER_THEME.TRACK_BG,
+              minimumTrackTintColor: PLAYER_THEME.TRACK_FILL,
+              cacheTrackTintColor: PLAYER_THEME.TRACK_CACHE,
+              bubbleBackgroundColor: "#fff",
+              bubbleTextColor: "#666",
+              heartbeatColor: "#999",
+            }}
+            renderThumb={() => (
+              <View style={[styles.thumb, isSliding && styles.thumbActive]} />
+            )}
+            cache={cacheProgress}
+            onSlidingStart={handleSliderStart}
+            onSlidingComplete={handleSliderComplete}
+            onValueChange={handleSliderChange}
+            containerStyle={{
+              borderRadius: 100,
+            }}
+            renderBubble={() =>
+              (isSliding || showRemoteBubble) && (
+                <TrickplayBubble
+                  trickPlayUrl={trickPlayUrl}
+                  trickplayInfo={trickplayInfo}
+                  time={time}
+                  chapterName={scrubChapterName}
+                />
+              )
+            }
+            sliderHeight={4}
+            thumbWidth={12}
+            progress={effectiveProgress}
+            minimumValue={min}
+            maximumValue={max}
+          />
+          <ChapterTicks markers={chapterMarkerList} height={TICK_HEIGHT} />
+        </View>
+        <Text
+          style={[styles.timeText, styles.durationText]}
+          testID='duration-time'
+        >
+          {formatPlayerTimestamp(totalMs, "ms")}
+        </Text>
       </View>
 
-      {/* Hills-style bottom action row: play/pause on left, chapters + audio + CC on right */}
       <View
         style={styles.actionRow}
         pointerEvents={showControls ? "box-none" : "none"}
       >
-        <View style={styles.leftActions}>
+        <View style={styles.capsulePill} testID='bottom-left-pill'>
+          <Pressable
+            onPress={canGoPrevious ? goToPreviousItem : undefined}
+            disabled={!canGoPrevious}
+            style={({ pressed }) => [
+              styles.pillButton,
+              pressed && canGoPrevious && styles.actionPressed,
+            ]}
+            accessibilityRole='button'
+            accessibilityState={{ disabled: !canGoPrevious }}
+            accessibilityLabel={t("player.previous_episode", {
+              defaultValue: "Previous",
+            })}
+          >
+            <Ionicons
+              name='play-skip-back'
+              size={ICON_SIZES.BOTTOM - 2}
+              color={
+                canGoPrevious
+                  ? PLAYER_THEME.TEXT_PRIMARY
+                  : PLAYER_THEME.ICON_DISABLED
+              }
+            />
+          </Pressable>
           <Pressable
             onPress={togglePlay}
             style={({ pressed }) => [
-              styles.playToggle,
+              styles.pillButton,
               pressed && styles.actionPressed,
             ]}
-            hitSlop={8}
             accessibilityRole='button'
             accessibilityLabel={isPlaying ? "Pause" : "Play"}
           >
@@ -258,51 +324,78 @@ export const BottomControls: FC<BottomControlsProps> = ({
               color={PLAYER_THEME.TEXT_PRIMARY}
             />
           </Pressable>
-          {item?.Type === "Episode" && nextItem && goToNextItem && (
-            <Pressable
-              onPress={() => goToNextItem({ isAutoPlay: false })}
-              style={({ pressed }) => [
-                styles.playToggle,
-                pressed && styles.actionPressed,
-              ]}
-              hitSlop={8}
-              accessibilityRole='button'
-              accessibilityLabel={t("player.next_episode")}
-            >
-              <Ionicons
-                name='play-skip-forward'
-                size={ICON_SIZES.BOTTOM - 1}
-                color={PLAYER_THEME.TEXT_PRIMARY}
-              />
-            </Pressable>
-          )}
+          <Pressable
+            onPress={
+              canGoNext
+                ? () => goToNextItem?.({ isAutoPlay: false })
+                : undefined
+            }
+            disabled={!canGoNext}
+            style={({ pressed }) => [
+              styles.pillButton,
+              pressed && canGoNext && styles.actionPressed,
+            ]}
+            accessibilityRole='button'
+            accessibilityState={{ disabled: !canGoNext }}
+            accessibilityLabel={t("player.next_episode")}
+          >
+            <Ionicons
+              name='play-skip-forward'
+              size={ICON_SIZES.BOTTOM - 2}
+              color={
+                canGoNext
+                  ? PLAYER_THEME.TEXT_PRIMARY
+                  : PLAYER_THEME.ICON_DISABLED
+              }
+            />
+          </Pressable>
         </View>
 
-        <View style={styles.rightActions}>
-          {hasChapters && (
-            <Pressable
-              onPress={() => setChapterListVisible(true)}
-              hitSlop={10}
-              style={({ pressed }) => [
-                styles.chapterTrigger,
-                pressed && styles.actionPressed,
-              ]}
-              accessibilityRole='button'
-              accessibilityLabel={t("chapters.open")}
-            >
-              <Ionicons
-                name='bookmarks-outline'
-                size={ICON_SIZES.BOTTOM - 1}
-                color={PLAYER_THEME.TEXT_PRIMARY}
-              />
-            </Pressable>
-          )}
-          <TrackQuickPickers
-            subtitleDelay={subtitleDelay}
-            onSubtitleDelayChange={onSubtitleDelayChange}
-            onOpenSubtitleScale={onOpenSubtitleScale}
-          />
-        </View>
+        {hasRightActions && (
+          <View style={styles.capsulePill} testID='bottom-right-pill'>
+            {hasChapters && (
+              <Pressable
+                onPress={() => setChapterListVisible(true)}
+                style={({ pressed }) => [
+                  styles.pillButton,
+                  pressed && styles.actionPressed,
+                ]}
+                accessibilityRole='button'
+                accessibilityLabel={t("chapters.open")}
+              >
+                <Ionicons
+                  name='bookmarks-outline'
+                  size={ICON_SIZES.BOTTOM - 1}
+                  color={PLAYER_THEME.TEXT_PRIMARY}
+                />
+              </Pressable>
+            )}
+            <TrackQuickPickers
+              subtitleDelay={subtitleDelay}
+              onSubtitleDelayChange={onSubtitleDelayChange}
+              onOpenSubtitleScale={onOpenSubtitleScale}
+            />
+            {showEpisodesButton && (
+              <Pressable
+                onPress={switchOnEpisodeMode}
+                style={({ pressed }) => [
+                  styles.pillButton,
+                  pressed && styles.actionPressed,
+                ]}
+                accessibilityRole='button'
+                accessibilityLabel={t("item_card.episodes", {
+                  defaultValue: "Episodes",
+                })}
+              >
+                <Ionicons
+                  name='list'
+                  size={ICON_SIZES.BOTTOM}
+                  color={PLAYER_THEME.TEXT_PRIMARY}
+                />
+              </Pressable>
+            )}
+          </View>
+        )}
       </View>
       <ChapterList
         visible={chapterListVisible}
@@ -320,7 +413,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-end",
     justifyContent: "space-between",
-    marginBottom: 6,
+    marginBottom: 4,
   },
   titleBlock: {
     flex: 1,
@@ -330,11 +423,27 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "baseline",
   },
-  metaLine: {
+  progressRow: {
     flexDirection: "row",
     alignItems: "center",
+    gap: 10,
+  },
+  timeText: {
+    fontSize: 12,
+    fontWeight: "500",
+    fontVariant: ["tabular-nums"],
+    minWidth: 42,
+  },
+  elapsedText: {
+    color: PLAYER_THEME.TEXT_PRIMARY,
+    textAlign: "left",
+  },
+  durationText: {
+    color: "rgba(245, 247, 250, 0.85)",
+    textAlign: "right",
   },
   scrubberWrap: {
+    flex: 1,
     height: 22,
     justifyContent: "center",
     alignItems: "stretch",
@@ -360,29 +469,23 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginTop: 2,
+    marginTop: 6,
   },
-  leftActions: {
+  capsulePill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    height: PLAYER_PILL.HEIGHT,
+    borderRadius: PLAYER_PILL.RADIUS,
+    backgroundColor: PLAYER_THEME.SURFACE,
+    borderWidth: PLAYER_PILL.BORDER_WIDTH,
+    borderColor: PLAYER_THEME.BORDER,
+    paddingHorizontal: PLAYER_PILL.INNER_PADDING,
+    gap: 2,
   },
-  playToggle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  rightActions: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  chapterTrigger: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+  pillButton: {
+    width: PLAYER_PILL.BUTTON_SIZE,
+    height: PLAYER_PILL.BUTTON_SIZE,
+    borderRadius: PLAYER_PILL.BUTTON_RADIUS,
     alignItems: "center",
     justifyContent: "center",
   },

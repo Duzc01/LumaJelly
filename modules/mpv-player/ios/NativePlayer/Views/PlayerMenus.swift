@@ -162,10 +162,35 @@ struct MoreMenu<MenuLabel: View>: View {
 	@ObservedObject var viewModel: PlayerViewModel
 	var compact = false
 	var foldsPictureInPicture = false
+	var castAnchor: CGRect? = nil
 	@ViewBuilder let label: () -> MenuLabel
 
 	var body: some View {
 		Menu {
+			if viewModel.capabilities.cast && !viewModel.isSyncPlayActive, let castAnchor {
+				Button {
+					viewModel.openOutputSheet(anchor: castAnchor)
+				} label: {
+					Label(
+						viewModel.castButtonLabel,
+						systemImage: viewModel.castPhase == .connected ? "tv.badge.wifi.fill" : "tv"
+					)
+				}
+			}
+			if viewModel.isSyncPlayActive {
+				Button {
+					viewModel.openSyncPlayQueue()
+				} label: {
+					Label(viewModel.syncStr("queue", "Queue"), systemImage: "person.2.fill")
+				}
+			} else if !viewModel.episodeList.isEmpty {
+				Button {
+					viewModel.showEpisodeList = true
+					viewModel.scheduleAutoHide()
+				} label: {
+					Label(viewModel.str("episodes", "Episodes"), systemImage: "list.bullet")
+				}
+			}
 			if foldsPictureInPicture && viewModel.capabilities.pictureInPicture {
 				Button {
 					viewModel.togglePictureInPicture()

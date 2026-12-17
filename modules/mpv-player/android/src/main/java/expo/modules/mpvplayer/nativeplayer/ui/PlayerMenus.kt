@@ -1,5 +1,6 @@
 package expo.modules.mpvplayer.nativeplayer.ui
 
+import android.graphics.Rect
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -9,7 +10,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cast
+import androidx.compose.material.icons.filled.CastConnected
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.RotateRight
@@ -32,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import expo.modules.mpvplayer.cast.target.TargetPhase
 import expo.modules.mpvplayer.nativeplayer.PlayerConstants
 import expo.modules.mpvplayer.nativeplayer.PlayerViewModel
 
@@ -348,6 +353,7 @@ fun SubtitleMenu(
 fun MoreMenu(
     viewModel: PlayerViewModel,
     compact: Boolean,
+    castAnchor: Rect? = null,
     button: @Composable (open: () -> Unit) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -363,12 +369,56 @@ fun MoreMenu(
                 viewModel.scheduleAutoHide()
             }
         ) {
-            if (compact && viewModel.capabilities.zoom) {
+            if (viewModel.capabilities.cast && !viewModel.syncPlayActive && castAnchor != null) {
+                val connected = viewModel.castPhase == TargetPhase.CONNECTED
                 DropdownMenuItem(
-                    text = { Text(viewModel.strings.get("zoomToFill", "Zoom to Fill")) },
+                    text = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = if (connected) Icons.Default.CastConnected else Icons.Default.Cast,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(viewModel.castButtonLabel)
+                        }
+                    },
                     onClick = {
-                        viewModel.toggleZoomToFill()
                         expanded = false
+                        viewModel.openOutputSheet(castAnchor)
+                    }
+                )
+                HorizontalDivider()
+            }
+
+            if (viewModel.syncPlayActive) {
+                DropdownMenuItem(
+                    text = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.FormatListBulleted, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(viewModel.syncStr("queue", "Queue"))
+                        }
+                    },
+                    onClick = {
+                        expanded = false
+                        viewModel.openSyncPlayQueue()
+                    }
+                )
+                HorizontalDivider()
+            } else if (viewModel.episodeList.isNotEmpty()) {
+                DropdownMenuItem(
+                    text = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.FormatListBulleted, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(viewModel.strings.get("episodes", "Episodes"))
+                        }
+                    },
+                    onClick = {
+                        expanded = false
+                        viewModel.showEpisodeList = true
+                        viewModel.scheduleAutoHide()
                     }
                 )
                 HorizontalDivider()

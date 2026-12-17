@@ -69,7 +69,12 @@ import {
 import { ticksToMs } from "@/utils/time";
 import { BottomControls } from "./BottomControls";
 import { CenterControls } from "./CenterControls";
-import { CONTROLS_CONSTANTS, PLAYER_THEME } from "./constants";
+import {
+  CONTROLS_CONSTANTS,
+  PLAYER_PILL,
+  PLAYER_THEME,
+  resolveHorizontalEdgeInset,
+} from "./constants";
 import { usePlayerContext } from "./contexts/PlayerContext";
 import { AndroidSubtitleScaleOverlay } from "./dropdown/DropdownView";
 import { EpisodeList } from "./EpisodeList";
@@ -851,7 +856,10 @@ export const Controls: FC<Props> = ({
           {controlsLocked && unlockRevealed && (
             <View
               pointerEvents='box-none'
-              style={[styles.unlockContainer, { left: insets.left + 20 }]}
+              style={[
+                styles.unlockContainer,
+                { left: resolveHorizontalEdgeInset(insets.left) },
+              ]}
             >
               <Pressable
                 onPress={unlockControls}
@@ -942,8 +950,11 @@ export const Controls: FC<Props> = ({
               showControls={showControls && !controlsLocked}
               isPlaying={isPlaying}
               togglePlay={togglePlay}
+              previousItem={previousItem}
+              goToPreviousItem={goToPreviousItem}
               nextItem={nextItem}
               goToNextItem={goToNextItem}
+              switchOnEpisodeMode={switchOnEpisodeMode}
               isSliding={isSliding}
               showRemoteBubble={showRemoteBubble}
               currentTime={currentTime}
@@ -1094,11 +1105,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
+    height: PLAYER_PILL.HEIGHT,
     paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 999,
+    borderRadius: PLAYER_PILL.RADIUS,
     backgroundColor: PLAYER_THEME.SURFACE,
-    borderWidth: 0.5,
+    borderWidth: PLAYER_PILL.BORDER_WIDTH,
     borderColor: PLAYER_THEME.BORDER,
   },
   unlockPillPressed: {

@@ -276,9 +276,10 @@ fun UnlockControlsPill(viewModel: PlayerViewModel) {
         modifier = Modifier
             .clip(CircleShape)
             .background(PlayerPillBackground)
-            .border(0.5.dp, PlayerPillBorder, CircleShape)
+            .border(PlayerPillBorderWidth, PlayerPillBorder, CircleShape)
             .clickable { viewModel.unlockControls() }
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+            .height(PlayerPillHeight)
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {

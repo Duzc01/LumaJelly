@@ -14,6 +14,7 @@ class MpvPlayerModule extends NativeModule<MpvPlayerModuleEvents> {
   hello() {
     return "Hello world! 👋";
   }
+  setImmersiveMode(_enabled: boolean) {}
 }
 
 export default registerWebModule(MpvPlayerModule, "MpvPlayerModule");

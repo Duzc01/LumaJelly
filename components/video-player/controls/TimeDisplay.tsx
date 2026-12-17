@@ -1,7 +1,7 @@
 import type { FC } from "react";
 import { View } from "react-native";
 import { Text } from "@/components/common/Text";
-import { formatTimeString } from "@/utils/time";
+import { formatPlayerTimestamp } from "@/utils/time";
 
 interface TimeDisplayProps {
   currentTime: number;
@@ -28,9 +28,9 @@ export const TimeDisplay: FC<TimeDisplayProps> = ({
         className='text-[12px] font-medium text-white/95'
         style={{ fontVariant: ["tabular-nums"] }}
       >
-        {formatTimeString(currentTime, "ms")}
+        {formatPlayerTimestamp(currentTime, "ms")}
         <Text className='text-[12px] text-white/55'>
-          {` / ${formatTimeString(totalMs, "ms")}`}
+          {` / ${formatPlayerTimestamp(totalMs, "ms")}`}
         </Text>
       </Text>
     </View>

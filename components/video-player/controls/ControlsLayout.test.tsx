@@ -9,6 +9,7 @@ import { makeSharedValue } from "@/test-utils/reanimated";
 
 const mockBack = jest.fn();
 const mockLockOrientation = jest.fn(() => Promise.resolve());
+const mockDropdownProps = jest.fn();
 
 jest.mock(
   "react-native-safe-area-context",
@@ -71,13 +72,24 @@ jest.mock("@/providers/GlobalModalProvider", () => ({
 }));
 jest.mock("@/components/video-player/controls/dropdown/DropdownView", () => ({
   __esModule: true,
-  default: () => null,
+  default: (props: Record<string, unknown>) => {
+    mockDropdownProps(props);
+    return null;
+  },
 }));
 
 const movieItem: BaseItemDto = {
   Id: "movie-1",
   Name: "Blade Runner",
   Type: "Movie",
+};
+
+const episodeItem: BaseItemDto = {
+  Id: "ep-1",
+  Name: "Glorious Purpose",
+  Type: "Episode",
+  ParentIndexNumber: 1,
+  IndexNumber: 1,
 };
 
 const shared = (value: number) =>
@@ -91,15 +103,17 @@ describe("Player control bar layout & touch bounds", () => {
   test("HeaderControls does not use position:absolute on its root and responds to presses", async () => {
     const onToggleTechnicalInfo = jest.fn();
     const onZoomToggle = jest.fn();
+    const startPictureInPicture = jest.fn(() => Promise.resolve());
     const { toJSON } = await render(
       <HeaderControls
-        item={movieItem}
+        item={episodeItem}
         showControls={true}
         switchOnEpisodeMode={jest.fn()}
         goToPreviousItem={jest.fn()}
         goToNextItem={jest.fn()}
         isZoomedToFill={false}
         onZoomToggle={onZoomToggle}
+        startPictureInPicture={startPictureInPicture}
         onToggleTechnicalInfo={onToggleTechnicalInfo}
         playMethod='DirectPlay'
       />,
@@ -109,35 +123,60 @@ describe("Player control bar layout & touch bounds", () => {
     const rootStyle = StyleSheet.flatten(tree.props.style);
     expect(rootStyle?.position).not.toBe("absolute");
     expect(tree.props.pointerEvents).toBe("auto");
-    expect(rootStyle?.paddingTop).toBeGreaterThanOrEqual(16);
+    expect(rootStyle?.paddingTop).toBeGreaterThanOrEqual(8);
+    expect(rootStyle?.paddingLeft).toBe(14);
+    expect(rootStyle?.paddingRight).toBe(14);
+
+    // Top-right rounded pill holds only Zoom, PiP, and More (Rotate & Info live inside More)
+    const rightPill = screen.getByTestId("header-right-pill");
+    const rightPillStyle = StyleSheet.flatten(rightPill.props.style);
+    expect(rightPillStyle?.borderRadius).toBe(21);
+    expect(rightPillStyle?.backgroundColor).toBeTruthy();
+    expect(
+      screen.queryByLabelText("player.menu.show_technical_info"),
+    ).toBeNull();
+    expect(
+      screen.queryByLabelText("accessibility.toggle_orientation"),
+    ).toBeNull();
+
+    expect(mockDropdownProps).toHaveBeenCalledWith(
+      expect.objectContaining({
+        onToggleTechnicalInfo,
+        onOpenEpisodes: expect.any(Function),
+      }),
+    );
 
     await fireEvent.press(screen.getByLabelText("common.close"));
     expect(mockBack).toHaveBeenCalledTimes(1);
 
-    await fireEvent.press(
-      screen.getByLabelText("player.menu.show_technical_info"),
-    );
-    expect(onToggleTechnicalInfo).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByLabelText("Zoom to fill"));
+    expect(onZoomToggle).toHaveBeenCalledTimes(1);
+
     expect(screen.getByText("HW+")).toBeTruthy();
   });
 
   test("BottomControls does not use position:absolute on its root and responds to play/pause", async () => {
     const togglePlay = jest.fn();
+    const goToNextItem = jest.fn();
+    const switchOnEpisodeMode = jest.fn();
     const { toJSON } = await render(
       <BottomControls
-        item={movieItem}
-        durationMs={600_000}
+        item={episodeItem}
+        durationMs={3_019_000}
         showControls={true}
         isPlaying={true}
         togglePlay={togglePlay}
+        nextItem={movieItem}
+        goToNextItem={goToNextItem}
+        switchOnEpisodeMode={switchOnEpisodeMode}
         isSliding={false}
         showRemoteBubble={false}
-        currentTime={10_000}
-        remainingTime={590_000}
+        currentTime={5_000}
+        remainingTime={3_014_000}
         handleControlsInteraction={jest.fn()}
         min={shared(0)}
-        max={shared(600_000)}
-        effectiveProgress={shared(10_000)}
+        max={shared(3_019_000)}
+        effectiveProgress={shared(5_000)}
         cacheProgress={shared(30_000)}
         handleSliderStart={jest.fn()}
         handleSliderComplete={jest.fn()}
@@ -147,7 +186,7 @@ describe("Player control bar layout & touch bounds", () => {
         seekTo={jest.fn()}
         trickPlayUrl={null}
         trickplayInfo={null}
-        time={{ hours: 0, minutes: 0, seconds: 10 }}
+        time={{ hours: 0, minutes: 0, seconds: 5 }}
       />,
     );
 
@@ -155,9 +194,32 @@ describe("Player control bar layout & touch bounds", () => {
     const rootStyle = StyleSheet.flatten(tree.props.style);
     expect(rootStyle?.position).not.toBe("absolute");
     expect(tree.props.pointerEvents).toBe("auto");
+    expect(rootStyle?.paddingLeft).toBe(14);
+    expect(rootStyle?.paddingRight).toBe(14);
+
+    // Title prefix + elapsed on left + total duration on right of scrubber
+    expect(screen.getByText("S1:E1: Glorious Purpose")).toBeTruthy();
+    expect(screen.getByTestId("elapsed-time").props.children).toBe("00:05");
+    expect(screen.getByTestId("duration-time").props.children).toBe("50:19");
+
+    // Bottom-left and bottom-right rounded pill capsules
+    const leftPillStyle = StyleSheet.flatten(
+      screen.getByTestId("bottom-left-pill").props.style,
+    );
+    const rightPillStyle = StyleSheet.flatten(
+      screen.getByTestId("bottom-right-pill").props.style,
+    );
+    expect(leftPillStyle?.borderRadius).toBe(21);
+    expect(rightPillStyle?.borderRadius).toBe(21);
 
     await fireEvent.press(screen.getByLabelText("Pause"));
     expect(togglePlay).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(screen.getByLabelText("player.next_episode"));
+    expect(goToNextItem).toHaveBeenCalledWith({ isAutoPlay: false });
+
+    await fireEvent.press(screen.getByLabelText("item_card.episodes"));
+    expect(switchOnEpisodeMode).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(/ends_at/i)).toBeNull();
   });
 
@@ -197,7 +259,16 @@ describe("Player control bar layout & touch bounds", () => {
     const speedButtons = screen.getAllByLabelText("player.menu.speed");
     await fireEvent.press(speedButtons[0]);
     expect(setPlaybackSpeed).toHaveBeenCalledWith(1.25, expect.anything());
-    expect(screen.getAllByText("1.0x").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("1.0×").length).toBeGreaterThanOrEqual(1);
+
+    const leftPillStyle = StyleSheet.flatten(
+      screen.getByTestId("center-left-pill").props.style,
+    );
+    const rightPillStyle = StyleSheet.flatten(
+      screen.getByTestId("center-right-pill").props.style,
+    );
+    expect(leftPillStyle?.borderRadius).toBe(21);
+    expect(rightPillStyle?.borderRadius).toBe(21);
   });
 
   test("SpeedPill steps cleanly above 2.0x up to 3.0x", async () => {
@@ -220,6 +291,6 @@ describe("Player control bar layout & touch bounds", () => {
     const speedButtons = screen.getAllByLabelText("player.menu.speed");
     await fireEvent.press(speedButtons[0]);
     expect(setPlaybackSpeed).toHaveBeenCalledWith(2.75, expect.anything());
-    expect(screen.getByText("2.5x")).toBeTruthy();
+    expect(screen.getByText("2.5×")).toBeTruthy();
   });
 });

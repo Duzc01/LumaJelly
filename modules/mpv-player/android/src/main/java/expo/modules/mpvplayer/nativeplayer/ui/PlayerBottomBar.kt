@@ -25,13 +25,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.ClosedCaption
+import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -61,6 +67,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
@@ -138,65 +145,77 @@ private fun BottomBarContent(
             .padding(horizontal = horizontalPadding, vertical = if (showsChromeRow) 8.dp else 12.dp)
     ) {
         if (showsChromeRow) {
-            // Hills-style title + subtitle above inline time row
             val title = viewModel.metadata?.title
             val subtitle = viewModel.metadata?.subtitle
-            if (!title.isNullOrBlank()) {
+            if (!title.isNullOrBlank() || currentChapter?.name != null) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = title,
-                        color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
+                    if (!title.isNullOrBlank()) {
+                        Text(
+                            text = title,
+                            color = PlayerTextPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                    }
                     if (!subtitle.isNullOrBlank()) {
                         Text(
                             text = subtitle,
-                            color = Color.White.copy(alpha = 0.68f),
+                            color = PlayerTextPrimary.copy(alpha = 0.68f),
                             fontSize = 12.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                    currentChapter?.name?.let { chName ->
+                        Text(
+                            text = "· $chName",
+                            color = PlayerTextPrimary.copy(alpha = 0.65f),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(4.dp))
             }
 
-            // Pure Hills inline elapsed / duration (00:28 / 10:34) + optional chapter on right
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = formatTimeSec(position),
-                    color = Color.White.copy(alpha = 0.92f),
+                    text = formatPlayerTimeSec(position),
+                    color = PlayerTextPrimary,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.widthIn(min = 42.dp)
+                )
+                ScrubberBar(
+                    viewModel = viewModel,
+                    progress = progress,
+                    cacheProgress = cacheProgress,
+                    position = position,
+                    duration = duration,
+                    enabled = enabled,
+                    modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = " / ${formatTimeSec(duration)}",
-                    color = Color.White.copy(alpha = 0.55f),
+                    text = formatPlayerTimeSec(duration),
+                    color = PlayerTextPrimary.copy(alpha = 0.85f),
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.widthIn(min = 42.dp)
                 )
-                Spacer(modifier = Modifier.weight(1f))
-                currentChapter?.name?.let { chName ->
-                    Text(
-                        text = chName,
-                        color = Color.White.copy(alpha = 0.72f),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
             }
         } else {
             // Chapter name on the left above the scrubber (remote player compact layout)
@@ -211,34 +230,81 @@ private fun BottomBarContent(
                     modifier = Modifier.padding(bottom = 6.dp)
                 )
             }
+
+            // Scrubber with time labels
+            ScrubberBar(
+                viewModel = viewModel,
+                progress = progress,
+                cacheProgress = cacheProgress,
+                position = position,
+                duration = duration,
+                enabled = enabled,
+            )
         }
 
-        // Scrubber with time labels
-        ScrubberBar(
-            viewModel = viewModel,
-            progress = progress,
-            cacheProgress = cacheProgress,
-            position = position,
-            duration = duration,
-            enabled = enabled,
-        )
-
         if (showsChromeRow) {
-            // Hills bottom action row: Play/Pause on left, Audio + CC quick pickers on right
+            val currentIdx = viewModel.episodeList.indexOfFirst { it.isCurrent }
+            val canGoPrevious = if (viewModel.syncPlayActive) {
+                viewModel.syncPlay?.hasPrevious == true
+            } else {
+                currentIdx > 0
+            }
+            val canGoNext = if (viewModel.syncPlayActive) {
+                viewModel.syncPlay?.hasNext == true
+            } else {
+                viewModel.nextEpisode != null || (currentIdx >= 0 && currentIdx < viewModel.episodeList.size - 1)
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(
-                    onClick = { viewModel.togglePlayPause() },
-                    modifier = Modifier.size(38.dp)
+                Row(
+                    modifier = Modifier
+                        .height(PlayerPillHeight)
+                        .clip(RoundedCornerShape(PlayerPillRadius))
+                        .background(PlayerPillBackground)
+                        .border(PlayerPillBorderWidth, PlayerPillBorder, RoundedCornerShape(PlayerPillRadius))
+                        .padding(horizontal = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Icon(
-                        imageVector = if (viewModel.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = viewModel.playPauseLabel,
-                        tint = Color.White,
-                        modifier = Modifier.size(24.dp)
-                    )
+                    IconButton(
+                        onClick = { viewModel.playPreviousEpisode() },
+                        enabled = canGoPrevious,
+                        modifier = Modifier.size(PlayerPillButtonSize)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.SkipPrevious,
+                            contentDescription = viewModel.strings.get("previousEpisode", "Previous"),
+                            tint = if (canGoPrevious) PlayerTextPrimary else PlayerIconDisabled,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = { viewModel.togglePlayPause() },
+                        modifier = Modifier.size(PlayerPillButtonSize)
+                    ) {
+                        Icon(
+                            imageVector = if (viewModel.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = viewModel.playPauseLabel,
+                            tint = PlayerTextPrimary,
+                            modifier = Modifier.size(23.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = { viewModel.playNextEpisode() },
+                        enabled = canGoNext,
+                        modifier = Modifier.size(PlayerPillButtonSize)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.SkipNext,
+                            contentDescription = viewModel.strings.get("nextEpisode", "Next"),
+                            tint = if (canGoNext) PlayerTextPrimary else PlayerIconDisabled,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.weight(1f))
@@ -291,27 +357,69 @@ private fun BottomBarContent(
 
 @Composable
 private fun BottomTrackActions(viewModel: PlayerViewModel) {
+    val hasChapters = viewModel.chapters.isNotEmpty()
+    val hasAudio = viewModel.audioMenu.isNotEmpty()
+    val hasSubtitles = viewModel.subtitleMenu.isNotEmpty()
+    val hasEpisodesOrQueue = viewModel.episodeList.isNotEmpty() || viewModel.syncPlayActive
+    if (!hasChapters && !hasAudio && !hasSubtitles && !hasEpisodesOrQueue) return
+
+    var chaptersExpanded by remember { mutableStateOf(false) }
+
     Row(
+        modifier = Modifier
+            .height(PlayerPillHeight)
+            .clip(RoundedCornerShape(PlayerPillRadius))
+            .background(PlayerPillBackground)
+            .border(PlayerPillBorderWidth, PlayerPillBorder, RoundedCornerShape(PlayerPillRadius))
+            .padding(horizontal = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        if (viewModel.audioMenu.isNotEmpty()) {
+        if (hasChapters) {
+            Box {
+                IconButton(
+                    onClick = {
+                        chaptersExpanded = true
+                        viewModel.menuInteractionStarted()
+                    },
+                    modifier = Modifier.size(PlayerPillButtonSize)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Bookmarks,
+                        contentDescription = viewModel.strings.get("chapters", "Chapters"),
+                        tint = PlayerTextPrimary,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+                DropdownMenu(
+                    expanded = chaptersExpanded,
+                    onDismissRequest = {
+                        chaptersExpanded = false
+                        viewModel.scheduleAutoHide()
+                    }
+                ) {
+                    ChapterMenuItems(viewModel) { chaptersExpanded = false }
+                }
+            }
+        }
+
+        if (hasAudio) {
             AudioMenu(viewModel) { open ->
                 IconButton(
                     onClick = open,
-                    modifier = Modifier.size(38.dp)
+                    modifier = Modifier.size(PlayerPillButtonSize)
                 ) {
                     Icon(
                         imageVector = Icons.Default.MusicNote,
                         contentDescription = viewModel.strings.get("audio", "Audio"),
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp)
+                        tint = PlayerTextPrimary,
+                        modifier = Modifier.size(21.dp)
                     )
                 }
             }
         }
 
-        if (viewModel.subtitleMenu.isNotEmpty()) {
+        if (hasSubtitles) {
             val subtitleActive = viewModel.subtitleMenu
                 .firstOrNull { it.selected }
                 ?.jellyfinIndex
@@ -319,15 +427,40 @@ private fun BottomTrackActions(viewModel: PlayerViewModel) {
             SubtitleMenu(viewModel) { open ->
                 IconButton(
                     onClick = open,
-                    modifier = Modifier.size(38.dp)
+                    modifier = Modifier.size(PlayerPillButtonSize)
                 ) {
                     Icon(
                         imageVector = Icons.Default.ClosedCaption,
                         contentDescription = viewModel.strings.get("subtitles", "Subtitles"),
-                        tint = if (subtitleActive) PlayerAccentColor else Color.White,
-                        modifier = Modifier.size(22.dp)
+                        tint = if (subtitleActive) PlayerAccentColor else PlayerTextPrimary,
+                        modifier = Modifier.size(21.dp)
                     )
                 }
+            }
+        }
+
+        if (hasEpisodesOrQueue) {
+            IconButton(
+                onClick = {
+                    if (viewModel.syncPlayActive) {
+                        viewModel.openSyncPlayQueue()
+                    } else {
+                        viewModel.showEpisodeList = true
+                        viewModel.scheduleAutoHide()
+                    }
+                },
+                modifier = Modifier.size(PlayerPillButtonSize)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.FormatListBulleted,
+                    contentDescription = if (viewModel.syncPlayActive) {
+                        viewModel.syncStr("queue", "Queue")
+                    } else {
+                        viewModel.strings.get("episodes", "Episodes")
+                    },
+                    tint = if (viewModel.syncPlayActive) PlayerAccentColor else PlayerTextPrimary,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
     }
@@ -341,6 +474,7 @@ private fun ScrubberBar(
     position: Double,
     duration: Double,
     enabled: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     var previewThumbnail by remember { mutableStateOf<Bitmap?>(null) }
     // Read when the drag ends: the gesture's pointerInput keeps the value it started with.
@@ -357,7 +491,7 @@ private fun ScrubberBar(
 
     val lengthSec = duration.toFloat().coerceAtLeast(0f)
     BoxWithConstraints(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(36.dp)
             // One node for TalkBack: the bar's name, the elapsed time, and a skip step per adjustment.

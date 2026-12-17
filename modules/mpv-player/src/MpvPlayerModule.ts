@@ -13,6 +13,12 @@ declare class MpvPlayerModule extends NativeModule<MpvPlayerModuleEvents> {
    * older-binary cases.
    */
   supportsAv1HardwareDecode(): boolean;
+  /**
+   * Android-only native WindowInsetsController + display-cutout short-edges
+   * immersive full-screen helper. Optional on iOS / older binaries where the
+   * native method is absent.
+   */
+  setImmersiveMode?: (enabled: boolean) => void;
 }
 
 // This call loads the native module object from the JSI.

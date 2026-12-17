@@ -11,7 +11,14 @@ import { useOrientation } from "@/hooks/useOrientation";
 import type { TechnicalInfo } from "@/modules/mpv-player";
 import { OrientationLock } from "@/packages/expo-screen-orientation";
 import { formatBitrate } from "@/utils/bitrate";
-import { HEADER_LAYOUT, ICON_SIZES, PLAYER_THEME } from "./constants";
+import { setAndroidImmersiveMode } from "@/utils/directPlayer/immersiveMode";
+import {
+  ICON_SIZES,
+  PLAYER_EDGE_INSETS,
+  PLAYER_PILL,
+  PLAYER_THEME,
+  resolveHorizontalEdgeInset,
+} from "./constants";
 import DropdownView from "./dropdown/DropdownView";
 import { PlaybackSpeedScope } from "./utils/playback-speed-settings";
 import { shouldShowPlayerMenu } from "./utils/shouldShowPlayerMenu";
@@ -152,6 +159,7 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
       await lockOrientation(
         isPortrait ? OrientationLock.LANDSCAPE : OrientationLock.PORTRAIT_UP,
       );
+      setAndroidImmersiveMode(true);
     } finally {
       setIsTogglingOrientation(false);
     }
@@ -163,21 +171,21 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
     onManualOrientationChange,
   ]);
 
-  // Keep the top bar clear of Android's top immersive pull-down edge even when
-  // SystemBars hidden reports insets.top = 0.
-  const safeTop = Math.max(insets.top, Platform.OS === "android" ? 16 : 8);
+  const safeTop = Math.max(insets.top, PLAYER_EDGE_INSETS.TOP_MIN);
+  const edgeLeft = resolveHorizontalEdgeInset(insets.left);
+  const edgeRight = resolveHorizontalEdgeInset(insets.right);
+  const showMoreMenu = shouldShowPlayerMenu({ isTV: Platform.isTV });
 
   return (
     <View
       style={{
-        paddingTop: safeTop + HEADER_LAYOUT.CONTAINER_PADDING - 4,
-        paddingBottom: HEADER_LAYOUT.CONTAINER_PADDING - 4,
-        paddingLeft: insets.left + HEADER_LAYOUT.CONTAINER_PADDING + 4,
-        paddingRight: insets.right + HEADER_LAYOUT.CONTAINER_PADDING + 4,
+        paddingTop: safeTop,
+        paddingBottom: 6,
+        paddingLeft: edgeLeft,
+        paddingRight: edgeRight,
       }}
       pointerEvents={showControls ? "auto" : "none"}
     >
-      {/* Hills-style top status row: centered clock + right-aligned HW+ & throughput */}
       <View style={styles.statusRow} pointerEvents='none'>
         <View style={styles.clockCenter}>
           <Text style={styles.clockText}>{clock}</Text>
@@ -194,12 +202,11 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
         </View>
       </View>
       <View style={styles.barRow}>
-        {/* Left: bare crisp white back arrow (Hills style) */}
         <View style={styles.leftGroup}>
           <Pressable
             onPress={onClose}
             style={({ pressed }) => [
-              styles.backButton,
+              styles.circlePill,
               pressed && styles.buttonPressed,
             ]}
             accessibilityRole='button'
@@ -213,46 +220,7 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
           </Pressable>
         </View>
 
-        {/* Right: clean bare white utility icons */}
-        <View style={styles.rightGroup}>
-          {/* Rotate toggle is Android-only: iOS does not reliably rotate the
-            player back to portrait programmatically. */}
-          {Platform.OS === "android" && (
-            <Pressable
-              onPress={toggleOrientation}
-              disabled={isTogglingOrientation}
-              style={({ pressed }) => [
-                styles.iconButton,
-                pressed && styles.buttonPressed,
-              ]}
-              accessibilityRole='button'
-              accessibilityLabel={t("accessibility.toggle_orientation")}
-              accessibilityHint={t("accessibility.toggle_orientation_hint")}
-            >
-              <MaterialIcons
-                name='screen-rotation'
-                size={ICON_SIZES.HEADER}
-                color={PLAYER_THEME.TEXT_PRIMARY}
-                style={{ opacity: isTogglingOrientation ? 0.5 : 1 }}
-              />
-            </Pressable>
-          )}
-          {item?.Type === "Episode" && (
-            <Pressable
-              onPress={switchOnEpisodeMode}
-              style={({ pressed }) => [
-                styles.iconButton,
-                pressed && styles.buttonPressed,
-              ]}
-              accessibilityRole='button'
-            >
-              <Ionicons
-                name='list'
-                size={ICON_SIZES.HEADER}
-                color={PLAYER_THEME.TEXT_PRIMARY}
-              />
-            </Pressable>
-          )}
+        <View style={styles.rightPill} testID='header-right-pill'>
           <ZoomToggle
             isZoomedToFill={isZoomedToFill}
             onToggle={onZoomToggle ?? (() => {})}
@@ -266,6 +234,9 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
                 pressed && styles.buttonPressed,
               ]}
               accessibilityRole='button'
+              accessibilityLabel={t("player.picture_in_picture", {
+                defaultValue: "Picture in Picture",
+              })}
             >
               <MaterialIcons
                 name='picture-in-picture-alt'
@@ -274,28 +245,7 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
               />
             </Pressable>
           )}
-          {onToggleTechnicalInfo && (
-            <Pressable
-              onPress={() => {
-                lightHapticFeedback();
-                onToggleTechnicalInfo();
-              }}
-              style={({ pressed }) => [
-                styles.iconButton,
-                showTechnicalInfo && styles.activeIconButton,
-                pressed && styles.buttonPressed,
-              ]}
-              accessibilityRole='button'
-              accessibilityLabel={t("player.menu.show_technical_info")}
-            >
-              <Ionicons
-                name='information-circle-outline'
-                size={ICON_SIZES.HEADER}
-                color={PLAYER_THEME.TEXT_PRIMARY}
-              />
-            </Pressable>
-          )}
-          {shouldShowPlayerMenu({ isTV: Platform.isTV }) && (
+          {showMoreMenu && (
             <View pointerEvents='auto'>
               <DropdownView
                 playbackSpeed={playbackSpeed}
@@ -305,6 +255,13 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
                 showTechnicalInfo={showTechnicalInfo}
                 onToggleTechnicalInfo={onToggleTechnicalInfo}
                 onOpenSubtitleScale={onOpenSubtitleScale}
+                onToggleOrientation={
+                  Platform.OS === "android" ? toggleOrientation : undefined
+                }
+                isTogglingOrientation={isTogglingOrientation}
+                onOpenEpisodes={
+                  item?.Type === "Episode" ? switchOnEpisodeMode : undefined
+                }
               />
             </View>
           )}
@@ -321,7 +278,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "flex-end",
     minHeight: 18,
-    marginBottom: 2,
+    marginBottom: 4,
   },
   clockCenter: {
     position: "absolute",
@@ -346,31 +303,37 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
-  rightGroup: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 2,
-  },
-  backButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+  circlePill: {
+    width: PLAYER_PILL.HEIGHT,
+    height: PLAYER_PILL.HEIGHT,
+    borderRadius: PLAYER_PILL.RADIUS,
+    backgroundColor: PLAYER_THEME.SURFACE,
+    borderWidth: PLAYER_PILL.BORDER_WIDTH,
+    borderColor: PLAYER_THEME.BORDER,
     alignItems: "center",
     justifyContent: "center",
   },
+  rightPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    height: PLAYER_PILL.HEIGHT,
+    borderRadius: PLAYER_PILL.RADIUS,
+    backgroundColor: PLAYER_THEME.SURFACE,
+    borderWidth: PLAYER_PILL.BORDER_WIDTH,
+    borderColor: PLAYER_THEME.BORDER,
+    paddingHorizontal: PLAYER_PILL.INNER_PADDING,
+    gap: 2,
+  },
   iconButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: PLAYER_PILL.BUTTON_SIZE,
+    height: PLAYER_PILL.BUTTON_SIZE,
+    borderRadius: PLAYER_PILL.BUTTON_RADIUS,
     alignItems: "center",
     justifyContent: "center",
   },
   buttonPressed: {
     backgroundColor: PLAYER_THEME.SURFACE_PRESSED,
     transform: [{ scale: 0.94 }],
-  },
-  activeIconButton: {
-    backgroundColor: "rgba(255, 255, 255, 0.14)",
   },
   statusBadgeText: {
     color: "rgba(245, 247, 250, 0.88)",

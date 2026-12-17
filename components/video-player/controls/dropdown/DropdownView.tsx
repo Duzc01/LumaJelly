@@ -31,7 +31,7 @@ import { useSettings } from "@/utils/atoms/settings";
 import { playerQualityOptions } from "@/utils/bitrate";
 import { resolveRouteTrackIndexes } from "@/utils/directPlayer/routeTrackIndexes";
 import { subtitleDelayQuery } from "@/utils/directPlayer/subtitleDelayParam";
-import { ICON_SIZES } from "../constants";
+import { ICON_SIZES, PLAYER_PILL, PLAYER_THEME } from "../constants";
 import { usePlayerContext } from "../contexts/PlayerContext";
 import { useVideoContext } from "../contexts/VideoContext";
 import { PlaybackSpeedScope } from "../utils/playback-speed-settings";
@@ -217,6 +217,9 @@ interface DropdownViewProps {
   showTechnicalInfo?: boolean;
   onToggleTechnicalInfo?: () => void;
   onOpenSubtitleScale?: () => void;
+  onToggleOrientation?: () => void;
+  isTogglingOrientation?: boolean;
+  onOpenEpisodes?: () => void;
 }
 
 const DropdownView = ({
@@ -227,6 +230,9 @@ const DropdownView = ({
   showTechnicalInfo = false,
   onToggleTechnicalInfo,
   onOpenSubtitleScale,
+  onToggleOrientation,
+  isTogglingOrientation = false,
+  onOpenEpisodes,
 }: DropdownViewProps) => {
   const { subtitleTracks, audioTracks, getSubtitleDelay } = useVideoContext();
   const { item, mediaSource, downloadedItem } = usePlayerContext();
@@ -403,19 +409,33 @@ const DropdownView = ({
       });
     }
 
-    // Technical Info (at bottom)
-    if (onToggleTechnicalInfo) {
-      groups.push({
-        options: [
-          {
-            type: "action" as const,
-            label: showTechnicalInfo
-              ? t("player.menu.hide_technical_info")
-              : t("player.menu.show_technical_info"),
-            onPress: onToggleTechnicalInfo,
-          },
-        ],
+    const utilityOptions: OptionGroup["options"] = [];
+    if (onToggleOrientation) {
+      utilityOptions.push({
+        type: "action" as const,
+        label: t("accessibility.toggle_orientation"),
+        disabled: isTogglingOrientation,
+        onPress: onToggleOrientation,
       });
+    }
+    if (onOpenEpisodes) {
+      utilityOptions.push({
+        type: "action" as const,
+        label: t("item_card.episodes", { defaultValue: "Episodes" }),
+        onPress: onOpenEpisodes,
+      });
+    }
+    if (onToggleTechnicalInfo) {
+      utilityOptions.push({
+        type: "action" as const,
+        label: showTechnicalInfo
+          ? t("player.menu.hide_technical_info")
+          : t("player.menu.show_technical_info"),
+        onPress: onToggleTechnicalInfo,
+      });
+    }
+    if (utilityOptions.length > 0) {
+      groups.push({ options: utilityOptions });
     }
 
     return groups;
@@ -439,6 +459,9 @@ const DropdownView = ({
     onSubtitleDelayChange,
     showTechnicalInfo,
     onToggleTechnicalInfo,
+    onToggleOrientation,
+    isTogglingOrientation,
+    onOpenEpisodes,
     // Note: subtitleTracks and audioTracks are intentionally excluded
     // because we use subtitleTracksKey and audioTracksKey for stability
   ]);
@@ -448,17 +471,17 @@ const DropdownView = ({
     () => (
       <View
         style={{
-          width: 36,
-          height: 36,
-          borderRadius: 18,
+          width: PLAYER_PILL.BUTTON_SIZE,
+          height: PLAYER_PILL.BUTTON_SIZE,
+          borderRadius: PLAYER_PILL.BUTTON_RADIUS,
           alignItems: "center",
           justifyContent: "center",
         }}
       >
         <Ionicons
-          name='ellipsis-horizontal'
+          name='ellipsis-vertical'
           size={ICON_SIZES.HEADER}
-          color={"white"}
+          color={PLAYER_THEME.TEXT_PRIMARY}
         />
       </View>
     ),

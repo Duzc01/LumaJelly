@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { useHaptic } from "@/hooks/useHaptic";
-import { ICON_SIZES, PLAYER_THEME } from "./constants";
+import { ICON_SIZES, PLAYER_PILL, PLAYER_THEME } from "./constants";
 
 interface ZoomToggleProps {
   isZoomedToFill: boolean;
@@ -30,6 +30,8 @@ export const ZoomToggle: React.FC<ZoomToggleProps> = ({
     <Pressable
       onPress={handlePress}
       disabled={disabled}
+      accessibilityRole='button'
+      accessibilityLabel={isZoomedToFill ? "Fit to screen" : "Zoom to fill"}
       style={({ pressed }) => [
         styles.button,
         isZoomedToFill && styles.activeButton,
@@ -49,9 +51,9 @@ export const ZoomToggle: React.FC<ZoomToggleProps> = ({
 
 const styles = StyleSheet.create({
   button: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: PLAYER_PILL.BUTTON_SIZE,
+    height: PLAYER_PILL.BUTTON_SIZE,
+    borderRadius: PLAYER_PILL.BUTTON_RADIUS,
     alignItems: "center",
     justifyContent: "center",
   },

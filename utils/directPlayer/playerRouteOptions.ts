@@ -17,5 +17,9 @@ export const playerRouteOptions = (): NativeStackNavigationOptions => ({
   headerBackground: undefined,
   title: "",
   header: () => null,
+  ...(!Platform.isTV && {
+    statusBarHidden: true,
+    ...(Platform.OS === "android" && { navigationBarHidden: true }),
+  }),
   ...(Platform.OS === "ios" && !Platform.isTV && { gestureEnabled: false }),
 });

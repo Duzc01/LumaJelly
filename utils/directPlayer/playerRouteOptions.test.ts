@@ -34,6 +34,18 @@ test("the player route keeps its hidden header without a touch-blocking headerBa
     headerShown: false,
     headerTransparent: false,
     title: "",
+    statusBarHidden: true,
+    navigationBarHidden: true,
   });
   expect(options.headerBackground).toBeUndefined();
+});
+
+test("iOS mobile hides the status bar and TV leaves system bar options unset", () => {
+  asPlatform("ios", false);
+  expect(playerRouteOptions()).toMatchObject({ statusBarHidden: true });
+  expect(playerRouteOptions()).not.toHaveProperty("navigationBarHidden");
+
+  asPlatform("android", true);
+  expect(playerRouteOptions()).not.toHaveProperty("statusBarHidden");
+  expect(playerRouteOptions()).not.toHaveProperty("navigationBarHidden");
 });

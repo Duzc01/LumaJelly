@@ -25,15 +25,16 @@ export const CONTROLS_CONSTANTS = {
 
 // Hills dark-glass palette (cool slate surfaces + 0.5dp white 10% hairline borders).
 export const PLAYER_THEME = {
-  SURFACE: "rgba(18, 20, 24, 0.56)",
-  SURFACE_HOVER: "rgba(43, 49, 57, 0.72)",
-  SURFACE_PRESSED: "rgba(52, 59, 67, 0.78)",
+  SURFACE: "rgba(28, 33, 40, 0.66)",
+  SURFACE_HOVER: "rgba(43, 49, 57, 0.76)",
+  SURFACE_PRESSED: "rgba(52, 59, 67, 0.84)",
   SURFACE_STRONG: "rgba(24, 29, 37, 0.88)",
-  BORDER: "rgba(255, 255, 255, 0.10)",
+  BORDER: "rgba(255, 255, 255, 0.12)",
   BORDER_SUBTLE: "rgba(255, 255, 255, 0.04)",
   TEXT_PRIMARY: "#F5F7FA",
   TEXT_SECONDARY: "#BBC1C9",
   TEXT_MUTED: "#CBD5E1",
+  ICON_DISABLED: "rgba(245, 247, 250, 0.34)",
   ACCENT: "#FFFFFF",
   ACCENT_SOFT: "rgba(255, 255, 255, 0.18)",
   DANGER: "#EF9298",
@@ -44,6 +45,24 @@ export const PLAYER_THEME = {
   SCRIM_BOTTOM: "rgba(8, 12, 18, 0.68)",
 } as const;
 
+export const PLAYER_PILL = {
+  HEIGHT: 42,
+  RADIUS: 21,
+  BORDER_WIDTH: 0.75,
+  INNER_PADDING: 3,
+  BUTTON_SIZE: 36,
+  BUTTON_RADIUS: 18,
+} as const;
+
+export const PLAYER_EDGE_INSETS = {
+  HORIZONTAL_MIN: 14,
+  TOP_MIN: 8,
+  BOTTOM_MIN: 10,
+} as const;
+
+export const resolveHorizontalEdgeInset = (safeInset: number): number =>
+  Math.max(safeInset, PLAYER_EDGE_INSETS.HORIZONTAL_MIN);
+
 export const SPEED_STEP = 0.25;
 export const SPEED_MIN = 0.5;
 export const SPEED_MAX = 3.0;
@@ -52,7 +71,7 @@ export const SPEED_PRESETS = [3.0, 2.0, 1.5, 1.25, 1.0, 0.75, 0.5] as const;
 // Dynamic skip-button clearance above bottom safe area (aligns with Hills oz7).
 export const SKIP_OVERLAY_OFFSET = {
   HIDDEN: 20,
-  VISIBLE_LANDSCAPE: 92,
+  VISIBLE_LANDSCAPE: 106,
   VISIBLE_PORTRAIT: 128,
 } as const;
 

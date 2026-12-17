@@ -33,6 +33,15 @@ class MpvPlayerModule : Module() {
             hasHardwareAv1Decoder()
         }
 
+        Function("setImmersiveMode") { enabled: Boolean ->
+            val activity = appContext.currentActivity
+            if (enabled) {
+                if (activity != null) ImmersiveModeController.enable(activity)
+            } else {
+                ImmersiveModeController.disable(activity)
+            }
+        }
+
         // Enables the module to be used as a native view.
         View(MpvPlayerView::class) {
             // All video load options are passed via a single "source" prop

@@ -117,7 +117,7 @@ final class NativePlayerViewController: UIViewController {
 	}
 
 	override var prefersStatusBarHidden: Bool {
-		!viewModel.controlsVisible
+		true
 	}
 
 	override var preferredStatusBarStyle: UIStatusBarStyle {
@@ -211,13 +211,10 @@ final class NativePlayerViewController: UIViewController {
 			.receive(on: DispatchQueue.main)
 			.sink { [weak self] visible in
 				guard let self else { return }
-				// Deprecated, and knowingly so: RN's required
-				// UIViewControllerBasedStatusBarAppearance=false disables
-				// prefersStatusBarHidden app-wide, so the app-level setter is
-				// the only working control — the same call RN's own StatusBar
-				// module makes. (iPhone landscape masks the whole issue: no
-				// status bar there ever.)
-				UIApplication.shared.setStatusBarHidden(!visible, with: .fade)
+				// Keep the system status bar hidden throughout playback — the
+				// player chrome renders its own clock/battery strip and would
+				// overlap iOS's status bar when visible (portrait / iPad).
+				UIApplication.shared.setStatusBarHidden(true, with: .none)
 				UIView.animate(withDuration: 0.2) {
 					self.setNeedsStatusBarAppearanceUpdate()
 					self.setNeedsUpdateOfHomeIndicatorAutoHidden()
@@ -386,7 +383,7 @@ final class NativePlayerViewController: UIViewController {
 		UIApplication.shared.isIdleTimerDisabled = viewModel.isPlaying
 		#if os(iOS)
 		becomeFirstResponder()
-		UIApplication.shared.setStatusBarHidden(!viewModel.controlsVisible, with: .none)
+		UIApplication.shared.setStatusBarHidden(true, with: .none)
 		#endif
 		#if os(tvOS)
 		// The initial zone activation ran at viewDidLoad time, before the

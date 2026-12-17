@@ -4,7 +4,11 @@ import { useTranslation } from "react-i18next";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { Loader } from "@/components/Loader";
 import { useControlsSafeAreaInsets } from "@/hooks/useControlsSafeAreaInsets";
-import { PLAYER_THEME } from "./constants";
+import {
+  PLAYER_PILL,
+  PLAYER_THEME,
+  resolveHorizontalEdgeInset,
+} from "./constants";
 import { SpeedPill } from "./SpeedPill";
 import { PlaybackSpeedScope } from "./utils/playback-speed-settings";
 
@@ -49,20 +53,21 @@ export const CenterControls: FC<CenterControlsProps> = ({
 }) => {
   const { t } = useTranslation();
   const insets = useControlsSafeAreaInsets();
+  const edgeLeft = resolveHorizontalEdgeInset(insets.left);
+  const edgeRight = resolveHorizontalEdgeInset(insets.right);
 
   return (
     <View
       style={[
         styles.container,
         {
-          paddingLeft: insets.left + 16,
-          paddingRight: insets.right + 16,
+          paddingLeft: edgeLeft,
+          paddingRight: edgeRight,
         },
       ]}
       pointerEvents={showControls ? "box-none" : "none"}
     >
       <View style={styles.centerBand} pointerEvents='box-none'>
-        {/* Left edge: minimalist Hills lock button */}
         {!Platform.isTV && onLockControls && (
           <View style={styles.leftEdge} pointerEvents='box-none'>
             <Pressable
@@ -73,10 +78,11 @@ export const CenterControls: FC<CenterControlsProps> = ({
               ]}
               accessibilityRole='button'
               accessibilityLabel={t("player.lock_controls")}
+              testID='center-left-pill'
             >
               <Ionicons
                 name='lock-open-outline'
-                size={18}
+                size={19}
                 color={PLAYER_THEME.TEXT_PRIMARY}
               />
             </Pressable>
@@ -138,22 +144,22 @@ const styles = StyleSheet.create({
   },
   leftEdge: {
     position: "absolute",
-    left: 4,
+    left: 0,
     alignItems: "center",
     justifyContent: "center",
   },
   rightEdge: {
     position: "absolute",
-    right: 4,
+    right: 0,
     alignItems: "center",
     justifyContent: "center",
   },
   sideCircleButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "rgba(16, 18, 22, 0.45)",
-    borderWidth: 0.5,
+    width: PLAYER_PILL.HEIGHT,
+    height: PLAYER_PILL.HEIGHT,
+    borderRadius: PLAYER_PILL.RADIUS,
+    backgroundColor: PLAYER_THEME.SURFACE,
+    borderWidth: PLAYER_PILL.BORDER_WIDTH,
     borderColor: PLAYER_THEME.BORDER,
     alignItems: "center",
     justifyContent: "center",

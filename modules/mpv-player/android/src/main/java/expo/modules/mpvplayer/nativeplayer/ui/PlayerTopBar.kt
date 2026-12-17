@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -22,13 +24,8 @@ import androidx.compose.material.icons.filled.BatteryAlert
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.BatteryStd
-import androidx.compose.material.icons.filled.Cast
-import androidx.compose.material.icons.filled.CastConnected
-import androidx.compose.material.icons.filled.FormatListBulleted
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PictureInPicture
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -49,7 +46,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import expo.modules.mpvplayer.cast.target.TargetPhase
 import expo.modules.mpvplayer.nativeplayer.PlayerViewModel
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -68,6 +64,7 @@ fun PlayerTopBar(
     var clockText by remember { mutableStateOf(formatWallClock()) }
     var batteryState by remember { mutableStateOf<BatteryStatus?>(null) }
     var throughputText by remember { mutableStateOf<String?>(null) }
+    var moreAnchor by remember { mutableStateOf<Rect?>(null) }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -87,8 +84,8 @@ fun PlayerTopBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+            .padding(vertical = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         // Hills top status row: centered clock + right-aligned HW+/TC, throughput, and battery
         Box(
@@ -158,7 +155,6 @@ fun PlayerTopBar(
             }
         }
 
-        // Main utility icon row: bare white back arrow left, bare white icons right
         Box(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier.align(Alignment.CenterStart),
@@ -167,7 +163,11 @@ fun PlayerTopBar(
             ) {
                 IconButton(
                     onClick = { viewModel.close() },
-                    modifier = Modifier.size(38.dp)
+                    modifier = Modifier
+                        .size(PlayerPillHeight)
+                        .clip(CircleShape)
+                        .background(PlayerPillBackground)
+                        .border(PlayerPillBorderWidth, PlayerPillBorder, CircleShape)
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -194,98 +194,64 @@ fun PlayerTopBar(
             }
 
             Row(
-                modifier = Modifier.align(Alignment.CenterEnd),
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .height(PlayerPillHeight)
+                    .clip(RoundedCornerShape(PlayerPillRadius))
+                    .background(PlayerPillBackground)
+                    .border(PlayerPillBorderWidth, PlayerPillBorder, RoundedCornerShape(PlayerPillRadius))
+                    .padding(horizontal = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-            // Not in a SyncPlay group, which a later join can bring into a player that showed it.
-            if (viewModel.capabilities.cast && !viewModel.syncPlayActive) CastButton(viewModel)
-
-            if (viewModel.syncPlayActive) {
-                IconButton(onClick = { viewModel.openSyncPlayQueue() }, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        imageVector = Icons.Default.FormatListBulleted,
-                        contentDescription = viewModel.syncStr("queue", "Queue"),
-                        tint = PlayerAccentColor
-                    )
+                if (viewModel.capabilities.zoom) {
+                    IconButton(
+                        onClick = { viewModel.toggleZoomToFill() },
+                        modifier = Modifier.size(PlayerPillButtonSize)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AspectRatio,
+                            contentDescription = viewModel.strings.get("zoomToFill", "Zoom to Fill"),
+                            tint = if (viewModel.isZoomedToFill) PlayerAccentColor else PlayerTextPrimary
+                        )
+                    }
                 }
-            }
 
-            // Episode list button
-            if (viewModel.episodeList.isNotEmpty() && !viewModel.syncPlayActive) {
-                IconButton(
-                    onClick = {
-                        viewModel.showEpisodeList = true
-                        viewModel.scheduleAutoHide()
-                    },
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.FormatListBulleted,
-                        contentDescription = viewModel.strings.get("episodes", "Episodes"),
-                        tint = Color.White
-                    )
+                if (onPipClick != null) {
+                    IconButton(
+                        onClick = { onPipClick() },
+                        modifier = Modifier.size(PlayerPillButtonSize)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PictureInPicture,
+                            contentDescription = viewModel.str("pictureInPicture", "Picture in picture"),
+                            tint = PlayerTextPrimary
+                        )
+                    }
                 }
-            }
 
-            // Zoom to fill button (if not compact)
-            if (!compact && viewModel.capabilities.zoom) {
-                IconButton(
-                    onClick = { viewModel.toggleZoomToFill() },
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AspectRatio,
-                        contentDescription = viewModel.strings.get("zoomToFill", "Zoom to Fill"),
-                        tint = if (viewModel.isZoomedToFill) PlayerAccentColor else Color.White
-                    )
+                MoreMenu(viewModel, compact = compact, castAnchor = moreAnchor) { open ->
+                    IconButton(
+                        onClick = open,
+                        modifier = Modifier
+                            .size(PlayerPillButtonSize)
+                            .onGloballyPositioned { coordinates ->
+                                val bounds = coordinates.boundsInWindow()
+                                moreAnchor = Rect(
+                                    bounds.left.roundToInt(),
+                                    bounds.top.roundToInt(),
+                                    bounds.right.roundToInt(),
+                                    bounds.bottom.roundToInt()
+                                )
+                            }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "More",
+                            tint = PlayerTextPrimary
+                        )
+                    }
                 }
-            }
-
-            // PiP Button
-            if (onPipClick != null) {
-                IconButton(
-                    onClick = { onPipClick() },
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.PictureInPicture,
-                        contentDescription = viewModel.str("pictureInPicture", "Picture in picture"),
-                        tint = Color.White
-                    )
-                }
-            }
-
-            // Technical info button
-            if (!compact && viewModel.capabilities.technicalInfo) {
-                IconButton(
-                    onClick = {
-                        viewModel.showTechnicalInfo = !viewModel.showTechnicalInfo
-                        viewModel.scheduleAutoHide()
-                    },
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Info,
-                        contentDescription = viewModel.strings.get("technicalInfo", "Technical Info"),
-                        tint = if (viewModel.showTechnicalInfo) PlayerAccentColor else Color.White
-                    )
-                }
-            }
-
-            // More Menu
-            MoreMenu(viewModel, compact = compact) { open ->
-                IconButton(
-                    onClick = open,
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = "More",
-                        tint = Color.White
-                    )
-                }
-            }
             }
         }
     }
@@ -348,31 +314,14 @@ fun formatTimeSec(seconds: Double): String {
     }
 }
 
-// Hands the video off to a receiver through the output sheet; the glyph says whether one is connected, and a ring
-// turns while one connects or reconnects. The sheet points at the button, from its bounds in the window.
-@Composable
-private fun CastButton(viewModel: PlayerViewModel) {
-    var anchor by remember { mutableStateOf<Rect?>(null) }
-    val connected = viewModel.castPhase == TargetPhase.CONNECTED
-    Box(contentAlignment = Alignment.Center) {
-        IconButton(
-            onClick = { anchor?.let(viewModel::openOutputSheet) },
-            modifier = Modifier
-                .size(40.dp)
-                .onGloballyPositioned { coordinates ->
-                    val bounds = coordinates.boundsInWindow()
-                    anchor = Rect(bounds.left.roundToInt(), bounds.top.roundToInt(), bounds.right.roundToInt(), bounds.bottom.roundToInt())
-                },
-        ) {
-            Icon(
-                imageVector = if (connected) Icons.Default.CastConnected else Icons.Default.Cast,
-                // Joined as React Native joins the header button's label and value: "Cast button, Connected".
-                contentDescription = "${viewModel.castButtonLabel}, ${viewModel.castButtonState}",
-                tint = if (connected) PlayerAccentColor else Color.White,
-            )
-        }
-        if (viewModel.castPhase == TargetPhase.CONNECTING) {
-            CircularProgressIndicator(modifier = Modifier.size(32.dp), strokeWidth = 2.dp, color = Color.White)
-        }
+fun formatPlayerTimeSec(seconds: Double): String {
+    val total = seconds.toInt().coerceAtLeast(0)
+    val hrs = total / 3600
+    val mins = (total % 3600) / 60
+    val secs = total % 60
+    return if (hrs > 0) {
+        String.format(Locale.US, "%d:%02d:%02d", hrs, mins, secs)
+    } else {
+        String.format(Locale.US, "%02d:%02d", mins, secs)
     }
 }

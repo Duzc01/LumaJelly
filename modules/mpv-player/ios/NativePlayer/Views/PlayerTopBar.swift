@@ -2,6 +2,18 @@
 import SwiftUI
 import UIKit
 
+enum HillsPlayerChrome {
+	static let pillFill = Color(red: 28 / 255, green: 33 / 255, blue: 40 / 255, opacity: 0.66)
+	static let pillBorder = Color.white.opacity(0.12)
+	static let textPrimary = Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255)
+	static let iconDisabled = Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255, opacity: 0.34)
+	static let pillHeight: CGFloat = 42
+	static let pillRadius: CGFloat = 21
+	static let pillButtonSize: CGFloat = 36
+	static let pillBorderWidth: CGFloat = 0.75
+	static let horizontalEdgeMin: CGFloat = 14
+}
+
 /// Hills-aligned top bar: back arrow on left, live wall clock in center,
 /// compact utility triggers on right (audio & subtitle quick pickers live in
 /// the bottom action row).
@@ -20,7 +32,7 @@ struct PlayerTopBar: View {
 	/// included, needs about 332 pt, and a 375 pt screen leaves 327 inside the 24 pt side padding.
 	static let pictureInPictureFoldWidth: CGFloat = 380
 
-	private var buttonSize: CGFloat { compact ? 34 : 36 }
+	private var buttonSize: CGFloat { HillsPlayerChrome.pillButtonSize }
 
 	private static let clockFormatter: DateFormatter = {
 		let formatter = DateFormatter()
@@ -31,9 +43,10 @@ struct PlayerTopBar: View {
 	@State private var throughputText: String?
 	@State private var batteryPercent: Int?
 	@State private var batteryCharging = false
+	@State private var moreFrame: CGRect = .zero
 
 	var body: some View {
-		VStack(spacing: 2) {
+		VStack(spacing: 4) {
 			// Hills top status row: centered wall clock + right-aligned HW+/TC, throughput, and battery
 			ZStack {
 				TimelineView(.periodic(from: .now, by: 15)) { context in
@@ -71,10 +84,17 @@ struct PlayerTopBar: View {
 			.frame(minHeight: 18)
 			.allowsHitTesting(false)
 
-			// Main utility icon row: bare white back arrow left, bare white icons right
-			HStack(spacing: 2) {
-				barButton(systemName: "chevron.left") {
+			HStack(spacing: 8) {
+				Button {
 					viewModel.close()
+				} label: {
+					Image(systemName: "chevron.left")
+						.font(.system(size: 17, weight: .semibold))
+						.foregroundStyle(HillsPlayerChrome.textPrimary)
+						.frame(width: HillsPlayerChrome.pillHeight, height: HillsPlayerChrome.pillHeight)
+						.background(HillsPlayerChrome.pillFill, in: Circle())
+						.overlay(Circle().stroke(HillsPlayerChrome.pillBorder, lineWidth: HillsPlayerChrome.pillBorderWidth))
+						.contentShape(Circle())
 				}
 				.accessibilityLabel(viewModel.str("close", "Close"))
 
@@ -85,58 +105,54 @@ struct PlayerTopBar: View {
 						.lineLimit(1)
 						.padding(.horizontal, 8)
 						.padding(.vertical, 3)
-						.background(Color(white: 0.08, opacity: 0.72), in: Capsule())
-						.overlay(Capsule().stroke(.white.opacity(0.12), lineWidth: 0.5))
+						.background(HillsPlayerChrome.pillFill, in: Capsule())
+						.overlay(Capsule().stroke(HillsPlayerChrome.pillBorder, lineWidth: HillsPlayerChrome.pillBorderWidth))
 				}
 
 				Spacer(minLength: 12)
 
-				if viewModel.isSyncPlayActive {
-					barButton(systemName: "person.2.fill") { viewModel.openSyncPlayQueue() }
-						.accessibilityLabel(viewModel.syncStr("queue", "Queue"))
-						.accessibilityIdentifier("syncplay-open-queue")
-				}
-
-				// Not in a SyncPlay group, which a later join can bring into a player that showed it.
-				if viewModel.capabilities.cast && !viewModel.isSyncPlayActive {
-					CastBarButton(viewModel: viewModel, size: buttonSize)
-				}
-
-				if !viewModel.isSyncPlayActive && !viewModel.episodeList.isEmpty {
-					barButton(systemName: "list.bullet") {
-						viewModel.showEpisodeList = true
-						viewModel.scheduleAutoHide()
+				HStack(spacing: 2) {
+					if viewModel.capabilities.zoom {
+						barButton(
+							systemName: viewModel.isZoomedToFill
+								? "arrow.down.right.and.arrow.up.left"
+								: "arrow.up.left.and.arrow.down.right"
+						) {
+							viewModel.toggleZoomToFill()
+						}
 					}
-					.accessibilityLabel(viewModel.str("episodes", "Episodes"))
-				}
 
-				if !compact && viewModel.capabilities.zoom {
-					barButton(
-						systemName: viewModel.isZoomedToFill
-							? "arrow.down.right.and.arrow.up.left"
-							: "arrow.up.left.and.arrow.down.right"
+					if viewModel.capabilities.pictureInPicture {
+						barButton(systemName: viewModel.isPipActive ? "pip.exit" : "pip.enter") {
+							viewModel.togglePictureInPicture()
+						}
+					}
+
+					MoreMenu(
+						viewModel: viewModel,
+						compact: false,
+						foldsPictureInPicture: false,
+						castAnchor: moreFrame
 					) {
-						viewModel.toggleZoomToFill()
+						Image(systemName: "ellipsis")
+							.font(.system(size: 17, weight: .semibold))
+							.rotationEffect(.degrees(90))
+							.foregroundStyle(HillsPlayerChrome.textPrimary)
+							.frame(width: buttonSize, height: buttonSize)
+							.contentShape(Rectangle())
 					}
+					.background(
+						GeometryReader { proxy in
+							Color.clear
+								.onAppear { moreFrame = proxy.frame(in: .global) }
+								.onChange(of: proxy.frame(in: .global)) { moreFrame = $0 }
+						}
+					)
 				}
-
-				if viewModel.capabilities.pictureInPicture && !foldsPictureInPicture {
-					barButton(systemName: viewModel.isPipActive ? "pip.exit" : "pip.enter") {
-						viewModel.togglePictureInPicture()
-					}
-				}
-
-				if !compact && viewModel.capabilities.technicalInfo {
-					barButton(systemName: "info.circle") {
-						viewModel.showTechnicalInfo.toggle()
-						viewModel.scheduleAutoHide()
-					}
-					.accessibilityLabel(viewModel.str("technicalInfo", "Technical Info"))
-				}
-
-				MoreMenu(viewModel: viewModel, compact: compact, foldsPictureInPicture: foldsPictureInPicture) {
-					barIcon(systemName: "ellipsis")
-				}
+				.padding(.horizontal, 3)
+				.frame(height: HillsPlayerChrome.pillHeight)
+				.background(HillsPlayerChrome.pillFill, in: Capsule())
+				.overlay(Capsule().stroke(HillsPlayerChrome.pillBorder, lineWidth: HillsPlayerChrome.pillBorderWidth))
 			}
 		}
 		.task {
@@ -217,41 +233,6 @@ struct PlayerTopBar: View {
 			.foregroundStyle(.white)
 			.frame(width: buttonSize, height: buttonSize)
 			.contentShape(Rectangle())
-	}
-}
-
-/// Hands the video off to a receiver through the output sheet; the glyph says whether one is connected, and a ring
-/// turns while one connects or reconnects. The sheet points at the button, from its frame in the window.
-private struct CastBarButton: View {
-	@ObservedObject var viewModel: PlayerViewModel
-	let size: CGFloat
-	@State private var frame: CGRect = .zero
-
-	var body: some View {
-		let connected = viewModel.castPhase == .connected
-		Button {
-			viewModel.openOutputSheet(anchor: frame)
-		} label: {
-			ZStack {
-				CastGlyph(connected: connected)
-					.fill(connected ? castConnectedTint : .white)
-					.frame(width: 20, height: 20)
-				if viewModel.castPhase == .connecting {
-					ProgressView().tint(.white)
-				}
-			}
-			.frame(width: size, height: size)
-			.contentShape(Rectangle())
-		}
-		.background(
-			GeometryReader { proxy in
-				Color.clear
-					.onAppear { frame = proxy.frame(in: .global) }
-					.onChange(of: proxy.frame(in: .global)) { frame = $0 }
-			}
-		)
-		.accessibilityLabel(viewModel.castButtonLabel)
-		.accessibilityValue(viewModel.castButtonState)
 	}
 }
 #endif

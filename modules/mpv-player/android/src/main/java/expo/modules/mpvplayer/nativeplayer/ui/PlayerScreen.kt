@@ -17,6 +17,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -48,9 +52,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.max
 import androidx.compose.ui.zIndex
 import expo.modules.mpvplayer.nativeplayer.PlayerViewModel
 import java.util.Locale
@@ -63,6 +69,12 @@ fun PlayerScreen(
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isCompact = maxWidth < 500.dp
+        val layoutDirection = LocalLayoutDirection.current
+        val cutoutInsets = WindowInsets.displayCutout.asPaddingValues()
+        val edgeStart = max(cutoutInsets.calculateStartPadding(layoutDirection), PlayerEdgeHorizontalMin)
+        val edgeEnd = max(cutoutInsets.calculateEndPadding(layoutDirection), PlayerEdgeHorizontalMin)
+        val edgeTop = max(cutoutInsets.calculateTopPadding(), 8.dp)
+        val edgeBottom = max(cutoutInsets.calculateBottomPadding(), 10.dp)
 
         // Layer 1: Gesture plane (full screen touch and gesture handling)
         GesturePlane(viewModel = viewModel)
@@ -116,26 +128,18 @@ fun PlayerScreen(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .zIndex(2f)
-                        .windowInsetsPadding(
-                            WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
-                        )
+                        .padding(start = edgeStart, end = edgeEnd, top = edgeTop)
                 )
 
-                // Hills clean center frame: no transport pills cluttering the video;
-                // play/pause lives in the bottom bar and seek uses double-tap/swipe gestures.
-                // Floating left lock button
                 if (viewModel.capabilities.lockControls) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.CenterStart)
-                            .windowInsetsPadding(
-                                WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
-                            )
-                            .padding(start = 16.dp)
-                            .size(36.dp)
+                            .padding(start = edgeStart)
+                            .size(PlayerPillHeight)
                             .clip(CircleShape)
-                            .background(Color(0x73101216))
-                            .border(0.5.dp, PlayerPillBorder, CircleShape)
+                            .background(PlayerPillBackground)
+                            .border(PlayerPillBorderWidth, PlayerPillBorder, CircleShape)
                             .clickable { viewModel.lockControls() },
                         contentAlignment = Alignment.Center
                     ) {
@@ -143,34 +147,29 @@ fun PlayerScreen(
                             imageVector = Icons.Default.LockOpen,
                             contentDescription = viewModel.strings.get("lockControls", "Lock Controls"),
                             tint = PlayerTextPrimary,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                 }
 
-                // Hills-style floating right vertical speed pill (+ / 1.0x / -)
                 if (viewModel.canChangeSpeed && viewModel.capabilities.speed) {
                     HillsSpeedPill(
                         speed = viewModel.speed,
                         onSpeedChange = { viewModel.setSpeed(it) },
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
-                            .windowInsetsPadding(
-                                WindowInsets.safeDrawing.only(WindowInsetsSides.End)
-                            )
-                            .padding(end = 16.dp)
+                            .padding(end = edgeEnd)
                     )
                 }
 
                 PlayerBottomBar(
                     viewModel = viewModel,
+                    horizontalPadding = 0.dp,
                     showsChromeRow = true,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .zIndex(2f)
-                        .windowInsetsPadding(
-                            WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
-                        )
+                        .padding(start = edgeStart, end = edgeEnd, bottom = edgeBottom)
                 )
             }
         }
@@ -239,10 +238,7 @@ fun PlayerScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .windowInsetsPadding(
-                        WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
-                    )
-                    .padding(end = 24.dp, bottom = skipBottomPadding),
+                    .padding(end = edgeEnd, bottom = edgeBottom + skipBottomPadding),
                 contentAlignment = Alignment.BottomEnd
             ) {
                 val countdown = viewModel.countdownRemaining
@@ -318,10 +314,7 @@ fun PlayerScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .windowInsetsPadding(
-                        WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
-                    )
-                    .padding(start = 16.dp),
+                    .padding(start = edgeStart),
                 contentAlignment = Alignment.CenterStart
             ) {
                 UnlockControlsPill(viewModel = viewModel)
@@ -386,17 +379,17 @@ private fun HillsSpeedPill(
     Box(modifier = modifier) {
         Column(
             modifier = Modifier
-                .width(36.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .width(PlayerPillHeight)
+                .clip(RoundedCornerShape(PlayerPillRadius))
                 .background(PlayerPillBackground)
-                .border(0.5.dp, PlayerPillBorder, RoundedCornerShape(18.dp))
-                .padding(vertical = 3.dp, horizontal = 2.dp),
+                .border(PlayerPillBorderWidth, PlayerPillBorder, RoundedCornerShape(PlayerPillRadius))
+                .padding(vertical = 4.dp, horizontal = 3.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(1.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(width = 32.dp, height = 30.dp)
+                    .size(width = PlayerPillButtonSize, height = 30.dp)
                     .clip(CircleShape)
                     .clickable(enabled = speed < maxSpeed) {
                         val next = (((speed + step) * 4.0).roundToInt() / 4.0).coerceIn(minSpeed, maxSpeed)
@@ -421,9 +414,9 @@ private fun HillsSpeedPill(
                 contentAlignment = Alignment.Center
             ) {
                 val label = if (speed % 1.0 == 0.0 || (speed * 10) % 1.0 == 0.0) {
-                    String.format(Locale.US, "%.1fx", speed)
+                    String.format(Locale.US, "%.1f×", speed)
                 } else {
-                    String.format(Locale.US, "%.2fx", speed)
+                    String.format(Locale.US, "%.2f×", speed)
                 }
                 Text(
                     text = label,
@@ -436,7 +429,7 @@ private fun HillsSpeedPill(
 
             Box(
                 modifier = Modifier
-                    .size(width = 32.dp, height = 30.dp)
+                    .size(width = PlayerPillButtonSize, height = 30.dp)
                     .clip(CircleShape)
                     .clickable(enabled = speed > minSpeed) {
                         val next = (((speed - step) * 4.0).roundToInt() / 4.0).coerceIn(minSpeed, maxSpeed)

@@ -9,6 +9,7 @@ import {
 } from "@/components/PlatformDropdown";
 import { useHaptic } from "@/hooks/useHaptic";
 import {
+  PLAYER_PILL,
   PLAYER_THEME,
   SPEED_MAX,
   SPEED_MIN,
@@ -27,8 +28,8 @@ const clampSpeed = (speed: number) =>
 
 const formatSpeed = (speed: number) =>
   Number.isInteger(speed) || Math.abs((speed * 10) % 1) < 0.001
-    ? `${speed.toFixed(1)}x`
-    : `${speed}x`;
+    ? `${speed.toFixed(1)}×`
+    : `${speed}×`;
 
 export const SpeedPill: FC<SpeedPillProps> = ({
   playbackSpeed,
@@ -70,7 +71,7 @@ export const SpeedPill: FC<SpeedPillProps> = ({
   const isModified = Math.abs(playbackSpeed - 1.0) > 0.01;
 
   return (
-    <View style={styles.pill}>
+    <View style={styles.pill} testID='center-right-pill'>
       <Pressable
         onPress={() => handleStep(SPEED_STEP)}
         disabled={playbackSpeed >= SPEED_MAX}
@@ -124,15 +125,15 @@ const styles = StyleSheet.create({
   pill: {
     backgroundColor: PLAYER_THEME.SURFACE,
     borderColor: PLAYER_THEME.BORDER,
-    borderWidth: 0.5,
-    borderRadius: 18,
-    width: 36,
-    paddingVertical: 3,
+    borderWidth: PLAYER_PILL.BORDER_WIDTH,
+    borderRadius: PLAYER_PILL.RADIUS,
+    width: PLAYER_PILL.HEIGHT,
+    paddingVertical: 4,
     alignItems: "center",
     gap: 1,
   },
   button: {
-    width: 32,
+    width: PLAYER_PILL.BUTTON_SIZE,
     height: 30,
     alignItems: "center",
     justifyContent: "center",

@@ -31,14 +31,18 @@ struct PlayerControlsRootView: View {
 
 	var body: some View {
 		GeometryReader { geometry in
-			// Portrait phones can't fit the full top-bar button row — late
-			// data pushes (episode list) add buttons after load, so the bar
-			// must adapt by width, not by content.
-			content(size: geometry.size, bottomSafeAreaInset: geometry.safeAreaInsets.bottom)
+			content(
+				size: geometry.size,
+				safeAreaInsets: geometry.safeAreaInsets
+			)
 		}
 	}
 
-	private func content(size: CGSize, bottomSafeAreaInset: CGFloat) -> some View {
+	private func content(size: CGSize, safeAreaInsets: EdgeInsets) -> some View {
+		let leadingPad = max(HillsPlayerChrome.horizontalEdgeMin - safeAreaInsets.leading, 4)
+		let trailingPad = max(HillsPlayerChrome.horizontalEdgeMin - safeAreaInsets.trailing, 4)
+		let topPad = max(8 - safeAreaInsets.top, 4)
+		let bottomSafeAreaInset = safeAreaInsets.bottom
 		ZStack {
 			// Tap-to-toggle catcher behind everything interactive; also the
 			// gesture surface — controls layered above receive their own
@@ -49,16 +53,12 @@ struct PlayerControlsRootView: View {
 
 			if viewModel.controlsVisible {
 				scrims
-				// zIndex lifts the bars above the center-controls layer below:
-				// the trickplay bubble pops up out of the bottom bar's scrubber
-				// and must cover the play/skip buttons in landscape, not duck
-				// under them. Hit-testing is unaffected — the layer's empty
-				// middle isn't tappable.
 				topChrome(
 					compact: size.width < 500,
-					// The fold makes room for the Cast button: without it the row fits.
-					foldsPictureInPicture: size.width < PlayerTopBar.pictureInPictureFoldWidth
-						&& viewModel.capabilities.cast && !viewModel.isSyncPlayActive
+					foldsPictureInPicture: false,
+					leadingPad: leadingPad,
+					trailingPad: trailingPad,
+					topPad: topPad
 				)
 					.transition(.opacity)
 					.zIndex(2)
@@ -86,10 +86,14 @@ struct PlayerControlsRootView: View {
 					.tint(.white)
 			}
 
-			adaptivePlaybackChrome(bottomSafeAreaInset: bottomSafeAreaInset)
+			adaptivePlaybackChrome(
+				bottomSafeAreaInset: bottomSafeAreaInset,
+				leadingPad: leadingPad,
+				trailingPad: trailingPad
+			)
 
 			if viewModel.controlsVisible {
-				fullWidthBottomChrome
+				fullWidthBottomChrome(leadingPad: leadingPad, trailingPad: trailingPad)
 					.transition(.opacity)
 					.zIndex(1)
 			}
@@ -147,15 +151,16 @@ struct PlayerControlsRootView: View {
 							Text(viewModel.str("unlock", "Unlock"))
 								.font(.footnote.weight(.semibold))
 						}
-						.foregroundStyle(Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255))
+						.foregroundStyle(HillsPlayerChrome.textPrimary)
 						.padding(.horizontal, 14)
-						.padding(.vertical, 10)
-						.background(Color(red: 28 / 255, green: 33 / 255, blue: 40 / 255, opacity: 0.60), in: Capsule())
-						.overlay(Capsule().stroke(.white.opacity(0.10), lineWidth: 0.5))
+						.frame(height: HillsPlayerChrome.pillHeight)
+						.background(HillsPlayerChrome.pillFill, in: Capsule())
+						.overlay(Capsule().stroke(HillsPlayerChrome.pillBorder, lineWidth: HillsPlayerChrome.pillBorderWidth))
 					}
 					Spacer()
 				}
-				.padding(.horizontal, 16)
+				.padding(.leading, leadingPad)
+				.padding(.trailing, trailingPad)
 				.transition(.opacity)
 			}
 
@@ -458,13 +463,20 @@ struct PlayerControlsRootView: View {
 		viewModel.scheduleAutoHide()
 	}
 
-	private func topChrome(compact: Bool, foldsPictureInPicture: Bool) -> some View {
+	private func topChrome(
+		compact: Bool,
+		foldsPictureInPicture: Bool,
+		leadingPad: CGFloat,
+		trailingPad: CGFloat,
+		topPad: CGFloat
+	) -> some View {
 		VStack(spacing: 0) {
 			PlayerTopBar(viewModel: viewModel, compact: compact, foldsPictureInPicture: foldsPictureInPicture)
 			Spacer()
 		}
-		.padding(.horizontal, 24)
-		.padding(.vertical, 8)
+		.padding(.leading, leadingPad)
+		.padding(.trailing, trailingPad)
+		.padding(.top, topPad)
 	}
 
 	private var brightnessSliderVisible: Bool {
@@ -477,7 +489,11 @@ struct PlayerControlsRootView: View {
 			&& viewModel.volumeSliderRevealed
 	}
 
-	private func adaptivePlaybackChrome(bottomSafeAreaInset: CGFloat) -> some View {
+	private func adaptivePlaybackChrome(
+		bottomSafeAreaInset: CGFloat,
+		leadingPad: CGFloat,
+		trailingPad: CGFloat
+	) -> some View {
 		HStack {
 			if brightnessSliderVisible {
 				BrightnessSliderView(
@@ -496,11 +512,11 @@ struct PlayerControlsRootView: View {
 					viewModel.lockControls()
 				} label: {
 					Image(systemName: "lock.open")
-						.font(.system(size: 15, weight: .semibold))
-						.foregroundStyle(Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255))
-						.frame(width: 36, height: 36)
-						.background(Color(red: 16 / 255, green: 18 / 255, blue: 22 / 255, opacity: 0.45), in: Circle())
-						.overlay(Circle().stroke(.white.opacity(0.10), lineWidth: 0.5))
+						.font(.system(size: 16, weight: .semibold))
+						.foregroundStyle(HillsPlayerChrome.textPrimary)
+						.frame(width: HillsPlayerChrome.pillHeight, height: HillsPlayerChrome.pillHeight)
+						.background(HillsPlayerChrome.pillFill, in: Circle())
+						.overlay(Circle().stroke(HillsPlayerChrome.pillBorder, lineWidth: HillsPlayerChrome.pillBorderWidth))
 				}
 				.accessibilityLabel(viewModel.str("lockControls", "Lock Controls"))
 				.transition(.opacity)
@@ -544,7 +560,8 @@ struct PlayerControlsRootView: View {
 				.accessibilityHidden(true)
 			}
 		}
-		.padding(.horizontal)
+		.padding(.leading, leadingPad)
+		.padding(.trailing, trailingPad)
 	}
 
 	private func bottomChrome(bottomSafeAreaInset: CGFloat) -> some View {
@@ -601,7 +618,7 @@ struct PlayerControlsRootView: View {
 		.animation(.spring(response: 0.28, dampingFraction: 0.88), value: viewModel.controlsVisible)
 	}
 
-	private var fullWidthBottomChrome: some View {
+	private func fullWidthBottomChrome(leadingPad: CGFloat, trailingPad: CGFloat) -> some View {
 		VStack {
 			Spacer()
 			PlayerBottomBar(viewModel: viewModel, time: viewModel.time, showsChromeRow: true)
@@ -614,7 +631,8 @@ struct PlayerControlsRootView: View {
 					}
 				}
 		}
-		.padding(.horizontal)
+		.padding(.leading, leadingPad)
+		.padding(.trailing, trailingPad)
 	}
 
 	private func errorOverlay(message: String) -> some View {
@@ -806,59 +824,117 @@ struct PlayerBottomBar: View {
 
 		VStack(alignment: .leading, spacing: showsChromeRow ? 4 : 6) {
 			if showsChromeRow {
-				if let title = viewModel.metadata?.title, !title.isEmpty {
+				let currentChapter = viewModel.chapterName(at: position)
+				if (viewModel.metadata?.title?.isEmpty == false) || currentChapter != nil || viewModel.sleepTimerMinutes != nil {
 					HStack(alignment: .firstTextBaseline, spacing: 8) {
-						Text(title)
-							.font(.subheadline.weight(.semibold))
-							.foregroundStyle(.white)
-							.lineLimit(1)
+						if let title = viewModel.metadata?.title, !title.isEmpty {
+							Text(title)
+								.font(.subheadline.weight(.semibold))
+								.foregroundStyle(HillsPlayerChrome.textPrimary)
+								.lineLimit(1)
+						}
 						if let subtitle = viewModel.metadata?.subtitle, !subtitle.isEmpty {
 							Text(subtitle)
 								.font(.caption)
-								.foregroundStyle(.white.opacity(0.68))
+								.foregroundStyle(HillsPlayerChrome.textPrimary.opacity(0.68))
 								.lineLimit(1)
 						}
+						if let currentChapter {
+							Text("· \(currentChapter)")
+								.font(.caption2.weight(.medium))
+								.foregroundStyle(HillsPlayerChrome.textPrimary.opacity(0.65))
+								.lineLimit(1)
+						}
+						Spacer(minLength: 4)
+						sleepCountdown
 					}
 				}
 
-				HStack(spacing: 6) {
-					(
-						Text(formatTime(position))
-							.foregroundColor(.white.opacity(0.92))
-						+ Text(" / \(formatTime(viewModel.duration))")
-							.foregroundColor(.white.opacity(0.55))
-					)
+				HStack(spacing: 10) {
+					Text(formatPlayerTime(position))
 						.font(.caption.weight(.medium).monospacedDigit())
-					Spacer()
-					sleepCountdown
+						.foregroundStyle(HillsPlayerChrome.textPrimary)
+						.frame(minWidth: 42, alignment: .leading)
+
+					ScrubberView(viewModel: viewModel, time: time)
+						.anchorPreference(
+							key: PlayerChromeAnchorPreferenceKey.self,
+							value: .bounds
+						) { anchor in
+							PlayerChromeAnchors(scrubber: anchor)
+						}
+
+					Text(formatPlayerTime(viewModel.duration))
+						.font(.caption.weight(.medium).monospacedDigit())
+						.foregroundStyle(HillsPlayerChrome.textPrimary.opacity(0.85))
+						.frame(minWidth: 42, alignment: .trailing)
 				}
+			} else {
+				ScrubberView(viewModel: viewModel, time: time)
+					.anchorPreference(
+						key: PlayerChromeAnchorPreferenceKey.self,
+						value: .bounds
+					) { anchor in
+						PlayerChromeAnchors(scrubber: anchor)
+					}
 			}
 
-			ScrubberView(viewModel: viewModel, time: time)
-				.anchorPreference(
-					key: PlayerChromeAnchorPreferenceKey.self,
-					value: .bounds
-				) { anchor in
-					PlayerChromeAnchors(scrubber: anchor)
-				}
-
 			if showsChromeRow {
-				HStack(spacing: 4) {
-					Button {
-						viewModel.togglePlayPause()
-					} label: {
-						Image(systemName: viewModel.isPlaying ? "pause.fill" : "play.fill")
-							.font(.system(size: 19, weight: .semibold))
-							.foregroundStyle(.white)
-							.frame(width: 38, height: 38)
-							.contentShape(Rectangle())
+				let currentIdx = viewModel.episodeList.firstIndex(where: { $0.isCurrent })
+				let canGoPrevious = viewModel.isSyncPlayActive
+					? (viewModel.syncPlay?.hasPrevious == true)
+					: (currentIdx ?? 0) > 0
+				let canGoNext = viewModel.isSyncPlayActive
+					? (viewModel.syncPlay?.hasNext == true)
+					: (viewModel.nextEpisode != nil || (currentIdx != nil && currentIdx! < viewModel.episodeList.count - 1))
+
+				HStack(spacing: 8) {
+					HStack(spacing: 2) {
+						Button {
+							viewModel.playPreviousEpisode()
+						} label: {
+							Image(systemName: "backward.end.fill")
+								.font(.system(size: 15, weight: .semibold))
+								.foregroundStyle(canGoPrevious ? HillsPlayerChrome.textPrimary : HillsPlayerChrome.iconDisabled)
+								.frame(width: HillsPlayerChrome.pillButtonSize, height: HillsPlayerChrome.pillButtonSize)
+								.contentShape(Rectangle())
+						}
+						.disabled(!canGoPrevious)
+						.accessibilityLabel(viewModel.str("previousEpisode", "Previous"))
+
+						Button {
+							viewModel.togglePlayPause()
+						} label: {
+							Image(systemName: viewModel.isPlaying ? "pause.fill" : "play.fill")
+								.font(.system(size: 18, weight: .semibold))
+								.foregroundStyle(HillsPlayerChrome.textPrimary)
+								.frame(width: HillsPlayerChrome.pillButtonSize, height: HillsPlayerChrome.pillButtonSize)
+								.contentShape(Rectangle())
+						}
+						.accessibilityLabel(viewModel.isPlaying ? viewModel.str("pause", "Pause") : viewModel.str("play", "Play"))
+
+						Button {
+							viewModel.playNextEpisode()
+						} label: {
+							Image(systemName: "forward.end.fill")
+								.font(.system(size: 15, weight: .semibold))
+								.foregroundStyle(canGoNext ? HillsPlayerChrome.textPrimary : HillsPlayerChrome.iconDisabled)
+								.frame(width: HillsPlayerChrome.pillButtonSize, height: HillsPlayerChrome.pillButtonSize)
+								.contentShape(Rectangle())
+						}
+						.disabled(!canGoNext)
+						.accessibilityLabel(viewModel.str("nextEpisode", "Next"))
 					}
-					.accessibilityLabel(viewModel.isPlaying ? viewModel.str("pause", "Pause") : viewModel.str("play", "Play"))
+					.padding(.horizontal, 3)
+					.frame(height: HillsPlayerChrome.pillHeight)
+					.background(HillsPlayerChrome.pillFill, in: Capsule())
+					.overlay(Capsule().stroke(HillsPlayerChrome.pillBorder, lineWidth: HillsPlayerChrome.pillBorderWidth))
 
 					Spacer()
 
 					bottomTrackActions
 				}
+				.padding(.top, 2)
 			} else {
 				HStack(alignment: .top) {
 					Text(formatTime(position))
@@ -902,27 +978,67 @@ struct PlayerBottomBar: View {
 
 	@ViewBuilder
 	private var bottomTrackActions: some View {
-		HStack(spacing: 4) {
-			if !viewModel.audioMenu.isEmpty {
-				AudioMenu(viewModel: viewModel) {
-					Image(systemName: "music.note")
-						.font(.system(size: 18, weight: .semibold))
-						.foregroundStyle(.white)
-						.frame(width: 38, height: 38)
-						.contentShape(Rectangle())
+		let hasChapters = !viewModel.chapters.isEmpty
+		let hasAudio = !viewModel.audioMenu.isEmpty
+		let hasSubtitles = !viewModel.subtitleMenu.isEmpty
+		let hasEpisodesOrQueue = !viewModel.episodeList.isEmpty || viewModel.isSyncPlayActive
+		if hasChapters || hasAudio || hasSubtitles || hasEpisodesOrQueue {
+			HStack(spacing: 2) {
+				if hasChapters {
+					ChaptersMenu(viewModel: viewModel) {
+						Image(systemName: "bookmark")
+							.font(.system(size: 16, weight: .semibold))
+							.foregroundStyle(HillsPlayerChrome.textPrimary)
+							.frame(width: HillsPlayerChrome.pillButtonSize, height: HillsPlayerChrome.pillButtonSize)
+							.contentShape(Rectangle())
+					}
+				}
+				if hasAudio {
+					AudioMenu(viewModel: viewModel) {
+						Image(systemName: "music.note")
+							.font(.system(size: 17, weight: .semibold))
+							.foregroundStyle(HillsPlayerChrome.textPrimary)
+							.frame(width: HillsPlayerChrome.pillButtonSize, height: HillsPlayerChrome.pillButtonSize)
+							.contentShape(Rectangle())
+					}
+				}
+				if hasSubtitles {
+					let subtitleActive = viewModel.subtitleMenu.first(where: { $0.selected })?.jellyfinIndex ?? -1 >= 0
+					SubtitleMenu(viewModel: viewModel) {
+						Image(systemName: "captions.bubble")
+							.font(.system(size: 17, weight: .semibold))
+							.foregroundStyle(HillsPlayerChrome.textPrimary)
+							.frame(width: HillsPlayerChrome.pillButtonSize, height: HillsPlayerChrome.pillButtonSize)
+							.background(subtitleActive ? Color.white.opacity(0.18) : Color.clear, in: Circle())
+							.contentShape(Rectangle())
+					}
+				}
+				if hasEpisodesOrQueue {
+					Button {
+						if viewModel.isSyncPlayActive {
+							viewModel.openSyncPlayQueue()
+						} else {
+							viewModel.showEpisodeList = true
+							viewModel.scheduleAutoHide()
+						}
+					} label: {
+						Image(systemName: "list.bullet")
+							.font(.system(size: 17, weight: .semibold))
+							.foregroundStyle(HillsPlayerChrome.textPrimary)
+							.frame(width: HillsPlayerChrome.pillButtonSize, height: HillsPlayerChrome.pillButtonSize)
+							.contentShape(Rectangle())
+					}
+					.accessibilityLabel(
+						viewModel.isSyncPlayActive
+							? viewModel.syncStr("queue", "Queue")
+							: viewModel.str("episodes", "Episodes")
+					)
 				}
 			}
-			if !viewModel.subtitleMenu.isEmpty {
-				let subtitleActive = viewModel.subtitleMenu.first(where: { $0.selected })?.jellyfinIndex ?? -1 >= 0
-				SubtitleMenu(viewModel: viewModel) {
-					Image(systemName: "captions.bubble")
-						.font(.system(size: 18, weight: .semibold))
-						.foregroundStyle(.white)
-						.frame(width: 36, height: 36)
-						.background(subtitleActive ? Color.white.opacity(0.14) : Color.clear, in: Circle())
-						.contentShape(Rectangle())
-				}
-			}
+			.padding(.horizontal, 3)
+			.frame(height: HillsPlayerChrome.pillHeight)
+			.background(HillsPlayerChrome.pillFill, in: Capsule())
+			.overlay(Capsule().stroke(HillsPlayerChrome.pillBorder, lineWidth: HillsPlayerChrome.pillBorderWidth))
 		}
 	}
 
@@ -972,9 +1088,9 @@ private struct HillsSpeedPill: View {
 
 	private func formatSpeed(_ value: Double) -> String {
 		if value.truncatingRemainder(dividingBy: 1.0) == 0 || (value * 10).truncatingRemainder(dividingBy: 1.0) == 0 {
-			return String(format: "%.1fx", value)
+			return String(format: "%.1f×", value)
 		}
-		return String(format: "%.2fx", value)
+		return String(format: "%.2f×", value)
 	}
 
 	var body: some View {
@@ -985,8 +1101,8 @@ private struct HillsSpeedPill: View {
 			} label: {
 				Image(systemName: "plus")
 					.font(.system(size: 13, weight: .semibold))
-					.foregroundStyle(speed < maxSpeed ? Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255) : .white.opacity(0.35))
-					.frame(width: 32, height: 30)
+					.foregroundStyle(speed < maxSpeed ? HillsPlayerChrome.textPrimary : HillsPlayerChrome.iconDisabled)
+					.frame(width: HillsPlayerChrome.pillButtonSize, height: 30)
 					.contentShape(Circle())
 			}
 			.disabled(speed >= maxSpeed)
@@ -1006,8 +1122,8 @@ private struct HillsSpeedPill: View {
 			} label: {
 				Text(formatSpeed(speed))
 					.font(.system(size: 10.5, weight: .semibold).monospacedDigit())
-					.foregroundStyle(isModified ? Color.white : Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255))
-					.frame(width: 32, height: 20)
+					.foregroundStyle(isModified ? Color.white : HillsPlayerChrome.textPrimary)
+					.frame(width: HillsPlayerChrome.pillButtonSize, height: 20)
 					.contentShape(Rectangle())
 			}
 
@@ -1017,16 +1133,16 @@ private struct HillsSpeedPill: View {
 			} label: {
 				Image(systemName: "minus")
 					.font(.system(size: 13, weight: .semibold))
-					.foregroundStyle(speed > minSpeed ? Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255) : .white.opacity(0.35))
-					.frame(width: 32, height: 30)
+					.foregroundStyle(speed > minSpeed ? HillsPlayerChrome.textPrimary : HillsPlayerChrome.iconDisabled)
+					.frame(width: HillsPlayerChrome.pillButtonSize, height: 30)
 					.contentShape(Circle())
 			}
 			.disabled(speed <= minSpeed)
 		}
-		.padding(.vertical, 3)
-		.frame(width: 36)
-		.background(Color(red: 18 / 255, green: 20 / 255, blue: 24 / 255, opacity: 0.56), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-		.overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(.white.opacity(0.10), lineWidth: 0.5))
+		.padding(.vertical, 4)
+		.frame(width: HillsPlayerChrome.pillHeight)
+		.background(HillsPlayerChrome.pillFill, in: RoundedRectangle(cornerRadius: HillsPlayerChrome.pillRadius, style: .continuous))
+		.overlay(RoundedRectangle(cornerRadius: HillsPlayerChrome.pillRadius, style: .continuous).stroke(HillsPlayerChrome.pillBorder, lineWidth: HillsPlayerChrome.pillBorderWidth))
 	}
 }
 #endif

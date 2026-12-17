@@ -9,7 +9,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useControlsSafeAreaInsets } from "@/hooks/useControlsSafeAreaInsets";
-import { SKIP_OVERLAY_OFFSET } from "./constants";
+import { resolveHorizontalEdgeInset, SKIP_OVERLAY_OFFSET } from "./constants";
 import NextEpisodeCountDownButton from "./NextEpisodeCountDownButton";
 import SkipButton from "./SkipButton";
 
@@ -40,7 +40,6 @@ interface Props {
   hasChapters?: boolean;
 }
 
-const EDGE_RIGHT = 24;
 const ANIM_DURATION = 240;
 
 // Keeps `value` true for `duration` ms after it turns false. SkipButton hides
@@ -127,7 +126,7 @@ export const SkipSegmentOverlay: FC<Props> = ({
   }));
 
   const bottom = insets.bottom + SKIP_OVERLAY_OFFSET.HIDDEN;
-  const right = insets.right + EDGE_RIGHT;
+  const right = resolveHorizontalEdgeInset(insets.right);
 
   return (
     <Animated.View
