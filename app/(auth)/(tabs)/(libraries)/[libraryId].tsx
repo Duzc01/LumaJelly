@@ -3,8 +3,7 @@ import type {
   BaseItemDtoQueryResult,
   ItemFilter,
 } from "@jellyfin/sdk/lib/generated-client/models";
-import { getFilterApi, getLibraryApi } from "@jellyfin/sdk/lib/utils/api";
-import { FlashList } from "@shopify/flash-list";
+import { getLibraryApi } from "@jellyfin/sdk/lib/utils/api";
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -16,7 +15,6 @@ import {
   useLocalSearchParams,
   useNavigation,
 } from "expo-router";
-import { useHeaderHeight } from "expo-router/react-navigation";
 import { useAtom, useSetAtom } from "jotai";
 import React, {
   useCallback,
@@ -26,37 +24,23 @@ import React, {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { FlatList, Platform, useWindowDimensions, View } from "react-native";
-import { posterGridColumns } from "@/components/cards/posterGridColumns";
-import { useCardGrid } from "@/components/cards/useCardGrid";
+import { Platform, View } from "react-native";
 import { HeaderButton } from "@/components/common/HeaderButton";
 import { Text } from "@/components/common/Text";
-import { FilterButton } from "@/components/filters/FilterButton";
-import { OfficialRatingsFilterButton } from "@/components/filters/OfficialRatingsFilterButton";
-import { ResetFiltersButton } from "@/components/filters/ResetFiltersButton";
 import { Loader } from "@/components/Loader";
-import { AlphabetRail } from "@/components/library/AlphabetRail";
+import { HillsLibraryView } from "@/components/library/HillsLibraryView";
 import { LibraryPlayButtons } from "@/components/library/LibraryPlayButtons";
-import { LibraryTabs } from "@/components/library/LibraryTabs";
 import {
   TVLibraryContent,
   TVLibraryNotFound,
 } from "@/components/library/TVLibraryContent";
-import {
-  FLOATING_TAB_BAR_BOTTOM_GAP,
-  FLOATING_TAB_BAR_CLEARANCE,
-  FLOATING_TAB_BAR_HEIGHT,
-} from "@/constants/BottomNav";
 import useRouter from "@/hooks/useAppRouter";
 import { useLanguageFilters } from "@/hooks/useLanguageFilters";
 import { useLibraryFilters } from "@/hooks/useLibraryFilters";
 import { useLibraryPlayQueue } from "@/hooks/useLibraryPlayQueue";
 import { useLibraryTabs } from "@/hooks/useLibraryTabs";
-import { useOrientation } from "@/hooks/useOrientation";
 import { useRefreshLibraryOnFocus } from "@/hooks/useRefreshLibraryOnFocus";
-import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { useServerVersion } from "@/hooks/useServerVersion";
-import { useAndroidHeaderPadding } from "@/hooks/useTransparentHeaderPadding";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import {
   audioLanguageFilterAtom,
@@ -79,7 +63,6 @@ import {
   sortByPreferenceAtom,
   sortOptionsFor,
   sortOrderAtom,
-  sortOrderOptions,
   sortOrderPreferenceAtom,
   subtitleLanguageFilterAtom,
   subtitleLanguagePreferenceAtom,
@@ -91,10 +74,7 @@ import {
 } from "@/utils/atoms/filters";
 import { alphabetJumpParams } from "@/utils/jellyfin/alphabetJump";
 import { describeValueShape, isJellyfinId } from "@/utils/jellyfin/itemId";
-import {
-  getLanguageFilterLabel,
-  withSelectedLanguages,
-} from "@/utils/jellyfin/languageFilters";
+import { withSelectedLanguages } from "@/utils/jellyfin/languageFilters";
 import { nextStartIndex } from "@/utils/jellyfin/search";
 import { supportsNameBounds } from "@/utils/jellyfin/serverVersion";
 import {
@@ -114,11 +94,6 @@ import { writeToLog } from "@/utils/log";
 /** Items per request of the grid; more load as the list is scrolled. */
 const PAGE_SIZE = 36;
 const OUTGOING_LIST_OPACITY = 0.4;
-/**
- * The room between the phone list's header and its first row. The filter bar
- * brings it as its own padding; a tab without one has to leave it itself.
- */
-const LIST_HEADER_GAP = 16;
 
 const LibraryPage = () => {
   const searchParams = useLocalSearchParams() as {
@@ -132,7 +107,6 @@ const LibraryPage = () => {
 
   const [api] = useAtom(apiAtom);
   const [user] = useAtom(userAtom);
-  const { width: windowWidth } = useWindowDimensions();
 
   const [selectedGenres, setSelectedGenres] = useAtom(genreFilterAtom);
   const [selectedOfficialRatings, setSelectedOfficialRatings] = useAtom(
@@ -175,8 +149,6 @@ const LibraryPage = () => {
   const [subtitleLanguagePreference, setSubtitleLanguagePreference] = useAtom(
     subtitleLanguagePreferenceAtom,
   );
-
-  const { orientation } = useOrientation();
 
   // Fallback refresh for newly added content when returning to the library
   // (primary path is the LibraryChanged WebSocket event).
@@ -283,70 +255,64 @@ const LibraryPage = () => {
     ]),
   );
 
+  // Functional updates across every setter: the Hills filter and sort sheets
+  // stay open across multiple taps inside GlobalModal and keep calling the
+  // callbacks captured when the sheet opened.
   const setSortBy = useCallback(
-    (sortBy: SortByOption[]) => {
-      const sop = getSortByPreference(libraryId, sortByPreference);
-      if (sortBy[0] !== sop) {
-        setSortByPreference({ ...sortByPreference, [libraryId]: sortBy[0] });
-      }
-      _setSortBy(sortBy);
+    (nextSortBy: SortByOption[]) => {
+      setSortByPreference((saved) => ({
+        ...saved,
+        [libraryId]: nextSortBy[0],
+      }));
+      _setSortBy(nextSortBy);
     },
-    [libraryId, sortByPreference, setSortByPreference, _setSortBy],
+    [libraryId, setSortByPreference, _setSortBy],
   );
 
   const setSortOrder = useCallback(
-    (sortOrder: SortOrderOption[]) => {
-      const sop = getSortOrderPreference(libraryId, sortOrderPreference);
-      if (sortOrder[0] !== sop) {
-        setOrderByPreference({
-          ...sortOrderPreference,
-          [libraryId]: sortOrder[0],
-        });
-      }
-      _setSortOrder(sortOrder);
+    (nextSortOrder: SortOrderOption[]) => {
+      setOrderByPreference((saved) => ({
+        ...saved,
+        [libraryId]: nextSortOrder[0],
+      }));
+      _setSortOrder(nextSortOrder);
     },
-    [libraryId, sortOrderPreference, setOrderByPreference, _setSortOrder],
+    [libraryId, setOrderByPreference, _setSortOrder],
   );
 
   const setFilter = useCallback(
-    (filterBy: FilterByOption[]) => {
-      const fp = getFilterByPreference(libraryId, filterByPreference);
-      if (filterBy[0] !== fp) {
-        setFilterByPreference({
-          ...filterByPreference,
-          [libraryId]: filterBy[0],
-        });
-      }
-      _setFilterBy(filterBy);
+    (nextFilterBy: FilterByOption[]) => {
+      setFilterByPreference((saved) => ({
+        ...saved,
+        [libraryId]: nextFilterBy[0],
+      }));
+      _setFilterBy(nextFilterBy);
     },
-    [libraryId, filterByPreference, setFilterByPreference, _setFilterBy],
+    [libraryId, setFilterByPreference, _setFilterBy],
   );
 
-  // Genres / years / tags: save the per-library memory then update the active
-  // atom (mirrors setSortBy, and avoids a save-effect that would write the
-  // outgoing library's selection onto the incoming one).
   const setGenres = useCallback(
     (genres: string[]) => {
-      setGenrePreference({ ...genrePreference, [libraryId]: genres });
+      setGenrePreference((saved) => ({ ...saved, [libraryId]: genres }));
       setSelectedGenres(genres);
     },
-    [libraryId, genrePreference, setGenrePreference, setSelectedGenres],
+    [libraryId, setGenrePreference, setSelectedGenres],
   );
 
   const setYears = useCallback(
     (years: string[]) => {
-      setYearPreference({ ...yearPreference, [libraryId]: years });
+      setYearPreference((saved) => ({ ...saved, [libraryId]: years }));
       setSelectedYears(years);
     },
-    [libraryId, yearPreference, setYearPreference, setSelectedYears],
+    [libraryId, setYearPreference, setSelectedYears],
   );
 
   const setTags = useCallback(
     (tags: string[]) => {
-      setTagPreference({ ...tagPreference, [libraryId]: tags });
+      setTagPreference((saved) => ({ ...saved, [libraryId]: tags }));
       setSelectedTags(tags);
     },
-    [libraryId, tagPreference, setTagPreference, setSelectedTags],
+    [libraryId, setTagPreference, setSelectedTags],
   );
 
   // A functional update, unlike the setters above: the language sheet stays
@@ -387,8 +353,6 @@ const LibraryPage = () => {
     [libraryId, setOfficialRatingPreference, setSelectedOfficialRatings],
   );
 
-  const nrOfCols = posterGridColumns(windowWidth);
-
   const { data: library, isLoading: isLibraryLoading } = useQuery({
     queryKey: ["library", libraryId],
     queryFn: async () => {
@@ -407,8 +371,7 @@ const LibraryPage = () => {
   // The policy is covered by utils/library/libraryTabs.test.ts, the counts by
   // hooks/useLibraryTabs.test.tsx.
   const tabState = useLibraryTabs(library);
-  const { tabs, activeTab, setActiveTab } = tabState;
-  const hasTabs = tabs.length > 1;
+  const { activeTab } = tabState;
   const hasFilterBar = libraryTabUsesFilterBar(activeTab);
 
   // Offered on Jellyfin 12+ and on movie, show or mixed libraries only. That
@@ -610,28 +573,10 @@ const LibraryPage = () => {
     );
   }, [data]);
 
-  // A playlist normally opens the music playlist screen, which plays its
-  // entries through the music player. The ones listed under a library hold that
-  // library's videos, so they open as a grid, the way TV opens every playlist.
-  const openPlaylistAsGrid = useCallback(
-    (item: BaseItemDto) => {
-      router.push({
-        pathname: "/(auth)/(tabs)/(libraries)/[libraryId]",
-        params: { libraryId: item.Id! },
-      });
-    },
-    [router],
-  );
-
-  const grid = useCardGrid({
-    items: Platform.isTV ? [] : flatData,
-    columns: nrOfCols,
-    enableActionSheet: true,
-    onPressItem: activeTab === "playlists" ? openPlaylistAsGrid : undefined,
-  });
+  const totalCount = data?.pages[0]?.TotalRecordCount;
 
   const generalFilters = useFilterOptions();
-  // The two language filters, described once for the mobile chips and the TV
+  // The two language filters, described once for the mobile sheet and the TV
   // buttons. Empty when the filters are not offered.
   const languageFilterEntries = useMemo(
     () =>
@@ -670,214 +615,6 @@ const LibraryPage = () => {
       t,
     ],
   );
-  const FilterBar = useCallback(
-    () => (
-      <FlatList
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{
-          display: "flex",
-          paddingHorizontal: 15,
-          paddingVertical: LIST_HEADER_GAP,
-          flexDirection: "row",
-        }}
-        data={[
-          {
-            key: "reset",
-            component: <ResetFiltersButton libraryId={libraryId} />,
-          },
-          {
-            key: "genre",
-            component: (
-              <FilterButton
-                className='mr-1'
-                id={libraryId}
-                queryKey='genreFilter'
-                queryFn={async () => {
-                  if (!api) return null;
-                  const response = await getFilterApi(
-                    api,
-                  ).getQueryFiltersLegacy({
-                    userId: user?.Id,
-                    parentId: libraryId,
-                  });
-                  return response.data.Genres || [];
-                }}
-                set={setGenres}
-                values={selectedGenres}
-                title={t("library.filters.genres")}
-                renderItemLabel={(item) => item.toString()}
-              />
-            ),
-          },
-          {
-            key: "year",
-            component: (
-              <FilterButton
-                className='mr-1'
-                id={libraryId}
-                queryKey='yearFilter'
-                queryFn={async () => {
-                  if (!api) return null;
-                  const response = await getFilterApi(
-                    api,
-                  ).getQueryFiltersLegacy({
-                    userId: user?.Id,
-                    parentId: libraryId,
-                  });
-                  return response.data.Years || [];
-                }}
-                set={setYears}
-                values={selectedYears}
-                title={t("library.filters.years")}
-                renderItemLabel={(item) => item.toString()}
-              />
-            ),
-          },
-          {
-            key: "tags",
-            component: (
-              <FilterButton
-                className='mr-1'
-                id={libraryId}
-                queryKey='tagsFilter'
-                queryFn={async () => {
-                  if (!api) return null;
-                  const response = await getFilterApi(
-                    api,
-                  ).getQueryFiltersLegacy({
-                    userId: user?.Id,
-                    parentId: libraryId,
-                  });
-                  return response.data.Tags || [];
-                }}
-                set={setTags}
-                values={selectedTags}
-                title={t("library.filters.tags")}
-                renderItemLabel={(item) => item.toString()}
-              />
-            ),
-          },
-          {
-            key: "officialRatings",
-            component: (
-              <OfficialRatingsFilterButton
-                libraryId={libraryId}
-                collectionType={library?.CollectionType}
-                enabled={!!library}
-                set={setOfficialRatings}
-                values={selectedOfficialRatings}
-                title={t("library.filters.official_ratings")}
-              />
-            ),
-          },
-          ...languageFilterEntries.map((filter) => ({
-            key: filter.key,
-            component: (
-              <FilterButton
-                className='mr-1'
-                id={libraryId}
-                queryKey={filter.key}
-                options={filter.options.map((option) => option.value)}
-                set={filter.set}
-                values={filter.selected}
-                title={filter.title}
-                renderItemLabel={(item) =>
-                  getLanguageFilterLabel(filter.options, item)
-                }
-                multiple
-              />
-            ),
-          })),
-          {
-            key: "sortBy",
-            component: (
-              <FilterButton
-                className='mr-1'
-                id={libraryId}
-                // The options depend on the library's type, which can arrive
-                // after the button has cached the list for this id.
-                queryKey={`sortBy:${library?.CollectionType ?? ""}`}
-                queryFn={async () => sortOptions.map((s) => s.key)}
-                set={setSortBy}
-                values={sortBy}
-                title={t("library.filters.sort_by")}
-                renderItemLabel={(item) =>
-                  sortOptions.find((i) => i.key === item)?.value || ""
-                }
-              />
-            ),
-          },
-          {
-            key: "sortOrder",
-            component: (
-              <FilterButton
-                className='mr-1'
-                id={libraryId}
-                queryKey='sortOrder'
-                queryFn={async () => sortOrderOptions.map((s) => s.key)}
-                set={setSortOrder}
-                values={sortOrder}
-                title={t("library.filters.sort_order")}
-                renderItemLabel={(item) =>
-                  sortOrderOptions.find((i) => i.key === item)?.value || ""
-                }
-              />
-            ),
-          },
-          {
-            key: "filterOptions",
-            component: (
-              <FilterButton
-                className='mr-1'
-                id={libraryId}
-                queryKey='filters'
-                queryFn={async () => generalFilters.map((s) => s.key)}
-                set={setFilter}
-                values={filterBy}
-                title={t("library.filters.filter_by")}
-                renderItemLabel={(item) =>
-                  generalFilters.find((i) => i.key === item)?.value || ""
-                }
-              />
-            ),
-          },
-        ]}
-        renderItem={({ item }) => item.component}
-        keyExtractor={(item) => item.key}
-      />
-    ),
-    [
-      libraryId,
-      api,
-      user?.Id,
-      selectedGenres,
-      setGenres,
-      selectedYears,
-      setYears,
-      selectedTags,
-      setTags,
-      library,
-      selectedOfficialRatings,
-      setOfficialRatings,
-      languageFilterEntries,
-      sortBy,
-      setSortBy,
-      sortOrder,
-      setSortOrder,
-      filterBy,
-      setFilter,
-      generalFilters,
-      sortOptions,
-      library?.CollectionType,
-    ],
-  );
-
-  const insets = useSafeAreaInsets();
-  const headerHeight = useHeaderHeight();
-  const androidHeaderPadding = useAndroidHeaderPadding();
-  // The tabs and the filter bar, which the letter rail has to start below.
-  const [listHeaderHeight, setListHeaderHeight] = useState(0);
 
   // Play All and Shuffle. Covered by hooks/useLibraryPlayQueue.test.tsx.
   const { playAll, shuffle, isStarting } = useLibraryPlayQueue(libraryFilter);
@@ -952,9 +689,7 @@ const LibraryPage = () => {
     );
   }
 
-  // Keep tabs mounted while their new list loads. Without its own filters
-  // the query has not started, which is not an empty library.
-  if (isLibraryLoading || !ownFilters || (isLoading && !hasTabs))
+  if (isLibraryLoading || !ownFilters || !library)
     return (
       <View className='w-full h-full flex items-center justify-center'>
         <Loader />
@@ -962,81 +697,45 @@ const LibraryPage = () => {
     );
 
   return (
-    <>
-      <FlashList
-        key={`${orientation}|${filterSignature}|${jump?.serial ?? 0}`}
-        style={{ opacity: posterOpacity }}
-        ListEmptyComponent={
-          <View className='flex flex-col items-center justify-center h-full'>
-            {isLoading ? (
-              <Loader />
-            ) : (
-              <Text className='font-bold text-xl text-neutral-500'>
-                {t("library.no_results")}
-              </Text>
-            )}
-          </View>
-        }
-        contentInsetAdjustmentBehavior='automatic'
-        data={grid.data}
-        renderItem={grid.renderItem}
-        extraData={[orientation, nrOfCols]}
-        keyExtractor={grid.keyExtractor}
-        numColumns={nrOfCols}
-        onEndReached={() => {
-          if (hasNextPage) {
-            fetchNextPage();
-          }
-        }}
-        onEndReachedThreshold={1}
-        ListHeaderComponent={
-          <View
-            onLayout={(event) =>
-              setListHeaderHeight(event.nativeEvent.layout.height)
-            }
-          >
-            {hasTabs && (
-              <LibraryTabs
-                tabs={tabs}
-                activeTab={activeTab}
-                onSelect={setActiveTab}
-              />
-            )}
-            {hasFilterBar ? (
-              <FilterBar />
-            ) : (
-              <View style={{ height: LIST_HEADER_GAP }} />
-            )}
-          </View>
-        }
-        contentContainerStyle={{
-          paddingTop: androidHeaderPadding,
-          paddingBottom: Platform.isTV
-            ? 24
-            : insets.bottom + FLOATING_TAB_BAR_CLEARANCE,
-          paddingLeft: insets.left,
-          paddingRight: insets.right,
-        }}
-        ItemSeparatorComponent={() => <View style={{ height: grid.rowGap }} />}
-      />
-      {canJumpToLetter && (
-        <AlphabetRail
-          active={jumpLetter}
-          onSelect={jumpTo}
-          // Both iOS and Android render a transparent header and floating tab bar.
-          style={{
-            top: headerHeight,
-            bottom:
-              FLOATING_TAB_BAR_HEIGHT +
-              FLOATING_TAB_BAR_BOTTOM_GAP +
-              insets.bottom,
-            right: insets.right,
-          }}
-          clearTop={listHeaderHeight}
-        />
-      )}
-      {grid.actionSheet}
-    </>
+    <HillsLibraryView
+      libraryId={libraryId}
+      library={library}
+      flatData={flatData}
+      totalCount={totalCount}
+      isLoading={isLoading}
+      hasNextPage={hasNextPage}
+      fetchNextPage={fetchNextPage}
+      listKey={`${filterSignature}|${jump?.serial ?? 0}`}
+      posterOpacity={posterOpacity}
+      sortBy={sortBy[0] ?? SortByOption.SortName}
+      sortOrder={sortOrder[0] ?? SortOrderOption.Ascending}
+      sortOptions={sortOptions}
+      filterBy={filterBy}
+      playStateOptions={generalFilters}
+      selectedGenres={selectedGenres}
+      selectedYears={selectedYears}
+      selectedTags={selectedTags}
+      selectedOfficialRatings={selectedOfficialRatings}
+      selectedAudioLanguages={selectedAudioLanguages}
+      selectedSubtitleLanguages={selectedSubtitleLanguages}
+      languageFilterEntries={languageFilterEntries}
+      setSortBy={setSortBy}
+      setSortOrder={setSortOrder}
+      setFilter={setFilter}
+      setGenres={setGenres}
+      setYears={setYears}
+      setTags={setTags}
+      setOfficialRatings={setOfficialRatings}
+      setAudioLanguages={setAudioLanguages}
+      setSubtitleLanguages={setSubtitleLanguages}
+      canQueue={canQueue}
+      onShuffleQueue={shuffle}
+      isShuffleStarting={isStarting}
+      canJumpToLetter={canJumpToLetter}
+      jumpLetter={jumpLetter}
+      onJumpToLetter={jumpTo}
+      serverVersion={serverVersion}
+    />
   );
 };
 

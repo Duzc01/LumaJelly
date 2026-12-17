@@ -849,6 +849,39 @@
     "jump_to_letter": "Jump to letter",
     "sort": "Sort",
     "letters": "A–Z",
+    "items_count": "{{count}} items",
+    "folders_root": "Root",
+    "grid_density": "Grid columns",
+    "hills_tabs": {
+      "folders": "Folders"
+    },
+    "sort_options": {
+      "Default": "Default",
+      "SortName": "Name",
+      "CommunityRating": "Community rating",
+      "CriticRating": "Critics rating",
+      "DateCreated": "Date added",
+      "DateLastContentAdded": "Date updated",
+      "DatePlayed": "Date played",
+      "PlayCount": "Play count",
+      "ProductionYear": "Release year",
+      "Runtime": "Runtime",
+      "OfficialRating": "Content rating",
+      "PremiereDate": "Premiere date",
+      "StartDate": "Start date",
+      "AirTime": "Air time",
+      "Studio": "Studio",
+      "IndexNumber": "Index number",
+      "Random": "Random"
+    },
+    "filter_states": {
+      "IsUnplayed": "Unplayed",
+      "IsPlayed": "Played",
+      "IsResumable": "Continue watching",
+      "IsFavorite": "Favorites",
+      "IsFavoriteOrLikes": "Favorites or liked",
+      "Likes": "Watchlist"
+    },
     "tabs": {
       "items": "Items",
       "collections": "Collections",
@@ -888,6 +921,8 @@
       "title": "Filters",
       "title_count": "Filters · {{count}}",
       "reset": "Reset",
+      "play_state": "Play status",
+      "done": "Done",
       "asc": "Ascending",
       "desc": "Descending"
     }

@@ -787,6 +787,39 @@
     "jump_to_letter": "跳至字母",
     "sort": "排序",
     "letters": "A–Z",
+    "items_count": "{{count}} 項目",
+    "folders_root": "根目錄",
+    "grid_density": "網格欄數",
+    "hills_tabs": {
+      "folders": "資料夾"
+    },
+    "sort_options": {
+      "Default": "預設",
+      "SortName": "名稱",
+      "CommunityRating": "社群評分",
+      "CriticRating": "影評評分",
+      "DateCreated": "新增日期",
+      "DateLastContentAdded": "更新日期",
+      "DatePlayed": "播放日期",
+      "PlayCount": "播放次數",
+      "ProductionYear": "發行年份",
+      "Runtime": "片長",
+      "OfficialRating": "內容分級",
+      "PremiereDate": "首映日期",
+      "StartDate": "開始日期",
+      "AirTime": "播出時間",
+      "Studio": "製作商",
+      "IndexNumber": "編號",
+      "Random": "隨機"
+    },
+    "filter_states": {
+      "IsUnplayed": "未播放",
+      "IsPlayed": "已播放",
+      "IsResumable": "繼續觀看",
+      "IsFavorite": "已收藏",
+      "IsFavoriteOrLikes": "收藏或喜歡",
+      "Likes": "待看清單"
+    },
     "tabs": {
       "items": "項目",
       "collections": "合輯",
@@ -826,6 +859,8 @@
       "title": "篩選條件",
       "title_count": "篩選條件 · {{count}}",
       "reset": "重設",
+      "play_state": "播放狀態",
+      "done": "完成",
       "asc": "遞增",
       "desc": "遞減"
     }

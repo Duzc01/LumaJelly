@@ -295,6 +295,14 @@ export const subtitleLanguagePreferenceAtom =
     mmkvStorage<MultiFilterPreference>(),
   );
 
+export type LibraryGridDensity = "normal" | "compact" | "large";
+
+export const libraryGridDensityAtom = atomWithStorage<LibraryGridDensity>(
+  "libraryGridDensity",
+  "normal",
+  mmkvStorage<LibraryGridDensity>(),
+);
+
 export const getSortByPreference = (
   libraryId: string,
   preferences: SortPreference,

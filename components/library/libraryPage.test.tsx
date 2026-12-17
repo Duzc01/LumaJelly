@@ -32,6 +32,42 @@ import { scaleSize } from "@/utils/scaleSize";
 let mockTopInset = 0;
 let mockVersion: string | undefined;
 const mockOpenSheet = jest.fn<void, [NonNullable<TVLibrarySheetState>]>();
+const mockShowModal = jest.fn();
+const mockHideModal = jest.fn();
+const mockShuffle = jest.fn();
+const mockPagerSetPage = jest.fn();
+let capturedOnPageSelected:
+  | ((event: { nativeEvent: { position: number } }) => void)
+  | undefined;
+
+jest.mock("react-native-pager-view", () => {
+  const { createElement, forwardRef, useImperativeHandle } = require("react");
+  const { View } = require("react-native");
+  const MockPagerView = forwardRef(
+    (
+      {
+        children,
+        onPageSelected,
+        ...rest
+      }: {
+        children?: ReactNode;
+        onPageSelected?: (event: { nativeEvent: { position: number } }) => void;
+      },
+      ref: unknown,
+    ) => {
+      capturedOnPageSelected = onPageSelected;
+      useImperativeHandle(ref, () => ({
+        setPage: mockPagerSetPage,
+        setPageWithoutAnimation: mockPagerSetPage,
+      }));
+      return createElement(View, rest, children);
+    },
+  );
+  return {
+    __esModule: true,
+    default: MockPagerView,
+  };
+});
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
   __esModule: true,
   default: () => ({ width: 1920, height: 1080, scale: 1, fontScale: 1 }),
@@ -51,6 +87,7 @@ jest.mock("react-native-safe-area-context", () => ({
 afterEach(() => {
   mockTopInset = 0;
   mockVersion = undefined;
+  capturedOnPageSelected = undefined;
   jest.restoreAllMocks();
 });
 
@@ -90,7 +127,10 @@ jest.mock("@/utils/atoms/api", () => {
   return { apiAtom: atom(null), userAtom: atom({ Id: "user-1" }) };
 });
 jest.mock("@/providers/GlobalModalProvider", () => ({
-  useGlobalModal: () => ({ showModal: () => {}, hideModal: () => {} }),
+  useGlobalModal: () => ({
+    showModal: mockShowModal,
+    hideModal: mockHideModal,
+  }),
 }));
 // The filter chips stay real, for what they ask for. Their sheet is handed to
 // the modal, never rendered here.
@@ -127,7 +167,7 @@ jest.mock("@/hooks/useOrientation", () => ({
 jest.mock("@/hooks/useLibraryPlayQueue", () => ({
   useLibraryPlayQueue: () => ({
     playAll: () => {},
-    shuffle: () => {},
+    shuffle: mockShuffle,
     isStarting: false,
   }),
 }));
@@ -598,4 +638,95 @@ test("keeps left and right presses inside the TV grid", async () => {
   );
   expect(grid?.props?.trapFocusUp).toBeFalsy();
   expect(grid?.props?.trapFocusDown).toBeFalsy();
+});
+
+test("renders Hills category tabs, toolbar, and item count on phone", async () => {
+  stubReactNative({ OS: "ios", isTV: false });
+  await renderLibrary(LIBRARY_ID, shows(3));
+
+  expect(await screen.findByTestId("hills-library-tab-all")).toBeTruthy();
+  expect(screen.getByTestId("hills-library-tab-continue")).toBeTruthy();
+  expect(screen.getByTestId("hills-library-tab-favorites")).toBeTruthy();
+  expect(screen.getByTestId("hills-library-tab-genres")).toBeTruthy();
+  expect(screen.getByTestId("hills-library-tab-tags")).toBeTruthy();
+  expect(screen.getByTestId("hills-library-tab-collections")).toBeTruthy();
+  expect(screen.getByTestId("hills-library-tab-folders")).toBeTruthy();
+  expect(screen.getByTestId("library-sort-order-btn")).toBeTruthy();
+  expect(screen.getByTestId("library-sort-by-btn")).toBeTruthy();
+  expect(screen.getByTestId("library-grid-density-btn")).toBeTruthy();
+  expect(screen.getByTestId("library-filter-btn")).toBeTruthy();
+  expect(screen.getByTestId("library-shuffle-btn")).toBeTruthy();
+  expect(screen.getByTestId("library-item-count")).toBeTruthy();
+});
+
+test("switches Hills categories via tab tap and horizontal swipe with lazy fetching", async () => {
+  stubReactNative({ OS: "ios", isTV: false });
+  const { api } = await renderLibrary(LIBRARY_ID, shows(3));
+  api.mock.onGet(/\/Items\/Filters2?\?/).reply(200, {
+    Genres: ["Action", "Sci-Fi"],
+    Years: [2025, 2024],
+    Tags: ["4K"],
+  });
+
+  await screen.findByTestId("hills-library-tab-all");
+
+  // Offscreen tabs are not requested until visited.
+  expect(
+    api.mock.history.get.some(({ url }) => url?.includes("IsFavorite")),
+  ).toBe(false);
+
+  // Swipe to Favorites (index 2).
+  await act(async () => {
+    capturedOnPageSelected?.({ nativeEvent: { position: 2 } });
+  });
+  await waitFor(() =>
+    expect(
+      api.mock.history.get.some(({ url }) => url?.includes("IsFavorite")),
+    ).toBe(true),
+  );
+  expect(
+    screen.getByTestId("hills-library-tab-favorites").props.accessibilityState,
+  ).toEqual({ selected: true });
+
+  // Tap Genres tab (index 3) and drill into "Action" in-place.
+  await fireEvent.press(screen.getByTestId("hills-library-tab-genres"));
+  expect(mockPagerSetPage).toHaveBeenCalledWith(3);
+  const actionCard = await screen.findByTestId("hills-taxonomy-genres-Action");
+  await fireEvent.press(actionCard);
+  await waitFor(() =>
+    expect(
+      api.mock.history.get.some(({ url }) => url?.includes("genres=Action")),
+    ).toBe(true),
+  );
+  expect(await screen.findByTestId("hills-taxonomy-back-genres")).toBeTruthy();
+
+  // Swipe to Folders (index 6) and verify non-recursive browsing.
+  await act(async () => {
+    capturedOnPageSelected?.({ nativeEvent: { position: 6 } });
+  });
+  await waitFor(() =>
+    expect(
+      api.mock.history.get.some(({ url }) => url?.includes("recursive=false")),
+    ).toBe(true),
+  );
+});
+
+test("toggles sort order, opens unified filter sheet, and shuffles from Hills toolbar", async () => {
+  stubReactNative({ OS: "ios", isTV: false });
+  const { api } = await renderLibrary(LIBRARY_ID, shows(3));
+
+  await fireEvent.press(await screen.findByTestId("library-sort-order-btn"));
+  await waitFor(() =>
+    expect(
+      api.mock.history.get.some(({ url }) =>
+        url?.includes("sortOrder=Descending"),
+      ),
+    ).toBe(true),
+  );
+
+  await fireEvent.press(screen.getByTestId("library-filter-btn"));
+  expect(mockShowModal).toHaveBeenCalledTimes(1);
+
+  await fireEvent.press(screen.getByTestId("library-shuffle-btn"));
+  expect(mockShuffle).toHaveBeenCalledTimes(1);
 });

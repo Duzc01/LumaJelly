@@ -851,6 +851,39 @@
     "jump_to_letter": "跳至字母",
     "sort": "排序",
     "letters": "A–Z",
+    "items_count": "{{count}} 项目",
+    "folders_root": "根目录",
+    "grid_density": "网格列数",
+    "hills_tabs": {
+      "folders": "文件夹"
+    },
+    "sort_options": {
+      "Default": "默认",
+      "SortName": "名称",
+      "CommunityRating": "社区评分",
+      "CriticRating": "影评评分",
+      "DateCreated": "添加日期",
+      "DateLastContentAdded": "更新日期",
+      "DatePlayed": "播放日期",
+      "PlayCount": "播放次数",
+      "ProductionYear": "发行年份",
+      "Runtime": "片长",
+      "OfficialRating": "内容分级",
+      "PremiereDate": "首映日期",
+      "StartDate": "开始日期",
+      "AirTime": "播出时间",
+      "Studio": "制作商",
+      "IndexNumber": "编号",
+      "Random": "随机"
+    },
+    "filter_states": {
+      "IsUnplayed": "未播放",
+      "IsPlayed": "已播放",
+      "IsResumable": "继续观看",
+      "IsFavorite": "已收藏",
+      "IsFavoriteOrLikes": "收藏或喜欢",
+      "Likes": "想看"
+    },
     "tabs": {
       "items": "项目",
       "collections": "合集",
@@ -890,6 +923,8 @@
       "title": "筛选",
       "title_count": "筛选 · {{count}}",
       "reset": "重置",
+      "play_state": "播放状态",
+      "done": "完成",
       "asc": "升序",
       "desc": "降序"
     }
