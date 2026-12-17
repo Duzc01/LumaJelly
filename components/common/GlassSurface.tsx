@@ -42,6 +42,8 @@ export interface GlassSurfaceProps extends ViewProps {
   iosTintColor?: ColorValue;
   /** Optional overlay color painted above the blur backdrop. */
   overlayColor?: ColorValue;
+  /** Optional overlay color used specifically above native HyperOS blur/glass. */
+  hyperosOverlayColor?: ColorValue;
   /** Solid/translucent backdrop used when no live blur is available. */
   fallbackColor?: ColorValue;
   /** Blur radius in dp for Xiaomi HyperOS native glass/blur. */
@@ -54,6 +56,8 @@ export interface GlassSurfaceProps extends ViewProps {
   hyperosLightIntensity?: number;
   /** Prefer HyperOS 4 native Liquid Glass when available. */
   preferHyperOSLiquidGlass?: boolean;
+  /** Prefer iOS 26+ native Liquid Glass when available; set false for flat frosted surfaces. */
+  preferIosLiquidGlass?: boolean;
   /** Adds a subtle top specular sheen so dark glass separates cleanly from dark backgrounds. */
   specularHighlight?: boolean;
 }
@@ -76,12 +80,14 @@ export const GlassSurface: React.FC<GlassSurfaceProps> = ({
   tint = "default",
   iosTintColor,
   overlayColor,
+  hyperosOverlayColor,
   fallbackColor = FLOATING_TAB_BAR_COLORS.fallbackBackdrop,
   hyperosBlurRadius = HYPEROS_TAB_GLASS_DEFAULTS.blurRadiusDp,
   hyperosTintColor = HYPEROS_TAB_GLASS_DEFAULTS.tintColorHex,
   hyperosRefractionIor = HYPEROS_TAB_GLASS_DEFAULTS.refractionIor,
   hyperosLightIntensity = HYPEROS_TAB_GLASS_DEFAULTS.lightIntensity,
   preferHyperOSLiquidGlass = true,
+  preferIosLiquidGlass = true,
   specularHighlight = true,
   ...props
 }) => {
@@ -116,6 +122,15 @@ export const GlassSurface: React.FC<GlassSurfaceProps> = ({
             preferLiquidGlass={preferHyperOSLiquidGlass}
             onModeChange={handleHyperOSModeChange}
           />
+          {(hyperosOverlayColor ?? overlayColor) ? (
+            <View
+              pointerEvents='none'
+              style={[
+                StyleSheet.absoluteFill,
+                { backgroundColor: hyperosOverlayColor ?? overlayColor },
+              ]}
+            />
+          ) : null}
           {specularHighlight ? (
             <LinearGradient
               pointerEvents='none'
@@ -168,7 +183,7 @@ export const GlassSurface: React.FC<GlassSurfaceProps> = ({
     );
   }
 
-  if (useLiquidGlass) {
+  if (useLiquidGlass && preferIosLiquidGlass) {
     return (
       <GlassView
         glassEffectStyle='regular'

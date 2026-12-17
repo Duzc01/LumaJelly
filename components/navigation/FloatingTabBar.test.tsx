@@ -140,15 +140,15 @@ describe("FloatingTabBar", () => {
     );
   });
 
-  test("uses native HyperOS 4 Liquid Glass on capable Xiaomi Android devices", async () => {
+  test("uses flat native HyperOS frosted blur without curved liquid-glass bevel on Xiaomi Android devices", async () => {
     stubReactNative({ OS: "android", isTV: false });
     mockHyperOSCapability = "liquid-glass";
 
     await render(<FloatingTabBar {...makeTabBarProps()} />);
 
     expect(screen.getByTestId("hyperos-native-glass")).toBeTruthy();
-    expect(capturedHyperOSProps?.preferLiquidGlass).toBe(true);
-    expect(capturedHyperOSProps?.cornerRadius).toBe(30);
+    expect(capturedHyperOSProps?.preferLiquidGlass).toBe(false);
+    expect(capturedHyperOSProps?.cornerRadius).toBe(28);
 
     await act(async () => {
       capturedHyperOSProps?.onModeChange?.({

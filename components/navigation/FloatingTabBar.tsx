@@ -237,6 +237,8 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
         testID='floating-tab-bar-surface'
         blurTarget={blurTarget}
         cornerRadius={FLOATING_TAB_BAR_RADIUS}
+        preferHyperOSLiquidGlass={false}
+        preferIosLiquidGlass={false}
         specularHighlight={false}
         intensity={Platform.OS === "ios" ? 58 : 52}
         tint={Platform.OS === "ios" ? "systemChromeMaterialDark" : "dark"}
@@ -246,6 +248,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
             ? FLOATING_TAB_BAR_COLORS.iosBlurOverlay
             : FLOATING_TAB_BAR_COLORS.androidBlurOverlay
         }
+        hyperosOverlayColor={FLOATING_TAB_BAR_COLORS.hyperosFlatOverlay}
         style={styles.capsule}
       >
         <View style={styles.row} accessibilityRole='tablist'>
@@ -363,7 +366,7 @@ const styles = StyleSheet.create({
     maxWidth: FLOATING_TAB_BAR_MAX_WIDTH,
     height: FLOATING_TAB_BAR_HEIGHT,
     borderRadius: FLOATING_TAB_BAR_RADIUS,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: FLOATING_TAB_BAR_COLORS.border,
   },
   row: {
@@ -372,7 +375,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: FLOATING_TAB_BAR_PADDING_HORIZONTAL,
     paddingVertical: FLOATING_TAB_BAR_PADDING_VERTICAL,
-    gap: 2,
+    gap: 0,
   },
   tabItem: {
     flex: 1,
@@ -389,13 +392,13 @@ const styles = StyleSheet.create({
     opacity: 0.76,
   },
   iconBox: {
-    height: 23,
+    height: 22,
     alignItems: "center",
     justifyContent: "center",
   },
   tabLabel: {
-    fontSize: 11,
-    lineHeight: 13,
+    fontSize: 10.5,
+    lineHeight: 12,
     fontWeight: "500",
     letterSpacing: 0.1,
   },
