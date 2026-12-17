@@ -2,6 +2,7 @@ package expo.modules.mpvplayer.nativeplayer.ui
 
 import expo.modules.mpvplayer.nativeplayer.engine.isRemote
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -99,8 +100,9 @@ private fun CenterControlsContent(
     showsPreviousNext: Boolean,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val scrim = if (style.disc) Color.Transparent else Color.Black.copy(alpha = 0.5f)
+    val scrim = if (style.disc) Color.Transparent else PlayerPillBackground
     val playInk = if (style.disc) Color.Black else Color.White
+    val borderMod = if (style.disc) Modifier else Modifier.border(1.dp, PlayerPillBorder, CircleShape)
 
     Row(
         modifier = if (style.fit) modifier.fillMaxWidth() else modifier,
@@ -119,6 +121,7 @@ private fun CenterControlsContent(
                     .size(style.side)
                     .clip(CircleShape)
                     .background(scrim)
+                    .then(borderMod)
                     .clickable(enabled = enabled) {
                         if (remote) {
                             viewModel.remotePrevious()
@@ -148,6 +151,7 @@ private fun CenterControlsContent(
                     .size(style.seek)
                     .clip(CircleShape)
                     .background(scrim)
+                    .then(borderMod)
                     .clickable(enabled = enabled) {
                         viewModel.haptic()
                         viewModel.seekBy(-viewModel.uiOptions.seekBackwardSec)
@@ -169,7 +173,8 @@ private fun CenterControlsContent(
             modifier = Modifier
                 .size(style.play)
                 .clip(CircleShape)
-                .background(if (style.disc) Color.White else Color.Black.copy(alpha = 0.6f))
+                .background(if (style.disc) Color.White else PlayerPillBackground)
+                .then(borderMod)
                 .clickable(enabled = enabled) {
                     viewModel.togglePlayPause()
                 }
@@ -200,6 +205,7 @@ private fun CenterControlsContent(
                     .size(style.seek)
                     .clip(CircleShape)
                     .background(scrim)
+                    .then(borderMod)
                     .clickable(enabled = enabled) {
                         viewModel.haptic()
                         viewModel.seekBy(viewModel.uiOptions.seekForwardSec)
@@ -226,6 +232,7 @@ private fun CenterControlsContent(
                     .size(style.side)
                     .clip(CircleShape)
                     .background(scrim)
+                    .then(borderMod)
                 .clickable(enabled = enabled) {
                     if (remote) {
                         viewModel.remoteNext()

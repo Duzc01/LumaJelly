@@ -31,6 +31,7 @@ import { useSettings } from "@/utils/atoms/settings";
 import { playerQualityOptions } from "@/utils/bitrate";
 import { resolveRouteTrackIndexes } from "@/utils/directPlayer/routeTrackIndexes";
 import { subtitleDelayQuery } from "@/utils/directPlayer/subtitleDelayParam";
+import { ICON_SIZES } from "../constants";
 import { usePlayerContext } from "../contexts/PlayerContext";
 import { useVideoContext } from "../contexts/VideoContext";
 import { PlaybackSpeedScope } from "../utils/playback-speed-settings";
@@ -445,8 +446,20 @@ const DropdownView = ({
   // Memoize the trigger to prevent re-renders
   const trigger = useMemo(
     () => (
-      <View className='aspect-square flex flex-col rounded-xl items-center justify-center p-2'>
-        <Ionicons name='ellipsis-horizontal' size={24} color={"white"} />
+      <View
+        style={{
+          width: 38,
+          height: 38,
+          borderRadius: 19,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Ionicons
+          name='ellipsis-horizontal'
+          size={ICON_SIZES.HEADER}
+          color={"white"}
+        />
       </View>
     ),
     [],

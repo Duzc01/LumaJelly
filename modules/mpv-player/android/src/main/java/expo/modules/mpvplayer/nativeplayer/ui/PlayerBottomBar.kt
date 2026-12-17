@@ -27,6 +27,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ClosedCaption
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -76,9 +83,11 @@ fun PlayerBottomBar(
     enabled: Boolean = true,
     // The air on each side of the track and the times; couched, the remote screen sets none, so the ink meets its column.
     horizontalPadding: Dp = PlayerBottomBarHorizontalPadding,
+    // Local phone player renders Hills-style title, inline time, scrubber, and bottom play/audio/CC row.
+    showsChromeRow: Boolean = false,
 ) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        BottomBarContent(viewModel, modifier, enabled, horizontalPadding)
+        BottomBarContent(viewModel, modifier, enabled, horizontalPadding, showsChromeRow)
     }
 }
 
@@ -86,20 +95,31 @@ fun PlayerBottomBar(
 val PlayerBottomBarHorizontalPadding = 16.dp
 
 @Composable
-private fun BottomBarContent(viewModel: PlayerViewModel, modifier: Modifier, enabled: Boolean, horizontalPadding: Dp) {
+private fun BottomBarContent(
+    viewModel: PlayerViewModel,
+    modifier: Modifier,
+    enabled: Boolean,
+    horizontalPadding: Dp,
+    showsChromeRow: Boolean,
+) {
     // A live stream has no timeline: the badge stands where a film has its
     // bar and its times.
     if (viewModel.isLive) {
         Row(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(horizontal = horizontalPadding, vertical = 12.dp)
+                .padding(horizontal = horizontalPadding, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             LiveBadge(
                 text = viewModel.strings.get("live"),
                 fontSize = 12.sp,
                 padding = PaddingValues(horizontal = 8.dp, vertical = 3.dp)
             )
+            if (showsChromeRow) {
+                Spacer(modifier = Modifier.weight(1f))
+                BottomTrackActions(viewModel)
+            }
         }
         return
     }
@@ -115,19 +135,87 @@ private fun BottomBarContent(viewModel: PlayerViewModel, modifier: Modifier, ena
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = horizontalPadding, vertical = 12.dp)
+            .padding(horizontal = horizontalPadding, vertical = if (showsChromeRow) 8.dp else 12.dp)
     ) {
-        // Chapter name on the left above the scrubber
-        currentChapter?.name?.let { chName ->
-            Text(
-                text = chName,
-                color = Color.White.copy(alpha = 0.75f),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(bottom = 6.dp)
-            )
+        if (showsChromeRow) {
+            // Hills-style title + subtitle above inline time row
+            val title = viewModel.metadata?.title
+            val subtitle = viewModel.metadata?.subtitle
+            if (!title.isNullOrBlank()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = title,
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(
+                            text = subtitle,
+                            color = Color.White.copy(alpha = 0.68f),
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(3.dp))
+            }
+
+            // Inline elapsed / duration · Ends at + chapter name on the right
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${formatTimeSec(position)} / ${formatTimeSec(duration)}",
+                    color = Color.White.copy(alpha = 0.92f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                if (duration > 0 && position < duration) {
+                    val endsAt = calculateEndsAt(duration - position)
+                    Text(
+                        text = " · ${viewModel.strings.formatEndsAt(endsAt)}",
+                        color = Color.White.copy(alpha = 0.62f),
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                currentChapter?.name?.let { chName ->
+                    Text(
+                        text = chName,
+                        color = Color.White.copy(alpha = 0.72f),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(2.dp))
+        } else {
+            // Chapter name on the left above the scrubber (remote player compact layout)
+            currentChapter?.name?.let { chName ->
+                Text(
+                    text = chName,
+                    color = Color.White.copy(alpha = 0.75f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+            }
         }
 
         // Scrubber with time labels
@@ -140,43 +228,111 @@ private fun BottomBarContent(viewModel: PlayerViewModel, modifier: Modifier, ena
             enabled = enabled,
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Time labels & ends-at
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Elapsed
-            Text(
-                text = formatTimeSec(position),
-                color = Color.White,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium
-            )
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            // Duration & Ends at
+        if (showsChromeRow) {
+            // Hills bottom action row: Play/Pause on left, Audio + CC quick pickers on right
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (duration > 0 && position < duration) {
-                    val endsAt = calculateEndsAt(duration - position)
-                    Text(
-                        text = viewModel.strings.formatEndsAt(endsAt),
-                        color = Color.White.copy(alpha = 0.6f),
-                        fontSize = 11.sp
+                IconButton(
+                    onClick = { viewModel.togglePlayPause() },
+                    modifier = Modifier.size(38.dp)
+                ) {
+                    Icon(
+                        imageVector = if (viewModel.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = viewModel.playPauseLabel,
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp)
                     )
                 }
 
+                Spacer(modifier = Modifier.weight(1f))
+
+                BottomTrackActions(viewModel)
+            }
+        } else {
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Time labels & ends-at
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Elapsed
                 Text(
-                    text = formatTimeSec(duration),
-                    color = Color.White.copy(alpha = 0.7f),
+                    text = formatTimeSec(position),
+                    color = Color.White,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
                 )
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                // Duration & Ends at
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (duration > 0 && position < duration) {
+                        val endsAt = calculateEndsAt(duration - position)
+                        Text(
+                            text = viewModel.strings.formatEndsAt(endsAt),
+                            color = Color.White.copy(alpha = 0.6f),
+                            fontSize = 11.sp
+                        )
+                    }
+
+                    Text(
+                        text = formatTimeSec(duration),
+                        color = Color.White.copy(alpha = 0.7f),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomTrackActions(viewModel: PlayerViewModel) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        if (viewModel.audioMenu.isNotEmpty()) {
+            AudioMenu(viewModel) { open ->
+                IconButton(
+                    onClick = open,
+                    modifier = Modifier.size(38.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MusicNote,
+                        contentDescription = viewModel.strings.get("audio", "Audio"),
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+        }
+
+        if (viewModel.subtitleMenu.isNotEmpty()) {
+            val subtitleActive = viewModel.subtitleMenu
+                .firstOrNull { it.selected }
+                ?.jellyfinIndex
+                ?.let { it >= 0 } == true
+            SubtitleMenu(viewModel) { open ->
+                IconButton(
+                    onClick = open,
+                    modifier = Modifier.size(38.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ClosedCaption,
+                        contentDescription = viewModel.strings.get("subtitles", "Subtitles"),
+                        tint = if (subtitleActive) PlayerAccentColor else Color.White,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
             }
         }
     }
@@ -303,8 +459,8 @@ private fun ScrubberBar(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(6.dp)
-                .clip(RoundedCornerShape(3.dp))
+                .height(5.dp)
+                .clip(RoundedCornerShape(2.5.dp))
                 .background(PlayerTrackBackground)
                 .pointerInput(duration) {
                     detectTapGestures { offset ->

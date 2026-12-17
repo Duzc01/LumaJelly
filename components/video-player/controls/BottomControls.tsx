@@ -5,7 +5,7 @@ import type {
 } from "@jellyfin/sdk/lib/generated-client";
 import { type FC, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, View } from "react-native";
+import { Pressable, StyleSheet, TouchableOpacity, View } from "react-native";
 import { Slider } from "react-native-awesome-slider";
 import { type SharedValue } from "react-native-reanimated";
 import { ChapterList } from "@/components/chapters/ChapterList";
@@ -18,12 +18,13 @@ import {
   hasChapterMarkers,
 } from "@/utils/chapters";
 import { episodeSubtitle } from "@/utils/episodeLabel";
+import { ICON_SIZES, PLAYER_THEME } from "./constants";
 import { TimeDisplay } from "./TimeDisplay";
+import { TrackQuickPickers } from "./TrackQuickPickers";
 import { TrickplayBubble } from "./TrickplayBubble";
 
-// Chapter tick height in dp — matches the slider track height for a clean,
-// flush look (no top/bottom overflow).
-const TICK_HEIGHT = 10;
+// Chapter tick height in dp — matches the sleek Hills-style 5dp track height.
+const TICK_HEIGHT = 5;
 
 interface BottomControlsProps {
   item: BaseItemDto;
@@ -32,6 +33,8 @@ interface BottomControlsProps {
   /** Total media duration in milliseconds. */
   durationMs: number;
   showControls: boolean;
+  isPlaying: boolean;
+  togglePlay: () => void;
   isSliding: boolean;
   showRemoteBubble: boolean;
   currentTime: number;
@@ -69,6 +72,9 @@ interface BottomControlsProps {
     minutes: number;
     seconds: number;
   };
+  subtitleDelay?: number;
+  onSubtitleDelayChange?: (seconds: number) => void;
+  onOpenSubtitleScale?: () => void;
 }
 
 export const BottomControls: FC<BottomControlsProps> = ({
@@ -76,6 +82,8 @@ export const BottomControls: FC<BottomControlsProps> = ({
   chapters,
   durationMs,
   showControls,
+  isPlaying,
+  togglePlay,
   isSliding,
   showRemoteBubble,
   currentTime,
@@ -94,6 +102,9 @@ export const BottomControls: FC<BottomControlsProps> = ({
   trickPlayUrl,
   trickplayInfo,
   time,
+  subtitleDelay,
+  onSubtitleDelayChange,
+  onOpenSubtitleScale,
 }) => {
   const { t } = useTranslation();
   const insets = useControlsSafeAreaInsets();
@@ -131,109 +142,135 @@ export const BottomControls: FC<BottomControlsProps> = ({
           position: "absolute",
           right: insets.right,
           left: insets.left,
-          bottom: Math.max(insets.bottom - 17, 0),
+          bottom: Math.max(insets.bottom, 10),
         },
       ]}
-      className={"flex flex-col px-2"}
+      className={"flex flex-col px-5"}
       onTouchStart={handleControlsInteraction}
     >
+      {/* Hills-style info row above scrubber: Title + inline 00:28 / 10:34 */}
       <View
-        className='shrink flex flex-col justify-center'
-        style={{
-          flexDirection: "row",
-          justifyContent: "space-between",
-        }}
+        style={styles.headerRow}
+        pointerEvents={showControls ? "box-none" : "none"}
       >
-        <View
-          className='flex flex-col items-start shrink'
-          pointerEvents={showControls ? "box-none" : "none"}
-        >
-          {item?.Type === "Episode" && (
-            <Text className='opacity-50'>{episodeSubtitle(t, item)}</Text>
-          )}
-          <Text className='font-bold text-xl'>{item?.Name}</Text>
-          {item?.Type === "Movie" && (
-            <Text className='text-xs opacity-50'>{item?.ProductionYear}</Text>
-          )}
-          {item?.Type === "Audio" && (
-            <Text className='text-xs opacity-50'>{item?.Album}</Text>
-          )}
-          {currentChapterName ? (
-            <Text className='text-xs opacity-70 mt-1' numberOfLines={1}>
-              {currentChapterName}
+        <View style={styles.titleBlock}>
+          <View style={styles.titleLine}>
+            <Text
+              className='font-semibold text-[16px] text-white shrink'
+              numberOfLines={1}
+            >
+              {item?.Name}
             </Text>
-          ) : null}
+            {item?.Type === "Episode" && (
+              <Text
+                className='text-[12px] text-white/65 ml-2 shrink-0'
+                numberOfLines={1}
+              >
+                {episodeSubtitle(t, item)}
+              </Text>
+            )}
+          </View>
+          <View style={styles.metaLine}>
+            <TimeDisplay
+              currentTime={currentTime}
+              remainingTime={remainingTime}
+              durationMs={durationMs}
+            />
+            {currentChapterName ? (
+              <Text
+                className='text-[11px] text-white/60 ml-2 shrink'
+                numberOfLines={1}
+              >
+                · {currentChapterName}
+              </Text>
+            ) : null}
+          </View>
         </View>
-        <View className='flex flex-row items-end space-x-2 shrink-0 pr-2 pb-1'>
+      </View>
+
+      {/* Hills-style sleek scrubber with crisp circular white thumb */}
+      <View
+        style={styles.scrubberWrap}
+        pointerEvents={showControls ? "box-none" : "none"}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+      >
+        <Slider
+          theme={{
+            maximumTrackTintColor: PLAYER_THEME.TRACK_BG,
+            minimumTrackTintColor: PLAYER_THEME.TRACK_FILL,
+            cacheTrackTintColor: PLAYER_THEME.TRACK_CACHE,
+            bubbleBackgroundColor: "#fff",
+            bubbleTextColor: "#666",
+            heartbeatColor: "#999",
+          }}
+          renderThumb={() => (
+            <View style={[styles.thumb, isSliding && styles.thumbActive]} />
+          )}
+          cache={cacheProgress}
+          onSlidingStart={handleSliderStart}
+          onSlidingComplete={handleSliderComplete}
+          onValueChange={handleSliderChange}
+          containerStyle={{
+            borderRadius: 100,
+          }}
+          renderBubble={() =>
+            (isSliding || showRemoteBubble) && (
+              <TrickplayBubble
+                trickPlayUrl={trickPlayUrl}
+                trickplayInfo={trickplayInfo}
+                time={time}
+                chapterName={scrubChapterName}
+              />
+            )
+          }
+          sliderHeight={5}
+          thumbWidth={14}
+          progress={effectiveProgress}
+          minimumValue={min}
+          maximumValue={max}
+        />
+        <ChapterTicks markers={chapterMarkerList} height={TICK_HEIGHT} />
+      </View>
+
+      {/* Hills-style bottom action row: play/pause on left, chapters + audio + CC on right */}
+      <View
+        style={styles.actionRow}
+        pointerEvents={showControls ? "box-none" : "none"}
+      >
+        <TouchableOpacity
+          onPress={togglePlay}
+          style={styles.playToggle}
+          hitSlop={8}
+          accessibilityLabel={isPlaying ? "Pause" : "Play"}
+        >
+          <Ionicons
+            name={isPlaying ? "pause" : "play"}
+            size={ICON_SIZES.BOTTOM}
+            color='white'
+          />
+        </TouchableOpacity>
+
+        <View style={styles.rightActions}>
           {hasChapters && (
             <Pressable
               onPress={() => setChapterListVisible(true)}
               hitSlop={10}
-              // mb centers the bare 24px icon on the taller skip/next buttons
-              className='justify-center ml-4 mb-1'
+              style={styles.chapterTrigger}
               accessibilityRole='button'
               accessibilityLabel={t("chapters.open")}
             >
-              <Ionicons name='bookmarks' size={24} color='white' />
+              <Ionicons
+                name='bookmarks-outline'
+                size={ICON_SIZES.BOTTOM - 1}
+                color='white'
+              />
             </Pressable>
           )}
-        </View>
-      </View>
-      <View
-        className={"flex flex-col-reverse rounded-lg items-center my-2"}
-        pointerEvents={showControls ? "box-none" : "none"}
-      >
-        <View className={"flex flex-col w-full shrink"}>
-          <View
-            style={{
-              height: 10,
-              justifyContent: "center",
-              alignItems: "stretch",
-              // Allow chapter ticks taller than the 10px track to bleed out
-              // top/bottom (RN defaults to overflow: "hidden" on Android).
-              overflow: "visible",
-            }}
-            onTouchStart={handleTouchStart}
-            onTouchEnd={handleTouchEnd}
-          >
-            <Slider
-              theme={{
-                maximumTrackTintColor: "rgba(255,255,255,0.2)",
-                minimumTrackTintColor: "#fff",
-                cacheTrackTintColor: "rgba(255,255,255,0.3)",
-                bubbleBackgroundColor: "#fff",
-                bubbleTextColor: "#666",
-                heartbeatColor: "#999",
-              }}
-              renderThumb={() => null}
-              cache={cacheProgress}
-              onSlidingStart={handleSliderStart}
-              onSlidingComplete={handleSliderComplete}
-              onValueChange={handleSliderChange}
-              containerStyle={{
-                borderRadius: 100,
-              }}
-              renderBubble={() =>
-                (isSliding || showRemoteBubble) && (
-                  <TrickplayBubble
-                    trickPlayUrl={trickPlayUrl}
-                    trickplayInfo={trickplayInfo}
-                    time={time}
-                    chapterName={scrubChapterName}
-                  />
-                )
-              }
-              sliderHeight={10}
-              thumbWidth={0}
-              progress={effectiveProgress}
-              minimumValue={min}
-              maximumValue={max}
-            />
-            <ChapterTicks markers={chapterMarkerList} height={TICK_HEIGHT} />
-          </View>
-          <TimeDisplay
-            currentTime={currentTime}
-            remainingTime={remainingTime}
+          <TrackQuickPickers
+            subtitleDelay={subtitleDelay}
+            onSubtitleDelayChange={onSubtitleDelayChange}
+            onOpenSubtitleScale={onOpenSubtitleScale}
           />
         </View>
       </View>
@@ -247,3 +284,71 @@ export const BottomControls: FC<BottomControlsProps> = ({
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
+  titleBlock: {
+    flex: 1,
+    gap: 2,
+  },
+  titleLine: {
+    flexDirection: "row",
+    alignItems: "baseline",
+  },
+  metaLine: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  scrubberWrap: {
+    height: 22,
+    justifyContent: "center",
+    alignItems: "stretch",
+    overflow: "visible",
+  },
+  thumb: {
+    width: 13,
+    height: 13,
+    borderRadius: 6.5,
+    backgroundColor: "#FFFFFF",
+    shadowColor: "#000000",
+    shadowOpacity: 0.4,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 3,
+  },
+  thumbActive: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+  },
+  actionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 4,
+  },
+  playToggle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rightActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  chapterTrigger: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});

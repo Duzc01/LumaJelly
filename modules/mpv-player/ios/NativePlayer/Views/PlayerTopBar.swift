@@ -1,9 +1,9 @@
 #if os(iOS)
 import SwiftUI
 
-/// Top bar: close, title block, then PiP / episode list / speed / audio /
-/// subtitle / more menus. Menu contents are display models pushed down by JS
-/// (updateTrackMenus); taps emit intent events — selection logic stays in JS.
+/// Hills-aligned top bar: back arrow on left, live wall clock in center,
+/// compact utility triggers on right (audio & subtitle quick pickers live in
+/// the bottom action row).
 struct PlayerTopBar: View {
 	@ObservedObject var viewModel: PlayerViewModel
 	/// Narrow widths (portrait phones): the fixed button row would outgrow
@@ -19,86 +19,90 @@ struct PlayerTopBar: View {
 	/// included, needs about 332 pt, and a 375 pt screen leaves 327 inside the 24 pt side padding.
 	static let pictureInPictureFoldWidth: CGFloat = 380
 
-	private var buttonSize: CGFloat { compact ? 40 : 44 }
+	private var buttonSize: CGFloat { compact ? 36 : 40 }
+
+	private static let clockFormatter: DateFormatter = {
+		let formatter = DateFormatter()
+		formatter.dateFormat = "HH:mm"
+		return formatter
+	}()
 
 	var body: some View {
-		HStack(spacing: 4) {
-			barButton(systemName: "xmark") {
-				viewModel.close()
+		ZStack {
+			if !compact {
+				TimelineView(.periodic(from: .now, by: 15)) { context in
+					Text(Self.clockFormatter.string(from: context.date))
+						.font(.subheadline.weight(.medium).monospacedDigit())
+						.foregroundStyle(.white.opacity(0.92))
+				}
+				.allowsHitTesting(false)
 			}
-			.accessibilityLabel(viewModel.str("close", "Close"))
 
-			VStack(alignment: .leading, spacing: 2) {
-				if let title = viewModel.metadata?.title {
-					Text(title)
-						.font(.subheadline.weight(.semibold))
-						.foregroundStyle(.white)
-						.lineLimit(1)
+			HStack(spacing: 4) {
+				barButton(systemName: "chevron.left") {
+					viewModel.close()
 				}
-				if let subtitle = viewModel.metadata?.subtitle {
-					Text(subtitle)
-						.font(.caption)
-						.foregroundStyle(.white.opacity(0.7))
-						.lineLimit(1)
-				}
+				.accessibilityLabel(viewModel.str("close", "Close"))
+
 				if let group = viewModel.syncPlay {
 					Text("\(group.groupName) · \(group.connected ? group.status : viewModel.syncStr("reconnecting", "Reconnecting"))")
-						.font(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(.white)
+						.lineLimit(1)
+						.padding(.horizontal, 8)
+						.padding(.vertical, 3)
+						.background(Color(white: 0.08, opacity: 0.72), in: Capsule())
+						.overlay(Capsule().stroke(.white.opacity(0.16), lineWidth: 1))
 				}
-			}
-			.padding(.leading, 8)
 
-			Spacer(minLength: 12)
+				Spacer(minLength: 12)
 
-			if viewModel.isSyncPlayActive {
-				barButton(systemName: "person.2.fill") { viewModel.openSyncPlayQueue() }
-					.accessibilityLabel(viewModel.syncStr("queue", "Queue"))
-					.accessibilityIdentifier("syncplay-open-queue")
-			}
-
-			// Not in a SyncPlay group, which a later join can bring into a player that showed it.
-			if viewModel.capabilities.cast && !viewModel.isSyncPlayActive {
-				CastBarButton(viewModel: viewModel, size: buttonSize)
-			}
-
-			if viewModel.capabilities.pictureInPicture && !foldsPictureInPicture {
-				barButton(systemName: viewModel.isPipActive ? "pip.exit" : "pip.enter") {
-					viewModel.togglePictureInPicture()
+				if viewModel.isSyncPlayActive {
+					barButton(systemName: "person.2.fill") { viewModel.openSyncPlayQueue() }
+						.accessibilityLabel(viewModel.syncStr("queue", "Queue"))
+						.accessibilityIdentifier("syncplay-open-queue")
 				}
-			}
 
-			if !compact && viewModel.capabilities.zoom {
-				barButton(
-					systemName: viewModel.isZoomedToFill
-						? "arrow.down.right.and.arrow.up.left"
-						: "arrow.up.left.and.arrow.down.right"
-				) {
-					viewModel.toggleZoomToFill()
+				// Not in a SyncPlay group, which a later join can bring into a player that showed it.
+				if viewModel.capabilities.cast && !viewModel.isSyncPlayActive {
+					CastBarButton(viewModel: viewModel, size: buttonSize)
 				}
-			}
 
-			if !viewModel.isSyncPlayActive && !viewModel.episodeList.isEmpty {
-				barButton(systemName: "list.bullet") {
-					viewModel.showEpisodeList = true
-					viewModel.scheduleAutoHide()
+				if !viewModel.isSyncPlayActive && !viewModel.episodeList.isEmpty {
+					barButton(systemName: "list.bullet") {
+						viewModel.showEpisodeList = true
+						viewModel.scheduleAutoHide()
+					}
+					.accessibilityLabel(viewModel.str("episodes", "Episodes"))
 				}
-				.accessibilityLabel(viewModel.str("episodes", "Episodes"))
-			}
 
-			if !compact && viewModel.canChangeSpeed {
-				SpeedMenu(viewModel: viewModel) { barIcon(systemName: "speedometer") }
-			}
+				if viewModel.capabilities.pictureInPicture && !foldsPictureInPicture {
+					barButton(systemName: viewModel.isPipActive ? "pip.exit" : "pip.enter") {
+						viewModel.togglePictureInPicture()
+					}
+				}
 
-			if !viewModel.audioMenu.isEmpty {
-				AudioMenu(viewModel: viewModel) { barIcon(systemName: "waveform") }
-			}
+				if !compact && viewModel.capabilities.zoom {
+					barButton(
+						systemName: viewModel.isZoomedToFill
+							? "arrow.down.right.and.arrow.up.left"
+							: "arrow.up.left.and.arrow.down.right"
+					) {
+						viewModel.toggleZoomToFill()
+					}
+				}
 
-			if !viewModel.subtitleMenu.isEmpty {
-				SubtitleMenu(viewModel: viewModel) { barIcon(systemName: "captions.bubble") }
-			}
+				if !compact && viewModel.capabilities.technicalInfo {
+					barButton(systemName: "info.circle") {
+						viewModel.showTechnicalInfo.toggle()
+						viewModel.scheduleAutoHide()
+					}
+					.accessibilityLabel(viewModel.str("technicalInfo", "Technical Info"))
+				}
 
-			MoreMenu(viewModel: viewModel, compact: compact, foldsPictureInPicture: foldsPictureInPicture) {
-				barIcon(systemName: "ellipsis.circle")
+				MoreMenu(viewModel: viewModel, compact: compact, foldsPictureInPicture: foldsPictureInPicture) {
+					barIcon(systemName: "ellipsis")
+				}
 			}
 		}
 	}

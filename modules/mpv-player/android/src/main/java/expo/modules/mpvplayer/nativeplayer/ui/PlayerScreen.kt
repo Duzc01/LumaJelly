@@ -4,8 +4,12 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -17,15 +21,29 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import expo.modules.mpvplayer.nativeplayer.PlayerViewModel
+import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun PlayerScreen(
@@ -62,7 +80,7 @@ fun PlayerScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(150.dp)
+                        .height(190.dp)
                         .align(Alignment.BottomCenter)
                         .background(
                             Brush.verticalGradient(
@@ -98,11 +116,51 @@ fun PlayerScreen(
                         .windowInsetsPadding(
                             WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
                         )
-                        .padding(horizontal = if (viewModel.uiOptions.showVolumeSlider || viewModel.uiOptions.showBrightnessSlider) 62.dp else 24.dp)
+                        .padding(horizontal = 64.dp)
                 )
+
+                // Hills-style floating left lock button
+                if (viewModel.capabilities.lockControls) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .windowInsetsPadding(
+                                WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
+                            )
+                            .padding(start = 16.dp)
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .background(PlayerPillBackground)
+                            .border(1.dp, PlayerPillBorder, CircleShape)
+                            .clickable { viewModel.lockControls() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LockOpen,
+                            contentDescription = viewModel.strings.get("lockControls", "Lock Controls"),
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                // Hills-style floating right vertical speed pill (+ / 1.0x / -)
+                if (viewModel.canChangeSpeed && viewModel.capabilities.speed) {
+                    HillsSpeedPill(
+                        speed = viewModel.speed,
+                        onSpeedChange = { viewModel.setSpeed(it) },
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .windowInsetsPadding(
+                                WindowInsets.safeDrawing.only(WindowInsetsSides.End)
+                            )
+                            .padding(end = 16.dp)
+                    )
+                }
 
                 PlayerBottomBar(
                     viewModel = viewModel,
+                    showsChromeRow = true,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .windowInsetsPadding(
@@ -130,7 +188,7 @@ fun PlayerScreen(
             }
         }
 
-        // Layer 5: Edge Sliders (Brightness left, Volume right)
+        // Layer 5: Transient Edge Sliders (shown only during brightness/volume gestures or hardware volume)
         Row(
             modifier = Modifier
                 .fillMaxSize()
@@ -141,7 +199,7 @@ fun PlayerScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (viewModel.uiOptions.showBrightnessSlider && viewModel.capabilities.brightness &&
-                (viewModel.controlsVisible || viewModel.brightnessSliderRevealed)
+                viewModel.brightnessSliderRevealed
             ) {
                 BrightnessSliderView(
                     viewModel = viewModel,
@@ -150,7 +208,7 @@ fun PlayerScreen(
             }
             Spacer(modifier = Modifier.weight(1f))
             if (viewModel.uiOptions.showVolumeSlider &&
-                (viewModel.controlsVisible || viewModel.volumeSliderRevealed)
+                viewModel.volumeSliderRevealed
             ) {
                 VolumeSliderView(
                     viewModel = viewModel,
@@ -169,7 +227,7 @@ fun PlayerScreen(
                     )
                     // Clears the bottom bar, which carries a chapter label and
                     // an ends-at line above the scrubber (iOS parity).
-                    .padding(end = 24.dp, bottom = if (viewModel.controlsVisible) 124.dp else 32.dp),
+                    .padding(end = 24.dp, bottom = if (viewModel.controlsVisible) 148.dp else 32.dp),
                 contentAlignment = Alignment.BottomEnd
             ) {
                 val countdown = viewModel.countdownRemaining
@@ -295,5 +353,87 @@ fun PlayerScreen(
 
         // Layer 13: Playback error, above everything (iOS parity)
         PlayerErrorOverlay(viewModel = viewModel)
+    }
+}
+
+@Composable
+private fun HillsSpeedPill(
+    speed: Double,
+    onSpeedChange: (Double) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val step = 0.25
+    val minSpeed = 0.5
+    val maxSpeed = 3.0
+    val isModified = kotlin.math.abs(speed - 1.0) > 0.01
+
+    Column(
+        modifier = modifier
+            .width(42.dp)
+            .clip(RoundedCornerShape(21.dp))
+            .background(PlayerPillBackground)
+            .border(1.dp, PlayerPillBorder, RoundedCornerShape(21.dp))
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .clickable(enabled = speed < maxSpeed) {
+                    val next = (((speed + step) * 4.0).roundToInt() / 4.0).coerceIn(minSpeed, maxSpeed)
+                    onSpeedChange(next)
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = "Increase playback speed",
+                tint = if (speed < maxSpeed) Color.White else Color.White.copy(alpha = 0.35f),
+                modifier = Modifier.size(16.dp)
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onSpeedChange(1.0) }
+                .padding(vertical = 2.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            val label = if (speed % 1.0 == 0.0) {
+                String.format(Locale.US, "%.1fx", speed)
+            } else if ((speed * 10) % 1.0 == 0.0) {
+                String.format(Locale.US, "%.1fx", speed)
+            } else {
+                String.format(Locale.US, "%.2fx", speed)
+            }
+            Text(
+                text = label,
+                color = if (isModified) PlayerAccentColor else Color.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .clickable(enabled = speed > minSpeed) {
+                    val next = (((speed - step) * 4.0).roundToInt() / 4.0).coerceIn(minSpeed, maxSpeed)
+                    onSpeedChange(next)
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.Remove,
+                contentDescription = "Decrease playback speed",
+                tint = if (speed > minSpeed) Color.White else Color.White.copy(alpha = 0.35f),
+                modifier = Modifier.size(16.dp)
+            )
+        }
     }
 }

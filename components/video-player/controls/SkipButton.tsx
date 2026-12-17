@@ -1,6 +1,12 @@
 import type React from "react";
-import { TouchableOpacity, View, type ViewProps } from "react-native";
+import {
+  StyleSheet,
+  TouchableOpacity,
+  View,
+  type ViewProps,
+} from "react-native";
 import { Text } from "@/components/common/Text";
+import { PLAYER_THEME } from "./constants";
 
 interface SkipButtonProps extends ViewProps {
   onPress: () => void;
@@ -18,12 +24,29 @@ const SkipButton: React.FC<SkipButtonProps> = ({
     <View className={showButton ? "flex" : "hidden"} {...props}>
       <TouchableOpacity
         onPress={onPress}
-        className='bg-black/60 rounded-md px-3 py-2 border border-neutral-900'
+        style={styles.pill}
+        activeOpacity={0.78}
       >
-        <Text className='text-sm font-bold'>{buttonText}</Text>
+        <Text style={styles.label}>{buttonText}</Text>
       </TouchableOpacity>
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  pill: {
+    backgroundColor: PLAYER_THEME.SURFACE,
+    borderColor: PLAYER_THEME.BORDER,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  label: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "600",
+  },
+});
 
 export default SkipButton;

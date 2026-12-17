@@ -149,15 +149,15 @@ function SettingsMobile() {
               showArrow
               title={t("home.settings.appearance.title")}
             />
+          </ListGroup>
+        </View>
+
+        <View className='mb-4'>
+          <ListGroup>
             <ListItem
               onPress={() => router.push("/settings/plugins/page")}
               showArrow
               title={t("home.settings.plugins.plugins_title")}
-            />
-            <ListItem
-              onPress={() => router.push("/settings/intro/page")}
-              showArrow
-              title={t("home.settings.intro.title")}
             />
             <ListItem
               onPress={() => router.push("/settings/network/page")}

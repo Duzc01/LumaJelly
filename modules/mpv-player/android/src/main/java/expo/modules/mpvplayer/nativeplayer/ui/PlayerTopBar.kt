@@ -1,34 +1,37 @@
 package expo.modules.mpvplayer.nativeplayer.ui
 
 import android.graphics.Rect
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.CastConnected
-import androidx.compose.material.icons.filled.ClosedCaption
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FormatListBulleted
-import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PictureInPicture
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -38,6 +41,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import expo.modules.mpvplayer.cast.target.TargetPhase
 import expo.modules.mpvplayer.nativeplayer.PlayerViewModel
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
@@ -47,180 +54,165 @@ fun PlayerTopBar(
     onPipClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    Row(
+    var clockText by remember { mutableStateOf(formatWallClock()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            clockText = formatWallClock()
+            delay(15_000L)
+        }
+    }
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
-        // Close button
-        IconButton(
-            onClick = { viewModel.close() },
-            modifier = Modifier.size(40.dp)
+        // Left: Back arrow + SyncPlay badge
+        Row(
+            modifier = Modifier.align(Alignment.CenterStart),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(
-                imageVector = Icons.Default.Close,
-                contentDescription = viewModel.strings.get("close", "Close"),
-                tint = Color.White
-            )
-        }
+            IconButton(
+                onClick = { viewModel.close() },
+                modifier = Modifier.size(40.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = viewModel.strings.get("close", "Close"),
+                    tint = Color.White
+                )
+            }
 
-        // Title and Subtitle
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 8.dp)
-        ) {
-            viewModel.metadata?.title?.let { title ->
-                Text(
-                    text = title,
-                    color = Color.White,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            viewModel.metadata?.subtitle?.let { subtitle ->
-                Text(
-                    text = subtitle,
-                    color = Color.White.copy(alpha = 0.7f),
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
             viewModel.syncPlay?.let { state ->
                 Text(
                     text = "${state.groupName} · ${if (state.connected) state.status else viewModel.syncStr("reconnecting", "Reconnecting")}",
                     color = PlayerAccentColor,
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(PlayerPillBackground)
+                        .border(1.dp, PlayerPillBorder, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
                 )
             }
         }
 
-        // Not in a SyncPlay group, which a later join can bring into a player that showed it.
-        if (viewModel.capabilities.cast && !viewModel.syncPlayActive) CastButton(viewModel)
-
-        if (viewModel.syncPlayActive) {
-            IconButton(onClick = { viewModel.openSyncPlayQueue() }, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    imageVector = Icons.Default.FormatListBulleted,
-                    contentDescription = viewModel.syncStr("queue", "Queue"),
-                    tint = PlayerAccentColor
-                )
-            }
+        // Center: Hills-style live wall clock (hidden on narrow portrait to avoid crowding icons)
+        if (!compact) {
+            Text(
+                text = clockText,
+                color = Color.White.copy(alpha = 0.92f),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.align(Alignment.Center)
+            )
         }
 
-        // PiP Button
-        if (onPipClick != null) {
-            IconButton(
-                onClick = { onPipClick() },
-                modifier = Modifier.size(40.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.PictureInPicture,
-                    contentDescription = viewModel.str("pictureInPicture", "Picture in picture"),
-                    tint = Color.White
-                )
-            }
-        }
+        // Right: Compact utility icon row
+        Row(
+            modifier = Modifier.align(Alignment.CenterEnd),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            // Not in a SyncPlay group, which a later join can bring into a player that showed it.
+            if (viewModel.capabilities.cast && !viewModel.syncPlayActive) CastButton(viewModel)
 
-        // Zoom to fill button (if not compact)
-        if (!compact && viewModel.capabilities.zoom) {
-            IconButton(
-                onClick = { viewModel.toggleZoomToFill() },
-                modifier = Modifier.size(40.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.AspectRatio,
-                    contentDescription = viewModel.strings.get("zoomToFill", "Zoom to Fill"),
-                    tint = if (viewModel.isZoomedToFill) PlayerAccentColor else Color.White
-                )
+            if (viewModel.syncPlayActive) {
+                IconButton(onClick = { viewModel.openSyncPlayQueue() }, modifier = Modifier.size(40.dp)) {
+                    Icon(
+                        imageVector = Icons.Default.FormatListBulleted,
+                        contentDescription = viewModel.syncStr("queue", "Queue"),
+                        tint = PlayerAccentColor
+                    )
+                }
             }
-        }
 
-        // Episode list button
-        if (viewModel.episodeList.isNotEmpty() && !viewModel.syncPlayActive) {
-            IconButton(
-                onClick = {
-                    viewModel.showEpisodeList = true
-                    viewModel.scheduleAutoHide()
-                },
-                modifier = Modifier.size(40.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.FormatListBulleted,
-                    contentDescription = viewModel.strings.get("episodes", "Episodes"),
-                    tint = Color.White
-                )
+            // Episode list button
+            if (viewModel.episodeList.isNotEmpty() && !viewModel.syncPlayActive) {
+                IconButton(
+                    onClick = {
+                        viewModel.showEpisodeList = true
+                        viewModel.scheduleAutoHide()
+                    },
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.FormatListBulleted,
+                        contentDescription = viewModel.strings.get("episodes", "Episodes"),
+                        tint = Color.White
+                    )
+                }
             }
-        }
 
-        // Speed Menu Button (if not compact)
-        if (!compact && viewModel.canChangeSpeed && viewModel.capabilities.speed) {
-            SpeedMenu(viewModel) { open ->
+            // PiP Button
+            if (onPipClick != null) {
+                IconButton(
+                    onClick = { onPipClick() },
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PictureInPicture,
+                        contentDescription = viewModel.str("pictureInPicture", "Picture in picture"),
+                        tint = Color.White
+                    )
+                }
+            }
+
+            // Zoom to fill button (if not compact)
+            if (!compact && viewModel.capabilities.zoom) {
+                IconButton(
+                    onClick = { viewModel.toggleZoomToFill() },
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AspectRatio,
+                        contentDescription = viewModel.strings.get("zoomToFill", "Zoom to Fill"),
+                        tint = if (viewModel.isZoomedToFill) PlayerAccentColor else Color.White
+                    )
+                }
+            }
+
+            // Technical info button
+            if (!compact && viewModel.capabilities.technicalInfo) {
+                IconButton(
+                    onClick = {
+                        viewModel.showTechnicalInfo = !viewModel.showTechnicalInfo
+                        viewModel.scheduleAutoHide()
+                    },
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Info,
+                        contentDescription = viewModel.strings.get("technicalInfo", "Technical Info"),
+                        tint = if (viewModel.showTechnicalInfo) PlayerAccentColor else Color.White
+                    )
+                }
+            }
+
+            // More Menu
+            MoreMenu(viewModel, compact = compact) { open ->
                 IconButton(
                     onClick = open,
                     modifier = Modifier.size(40.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Speed,
-                        contentDescription = viewModel.strings.get("speed", "Speed"),
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = "More",
                         tint = Color.White
                     )
                 }
-            }
-        }
-
-        // Audio Menu
-        if (viewModel.audioMenu.isNotEmpty()) {
-            AudioMenu(viewModel) { open ->
-                IconButton(
-                    onClick = open,
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.GraphicEq,
-                        contentDescription = viewModel.strings.get("audio", "Audio"),
-                        tint = Color.White
-                    )
-                }
-            }
-        }
-
-        // Subtitles Menu
-        if (viewModel.subtitleMenu.isNotEmpty()) {
-            SubtitleMenu(viewModel) { open ->
-                IconButton(
-                    onClick = open,
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.ClosedCaption,
-                        contentDescription = viewModel.strings.get("subtitles", "Subtitles"),
-                        tint = Color.White
-                    )
-                }
-            }
-        }
-
-        // More Menu
-        MoreMenu(viewModel, compact = compact) { open ->
-            IconButton(
-                onClick = open,
-                modifier = Modifier.size(40.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.MoreVert,
-                    contentDescription = "More",
-                    tint = Color.White
-                )
             }
         }
     }
+}
+
+private fun formatWallClock(): String {
+    val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+    return fmt.format(Date())
 }
 
 fun formatTimeSec(seconds: Double): String {

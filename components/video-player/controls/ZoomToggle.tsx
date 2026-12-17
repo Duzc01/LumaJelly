@@ -30,7 +30,13 @@ export const ZoomToggle: React.FC<ZoomToggleProps> = ({
     <TouchableOpacity
       onPress={handlePress}
       disabled={disabled}
-      className='aspect-square flex flex-col rounded-xl items-center justify-center p-2'
+      style={{
+        width: 38,
+        height: 38,
+        borderRadius: 19,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
     >
       <View style={{ opacity: disabled ? 0.5 : 1 }}>
         <Ionicons

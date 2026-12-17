@@ -4,7 +4,7 @@ import { Animated, Pressable, useWindowDimensions } from "react-native";
 import { Text } from "@/components/common/Text";
 import { useHaptic } from "@/hooks/useHaptic";
 import { useSettings } from "@/utils/atoms/settings";
-import { CONTROLS_CONSTANTS } from "./constants";
+import { CONTROLS_CONSTANTS, PLAYER_THEME } from "./constants";
 import { useGestureDetection } from "./hooks/useGestureDetection";
 import { useVolumeAndBrightness } from "./hooks/useVolumeAndBrightness";
 
@@ -392,12 +392,12 @@ export const GestureOverlay = ({
                           : -50,
                   },
                 ],
-            backgroundColor: isTopFeedback
-              ? "rgba(0, 0, 0, 0.5)"
-              : "rgba(0, 0, 0, 0.8)",
-            paddingHorizontal: isTopFeedback ? 10 : 16,
-            paddingVertical: isTopFeedback ? 5 : 12,
-            borderRadius: isTopFeedback ? 6 : 8,
+            backgroundColor: PLAYER_THEME.SURFACE,
+            borderColor: PLAYER_THEME.BORDER,
+            borderWidth: 1,
+            paddingHorizontal: isTopFeedback ? 12 : 16,
+            paddingVertical: isTopFeedback ? 6 : 10,
+            borderRadius: 999,
             flexDirection: "row",
             alignItems: "center",
             opacity: fadeAnim,

@@ -10,7 +10,8 @@ struct ScrubberView: View {
 	/// The fast clock — the progress fill only moves when this fires.
 	@ObservedObject var time: PlaybackTimeModel
 
-	private var trackHeight: CGFloat { viewModel.isScrubbing ? 11 : 7 }
+	private var trackHeight: CGFloat { viewModel.isScrubbing ? 7 : 5 }
+	private var thumbDiameter: CGFloat { viewModel.isScrubbing ? 16 : 12 }
 
 	var body: some View {
 		GeometryReader { geometry in
@@ -43,8 +44,20 @@ struct ScrubberView: View {
 							.offset(x: width * fraction(of: chapter.startSec) - 1)
 					}
 				}
+
+				// Crisp circular white thumb (Hills style)
+				Circle()
+					.fill(.white)
+					.frame(width: thumbDiameter, height: thumbDiameter)
+					.shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+					.offset(
+						x: min(
+							max(width * progressFraction - thumbDiameter / 2, 0),
+							max(width - thumbDiameter, 0)
+						)
+					)
 			}
-			.frame(height: 44)
+			.frame(height: 36)
 			.frame(maxHeight: .infinity, alignment: .center)
 			.contentShape(Rectangle())
 			.gesture(
@@ -77,7 +90,7 @@ struct ScrubberView: View {
 				}
 			}
 		}
-		.frame(height: 44)
+		.frame(height: 36)
 		.animation(.spring(response: 0.25, dampingFraction: 0.9), value: viewModel.isScrubbing)
 		// One element for VoiceOver: the bar's name, the elapsed time, and a skip step per swipe up or down.
 		.accessibilityElement()

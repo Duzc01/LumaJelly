@@ -1,9 +1,11 @@
+import { Ionicons } from "@expo/vector-icons";
 import { Api } from "@jellyfin/sdk";
 import type {
   BaseItemDto,
   MediaSourceInfo,
 } from "@jellyfin/sdk/lib/generated-client";
 import { useKeyEventListener } from "expo-key-event";
+import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams } from "expo-router";
 import {
   type FC,
@@ -14,7 +16,14 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import Animated, {
   Easing,
   type SharedValue,
@@ -23,9 +32,11 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import { Text } from "@/components/common/Text";
 import ContinueWatchingOverlay from "@/components/video-player/controls/ContinueWatchingOverlay";
 import { NEXT_EPISODE_COUNTDOWN_MS } from "@/constants/Playback";
 import useRouter from "@/hooks/useAppRouter";
+import { useControlsSafeAreaInsets } from "@/hooks/useControlsSafeAreaInsets";
 import { useHaptic } from "@/hooks/useHaptic";
 import { useMediaSegments } from "@/hooks/useMediaSegments";
 import { usePlaybackManager } from "@/hooks/usePlaybackManager";
@@ -59,7 +70,7 @@ import {
 import { ticksToMs } from "@/utils/time";
 import { BottomControls } from "./BottomControls";
 import { CenterControls } from "./CenterControls";
-import { CONTROLS_CONSTANTS } from "./constants";
+import { CONTROLS_CONSTANTS, PLAYER_THEME } from "./constants";
 import { usePlayerContext } from "./contexts/PlayerContext";
 import { AndroidSubtitleScaleOverlay } from "./dropdown/DropdownView";
 import { EpisodeList } from "./EpisodeList";
@@ -173,6 +184,10 @@ export const Controls: FC<Props> = ({
   const [episodeView, setEpisodeView] = useState(false);
   const [showAudioSlider, setShowAudioSlider] = useState(false);
   const [showSubtitleScale, setShowSubtitleScale] = useState(false);
+  const [controlsLocked, setControlsLocked] = useState(false);
+  const [unlockRevealed, setUnlockRevealed] = useState(false);
+  const unlockHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const insets = useControlsSafeAreaInsets();
   // The "Still watching?" prompt itself waits for the end, so it never covers a video that is
   // still playing.
   const [stillWatchingVisible, setStillWatchingVisible] = useState(false);
@@ -354,14 +369,48 @@ export const Controls: FC<Props> = ({
     seek,
   });
 
+  const revealUnlockPill = useCallback(() => {
+    setUnlockRevealed(true);
+    if (unlockHideTimerRef.current) clearTimeout(unlockHideTimerRef.current);
+    unlockHideTimerRef.current = setTimeout(() => {
+      setUnlockRevealed(false);
+    }, 3000);
+  }, []);
+
+  const lockControls = useCallback(() => {
+    lightHapticFeedback();
+    setControlsLocked(true);
+    setShowControls(false);
+    revealUnlockPill();
+  }, [lightHapticFeedback, revealUnlockPill, setShowControls]);
+
+  const unlockControls = useCallback(() => {
+    lightHapticFeedback();
+    if (unlockHideTimerRef.current) clearTimeout(unlockHideTimerRef.current);
+    setControlsLocked(false);
+    setUnlockRevealed(false);
+    setShowControls(true);
+  }, [lightHapticFeedback, setShowControls]);
+
+  useEffect(
+    () => () => {
+      if (unlockHideTimerRef.current) clearTimeout(unlockHideTimerRef.current);
+    },
+    [],
+  );
+
   const toggleControls = useCallback(() => {
+    if (controlsLocked) {
+      revealUnlockPill();
+      return;
+    }
     if (showControls) {
       setShowAudioSlider(false);
       setShowControls(false);
     } else {
       setShowControls(true);
     }
-  }, [showControls, setShowControls]);
+  }, [controlsLocked, revealUnlockPill, showControls, setShowControls]);
 
   // Remote control hook
   const {
@@ -790,16 +839,52 @@ export const Controls: FC<Props> = ({
         />
       ) : (
         <>
-          <GestureOverlay
-            showControls={showControls}
-            onToggleControls={toggleControls}
-            onSkipForward={handleSkipForward}
-            onSkipBackward={handleSkipBackward}
-            onHoldSpeedStart={handleHoldSpeedStart}
-            onHoldSpeedEnd={handleHoldSpeedEnd}
-            isPlaying={isPlaying}
-            videoTopOffset={videoTopOffset}
-          />
+          {controlsLocked ? (
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={revealUnlockPill}
+            />
+          ) : (
+            <GestureOverlay
+              showControls={showControls}
+              onToggleControls={toggleControls}
+              onSkipForward={handleSkipForward}
+              onSkipBackward={handleSkipBackward}
+              onHoldSpeedStart={handleHoldSpeedStart}
+              onHoldSpeedEnd={handleHoldSpeedEnd}
+              isPlaying={isPlaying}
+              videoTopOffset={videoTopOffset}
+            />
+          )}
+          {controlsLocked && unlockRevealed && (
+            <View
+              pointerEvents='box-none'
+              style={[styles.unlockContainer, { left: insets.left + 20 }]}
+            >
+              <TouchableOpacity
+                onPress={unlockControls}
+                style={styles.unlockPill}
+                accessibilityLabel={t("player.unlock")}
+              >
+                <Ionicons name='lock-closed' size={16} color='white' />
+                <Text style={styles.unlockText}>{t("player.unlock")}</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+          {/* Soft Hills-style top and bottom edge gradients when controls show */}
+          <Animated.View
+            style={[centerAnimatedStyle, { zIndex: 2 }]}
+            pointerEvents='none'
+          >
+            <LinearGradient
+              colors={[PLAYER_THEME.SCRIM_TOP, "transparent"]}
+              style={styles.topGradient}
+            />
+            <LinearGradient
+              colors={["transparent", PLAYER_THEME.SCRIM_BOTTOM]}
+              style={styles.bottomGradient}
+            />
+          </Animated.View>
           {Platform.OS === "android" && (
             <AndroidSubtitleScaleOverlay
               visible={showSubtitleScale}
@@ -821,11 +906,11 @@ export const Controls: FC<Props> = ({
           )}
           <Animated.View
             style={headerAnimatedStyle}
-            pointerEvents={showControls ? "auto" : "none"}
+            pointerEvents={showControls && !controlsLocked ? "auto" : "none"}
           >
             <HeaderControls
               item={item}
-              showControls={showControls}
+              showControls={showControls && !controlsLocked}
               startPictureInPicture={startPictureInPicture}
               switchOnEpisodeMode={switchOnEpisodeMode}
               goToPreviousItem={goToPreviousItem}
@@ -842,14 +927,17 @@ export const Controls: FC<Props> = ({
               showTechnicalInfo={showTechnicalInfo}
               onToggleTechnicalInfo={onToggleTechnicalInfo}
               onOpenSubtitleScale={openSubtitleScale}
+              playMethod={playMethod}
             />
           </Animated.View>
           <Animated.View
             style={centerAnimatedStyle}
-            pointerEvents={showControls ? "box-none" : "none"}
+            pointerEvents={
+              showControls && !controlsLocked ? "box-none" : "none"
+            }
           >
             <CenterControls
-              showControls={showControls}
+              showControls={showControls && !controlsLocked}
               isPlaying={isPlaying}
               isBuffering={isBuffering}
               showAudioSlider={showAudioSlider}
@@ -862,17 +950,22 @@ export const Controls: FC<Props> = ({
               hasNextChapter={hasNextChapter}
               goToPreviousChapter={goToPreviousChapter}
               goToNextChapter={goToNextChapter}
+              onLockControls={lockControls}
+              playbackSpeed={playbackSpeed}
+              setPlaybackSpeed={setPlaybackSpeed}
             />
           </Animated.View>
           <Animated.View
             style={bottomAnimatedStyle}
-            pointerEvents={showControls ? "auto" : "none"}
+            pointerEvents={showControls && !controlsLocked ? "auto" : "none"}
           >
             <BottomControls
               item={item}
               chapters={item.Chapters}
               durationMs={maxMs}
-              showControls={showControls}
+              showControls={showControls && !controlsLocked}
+              isPlaying={isPlaying}
+              togglePlay={togglePlay}
               isSliding={isSliding}
               showRemoteBubble={showRemoteBubble}
               currentTime={currentTime}
@@ -891,30 +984,35 @@ export const Controls: FC<Props> = ({
               trickPlayUrl={trickPlayUrl}
               trickplayInfo={trickplayInfo}
               time={isSliding || showRemoteBubble ? time : remoteTime}
+              subtitleDelay={subtitleDelay}
+              onSubtitleDelayChange={onSubtitleDelayChange}
+              onOpenSubtitleScale={openSubtitleScale}
             />
           </Animated.View>
           {/* Skip Intro / Skip Credits float independently of the controls so
               they're visible (and tappable) without summoning the controls. */}
-          <SkipSegmentOverlay
-            showSkipButton={showSkipSegmentButton}
-            skipButtonText={skipSegmentButtonText}
-            showSkipCreditButton={showSkipOutroButton}
-            skipCreditButtonText={skipOutroButtonText}
-            hasContentAfterCredits={hasContentAfterCredits}
-            willShowNextEpisode={willShowNextEpisode}
-            showNextEpisode={showNextEpisode}
-            autoAdvanceNextEpisode={autoAdvanceNextEpisode}
-            remainingTime={remainingTime}
-            isPlaying={isPlaying}
-            itemId={item.Id}
-            nextIsEpisode={nextItem?.Type === "Episode"}
-            skipIntro={onSkipSegment}
-            skipCredit={onSkipOutro}
-            onNextEpisodeFinish={handleNextEpisodeAutoPlay}
-            onNextEpisodePress={handleNextEpisodeManual}
-            controlsVisible={showControls}
-            hasChapters={showsChapterIcon}
-          />
+          {!controlsLocked && (
+            <SkipSegmentOverlay
+              showSkipButton={showSkipSegmentButton}
+              skipButtonText={skipSegmentButtonText}
+              showSkipCreditButton={showSkipOutroButton}
+              skipCreditButtonText={skipOutroButtonText}
+              hasContentAfterCredits={hasContentAfterCredits}
+              willShowNextEpisode={willShowNextEpisode}
+              showNextEpisode={showNextEpisode}
+              autoAdvanceNextEpisode={autoAdvanceNextEpisode}
+              remainingTime={remainingTime}
+              isPlaying={isPlaying}
+              itemId={item.Id}
+              nextIsEpisode={nextItem?.Type === "Episode"}
+              skipIntro={onSkipSegment}
+              skipCredit={onSkipOutro}
+              onNextEpisodeFinish={handleNextEpisodeAutoPlay}
+              onNextEpisodePress={handleNextEpisodeManual}
+              controlsVisible={showControls}
+              hasChapters={showsChapterIcon}
+            />
+          )}
           <SegmentSkippedNotice segment={skippedNotice} />
         </>
       )}
@@ -932,5 +1030,41 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
+  },
+  topGradient: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 112,
+  },
+  bottomGradient: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 168,
+  },
+  unlockContainer: {
+    position: "absolute",
+    top: "50%",
+    transform: [{ translateY: -22 }],
+    zIndex: 25,
+  },
+  unlockPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 22,
+    backgroundColor: PLAYER_THEME.SURFACE_STRONG,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: PLAYER_THEME.BORDER,
+  },
+  unlockText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "600",
   },
 });

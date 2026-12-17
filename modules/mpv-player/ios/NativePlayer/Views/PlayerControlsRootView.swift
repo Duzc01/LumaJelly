@@ -418,16 +418,16 @@ struct PlayerControlsRootView: View {
 	private var scrims: some View {
 		VStack(spacing: 0) {
 			LinearGradient(
-				colors: [Color.black.opacity(0.6), Color.black.opacity(0)],
+				colors: [Color.black.opacity(0.68), Color.black.opacity(0)],
 				startPoint: .top, endPoint: .bottom
 			)
-			.frame(height: 140)
+			.frame(height: 120)
 			Spacer()
 			LinearGradient(
-				colors: [Color.black.opacity(0), Color.black.opacity(0.6)],
+				colors: [Color.black.opacity(0), Color.black.opacity(0.75)],
 				startPoint: .top, endPoint: .bottom
 			)
-			.frame(height: 160)
+			.frame(height: 195)
 		}
 		.ignoresSafeArea()
 		.allowsHitTesting(false)
@@ -449,12 +449,12 @@ struct PlayerControlsRootView: View {
 
 	private var brightnessSliderVisible: Bool {
 		viewModel.showBrightnessSlider && viewModel.capabilities.brightness
-			&& (viewModel.controlsVisible || viewModel.brightnessSliderRevealed)
+			&& viewModel.brightnessSliderRevealed
 	}
 
 	private var volumeSliderVisible: Bool {
 		viewModel.showVolumeSlider
-			&& (viewModel.controlsVisible || viewModel.volumeSliderRevealed)
+			&& viewModel.volumeSliderRevealed
 	}
 
 	private func adaptivePlaybackChrome(bottomSafeAreaInset: CGFloat) -> some View {
@@ -470,6 +470,19 @@ struct PlayerControlsRootView: View {
 				) { anchor in
 					PlayerChromeAnchors(brightness: anchor)
 				}
+				.transition(.opacity)
+			} else if viewModel.controlsVisible && viewModel.capabilities.lockControls {
+				Button {
+					viewModel.lockControls()
+				} label: {
+					Image(systemName: "lock.open")
+						.font(.system(size: 16, weight: .semibold))
+						.foregroundStyle(.white)
+						.frame(width: 42, height: 42)
+						.background(Color(white: 0.08, opacity: 0.72), in: Circle())
+						.overlay(Circle().stroke(.white.opacity(0.16), lineWidth: 1))
+				}
+				.accessibilityLabel(viewModel.str("lockControls", "Lock Controls"))
 				.transition(.opacity)
 			} else if viewModel.controlsVisible && volumeSliderVisible {
 				VolumeSliderView(
@@ -495,6 +508,12 @@ struct PlayerControlsRootView: View {
 				VolumeSliderView(
 					viewModel: viewModel,
 					controller: viewModel.volumeController
+				)
+				.transition(.opacity)
+			} else if viewModel.controlsVisible && viewModel.canChangeSpeed {
+				HillsSpeedPill(
+					speed: viewModel.speed,
+					onSpeedChange: { viewModel.setSpeed($0) }
 				)
 				.transition(.opacity)
 			} else if viewModel.controlsVisible && brightnessSliderVisible {
@@ -566,7 +585,7 @@ struct PlayerControlsRootView: View {
 	private var fullWidthBottomChrome: some View {
 		VStack {
 			Spacer()
-			PlayerBottomBar(viewModel: viewModel, time: viewModel.time)
+			PlayerBottomBar(viewModel: viewModel, time: viewModel.time, showsChromeRow: true)
 				.background {
 					GeometryReader { geometry in
 						Color.clear.preference(
@@ -730,6 +749,8 @@ struct PlayerBottomBar: View {
 	@ObservedObject var time: PlaybackTimeModel
 	/// The remote screen's right side: "Ends at" and the duration on one line, in place of the time left.
 	var showsDuration = false
+	/// Local phone player renders Hills-style title, inline time, scrubber, and bottom play/audio/CC row.
+	var showsChromeRow = false
 
 	private static let endsAtFormatter: DateFormatter = {
 		let formatter = DateFormatter()
@@ -749,6 +770,9 @@ struct PlayerBottomBar: View {
 				)
 				Spacer()
 				sleepCountdown
+				if showsChromeRow {
+					bottomTrackActions
+				}
 			}
 			.padding(.bottom, 8)
 		} else {
@@ -761,7 +785,38 @@ struct PlayerBottomBar: View {
 		let position = viewModel.isScrubbing ? viewModel.scrubPosition : time.displayPosition
 		let remaining = max(0, viewModel.duration - position)
 
-		VStack(alignment: .leading, spacing: 6) {
+		VStack(alignment: .leading, spacing: showsChromeRow ? 4 : 6) {
+			if showsChromeRow {
+				if let title = viewModel.metadata?.title, !title.isEmpty {
+					HStack(alignment: .firstTextBaseline, spacing: 8) {
+						Text(title)
+							.font(.subheadline.weight(.semibold))
+							.foregroundStyle(.white)
+							.lineLimit(1)
+						if let subtitle = viewModel.metadata?.subtitle, !subtitle.isEmpty {
+							Text(subtitle)
+								.font(.caption)
+								.foregroundStyle(.white.opacity(0.68))
+								.lineLimit(1)
+						}
+					}
+				}
+
+				HStack(spacing: 6) {
+					Text("\(formatTime(position)) / \(formatTime(viewModel.duration))")
+						.font(.caption.weight(.medium).monospacedDigit())
+						.foregroundStyle(.white.opacity(0.92))
+					if viewModel.duration > 0 && remaining > 0 {
+						Text("· \(endsAtLabel(remaining: remaining))")
+							.font(.caption2.monospacedDigit())
+							.foregroundStyle(.white.opacity(0.6))
+							.lineLimit(1)
+					}
+					Spacer()
+					sleepCountdown
+				}
+			}
+
 			ScrubberView(viewModel: viewModel, time: time)
 				.anchorPreference(
 					key: PlayerChromeAnchorPreferenceKey.self,
@@ -769,43 +824,88 @@ struct PlayerBottomBar: View {
 				) { anchor in
 					PlayerChromeAnchors(scrubber: anchor)
 				}
-			HStack(alignment: .top) {
-				Text(formatTime(position))
-				Spacer()
-				if showsDuration {
-					HStack(spacing: 8) {
-						if viewModel.duration > 0 && remaining > 0 {
-							// caption2 is the 11 pt it was at the default size and grows with Dynamic Type, on one
-							// line: a second one would push the remote screen's bottom row off it. It shrinks for
-							// width only; the row is offered less height than its times take.
-							Text(endsAtLabel(remaining: remaining))
-								.font(.caption2.monospacedDigit())
-								.lineLimit(1)
-								.minimumScaleFactor(0.5)
-								.fixedSize(horizontal: false, vertical: true)
-								.foregroundStyle(.white.opacity(0.6))
+
+			if showsChromeRow {
+				HStack(spacing: 4) {
+					Button {
+						viewModel.togglePlayPause()
+					} label: {
+						Image(systemName: viewModel.isPlaying ? "pause.fill" : "play.fill")
+							.font(.system(size: 19, weight: .semibold))
+							.foregroundStyle(.white)
+							.frame(width: 38, height: 38)
+							.contentShape(Rectangle())
+					}
+					.accessibilityLabel(viewModel.isPlaying ? viewModel.str("pause", "Pause") : viewModel.str("play", "Play"))
+
+					Spacer()
+
+					bottomTrackActions
+				}
+			} else {
+				HStack(alignment: .top) {
+					Text(formatTime(position))
+					Spacer()
+					if showsDuration {
+						HStack(spacing: 8) {
+							if viewModel.duration > 0 && remaining > 0 {
+								// caption2 is the 11 pt it was at the default size and grows with Dynamic Type, on one
+								// line: a second one would push the remote screen's bottom row off it. It shrinks for
+								// width only; the row is offered less height than its times take.
+								Text(endsAtLabel(remaining: remaining))
+									.font(.caption2.monospacedDigit())
+									.lineLimit(1)
+									.minimumScaleFactor(0.5)
+									.fixedSize(horizontal: false, vertical: true)
+									.foregroundStyle(.white.opacity(0.6))
+							}
+							Text(formatTime(viewModel.duration))
 						}
-						Text(formatTime(viewModel.duration))
+					} else {
+					VStack(alignment: .trailing, spacing: 1) {
+						Text("-" + formatTime(remaining))
+						if viewModel.duration > 0 {
+							Text(endsAtLabel(remaining: remaining))
+								.font(.system(size: 10).monospacedDigit())
+								.foregroundStyle(.white.opacity(0.55))
+						}
+						sleepCountdown
 					}
-				} else {
-				VStack(alignment: .trailing, spacing: 1) {
-					Text("-" + formatTime(remaining))
-					if viewModel.duration > 0 {
-						Text(endsAtLabel(remaining: remaining))
-							.font(.system(size: 10).monospacedDigit())
-							.foregroundStyle(.white.opacity(0.55))
 					}
-					sleepCountdown
 				}
-				}
+				.font(.footnote.monospacedDigit())
+				.foregroundStyle(.white.opacity(0.85))
 			}
-			.font(.footnote.monospacedDigit())
-			.foregroundStyle(.white.opacity(0.85))
 		}
 		.padding(.bottom, 8)
 		// The timeline runs left to right in every language: the bar's drag reads its x from the left edge, and
 		// a mirrored layout drew the elapsed part from the right.
 		.environment(\.layoutDirection, .leftToRight)
+	}
+
+	@ViewBuilder
+	private var bottomTrackActions: some View {
+		HStack(spacing: 4) {
+			if !viewModel.audioMenu.isEmpty {
+				AudioMenu(viewModel: viewModel) {
+					Image(systemName: "music.note")
+						.font(.system(size: 18, weight: .semibold))
+						.foregroundStyle(.white)
+						.frame(width: 38, height: 38)
+						.contentShape(Rectangle())
+				}
+			}
+			if !viewModel.subtitleMenu.isEmpty {
+				let subtitleActive = viewModel.subtitleMenu.first(where: { $0.selected })?.jellyfinIndex ?? -1 >= 0
+				SubtitleMenu(viewModel: viewModel) {
+					Image(systemName: "captions.bubble")
+						.font(.system(size: 18, weight: .semibold))
+						.foregroundStyle(subtitleActive ? Color(red: 0.576, green: 0.204, blue: 0.914) : .white)
+						.frame(width: 38, height: 38)
+						.contentShape(Rectangle())
+				}
+			}
+		}
 	}
 
 	@ViewBuilder
@@ -840,4 +940,64 @@ struct PlayerBottomBar: View {
 }
 
 // formatTime lives in Views/TimeFormatting.swift (shared with the tvOS UI).
+
+private struct HillsSpeedPill: View {
+	let speed: Double
+	let onSpeedChange: (Double) -> Void
+
+	private let step = 0.25
+	private let minSpeed = 0.5
+	private let maxSpeed = 3.0
+
+	private var isModified: Bool { abs(speed - 1.0) > 0.01 }
+
+	private var formattedSpeed: String {
+		if speed.truncatingRemainder(dividingBy: 1.0) == 0 || (speed * 10).truncatingRemainder(dividingBy: 1.0) == 0 {
+			return String(format: "%.1fx", speed)
+		}
+		return String(format: "%.2fx", speed)
+	}
+
+	var body: some View {
+		VStack(spacing: 2) {
+			Button {
+				let next = min(maxSpeed, max(minSpeed, ((speed + step) * 4.0).rounded() / 4.0))
+				onSpeedChange(next)
+			} label: {
+				Image(systemName: "plus")
+					.font(.system(size: 13, weight: .semibold))
+					.foregroundStyle(speed < maxSpeed ? .white : .white.opacity(0.35))
+					.frame(width: 34, height: 32)
+					.contentShape(Circle())
+			}
+			.disabled(speed >= maxSpeed)
+
+			Button {
+				onSpeedChange(1.0)
+			} label: {
+				Text(formattedSpeed)
+					.font(.system(size: 11, weight: .semibold).monospacedDigit())
+					.foregroundStyle(isModified ? Color(red: 0.576, green: 0.204, blue: 0.914) : .white)
+					.frame(width: 40, height: 22)
+					.contentShape(Rectangle())
+			}
+
+			Button {
+				let next = min(maxSpeed, max(minSpeed, ((speed - step) * 4.0).rounded() / 4.0))
+				onSpeedChange(next)
+			} label: {
+				Image(systemName: "minus")
+					.font(.system(size: 13, weight: .semibold))
+					.foregroundStyle(speed > minSpeed ? .white : .white.opacity(0.35))
+					.frame(width: 34, height: 32)
+					.contentShape(Circle())
+			}
+			.disabled(speed <= minSpeed)
+		}
+		.padding(.vertical, 4)
+		.frame(width: 42)
+		.background(Color(white: 0.08, opacity: 0.72), in: Capsule())
+		.overlay(Capsule().stroke(.white.opacity(0.16), lineWidth: 1))
+	}
+}
 #endif

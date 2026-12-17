@@ -25,7 +25,6 @@ export const PlaybackControlsSettings: React.FC = () => {
   const disabled = useMemo(
     () =>
       pluginSettings?.defaultVideoOrientation?.locked === true &&
-      pluginSettings?.safeAreaInControlsEnabled?.locked === true &&
       pluginSettings?.disableHapticFeedback?.locked === true,
     [pluginSettings],
   );
@@ -133,19 +132,6 @@ export const PlaybackControlsSettings: React.FC = () => {
         </ListItem>
 
         <ListItem
-          title={t("home.settings.other.safe_area_in_controls")}
-          disabled={pluginSettings?.safeAreaInControlsEnabled?.locked}
-        >
-          <SettingSwitch
-            value={settings.safeAreaInControlsEnabled}
-            disabled={pluginSettings?.safeAreaInControlsEnabled?.locked}
-            onValueChange={(value) =>
-              updateSettings({ safeAreaInControlsEnabled: value })
-            }
-          />
-        </ListItem>
-
-        <ListItem
           title={t("home.settings.other.default_playback_speed")}
           disabled={pluginSettings?.defaultPlaybackSpeed?.locked}
         >
@@ -208,31 +194,30 @@ export const PlaybackControlsSettings: React.FC = () => {
           />
         </ListItem>
 
-        <ListItem
-          title={t("home.settings.other.still_watching")}
-          subtitle={t("home.settings.other.still_watching_hint")}
-          disabled={
-            !settings.autoPlayNextEpisode ||
-            pluginSettings?.stillWatchingPreset?.locked
-          }
-        >
-          <PlatformDropdown
-            groups={stillWatchingOptions}
-            trigger={
-              <View className='flex flex-row items-center justify-between py-1.5 pl-3'>
-                <Text className='mr-1 text-[#8E8D91]'>
-                  {stillWatchingPresetLabel(t, settings.stillWatchingPreset)}
-                </Text>
-                <Ionicons
-                  name='chevron-expand-sharp'
-                  size={18}
-                  color='#5A5960'
-                />
-              </View>
-            }
+        {settings.autoPlayNextEpisode && (
+          <ListItem
             title={t("home.settings.other.still_watching")}
-          />
-        </ListItem>
+            subtitle={t("home.settings.other.still_watching_hint")}
+            disabled={pluginSettings?.stillWatchingPreset?.locked}
+          >
+            <PlatformDropdown
+              groups={stillWatchingOptions}
+              trigger={
+                <View className='flex flex-row items-center justify-between py-1.5 pl-3'>
+                  <Text className='mr-1 text-[#8E8D91]'>
+                    {stillWatchingPresetLabel(t, settings.stillWatchingPreset)}
+                  </Text>
+                  <Ionicons
+                    name='chevron-expand-sharp'
+                    size={18}
+                    color='#5A5960'
+                  />
+                </View>
+              }
+              title={t("home.settings.other.still_watching")}
+            />
+          </ListItem>
+        )}
 
         {/* Media Segment Skip Settings */}
         <ListItem

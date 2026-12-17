@@ -52,10 +52,7 @@ interface Props {
 //          hidden, so it does not drift away from the edge.
 const HIDDEN_BOTTOM = 24;
 const EDGE_RIGHT = 24;
-const VISIBLE_BOTTOM = 65;
-// Left shift used only while the controls show the chapters icon in the bottom
-// right corner, so the buttons never crowd it.
-const CHAPTERS_RIGHT = 52;
+const VISIBLE_BOTTOM = 118;
 const ANIM_DURATION = 250;
 
 // Keeps `value` true for `duration` ms after it turns false. SkipButton hides
@@ -98,7 +95,7 @@ export const SkipSegmentOverlay: FC<Props> = ({
   onNextEpisodeFinish,
   onNextEpisodePress,
   controlsVisible,
-  hasChapters,
+  hasChapters: _hasChapters,
 }) => {
   const insets = useControlsSafeAreaInsets();
   const { t } = useTranslation();
@@ -130,9 +127,7 @@ export const SkipSegmentOverlay: FC<Props> = ({
   // sweeps through an overlap zone while the controls toggle.
   const bottom =
     insets.bottom + (controlsVisible ? VISIBLE_BOTTOM : HIDDEN_BOTTOM);
-  const right =
-    insets.right +
-    (controlsVisible && hasChapters ? CHAPTERS_RIGHT : EDGE_RIGHT);
+  const right = insets.right + EDGE_RIGHT;
 
   return (
     <Animated.View

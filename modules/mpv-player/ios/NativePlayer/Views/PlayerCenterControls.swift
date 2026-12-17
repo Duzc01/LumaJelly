@@ -72,21 +72,21 @@ struct PlayerCenterControls: View {
 		switch density {
 		case .regular:
 			return RowMetrics(
-				spacing: hasChapters ? 24 : 36,
-				sideButton: 56, playButton: 80,
-				seekIconSize: 30, jumpIconSize: 22, playIconSize: 48
+				spacing: hasChapters ? 18 : 28,
+				sideButton: 48, playButton: 68,
+				seekIconSize: 24, jumpIconSize: 19, playIconSize: 32
 			)
 		case .compact:
 			return RowMetrics(
-				spacing: hasChapters ? 14 : 24,
-				sideButton: 48, playButton: 68,
-				seekIconSize: 26, jumpIconSize: 19, playIconSize: 40
+				spacing: hasChapters ? 12 : 20,
+				sideButton: 44, playButton: 60,
+				seekIconSize: 22, jumpIconSize: 17, playIconSize: 28
 			)
 		case .dense:
 			return RowMetrics(
-				spacing: 10,
-				sideButton: 40, playButton: 56,
-				seekIconSize: 22, jumpIconSize: 17, playIconSize: 34
+				spacing: 8,
+				sideButton: 38, playButton: 52,
+				seekIconSize: 19, jumpIconSize: 15, playIconSize: 24
 			)
 		}
 	}
@@ -98,7 +98,7 @@ struct PlayerCenterControls: View {
 		let showEpisodeButtons = includeEpisodeButtons && (viewModel.isSyncPlayActive || viewModel.metadata?.isEpisode == true)
 		return HStack(spacing: m.spacing) {
 			if showEpisodeButtons {
-				controlButton(systemName: "backward.end.fill", iconSize: m.jumpIconSize, frame: m.sideButton) {
+				pillControlButton(systemName: "backward.end.fill", iconSize: m.jumpIconSize, frame: m.sideButton) {
 					viewModel.playPreviousEpisode()
 				}
 				.disabled(viewModel.isSyncPlayActive && viewModel.syncPlay?.hasPrevious != true)
@@ -106,13 +106,13 @@ struct PlayerCenterControls: View {
 
 			// A live stream has nowhere to skip to.
 			if !viewModel.isLive {
-				seekButton(prefix: "gobackward", seconds: viewModel.seekBackwardSec, iconSize: m.seekIconSize, frame: m.sideButton) {
+				pillSeekButton(prefix: "gobackward", seconds: viewModel.seekBackwardSec, iconSize: m.seekIconSize, frame: m.sideButton) {
 					viewModel.seekBackward()
 				}
 			}
 
 			if hasChapters {
-				controlButton(systemName: "backward.fill", iconSize: m.jumpIconSize, frame: m.sideButton) {
+				pillControlButton(systemName: "backward.fill", iconSize: m.jumpIconSize, frame: m.sideButton) {
 					viewModel.goToPreviousChapter()
 				}
 				.opacity(viewModel.hasPreviousChapter ? 1 : 0.3)
@@ -126,12 +126,14 @@ struct PlayerCenterControls: View {
 					.font(.system(size: m.playIconSize, weight: .bold))
 					.foregroundStyle(.white)
 					.frame(width: m.playButton, height: m.playButton)
-					.contentShape(Rectangle())
+					.background(Color(white: 0.08, opacity: 0.72), in: Circle())
+					.overlay(Circle().stroke(.white.opacity(0.16), lineWidth: 1))
+					.contentShape(Circle())
 			}
 			.opacity(viewModel.isBuffering ? 0 : 1)
 
 			if hasChapters {
-				controlButton(systemName: "forward.fill", iconSize: m.jumpIconSize, frame: m.sideButton) {
+				pillControlButton(systemName: "forward.fill", iconSize: m.jumpIconSize, frame: m.sideButton) {
 					viewModel.goToNextChapter()
 				}
 				.opacity(viewModel.hasNextChapter ? 1 : 0.3)
@@ -139,13 +141,13 @@ struct PlayerCenterControls: View {
 			}
 
 			if !viewModel.isLive {
-				seekButton(prefix: "goforward", seconds: viewModel.seekForwardSec, iconSize: m.seekIconSize, frame: m.sideButton) {
+				pillSeekButton(prefix: "goforward", seconds: viewModel.seekForwardSec, iconSize: m.seekIconSize, frame: m.sideButton) {
 					viewModel.seekForward()
 				}
 			}
 
 			if showEpisodeButtons {
-				controlButton(systemName: "forward.end.fill", iconSize: m.jumpIconSize, frame: m.sideButton) {
+				pillControlButton(systemName: "forward.end.fill", iconSize: m.jumpIconSize, frame: m.sideButton) {
 					viewModel.playNextEpisode()
 				}
 				.opacity((viewModel.isSyncPlayActive ? viewModel.syncPlay?.hasNext == true : viewModel.nextEpisode != nil) ? 1 : 0.35)
@@ -233,6 +235,40 @@ struct PlayerCenterControls: View {
 				.foregroundStyle(.white)
 				.frame(width: frame, height: frame)
 				.contentShape(Rectangle())
+		}
+	}
+
+	private func pillSeekButton(
+		prefix: String,
+		seconds: Double,
+		iconSize: CGFloat,
+		frame: CGFloat,
+		action: @escaping () -> Void
+	) -> some View {
+		Button(action: action) {
+			SeekGlyph(prefix: prefix, seconds: seconds, size: iconSize)
+				.foregroundStyle(.white)
+				.frame(width: frame, height: frame)
+				.background(Color(white: 0.08, opacity: 0.72), in: Circle())
+				.overlay(Circle().stroke(.white.opacity(0.16), lineWidth: 1))
+				.contentShape(Circle())
+		}
+	}
+
+	private func pillControlButton(
+		systemName: String,
+		iconSize: CGFloat,
+		frame: CGFloat,
+		action: @escaping () -> Void
+	) -> some View {
+		Button(action: action) {
+			Image(systemName: systemName)
+				.font(.system(size: iconSize, weight: .semibold))
+				.foregroundStyle(.white)
+				.frame(width: frame, height: frame)
+				.background(Color(white: 0.08, opacity: 0.72), in: Circle())
+				.overlay(Circle().stroke(.white.opacity(0.16), lineWidth: 1))
+				.contentShape(Circle())
 		}
 	}
 }

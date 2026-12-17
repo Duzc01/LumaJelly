@@ -1,14 +1,15 @@
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client";
-import { type FC, useCallback, useState } from "react";
+import { type FC, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Platform, TouchableOpacity, View } from "react-native";
+import { Platform, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "@/components/common/Text";
 import useRouter from "@/hooks/useAppRouter";
 import { useControlsSafeAreaInsets } from "@/hooks/useControlsSafeAreaInsets";
 import { useHaptic } from "@/hooks/useHaptic";
 import { useOrientation } from "@/hooks/useOrientation";
 import { OrientationLock } from "@/packages/expo-screen-orientation";
-import { HEADER_LAYOUT, ICON_SIZES } from "./constants";
+import { HEADER_LAYOUT, ICON_SIZES, PLAYER_THEME } from "./constants";
 import DropdownView from "./dropdown/DropdownView";
 import { PlaybackSpeedScope } from "./utils/playback-speed-settings";
 import { shouldShowPlayerMenu } from "./utils/shouldShowPlayerMenu";
@@ -36,7 +37,15 @@ interface HeaderControlsProps {
   showTechnicalInfo?: boolean;
   onToggleTechnicalInfo?: () => void;
   onOpenSubtitleScale?: () => void;
+  playMethod?: "DirectPlay" | "DirectStream" | "Transcode";
 }
+
+const formatClock = () =>
+  new Date().toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
 
 export const HeaderControls: FC<HeaderControlsProps> = ({
   item,
@@ -57,6 +66,7 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
   showTechnicalInfo = false,
   onToggleTechnicalInfo,
   onOpenSubtitleScale,
+  playMethod,
 }) => {
   const { t } = useTranslation();
   const router = useRouter();
@@ -64,6 +74,14 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
   const lightHapticFeedback = useHaptic("light");
   const { orientation, lockOrientation } = useOrientation();
   const [isTogglingOrientation, setIsTogglingOrientation] = useState(false);
+  const [clock, setClock] = useState(formatClock);
+
+  useEffect(() => {
+    if (!showControls) return;
+    setClock(formatClock());
+    const interval = setInterval(() => setClock(formatClock()), 15_000);
+    return () => clearInterval(interval);
+  }, [showControls]);
 
   const onClose = async () => {
     lightHapticFeedback();
@@ -102,13 +120,124 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
           top: insets.top,
           left: insets.left,
           right: insets.right,
-          padding: HEADER_LAYOUT.CONTAINER_PADDING,
+          paddingHorizontal: HEADER_LAYOUT.CONTAINER_PADDING + 4,
+          paddingVertical: HEADER_LAYOUT.CONTAINER_PADDING - 2,
         },
       ]}
       pointerEvents={showControls ? "auto" : "none"}
-      className='flex flex-row justify-between'
+      className='flex flex-row items-center justify-between'
     >
-      <View className='mr-auto' pointerEvents='box-none'>
+      {/* Left: Back arrow (Hills style) */}
+      <View className='flex flex-row items-center gap-2'>
+        <TouchableOpacity
+          onPress={onClose}
+          style={styles.iconButton}
+          accessibilityLabel={t("common.close")}
+        >
+          <Ionicons name='arrow-back' size={ICON_SIZES.HEADER} color='white' />
+        </TouchableOpacity>
+        {playMethod && (
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>
+              {playMethod === "Transcode" ? "TC" : "HW+"}
+            </Text>
+          </View>
+        )}
+      </View>
+
+      {/* Center: Compact live wall-clock (Hills style) */}
+      <View pointerEvents='none' style={styles.clockContainer}>
+        <Text style={styles.clockText}>{clock}</Text>
+      </View>
+
+      {/* Right: Compact utility row */}
+      <View className='flex flex-row items-center gap-1'>
+        {/* Rotate toggle is Android-only: iOS does not reliably rotate the
+            player back to portrait programmatically. */}
+        {Platform.OS === "android" && (
+          <TouchableOpacity
+            onPress={toggleOrientation}
+            disabled={isTogglingOrientation}
+            style={styles.iconButton}
+            accessibilityLabel={t("accessibility.toggle_orientation")}
+            accessibilityHint={t("accessibility.toggle_orientation_hint")}
+          >
+            <MaterialIcons
+              name='screen-rotation'
+              size={ICON_SIZES.HEADER}
+              color='white'
+              style={{ opacity: isTogglingOrientation ? 0.5 : 1 }}
+            />
+          </TouchableOpacity>
+        )}
+        {item?.Type === "Episode" && (
+          <TouchableOpacity
+            onPress={switchOnEpisodeMode}
+            style={styles.iconButton}
+          >
+            <Ionicons name='list' size={ICON_SIZES.HEADER} color='white' />
+          </TouchableOpacity>
+        )}
+        {previousItem && (
+          <TouchableOpacity
+            onPress={goToPreviousItem}
+            style={styles.iconButton}
+          >
+            <Ionicons
+              name='play-skip-back'
+              size={ICON_SIZES.HEADER - 2}
+              color='white'
+            />
+          </TouchableOpacity>
+        )}
+        {nextItem && (
+          <TouchableOpacity
+            onPress={() => goToNextItem({ isAutoPlay: false })}
+            style={styles.iconButton}
+          >
+            <Ionicons
+              name='play-skip-forward'
+              size={ICON_SIZES.HEADER - 2}
+              color='white'
+            />
+          </TouchableOpacity>
+        )}
+        {!Platform.isTV && startPictureInPicture && (
+          <TouchableOpacity
+            onPress={startPictureInPicture}
+            style={styles.iconButton}
+          >
+            <MaterialIcons
+              name='picture-in-picture-alt'
+              size={ICON_SIZES.HEADER}
+              color='white'
+            />
+          </TouchableOpacity>
+        )}
+        <ZoomToggle
+          isZoomedToFill={isZoomedToFill}
+          onToggle={onZoomToggle ?? (() => {})}
+          disabled={!onZoomToggle}
+        />
+        {onToggleTechnicalInfo && (
+          <TouchableOpacity
+            onPress={() => {
+              lightHapticFeedback();
+              onToggleTechnicalInfo();
+            }}
+            style={[
+              styles.iconButton,
+              showTechnicalInfo && styles.activeIconButton,
+            ]}
+            accessibilityLabel={t("player.menu.show_technical_info")}
+          >
+            <Ionicons
+              name='information-circle-outline'
+              size={ICON_SIZES.HEADER}
+              color='white'
+            />
+          </TouchableOpacity>
+        )}
         {shouldShowPlayerMenu({ isTV: Platform.isTV }) && (
           <View pointerEvents='auto'>
             <DropdownView
@@ -123,83 +252,46 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
           </View>
         )}
       </View>
-
-      <View className='flex flex-row items-center space-x-2'>
-        {/* Rotate toggle is Android-only: iOS does not reliably rotate the
-            player back to portrait programmatically. */}
-        {Platform.OS === "android" && (
-          <TouchableOpacity
-            onPress={toggleOrientation}
-            disabled={isTogglingOrientation}
-            className='aspect-square flex flex-col rounded-xl items-center justify-center p-2'
-            accessibilityLabel={t("accessibility.toggle_orientation")}
-            accessibilityHint={t("accessibility.toggle_orientation_hint")}
-          >
-            <MaterialIcons
-              name='screen-rotation'
-              size={ICON_SIZES.HEADER}
-              color='white'
-              style={{ opacity: isTogglingOrientation ? 0.5 : 1 }}
-            />
-          </TouchableOpacity>
-        )}
-        {!Platform.isTV && startPictureInPicture && (
-          <TouchableOpacity
-            onPress={startPictureInPicture}
-            className='aspect-square flex flex-col rounded-xl items-center justify-center p-2'
-          >
-            <MaterialIcons
-              name='picture-in-picture'
-              size={ICON_SIZES.HEADER}
-              color='white'
-            />
-          </TouchableOpacity>
-        )}
-        {item?.Type === "Episode" && (
-          <TouchableOpacity
-            onPress={switchOnEpisodeMode}
-            className='aspect-square flex flex-col rounded-xl items-center justify-center p-2'
-          >
-            <Ionicons name='list' size={ICON_SIZES.HEADER} color='white' />
-          </TouchableOpacity>
-        )}
-        {previousItem && (
-          <TouchableOpacity
-            onPress={goToPreviousItem}
-            className='aspect-square flex flex-col rounded-xl items-center justify-center p-2'
-          >
-            <Ionicons
-              name='play-skip-back'
-              size={ICON_SIZES.HEADER}
-              color='white'
-            />
-          </TouchableOpacity>
-        )}
-        {nextItem && (
-          <TouchableOpacity
-            onPress={() => goToNextItem({ isAutoPlay: false })}
-            className='aspect-square flex flex-col rounded-xl items-center justify-center p-2'
-          >
-            <Ionicons
-              name='play-skip-forward'
-              size={ICON_SIZES.HEADER}
-              color='white'
-            />
-          </TouchableOpacity>
-        )}
-        {/* MPV Zoom Toggle */}
-        <ZoomToggle
-          isZoomedToFill={isZoomedToFill}
-          onToggle={onZoomToggle ?? (() => {})}
-          disabled={!onZoomToggle}
-        />
-        <TouchableOpacity
-          onPress={onClose}
-          className='aspect-square flex flex-col rounded-xl items-center justify-center p-2'
-        >
-          <Ionicons name='close' size={ICON_SIZES.HEADER} color='white' />
-        </TouchableOpacity>
-      </View>
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  iconButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  activeIconButton: {
+    backgroundColor: PLAYER_THEME.ACCENT_SOFT,
+  },
+  badge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+    backgroundColor: PLAYER_THEME.SURFACE,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: PLAYER_THEME.BORDER,
+  },
+  badgeText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 0.4,
+  },
+  clockContainer: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  clockText: {
+    color: "rgba(255, 255, 255, 0.9)",
+    fontSize: 13,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
+  },
+});
