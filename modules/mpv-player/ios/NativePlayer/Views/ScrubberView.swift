@@ -10,8 +10,8 @@ struct ScrubberView: View {
 	/// The fast clock — the progress fill only moves when this fires.
 	@ObservedObject var time: PlaybackTimeModel
 
-	private var trackHeight: CGFloat { viewModel.isScrubbing ? 7 : 5 }
-	private var thumbDiameter: CGFloat { viewModel.isScrubbing ? 16 : 12 }
+	private var trackHeight: CGFloat { viewModel.isScrubbing ? 6 : 4 }
+	private var thumbDiameter: CGFloat { viewModel.isScrubbing ? 15 : 12 }
 
 	var body: some View {
 		GeometryReader { geometry in

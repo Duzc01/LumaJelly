@@ -27,8 +27,8 @@ const clampSpeed = (speed: number) =>
 
 const formatSpeed = (speed: number) =>
   Number.isInteger(speed) || Math.abs((speed * 10) % 1) < 0.001
-    ? `${speed.toFixed(1)}×`
-    : `${speed}×`;
+    ? `${speed.toFixed(1)}x`
+    : `${speed}x`;
 
 export const SpeedPill: FC<SpeedPillProps> = ({
   playbackSpeed,
@@ -83,7 +83,7 @@ export const SpeedPill: FC<SpeedPillProps> = ({
         accessibilityLabel={t("player.menu.speed")}
         hitSlop={4}
       >
-        <Ionicons name='add' size={18} color={PLAYER_THEME.TEXT_PRIMARY} />
+        <Ionicons name='add' size={16} color={PLAYER_THEME.TEXT_PRIMARY} />
       </Pressable>
 
       <PlatformDropdown
@@ -114,7 +114,7 @@ export const SpeedPill: FC<SpeedPillProps> = ({
         accessibilityLabel={t("player.menu.speed")}
         hitSlop={4}
       >
-        <Ionicons name='remove' size={18} color={PLAYER_THEME.TEXT_PRIMARY} />
+        <Ionicons name='remove' size={16} color={PLAYER_THEME.TEXT_PRIMARY} />
       </Pressable>
     </View>
   );
@@ -125,33 +125,34 @@ const styles = StyleSheet.create({
     backgroundColor: PLAYER_THEME.SURFACE,
     borderColor: PLAYER_THEME.BORDER,
     borderWidth: 0.5,
-    borderRadius: 999,
-    padding: 2,
+    borderRadius: 18,
+    width: 36,
+    paddingVertical: 3,
     alignItems: "center",
-    gap: 2,
+    gap: 1,
   },
   button: {
-    width: 38,
-    height: 36,
+    width: 32,
+    height: 30,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 19,
+    borderRadius: 15,
   },
   buttonPressed: {
     backgroundColor: PLAYER_THEME.SURFACE_PRESSED,
     transform: [{ scale: 0.94 }],
   },
   labelButton: {
-    minWidth: 38,
-    paddingVertical: 4,
-    paddingHorizontal: 4,
+    minWidth: 32,
+    paddingVertical: 3,
+    paddingHorizontal: 2,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 12,
+    borderRadius: 10,
   },
   label: {
     color: PLAYER_THEME.TEXT_PRIMARY,
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: "600",
     fontVariant: ["tabular-nums"],
   },

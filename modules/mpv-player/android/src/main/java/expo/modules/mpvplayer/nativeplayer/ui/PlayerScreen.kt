@@ -78,7 +78,7 @@ fun PlayerScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(130.dp)
+                        .height(104.dp)
                         .align(Alignment.TopCenter)
                         .background(
                             Brush.verticalGradient(
@@ -91,7 +91,7 @@ fun PlayerScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(190.dp)
+                        .height(152.dp)
                         .align(Alignment.BottomCenter)
                         .background(
                             Brush.verticalGradient(
@@ -121,18 +121,9 @@ fun PlayerScreen(
                         )
                 )
 
-                CenterControls(
-                    viewModel = viewModel,
-                    style = if (isCompact) TransportStyle(gap = 14.dp) else TransportStyle(),
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .windowInsetsPadding(
-                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
-                        )
-                        .padding(horizontal = if (isCompact) 60.dp else 64.dp)
-                )
-
-                // Hills-style floating left lock button
+                // Hills clean center frame: no transport pills cluttering the video;
+                // play/pause lives in the bottom bar and seek uses double-tap/swipe gestures.
+                // Floating left lock button
                 if (viewModel.capabilities.lockControls) {
                     Box(
                         modifier = Modifier
@@ -141,9 +132,9 @@ fun PlayerScreen(
                                 WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
                             )
                             .padding(start = 16.dp)
-                            .size(42.dp)
+                            .size(36.dp)
                             .clip(CircleShape)
-                            .background(PlayerPillBackground)
+                            .background(Color(0x73101216))
                             .border(0.5.dp, PlayerPillBorder, CircleShape)
                             .clickable { viewModel.lockControls() },
                         contentAlignment = Alignment.Center
@@ -152,7 +143,7 @@ fun PlayerScreen(
                             imageVector = Icons.Default.LockOpen,
                             contentDescription = viewModel.strings.get("lockControls", "Lock Controls"),
                             tint = PlayerTextPrimary,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -184,8 +175,8 @@ fun PlayerScreen(
             }
         }
 
-        // Layer 4: Buffering Spinner (shown when controls are hidden)
-        if (viewModel.isBuffering && !viewModel.isScrubbing && viewModel.errorMessage == null && !viewModel.controlsVisible) {
+        // Layer 4: Buffering Spinner (center stays clean with only this spinner while buffering)
+        if (viewModel.isBuffering && !viewModel.isScrubbing && viewModel.errorMessage == null) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -395,17 +386,17 @@ private fun HillsSpeedPill(
     Box(modifier = modifier) {
         Column(
             modifier = Modifier
-                .width(42.dp)
-                .clip(RoundedCornerShape(percent = 50))
+                .width(36.dp)
+                .clip(RoundedCornerShape(18.dp))
                 .background(PlayerPillBackground)
-                .border(0.5.dp, PlayerPillBorder, RoundedCornerShape(percent = 50))
-                .padding(2.dp),
+                .border(0.5.dp, PlayerPillBorder, RoundedCornerShape(18.dp))
+                .padding(vertical = 3.dp, horizontal = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.spacedBy(1.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(width = 32.dp, height = 30.dp)
                     .clip(CircleShape)
                     .clickable(enabled = speed < maxSpeed) {
                         val next = (((speed + step) * 4.0).roundToInt() / 4.0).coerceIn(minSpeed, maxSpeed)
@@ -417,7 +408,7 @@ private fun HillsSpeedPill(
                     imageVector = Icons.Default.Add,
                     contentDescription = "Increase playback speed",
                     tint = if (speed < maxSpeed) PlayerTextPrimary else PlayerTextPrimary.copy(alpha = 0.35f),
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(16.dp)
                 )
             }
 
@@ -430,14 +421,14 @@ private fun HillsSpeedPill(
                 contentAlignment = Alignment.Center
             ) {
                 val label = if (speed % 1.0 == 0.0 || (speed * 10) % 1.0 == 0.0) {
-                    String.format(Locale.US, "%.1f×", speed)
+                    String.format(Locale.US, "%.1fx", speed)
                 } else {
-                    String.format(Locale.US, "%.2f×", speed)
+                    String.format(Locale.US, "%.2fx", speed)
                 }
                 Text(
                     text = label,
                     color = if (isModified) PlayerAccentColor else PlayerTextPrimary,
-                    fontSize = 11.sp,
+                    fontSize = 10.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1
                 )
@@ -445,7 +436,7 @@ private fun HillsSpeedPill(
 
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(width = 32.dp, height = 30.dp)
                     .clip(CircleShape)
                     .clickable(enabled = speed > minSpeed) {
                         val next = (((speed - step) * 4.0).roundToInt() / 4.0).coerceIn(minSpeed, maxSpeed)
@@ -457,7 +448,7 @@ private fun HillsSpeedPill(
                     imageVector = Icons.Default.Remove,
                     contentDescription = "Decrease playback speed",
                     tint = if (speed > minSpeed) PlayerTextPrimary else PlayerTextPrimary.copy(alpha = 0.35f),
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(16.dp)
                 )
             }
         }

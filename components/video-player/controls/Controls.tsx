@@ -942,6 +942,8 @@ export const Controls: FC<Props> = ({
               showControls={showControls && !controlsLocked}
               isPlaying={isPlaying}
               togglePlay={togglePlay}
+              nextItem={nextItem}
+              goToNextItem={goToNextItem}
               isSliding={isSliding}
               showRemoteBubble={showRemoteBubble}
               currentTime={currentTime}
@@ -1073,14 +1075,14 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    height: 112,
+    height: 104,
   },
   bottomGradient: {
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
-    height: 168,
+    height: 152,
   },
   unlockContainer: {
     position: "absolute",

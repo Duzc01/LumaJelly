@@ -448,9 +448,9 @@ const DropdownView = ({
     () => (
       <View
         style={{
-          width: 38,
-          height: 38,
-          borderRadius: 19,
+          width: 36,
+          height: 36,
+          borderRadius: 18,
           alignItems: "center",
           justifyContent: "center",
         }}

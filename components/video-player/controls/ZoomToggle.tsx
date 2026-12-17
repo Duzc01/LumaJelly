@@ -49,16 +49,14 @@ export const ZoomToggle: React.FC<ZoomToggleProps> = ({
 
 const styles = StyleSheet.create({
   button: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
   },
   activeButton: {
-    backgroundColor: PLAYER_THEME.SURFACE_HOVER,
-    borderWidth: 0.5,
-    borderColor: PLAYER_THEME.BORDER,
+    backgroundColor: "rgba(255, 255, 255, 0.14)",
   },
   buttonPressed: {
     backgroundColor: PLAYER_THEME.SURFACE_PRESSED,

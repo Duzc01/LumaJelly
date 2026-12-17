@@ -8,11 +8,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -76,90 +77,51 @@ fun PlayerTopBar(
         }
     }
 
-    LaunchedEffect(viewModel, compact) {
-        if (compact) return@LaunchedEffect
+    LaunchedEffect(viewModel) {
         while (true) {
             throughputText = formatLiveThroughput(viewModel.technicalInfo())
             delay(2_000L)
         }
     }
 
-    Box(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        // Left: Back arrow + HW+/TC badge + SyncPlay badge
-        Row(
-            modifier = Modifier.align(Alignment.CenterStart),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        // Hills top status row: centered clock + right-aligned HW+/TC, throughput, and battery
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 18.dp)
         ) {
-            IconButton(
-                onClick = { viewModel.close() },
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(CircleShape)
-                    .background(PlayerPillBackground)
-                    .border(0.5.dp, PlayerPillBorder, CircleShape)
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = viewModel.strings.get("close", "Close"),
-                    tint = PlayerTextPrimary
-                )
-            }
+            Text(
+                text = clockText,
+                color = PlayerTextPrimary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.align(Alignment.Center)
+            )
 
-            viewModel.playMethod?.let { method ->
-                val badge = if (method == "Transcode") "TC" else "HW+"
-                Text(
-                    text = badge,
-                    color = PlayerTextPrimary,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(PlayerPillBackground)
-                        .border(0.5.dp, PlayerPillBorder, RoundedCornerShape(6.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                )
-            }
-
-            viewModel.syncPlay?.let { state ->
-                Text(
-                    text = "${state.groupName} · ${if (state.connected) state.status else viewModel.syncStr("reconnecting", "Reconnecting")}",
-                    color = PlayerAccentColor,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(PlayerPillBackground)
-                        .border(1.dp, PlayerPillBorder, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                )
-            }
-        }
-
-        // Center: Hills-style live wall clock, throughput/bitrate, and system battery (hidden on narrow portrait)
-        if (!compact) {
             Row(
-                modifier = Modifier.align(Alignment.Center),
+                modifier = Modifier.align(Alignment.CenterEnd),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = clockText,
-                    color = Color.White.copy(alpha = 0.92f),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
+                viewModel.playMethod?.let { method ->
+                    Text(
+                        text = if (method == "Transcode") "TC" else "HW+",
+                        color = PlayerTextPrimary.copy(alpha = 0.88f),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 throughputText?.let { rate ->
                     Text(
                         text = rate,
-                        color = Color.White.copy(alpha = 0.78f),
-                        fontSize = 12.sp,
+                        color = PlayerTextPrimary.copy(alpha = 0.78f),
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -179,34 +141,68 @@ fun PlayerTopBar(
                             battery.percent <= 20 -> Color(0xFFFCA5A5)
                             else -> Color.White.copy(alpha = 0.85f)
                         }
+                        Text(
+                            text = "${battery.percent}%",
+                            color = PlayerTextPrimary.copy(alpha = 0.85f),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium
+                        )
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
                             tint = tint,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Text(
-                            text = "${battery.percent}%",
-                            color = Color.White.copy(alpha = 0.85f),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
+                            modifier = Modifier.size(14.dp)
                         )
                     }
                 }
             }
         }
 
-        // Right: Compact utility icon row
-        Row(
-            modifier = Modifier.align(Alignment.CenterEnd),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
+        // Main utility icon row: bare white back arrow left, bare white icons right
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.align(Alignment.CenterStart),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                IconButton(
+                    onClick = { viewModel.close() },
+                    modifier = Modifier.size(38.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = viewModel.strings.get("close", "Close"),
+                        tint = PlayerTextPrimary
+                    )
+                }
+
+                viewModel.syncPlay?.let { state ->
+                    Text(
+                        text = "${state.groupName} · ${if (state.connected) state.status else viewModel.syncStr("reconnecting", "Reconnecting")}",
+                        color = PlayerAccentColor,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(PlayerPillBackground)
+                            .border(0.5.dp, PlayerPillBorder, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.align(Alignment.CenterEnd),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
             // Not in a SyncPlay group, which a later join can bring into a player that showed it.
             if (viewModel.capabilities.cast && !viewModel.syncPlayActive) CastButton(viewModel)
 
             if (viewModel.syncPlayActive) {
-                IconButton(onClick = { viewModel.openSyncPlayQueue() }, modifier = Modifier.size(40.dp)) {
+                IconButton(onClick = { viewModel.openSyncPlayQueue() }, modifier = Modifier.size(36.dp)) {
                     Icon(
                         imageVector = Icons.Default.FormatListBulleted,
                         contentDescription = viewModel.syncStr("queue", "Queue"),
@@ -222,7 +218,7 @@ fun PlayerTopBar(
                         viewModel.showEpisodeList = true
                         viewModel.scheduleAutoHide()
                     },
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(36.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.FormatListBulleted,
@@ -232,30 +228,30 @@ fun PlayerTopBar(
                 }
             }
 
-            // PiP Button
-            if (onPipClick != null) {
-                IconButton(
-                    onClick = { onPipClick() },
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.PictureInPicture,
-                        contentDescription = viewModel.str("pictureInPicture", "Picture in picture"),
-                        tint = Color.White
-                    )
-                }
-            }
-
             // Zoom to fill button (if not compact)
             if (!compact && viewModel.capabilities.zoom) {
                 IconButton(
                     onClick = { viewModel.toggleZoomToFill() },
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(36.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.AspectRatio,
                         contentDescription = viewModel.strings.get("zoomToFill", "Zoom to Fill"),
                         tint = if (viewModel.isZoomedToFill) PlayerAccentColor else Color.White
+                    )
+                }
+            }
+
+            // PiP Button
+            if (onPipClick != null) {
+                IconButton(
+                    onClick = { onPipClick() },
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PictureInPicture,
+                        contentDescription = viewModel.str("pictureInPicture", "Picture in picture"),
+                        tint = Color.White
                     )
                 }
             }
@@ -267,7 +263,7 @@ fun PlayerTopBar(
                         viewModel.showTechnicalInfo = !viewModel.showTechnicalInfo
                         viewModel.scheduleAutoHide()
                     },
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(36.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Info,
@@ -281,7 +277,7 @@ fun PlayerTopBar(
             MoreMenu(viewModel, compact = compact) { open ->
                 IconButton(
                     onClick = open,
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(36.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
@@ -289,6 +285,7 @@ fun PlayerTopBar(
                         tint = Color.White
                     )
                 }
+            }
             }
         }
     }

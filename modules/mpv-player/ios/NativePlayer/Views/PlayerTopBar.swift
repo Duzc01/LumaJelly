@@ -20,7 +20,7 @@ struct PlayerTopBar: View {
 	/// included, needs about 332 pt, and a 375 pt screen leaves 327 inside the 24 pt side padding.
 	static let pictureInPictureFoldWidth: CGFloat = 380
 
-	private var buttonSize: CGFloat { compact ? 36 : 40 }
+	private var buttonSize: CGFloat { compact ? 34 : 36 }
 
 	private static let clockFormatter: DateFormatter = {
 		let formatter = DateFormatter()
@@ -33,50 +33,50 @@ struct PlayerTopBar: View {
 	@State private var batteryCharging = false
 
 	var body: some View {
-		ZStack {
-			if !compact {
+		VStack(spacing: 2) {
+			// Hills top status row: centered wall clock + right-aligned HW+/TC, throughput, and battery
+			ZStack {
 				TimelineView(.periodic(from: .now, by: 15)) { context in
-					HStack(spacing: 10) {
-						Text(Self.clockFormatter.string(from: context.date))
-							.font(.subheadline.weight(.semibold).monospacedDigit())
-							.foregroundStyle(.white.opacity(0.92))
+					Text(Self.clockFormatter.string(from: context.date))
+						.font(.system(size: 13, weight: .semibold).monospacedDigit())
+						.foregroundStyle(.white.opacity(0.94))
+				}
 
-						if let throughputText {
-							Text(throughputText)
-								.font(.caption.weight(.medium).monospacedDigit())
-								.foregroundStyle(.white.opacity(0.78))
-						}
+				HStack(spacing: 8) {
+					Spacer()
+					if let playMethod = viewModel.playMethod {
+						Text(playMethod == "Transcode" ? "TC" : "HW+")
+							.font(.system(size: 11, weight: .bold).monospacedDigit())
+							.foregroundStyle(.white.opacity(0.88))
+					}
 
-						if let batteryPercent {
-							HStack(spacing: 3) {
-								Image(systemName: Self.batterySymbolName(percent: batteryPercent, charging: batteryCharging))
-									.font(.system(size: 13, weight: .medium))
-									.foregroundStyle(Self.batteryTint(percent: batteryPercent, charging: batteryCharging))
-								Text("\(batteryPercent)%")
-									.font(.caption.weight(.medium).monospacedDigit())
-									.foregroundStyle(.white.opacity(0.85))
-							}
+					if let throughputText {
+						Text(throughputText)
+							.font(.system(size: 11, weight: .medium).monospacedDigit())
+							.foregroundStyle(.white.opacity(0.78))
+					}
+
+					if let batteryPercent {
+						HStack(spacing: 3) {
+							Text("\(batteryPercent)%")
+								.font(.system(size: 11, weight: .medium).monospacedDigit())
+								.foregroundStyle(.white.opacity(0.85))
+							Image(systemName: Self.batterySymbolName(percent: batteryPercent, charging: batteryCharging))
+								.font(.system(size: 12, weight: .medium))
+								.foregroundStyle(Self.batteryTint(percent: batteryPercent, charging: batteryCharging))
 						}
 					}
 				}
-				.allowsHitTesting(false)
 			}
+			.frame(minHeight: 18)
+			.allowsHitTesting(false)
 
-			HStack(spacing: 4) {
+			// Main utility icon row: bare white back arrow left, bare white icons right
+			HStack(spacing: 2) {
 				barButton(systemName: "chevron.left") {
 					viewModel.close()
 				}
 				.accessibilityLabel(viewModel.str("close", "Close"))
-
-				if let playMethod = viewModel.playMethod {
-					Text(playMethod == "Transcode" ? "TC" : "HW+")
-						.font(.system(size: 10, weight: .bold))
-						.foregroundStyle(.white)
-						.padding(.horizontal, 6)
-						.padding(.vertical, 2)
-						.background(Color(white: 0.08, opacity: 0.72), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-						.overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(.white.opacity(0.16), lineWidth: 1))
-				}
 
 				if let group = viewModel.syncPlay {
 					Text("\(group.groupName) · \(group.connected ? group.status : viewModel.syncStr("reconnecting", "Reconnecting"))")
@@ -86,7 +86,7 @@ struct PlayerTopBar: View {
 						.padding(.horizontal, 8)
 						.padding(.vertical, 3)
 						.background(Color(white: 0.08, opacity: 0.72), in: Capsule())
-						.overlay(Capsule().stroke(.white.opacity(0.16), lineWidth: 1))
+						.overlay(Capsule().stroke(.white.opacity(0.12), lineWidth: 0.5))
 				}
 
 				Spacer(minLength: 12)
@@ -110,12 +110,6 @@ struct PlayerTopBar: View {
 					.accessibilityLabel(viewModel.str("episodes", "Episodes"))
 				}
 
-				if viewModel.capabilities.pictureInPicture && !foldsPictureInPicture {
-					barButton(systemName: viewModel.isPipActive ? "pip.exit" : "pip.enter") {
-						viewModel.togglePictureInPicture()
-					}
-				}
-
 				if !compact && viewModel.capabilities.zoom {
 					barButton(
 						systemName: viewModel.isZoomedToFill
@@ -123,6 +117,12 @@ struct PlayerTopBar: View {
 							: "arrow.up.left.and.arrow.down.right"
 					) {
 						viewModel.toggleZoomToFill()
+					}
+				}
+
+				if viewModel.capabilities.pictureInPicture && !foldsPictureInPicture {
+					barButton(systemName: viewModel.isPipActive ? "pip.exit" : "pip.enter") {
+						viewModel.togglePictureInPicture()
 					}
 				}
 
@@ -139,8 +139,7 @@ struct PlayerTopBar: View {
 				}
 			}
 		}
-		.task(id: compact) {
-			guard !compact else { return }
+		.task {
 			UIDevice.current.isBatteryMonitoringEnabled = true
 			while !Task.isCancelled {
 				refreshBattery()

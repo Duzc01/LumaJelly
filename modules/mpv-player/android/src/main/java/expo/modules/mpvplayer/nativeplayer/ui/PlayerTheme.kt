@@ -6,9 +6,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-// Hills dark-glass visual tokens (matches o03 / g87 palette).
-val PlayerDarkScrim = Color(0xAD0B1118)
-val PlayerPillBackground = Color(0x991C2128)
+// Hills minimalist dark-glass visual tokens.
+val PlayerDarkScrim = Color(0x9E080C12)
+val PlayerPillBackground = Color(0x8F121418)
 val PlayerPillHover = Color(0xB82B3139)
 val PlayerPillPressed = Color(0xC7343B43)
 val PlayerPillBorder = Color(0x1AFFFFFF)
@@ -18,13 +18,13 @@ val PlayerSurfaceDark = Color(0xFF181D25)
 val PlayerDangerTint = Color(0xFFEF9298)
 // Primary Hills white accent — keep in sync with constants/Colors.ts `primary`.
 val PlayerAccentColor = Color(0xFFFFFFFF)
-val PlayerTrackBackground = Color(0x38FFFFFF)
+val PlayerTrackBackground = Color(0x3DFFFFFF)
 
 /** What is active or chosen takes this color where a screen provides one (the remote screen does): the chosen
  *  track's check in a menu, the current episode in the list. Null keeps the local chrome's look. */
 val LocalPlayerActiveColor = staticCompositionLocalOf<Color?> { null }
-val PlayerBufferTrack = Color(0x66FFFFFF)
-val PlayerProgressTrack = Color(0xFFF5F7FA)
+val PlayerBufferTrack = Color(0x6BFFFFFF)
+val PlayerProgressTrack = Color(0xFFFFFFFF)
 // The LIVE badge red, keep in sync with constants/Colors.ts `live`.
 val PlayerLiveBadgeColor = Color(0xFFEF4444)
 

@@ -118,6 +118,7 @@ describe("Player control bar layout & touch bounds", () => {
       screen.getByLabelText("player.menu.show_technical_info"),
     );
     expect(onToggleTechnicalInfo).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("HW+")).toBeTruthy();
   });
 
   test("BottomControls does not use position:absolute on its root and responds to play/pause", async () => {
@@ -157,9 +158,10 @@ describe("Player control bar layout & touch bounds", () => {
 
     await fireEvent.press(screen.getByLabelText("Pause"));
     expect(togglePlay).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/ends_at/i)).toBeNull();
   });
 
-  test("CenterControls fills its animated container and keeps lock, play, and speed controls tappable", async () => {
+  test("CenterControls keeps mobile center clean and keeps lock and speed controls tappable", async () => {
     const togglePlay = jest.fn();
     const onLockControls = jest.fn();
     const setPlaybackSpeed = jest.fn();
@@ -184,8 +186,10 @@ describe("Player control bar layout & touch bounds", () => {
     expect(rootStyle?.position).not.toBe("absolute");
     expect(rootStyle?.flex).toBe(1);
 
-    await fireEvent.press(screen.getByLabelText("Play"));
-    expect(togglePlay).toHaveBeenCalledTimes(1);
+    // Mobile center stays uncluttered (play/pause lives in BottomControls)
+    expect(screen.queryByLabelText("Play")).toBeNull();
+    expect(screen.queryByLabelText("Pause")).toBeNull();
+    expect(togglePlay).not.toHaveBeenCalled();
 
     await fireEvent.press(screen.getByLabelText("player.lock_controls"));
     expect(onLockControls).toHaveBeenCalledTimes(1);
@@ -193,7 +197,7 @@ describe("Player control bar layout & touch bounds", () => {
     const speedButtons = screen.getAllByLabelText("player.menu.speed");
     await fireEvent.press(speedButtons[0]);
     expect(setPlaybackSpeed).toHaveBeenCalledWith(1.25, expect.anything());
-    expect(screen.getAllByText("1.0×").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("1.0x").length).toBeGreaterThanOrEqual(1);
   });
 
   test("SpeedPill steps cleanly above 2.0x up to 3.0x", async () => {
@@ -216,6 +220,6 @@ describe("Player control bar layout & touch bounds", () => {
     const speedButtons = screen.getAllByLabelText("player.menu.speed");
     await fireEvent.press(speedButtons[0]);
     expect(setPlaybackSpeed).toHaveBeenCalledWith(2.75, expect.anything());
-    expect(screen.getByText("2.5×")).toBeTruthy();
+    expect(screen.getByText("2.5x")).toBeTruthy();
   });
 });

@@ -10,7 +10,7 @@ import {
 import { useOfflineMode } from "@/providers/OfflineModeProvider";
 import { useSettings } from "@/utils/atoms/settings";
 import { resolveRouteTrackIndexes } from "@/utils/directPlayer/routeTrackIndexes";
-import { ICON_SIZES, PLAYER_THEME } from "./constants";
+import { ICON_SIZES } from "./constants";
 import { usePlayerContext } from "./contexts/PlayerContext";
 import { useVideoContext } from "./contexts/VideoContext";
 
@@ -173,8 +173,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   activeButton: {
-    backgroundColor: PLAYER_THEME.SURFACE_HOVER,
-    borderWidth: 0.5,
-    borderColor: PLAYER_THEME.BORDER,
+    backgroundColor: "rgba(255, 255, 255, 0.14)",
   },
 });

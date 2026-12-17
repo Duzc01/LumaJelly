@@ -12,7 +12,7 @@ export const CONTROLS_CONSTANTS = {
   HOLD_SPEED_DELAY: 500,
   HOLD_SPEED_DIM_OPACITY: 0.2,
   HOLD_SPEED_DIM_DURATION: 300,
-  CONTROLS_SCRIM_OPACITY: 0.18,
+  CONTROLS_SCRIM_OPACITY: 0,
   SLIDER_DEBOUNCE_MS: 3,
   // Double-tap seek chaining window and edge dead zone (matches Hills / native chrome).
   DOUBLE_TAP_WINDOW_MS: 240,
@@ -25,7 +25,7 @@ export const CONTROLS_CONSTANTS = {
 
 // Hills dark-glass palette (cool slate surfaces + 0.5dp white 10% hairline borders).
 export const PLAYER_THEME = {
-  SURFACE: "rgba(28, 33, 40, 0.60)",
+  SURFACE: "rgba(18, 20, 24, 0.56)",
   SURFACE_HOVER: "rgba(43, 49, 57, 0.72)",
   SURFACE_PRESSED: "rgba(52, 59, 67, 0.78)",
   SURFACE_STRONG: "rgba(24, 29, 37, 0.88)",
@@ -35,13 +35,13 @@ export const PLAYER_THEME = {
   TEXT_SECONDARY: "#BBC1C9",
   TEXT_MUTED: "#CBD5E1",
   ACCENT: "#FFFFFF",
-  ACCENT_SOFT: "rgba(147, 52, 233, 0.26)",
+  ACCENT_SOFT: "rgba(255, 255, 255, 0.18)",
   DANGER: "#EF9298",
-  TRACK_BG: "rgba(255, 255, 255, 0.22)",
-  TRACK_CACHE: "rgba(255, 255, 255, 0.40)",
-  TRACK_FILL: "#F5F7FA",
-  SCRIM_TOP: "rgba(11, 17, 24, 0.68)",
-  SCRIM_BOTTOM: "rgba(11, 17, 24, 0.78)",
+  TRACK_BG: "rgba(255, 255, 255, 0.24)",
+  TRACK_CACHE: "rgba(255, 255, 255, 0.42)",
+  TRACK_FILL: "#FFFFFF",
+  SCRIM_TOP: "rgba(8, 12, 18, 0.56)",
+  SCRIM_BOTTOM: "rgba(8, 12, 18, 0.68)",
 } as const;
 
 export const SPEED_STEP = 0.25;

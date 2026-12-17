@@ -438,16 +438,16 @@ struct PlayerControlsRootView: View {
 	private var scrims: some View {
 		VStack(spacing: 0) {
 			LinearGradient(
-				colors: [Color.black.opacity(0.68), Color.black.opacity(0)],
+				colors: [Color.black.opacity(0.56), Color.black.opacity(0)],
 				startPoint: .top, endPoint: .bottom
 			)
-			.frame(height: 120)
+			.frame(height: 104)
 			Spacer()
 			LinearGradient(
-				colors: [Color.black.opacity(0), Color.black.opacity(0.75)],
+				colors: [Color.black.opacity(0), Color.black.opacity(0.68)],
 				startPoint: .top, endPoint: .bottom
 			)
-			.frame(height: 195)
+			.frame(height: 152)
 		}
 		.ignoresSafeArea()
 		.allowsHitTesting(false)
@@ -496,10 +496,10 @@ struct PlayerControlsRootView: View {
 					viewModel.lockControls()
 				} label: {
 					Image(systemName: "lock.open")
-						.font(.system(size: 16, weight: .semibold))
+						.font(.system(size: 15, weight: .semibold))
 						.foregroundStyle(Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255))
-						.frame(width: 42, height: 42)
-						.background(Color(red: 28 / 255, green: 33 / 255, blue: 40 / 255, opacity: 0.60), in: Circle())
+						.frame(width: 36, height: 36)
+						.background(Color(red: 16 / 255, green: 18 / 255, blue: 22 / 255, opacity: 0.45), in: Circle())
 						.overlay(Circle().stroke(.white.opacity(0.10), lineWidth: 0.5))
 				}
 				.accessibilityLabel(viewModel.str("lockControls", "Lock Controls"))
@@ -515,10 +515,8 @@ struct PlayerControlsRootView: View {
 			}
 
 			ZStack {
-				if viewModel.controlsVisible {
-					PlayerCenterControls(viewModel: viewModel, time: viewModel.time)
-						.transition(.opacity)
-				}
+				// Hills clean center frame: no transport pills over the video;
+				// play/pause lives in the bottom bar and seek uses gestures.
 				bottomChrome(bottomSafeAreaInset: bottomSafeAreaInset)
 					.zIndex(1)
 			}
@@ -824,15 +822,13 @@ struct PlayerBottomBar: View {
 				}
 
 				HStack(spacing: 6) {
-					Text("\(formatTime(position)) / \(formatTime(viewModel.duration))")
+					(
+						Text(formatTime(position))
+							.foregroundColor(.white.opacity(0.92))
+						+ Text(" / \(formatTime(viewModel.duration))")
+							.foregroundColor(.white.opacity(0.55))
+					)
 						.font(.caption.weight(.medium).monospacedDigit())
-						.foregroundStyle(.white.opacity(0.92))
-					if viewModel.duration > 0 && remaining > 0 {
-						Text("· \(endsAtLabel(remaining: remaining))")
-							.font(.caption2.monospacedDigit())
-							.foregroundStyle(.white.opacity(0.6))
-							.lineLimit(1)
-					}
 					Spacer()
 					sleepCountdown
 				}
@@ -921,8 +917,9 @@ struct PlayerBottomBar: View {
 				SubtitleMenu(viewModel: viewModel) {
 					Image(systemName: "captions.bubble")
 						.font(.system(size: 18, weight: .semibold))
-						.foregroundStyle(subtitleActive ? Color(red: 0.576, green: 0.204, blue: 0.914) : .white)
-						.frame(width: 38, height: 38)
+						.foregroundStyle(.white)
+						.frame(width: 36, height: 36)
+						.background(subtitleActive ? Color.white.opacity(0.14) : Color.clear, in: Circle())
 						.contentShape(Rectangle())
 				}
 			}
@@ -975,21 +972,21 @@ private struct HillsSpeedPill: View {
 
 	private func formatSpeed(_ value: Double) -> String {
 		if value.truncatingRemainder(dividingBy: 1.0) == 0 || (value * 10).truncatingRemainder(dividingBy: 1.0) == 0 {
-			return String(format: "%.1f×", value)
+			return String(format: "%.1fx", value)
 		}
-		return String(format: "%.2f×", value)
+		return String(format: "%.2fx", value)
 	}
 
 	var body: some View {
-		VStack(spacing: 2) {
+		VStack(spacing: 1) {
 			Button {
 				let next = min(maxSpeed, max(minSpeed, ((speed + step) * 4.0).rounded() / 4.0))
 				onSpeedChange(next)
 			} label: {
 				Image(systemName: "plus")
-					.font(.system(size: 14, weight: .semibold))
+					.font(.system(size: 13, weight: .semibold))
 					.foregroundStyle(speed < maxSpeed ? Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255) : .white.opacity(0.35))
-					.frame(width: 38, height: 36)
+					.frame(width: 32, height: 30)
 					.contentShape(Circle())
 			}
 			.disabled(speed >= maxSpeed)
@@ -1008,9 +1005,9 @@ private struct HillsSpeedPill: View {
 				}
 			} label: {
 				Text(formatSpeed(speed))
-					.font(.system(size: 11, weight: .semibold).monospacedDigit())
-					.foregroundStyle(isModified ? Color(red: 0.576, green: 0.204, blue: 0.914) : Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255))
-					.frame(width: 40, height: 22)
+					.font(.system(size: 10.5, weight: .semibold).monospacedDigit())
+					.foregroundStyle(isModified ? Color.white : Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255))
+					.frame(width: 32, height: 20)
 					.contentShape(Rectangle())
 			}
 
@@ -1019,17 +1016,17 @@ private struct HillsSpeedPill: View {
 				onSpeedChange(next)
 			} label: {
 				Image(systemName: "minus")
-					.font(.system(size: 14, weight: .semibold))
+					.font(.system(size: 13, weight: .semibold))
 					.foregroundStyle(speed > minSpeed ? Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255) : .white.opacity(0.35))
-					.frame(width: 38, height: 36)
+					.frame(width: 32, height: 30)
 					.contentShape(Circle())
 			}
 			.disabled(speed <= minSpeed)
 		}
-		.padding(2)
-		.frame(width: 42)
-		.background(Color(red: 28 / 255, green: 33 / 255, blue: 40 / 255, opacity: 0.60), in: Capsule())
-		.overlay(Capsule().stroke(.white.opacity(0.10), lineWidth: 0.5))
+		.padding(.vertical, 3)
+		.frame(width: 36)
+		.background(Color(red: 18 / 255, green: 20 / 255, blue: 24 / 255, opacity: 0.56), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+		.overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(.white.opacity(0.10), lineWidth: 0.5))
 	}
 }
 #endif

@@ -23,8 +23,8 @@ import { TimeDisplay } from "./TimeDisplay";
 import { TrackQuickPickers } from "./TrackQuickPickers";
 import { TrickplayBubble } from "./TrickplayBubble";
 
-// Chapter tick height in dp — matches the sleek Hills-style 5dp track height.
-const TICK_HEIGHT = 5;
+// Chapter tick height in dp — matches the sleek Hills-style 4dp track height.
+const TICK_HEIGHT = 4;
 
 interface BottomControlsProps {
   item: BaseItemDto;
@@ -35,6 +35,8 @@ interface BottomControlsProps {
   showControls: boolean;
   isPlaying: boolean;
   togglePlay: () => void;
+  nextItem?: BaseItemDto | null;
+  goToNextItem?: (options: { isAutoPlay?: boolean }) => void;
   isSliding: boolean;
   showRemoteBubble: boolean;
   currentTime: number;
@@ -84,6 +86,8 @@ export const BottomControls: FC<BottomControlsProps> = ({
   showControls,
   isPlaying,
   togglePlay,
+  nextItem,
+  goToNextItem,
   isSliding,
   showRemoteBubble,
   currentTime,
@@ -223,8 +227,8 @@ export const BottomControls: FC<BottomControlsProps> = ({
               />
             )
           }
-          sliderHeight={5}
-          thumbWidth={14}
+          sliderHeight={4}
+          thumbWidth={12}
           progress={effectiveProgress}
           minimumValue={min}
           maximumValue={max}
@@ -237,22 +241,42 @@ export const BottomControls: FC<BottomControlsProps> = ({
         style={styles.actionRow}
         pointerEvents={showControls ? "box-none" : "none"}
       >
-        <Pressable
-          onPress={togglePlay}
-          style={({ pressed }) => [
-            styles.playToggle,
-            pressed && styles.actionPressed,
-          ]}
-          hitSlop={8}
-          accessibilityRole='button'
-          accessibilityLabel={isPlaying ? "Pause" : "Play"}
-        >
-          <Ionicons
-            name={isPlaying ? "pause" : "play"}
-            size={ICON_SIZES.BOTTOM}
-            color={PLAYER_THEME.TEXT_PRIMARY}
-          />
-        </Pressable>
+        <View style={styles.leftActions}>
+          <Pressable
+            onPress={togglePlay}
+            style={({ pressed }) => [
+              styles.playToggle,
+              pressed && styles.actionPressed,
+            ]}
+            hitSlop={8}
+            accessibilityRole='button'
+            accessibilityLabel={isPlaying ? "Pause" : "Play"}
+          >
+            <Ionicons
+              name={isPlaying ? "pause" : "play"}
+              size={ICON_SIZES.BOTTOM + 1}
+              color={PLAYER_THEME.TEXT_PRIMARY}
+            />
+          </Pressable>
+          {item?.Type === "Episode" && nextItem && goToNextItem && (
+            <Pressable
+              onPress={() => goToNextItem({ isAutoPlay: false })}
+              style={({ pressed }) => [
+                styles.playToggle,
+                pressed && styles.actionPressed,
+              ]}
+              hitSlop={8}
+              accessibilityRole='button'
+              accessibilityLabel={t("player.next_episode")}
+            >
+              <Ionicons
+                name='play-skip-forward'
+                size={ICON_SIZES.BOTTOM - 1}
+                color={PLAYER_THEME.TEXT_PRIMARY}
+              />
+            </Pressable>
+          )}
+        </View>
 
         <View style={styles.rightActions}>
           {hasChapters && (
@@ -296,7 +320,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-end",
     justifyContent: "space-between",
-    marginBottom: 8,
+    marginBottom: 6,
   },
   titleBlock: {
     flex: 1,
@@ -317,26 +341,31 @@ const styles = StyleSheet.create({
     overflow: "visible",
   },
   thumb: {
-    width: 13,
-    height: 13,
-    borderRadius: 6.5,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
     backgroundColor: "#FFFFFF",
     shadowColor: "#000000",
-    shadowOpacity: 0.4,
-    shadowRadius: 4,
+    shadowOpacity: 0.35,
+    shadowRadius: 3,
     shadowOffset: { width: 0, height: 1 },
     elevation: 3,
   },
   thumbActive: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
+    width: 15,
+    height: 15,
+    borderRadius: 7.5,
   },
   actionRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginTop: 4,
+    marginTop: 2,
+  },
+  leftActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
   },
   playToggle: {
     width: 36,

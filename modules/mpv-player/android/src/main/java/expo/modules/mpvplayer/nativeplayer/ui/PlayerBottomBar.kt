@@ -169,27 +169,23 @@ private fun BottomBarContent(
                 Spacer(modifier = Modifier.height(3.dp))
             }
 
-            // Inline elapsed / duration · Ends at + chapter name on the right
+            // Pure Hills inline elapsed / duration (00:28 / 10:34) + optional chapter on right
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${formatTimeSec(position)} / ${formatTimeSec(duration)}",
+                    text = formatTimeSec(position),
                     color = Color.White.copy(alpha = 0.92f),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
                 )
-                if (duration > 0 && position < duration) {
-                    val endsAt = calculateEndsAt(duration - position)
-                    Text(
-                        text = " · ${viewModel.strings.formatEndsAt(endsAt)}",
-                        color = Color.White.copy(alpha = 0.62f),
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                Text(
+                    text = " / ${formatTimeSec(duration)}",
+                    color = Color.White.copy(alpha = 0.55f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
+                )
                 Spacer(modifier = Modifier.weight(1f))
                 currentChapter?.name?.let { chName ->
                     Text(
@@ -202,7 +198,6 @@ private fun BottomBarContent(
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(2.dp))
         } else {
             // Chapter name on the left above the scrubber (remote player compact layout)
             currentChapter?.name?.let { chName ->
@@ -459,8 +454,8 @@ private fun ScrubberBar(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(5.dp)
-                .clip(RoundedCornerShape(2.5.dp))
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
                 .background(PlayerTrackBackground)
                 .pointerInput(duration) {
                     detectTapGestures { offset ->
@@ -526,7 +521,7 @@ private fun ScrubberBar(
         }
 
         // Thumb indicator
-        val thumbRadius = if (viewModel.isScrubbing) 8.dp else 6.dp
+        val thumbRadius = if (viewModel.isScrubbing) 7.5.dp else 6.dp
         val density = LocalDensity.current
         val thumbRadiusPx = with(density) { thumbRadius.toPx() }
         Box(
