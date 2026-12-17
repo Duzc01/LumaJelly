@@ -144,7 +144,7 @@ export const BottomControls: FC<BottomControlsProps> = ({
         paddingTop: 8,
       }}
       className={"flex flex-col"}
-      pointerEvents={showControls ? "box-none" : "none"}
+      pointerEvents={showControls ? "auto" : "none"}
       onTouchStart={handleControlsInteraction}
     >
       {/* Hills-style info row above scrubber: Title + inline 00:28 / 10:34 */}

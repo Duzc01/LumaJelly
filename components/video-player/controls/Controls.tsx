@@ -269,45 +269,25 @@ export const Controls: FC<Props> = ({
     return (windowHeight - windowWidth / videoAspect) / 2;
   }, [isZoomedToFill, mediaSource, windowWidth, windowHeight]);
 
-  // Create animated styles
+  // Keep static layout/stacking in StyleSheet (never inside useAnimatedStyle):
+  // on Android Fabric, Reanimated animated styles do not reliably reorder hit-test
+  // zIndex across overlapping siblings.
   const headerAnimatedStyle = useAnimatedStyle(() => ({
     opacity: controlsOpacity.value,
     transform: [{ translateY: headerTranslateY.value }],
-    position: "absolute" as const,
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 10,
   }));
 
   const scrimAnimatedStyle = useAnimatedStyle(() => ({
     opacity: controlsOpacity.value,
-    position: "absolute" as const,
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 2,
   }));
 
   const centerAnimatedStyle = useAnimatedStyle(() => ({
     opacity: controlsOpacity.value,
-    position: "absolute" as const,
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 5,
   }));
 
   const bottomAnimatedStyle = useAnimatedStyle(() => ({
     opacity: controlsOpacity.value,
     transform: [{ translateY: bottomTranslateY.value }],
-    position: "absolute" as const,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    zIndex: 10,
   }));
 
   // Initialize progress values - MPV uses milliseconds
@@ -892,7 +872,10 @@ export const Controls: FC<Props> = ({
             </View>
           )}
           {/* Soft Hills-style top and bottom edge gradients when controls show */}
-          <Animated.View style={scrimAnimatedStyle} pointerEvents='none'>
+          <Animated.View
+            style={[styles.scrimLayer, scrimAnimatedStyle]}
+            pointerEvents='none'
+          >
             <LinearGradient
               colors={[PLAYER_THEME.SCRIM_TOP, "transparent"]}
               style={styles.topGradient}
@@ -921,39 +904,10 @@ export const Controls: FC<Props> = ({
               item={item}
             />
           )}
+          {/* CenterControls mounts BEFORE HeaderControls and BottomControls and stays
+              inset clear of both bar strips so it can never shadow top/bottom touches on Android Fabric. */}
           <Animated.View
-            style={headerAnimatedStyle}
-            pointerEvents={
-              showControls && !controlsLocked ? "box-none" : "none"
-            }
-          >
-            <HeaderControls
-              item={item}
-              showControls={showControls && !controlsLocked}
-              startPictureInPicture={startPictureInPicture}
-              switchOnEpisodeMode={switchOnEpisodeMode}
-              goToPreviousItem={goToPreviousItem}
-              goToNextItem={goToNextItem}
-              onManualOrientationChange={onManualOrientationChange}
-              previousItem={previousItem}
-              nextItem={nextItem}
-              aspectRatio={aspectRatio}
-              isZoomedToFill={isZoomedToFill}
-              onZoomToggle={onZoomToggle}
-              playbackSpeed={playbackSpeed}
-              setPlaybackSpeed={setPlaybackSpeed}
-              subtitleDelay={subtitleDelay}
-              onSubtitleDelayChange={onSubtitleDelayChange}
-              showTechnicalInfo={showTechnicalInfo}
-              onToggleTechnicalInfo={onToggleTechnicalInfo}
-              onOpenSubtitleScale={openSubtitleScale}
-              getTechnicalInfo={getTechnicalInfo}
-              fallbackBitrate={mediaSource?.Bitrate}
-              playMethod={playMethod}
-            />
-          </Animated.View>
-          <Animated.View
-            style={centerAnimatedStyle}
+            style={[styles.centerLayer, centerAnimatedStyle]}
             pointerEvents={
               showControls && !controlsLocked ? "box-none" : "none"
             }
@@ -978,10 +932,8 @@ export const Controls: FC<Props> = ({
             />
           </Animated.View>
           <Animated.View
-            style={bottomAnimatedStyle}
-            pointerEvents={
-              showControls && !controlsLocked ? "box-none" : "none"
-            }
+            style={[styles.bottomLayer, bottomAnimatedStyle]}
+            pointerEvents={showControls && !controlsLocked ? "auto" : "none"}
           >
             <BottomControls
               item={item}
@@ -1011,6 +963,35 @@ export const Controls: FC<Props> = ({
               subtitleDelay={subtitleDelay}
               onSubtitleDelayChange={onSubtitleDelayChange}
               onOpenSubtitleScale={openSubtitleScale}
+            />
+          </Animated.View>
+          <Animated.View
+            style={[styles.headerLayer, headerAnimatedStyle]}
+            pointerEvents={showControls && !controlsLocked ? "auto" : "none"}
+          >
+            <HeaderControls
+              item={item}
+              showControls={showControls && !controlsLocked}
+              startPictureInPicture={startPictureInPicture}
+              switchOnEpisodeMode={switchOnEpisodeMode}
+              goToPreviousItem={goToPreviousItem}
+              goToNextItem={goToNextItem}
+              onManualOrientationChange={onManualOrientationChange}
+              previousItem={previousItem}
+              nextItem={nextItem}
+              aspectRatio={aspectRatio}
+              isZoomedToFill={isZoomedToFill}
+              onZoomToggle={onZoomToggle}
+              playbackSpeed={playbackSpeed}
+              setPlaybackSpeed={setPlaybackSpeed}
+              subtitleDelay={subtitleDelay}
+              onSubtitleDelayChange={onSubtitleDelayChange}
+              showTechnicalInfo={showTechnicalInfo}
+              onToggleTechnicalInfo={onToggleTechnicalInfo}
+              onOpenSubtitleScale={openSubtitleScale}
+              getTechnicalInfo={getTechnicalInfo}
+              fallbackBitrate={mediaSource?.Bitrate}
+              playMethod={playMethod}
             />
           </Animated.View>
           {/* Skip Intro / Skip Credits float independently of the controls so
@@ -1054,6 +1035,38 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
+  },
+  scrimLayer: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 2,
+  },
+  centerLayer: {
+    position: "absolute",
+    top: 76,
+    left: 0,
+    right: 0,
+    bottom: 112,
+    zIndex: 5,
+  },
+  bottomLayer: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    zIndex: 20,
+    elevation: 20,
+  },
+  headerLayer: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 30,
+    elevation: 30,
   },
   topGradient: {
     position: "absolute",

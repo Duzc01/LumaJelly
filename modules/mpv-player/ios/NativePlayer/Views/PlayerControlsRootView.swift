@@ -61,7 +61,7 @@ struct PlayerControlsRootView: View {
 						&& viewModel.capabilities.cast && !viewModel.isSyncPlayActive
 				)
 					.transition(.opacity)
-					.zIndex(1)
+					.zIndex(2)
 			}
 
 			if viewModel.showSubtitleScaleControl {

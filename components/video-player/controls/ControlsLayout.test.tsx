@@ -108,7 +108,8 @@ describe("Player control bar layout & touch bounds", () => {
     const tree = toJSON() as { props: { style?: any; pointerEvents?: string } };
     const rootStyle = StyleSheet.flatten(tree.props.style);
     expect(rootStyle?.position).not.toBe("absolute");
-    expect(tree.props.pointerEvents).toBe("box-none");
+    expect(tree.props.pointerEvents).toBe("auto");
+    expect(rootStyle?.paddingTop).toBeGreaterThanOrEqual(16);
 
     await fireEvent.press(screen.getByLabelText("common.close"));
     expect(mockBack).toHaveBeenCalledTimes(1);
@@ -152,7 +153,7 @@ describe("Player control bar layout & touch bounds", () => {
     const tree = toJSON() as { props: { style?: any; pointerEvents?: string } };
     const rootStyle = StyleSheet.flatten(tree.props.style);
     expect(rootStyle?.position).not.toBe("absolute");
-    expect(tree.props.pointerEvents).toBe("box-none");
+    expect(tree.props.pointerEvents).toBe("auto");
 
     await fireEvent.press(screen.getByLabelText("Pause"));
     expect(togglePlay).toHaveBeenCalledTimes(1);

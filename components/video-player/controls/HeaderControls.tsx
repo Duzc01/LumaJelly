@@ -171,15 +171,19 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
     onManualOrientationChange,
   ]);
 
+  // Keep the top bar clear of Android's top immersive pull-down edge even when
+  // SystemBars hidden reports insets.top = 0.
+  const safeTop = Math.max(insets.top, Platform.OS === "android" ? 16 : 8);
+
   return (
     <View
       style={{
-        paddingTop: insets.top + HEADER_LAYOUT.CONTAINER_PADDING - 4,
+        paddingTop: safeTop + HEADER_LAYOUT.CONTAINER_PADDING - 4,
         paddingBottom: HEADER_LAYOUT.CONTAINER_PADDING - 4,
         paddingLeft: insets.left + HEADER_LAYOUT.CONTAINER_PADDING + 4,
         paddingRight: insets.right + HEADER_LAYOUT.CONTAINER_PADDING + 4,
       }}
-      pointerEvents={showControls ? "box-none" : "none"}
+      pointerEvents={showControls ? "auto" : "none"}
     >
       {/* Compact portrait puts clock/rate in a dedicated top strip so buttons never collide */}
       {isCompact && (
@@ -190,12 +194,9 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
           )}
         </View>
       )}
-      <View
-        style={styles.barRow}
-        pointerEvents={showControls ? "box-none" : "none"}
-      >
+      <View style={styles.barRow}>
         {/* Left: Hills-style 42dp glass back button + HW+/TC badge */}
-        <View style={styles.leftGroup} pointerEvents='box-none'>
+        <View style={styles.leftGroup}>
           <Pressable
             onPress={onClose}
             style={({ pressed }) => [
@@ -233,7 +234,7 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
         )}
 
         {/* Right: Utility row */}
-        <View style={styles.rightGroup} pointerEvents='box-none'>
+        <View style={styles.rightGroup}>
           {/* Rotate toggle is Android-only: iOS does not reliably rotate the
             player back to portrait programmatically. */}
           {Platform.OS === "android" && (

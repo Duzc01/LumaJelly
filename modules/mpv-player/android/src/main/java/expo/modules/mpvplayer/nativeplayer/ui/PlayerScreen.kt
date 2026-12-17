@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import expo.modules.mpvplayer.nativeplayer.PlayerViewModel
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -114,6 +115,7 @@ fun PlayerScreen(
                     onPipClick = onPipClick,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
+                        .zIndex(2f)
                         .windowInsetsPadding(
                             WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
                         )
@@ -174,6 +176,7 @@ fun PlayerScreen(
                     showsChromeRow = true,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
+                        .zIndex(2f)
                         .windowInsetsPadding(
                             WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
                         )
