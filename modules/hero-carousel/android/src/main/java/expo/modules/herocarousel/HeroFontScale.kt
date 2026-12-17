@@ -6,3 +6,5 @@ package expo.modules.herocarousel
  */
 internal fun cardFontScale(systemScale: Float, maxFontScale: Float?): Float =
   if (maxFontScale == null) systemScale else systemScale.coerceAtMost(maxFontScale)
+
+// CI warm native build verification marker.
