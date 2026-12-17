@@ -124,10 +124,10 @@ struct PlayerCenterControls: View {
 			} label: {
 				Image(systemName: viewModel.isPlaying ? "pause.fill" : "play.fill")
 					.font(.system(size: m.playIconSize, weight: .bold))
-					.foregroundStyle(.white)
+					.foregroundStyle(Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255))
 					.frame(width: m.playButton, height: m.playButton)
-					.background(Color(white: 0.08, opacity: 0.72), in: Circle())
-					.overlay(Circle().stroke(.white.opacity(0.16), lineWidth: 1))
+					.background(Color(red: 28 / 255, green: 33 / 255, blue: 40 / 255, opacity: 0.60), in: Circle())
+					.overlay(Circle().stroke(.white.opacity(0.10), lineWidth: 0.5))
 					.contentShape(Circle())
 			}
 			.opacity(viewModel.isBuffering ? 0 : 1)
@@ -247,10 +247,10 @@ struct PlayerCenterControls: View {
 	) -> some View {
 		Button(action: action) {
 			SeekGlyph(prefix: prefix, seconds: seconds, size: iconSize)
-				.foregroundStyle(.white)
+				.foregroundStyle(Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255))
 				.frame(width: frame, height: frame)
-				.background(Color(white: 0.08, opacity: 0.72), in: Circle())
-				.overlay(Circle().stroke(.white.opacity(0.16), lineWidth: 1))
+				.background(Color(red: 28 / 255, green: 33 / 255, blue: 40 / 255, opacity: 0.60), in: Circle())
+				.overlay(Circle().stroke(.white.opacity(0.10), lineWidth: 0.5))
 				.contentShape(Circle())
 		}
 	}
@@ -264,10 +264,10 @@ struct PlayerCenterControls: View {
 		Button(action: action) {
 			Image(systemName: systemName)
 				.font(.system(size: iconSize, weight: .semibold))
-				.foregroundStyle(.white)
+				.foregroundStyle(Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255))
 				.frame(width: frame, height: frame)
-				.background(Color(white: 0.08, opacity: 0.72), in: Circle())
-				.overlay(Circle().stroke(.white.opacity(0.16), lineWidth: 1))
+				.background(Color(red: 28 / 255, green: 33 / 255, blue: 40 / 255, opacity: 0.60), in: Circle())
+				.overlay(Circle().stroke(.white.opacity(0.10), lineWidth: 0.5))
 				.contentShape(Circle())
 		}
 	}

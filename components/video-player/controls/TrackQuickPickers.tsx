@@ -173,6 +173,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   activeButton: {
-    backgroundColor: PLAYER_THEME.ACCENT_SOFT,
+    backgroundColor: PLAYER_THEME.SURFACE_HOVER,
+    borderWidth: 0.5,
+    borderColor: PLAYER_THEME.BORDER,
   },
 });

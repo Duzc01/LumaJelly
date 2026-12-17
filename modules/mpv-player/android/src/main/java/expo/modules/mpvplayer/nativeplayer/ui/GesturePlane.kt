@@ -23,6 +23,7 @@ import expo.modules.mpvplayer.nativeplayer.PlayerConstants
 import expo.modules.mpvplayer.nativeplayer.PlayerViewModel
 import expo.modules.mpvplayer.nativeplayer.UIOptionsRecord
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 internal enum class DragAxis { HORIZONTAL, VERTICAL }
 
@@ -116,10 +117,17 @@ fun GesturePlane(
                     dragAxis = null
                     dragOnLeftHalf = down.position.x < (width / 2)
                     dragStartFraction = if (viewModel.duration > 0) (viewModel.displayPosition / viewModel.duration) else 0.0
+                    val supportsVolumeBoost = viewModel.capabilities.decoderSettings
                     dragStartLevel = if (dragOnLeftHalf) {
                         viewModel.brightnessController?.brightness ?: 0.5f
                     } else {
-                        viewModel.volumeController?.volume ?: 0.5f
+                        val sysVol = viewModel.volumeController?.volume ?: 0.5f
+                        val boostExtra = if (supportsVolumeBoost && sysVol >= 0.99f) {
+                            ((viewModel.volumeBoostPercent - 100) / 100f).coerceIn(0f, 1f)
+                        } else {
+                            0f
+                        }
+                        sysVol + boostExtra
                     }
                     dragSuppressed = false
                     pinchFlipped = false
@@ -204,14 +212,28 @@ fun GesturePlane(
                             }
                             DragAxis.VERTICAL -> {
                                 val deltaFraction = -(totalPanY / verticalTravelPx)
-                                val newLevel = (dragStartLevel + deltaFraction).coerceIn(0.0f, 1.0f)
                                 if (dragOnLeftHalf) {
+                                    val newLevel = (dragStartLevel + deltaFraction).coerceIn(0.0f, 1.0f)
                                     if (viewModel.capabilities.brightness) {
                                         viewModel.brightnessController?.setBrightness(newLevel)
                                         viewModel.revealBrightnessSliderTransiently()
                                     }
                                 } else {
-                                    viewModel.volumeController?.setVolume(newLevel)
+                                    // Hills-style seamless volume swipe: 0..100% system volume, then 100..200% software boost.
+                                    val maxLevel = if (supportsVolumeBoost) 2.0f else 1.0f
+                                    val newLevel = (dragStartLevel + deltaFraction).coerceIn(0.0f, maxLevel)
+                                    if (newLevel <= 1.0f) {
+                                        viewModel.volumeController?.setVolume(newLevel)
+                                        if (supportsVolumeBoost && viewModel.volumeBoostPercent != 100) {
+                                            viewModel.setVolumeBoost(100)
+                                        }
+                                    } else {
+                                        viewModel.volumeController?.setVolume(1.0f)
+                                        val boostPercent = (100 + ((newLevel - 1.0f) * 100f).roundToInt()).coerceIn(100, 200)
+                                        if (viewModel.volumeBoostPercent != boostPercent) {
+                                            viewModel.setVolumeBoost(boostPercent)
+                                        }
+                                    }
                                     viewModel.revealVolumeSliderTransiently()
                                 }
                                 pointers.forEach { it.consume() }

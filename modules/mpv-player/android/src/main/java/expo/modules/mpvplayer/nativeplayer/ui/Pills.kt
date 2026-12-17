@@ -55,10 +55,12 @@ fun SkipSegmentButton(viewModel: PlayerViewModel, segment: MediaSegmentRecord, e
         enabled = enabled,
         colors = ButtonDefaults.buttonColors(
             containerColor = PlayerPillBackground,
-            contentColor = Color.White
+            contentColor = PlayerTextPrimary
         ),
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.padding(8.dp)
+        shape = CircleShape,
+        modifier = Modifier
+            .padding(8.dp)
+            .border(0.5.dp, PlayerPillBorder, CircleShape)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(text = label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
@@ -225,21 +227,22 @@ fun HoldSpeedPill(speedRate: Double) {
     Row(
         modifier = Modifier
             .clip(CircleShape)
-            .background(Color.Black.copy(alpha = 0.55f))
+            .background(PlayerPillBackground)
+            .border(0.5.dp, PlayerPillBorder, CircleShape)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Text(
             text = label,
-            color = Color.White,
+            color = PlayerTextPrimary,
             fontWeight = FontWeight.Bold,
             fontSize = 13.sp
         )
         Icon(
             imageVector = Icons.Default.FastForward,
             contentDescription = null,
-            tint = Color.White,
+            tint = PlayerTextPrimary,
             modifier = Modifier.size(12.dp)
         )
     }
@@ -250,20 +253,21 @@ fun DoubleTapSeekPill(forward: Boolean, seconds: Double) {
     Box(
         modifier = Modifier
             .clip(CircleShape)
-            .background(Color.Black.copy(alpha = 0.6f))
+            .background(PlayerPillBackground)
+            .border(0.5.dp, PlayerPillBorder, CircleShape)
             .padding(18.dp)
     ) {
         SeekIcon(
             forward = forward,
             seconds = seconds,
-            tint = Color.White,
+            tint = PlayerTextPrimary,
             contentDescription = null,
             modifier = Modifier.size(36.dp)
         )
     }
 }
 
-/** Lock-mode unlock pill — same capsule shape as the 2× pill it shares the top edge with. */
+/** Lock-mode unlock pill — Hills glass capsule anchored at the left-edge lock slot. */
 @Composable
 fun UnlockControlsPill(viewModel: PlayerViewModel) {
     val unlockLabel = viewModel.strings.get("unlock", "Unlock")
@@ -271,7 +275,8 @@ fun UnlockControlsPill(viewModel: PlayerViewModel) {
     Row(
         modifier = Modifier
             .clip(CircleShape)
-            .background(Color.Black.copy(alpha = 0.55f))
+            .background(PlayerPillBackground)
+            .border(0.5.dp, PlayerPillBorder, CircleShape)
             .clickable { viewModel.unlockControls() }
             .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -280,12 +285,12 @@ fun UnlockControlsPill(viewModel: PlayerViewModel) {
         Icon(
             imageVector = Icons.Default.LockOpen,
             contentDescription = null,
-            tint = Color.White,
+            tint = PlayerTextPrimary,
             modifier = Modifier.size(14.dp)
         )
         Text(
             text = unlockLabel,
-            color = Color.White,
+            color = PlayerTextPrimary,
             fontWeight = FontWeight.SemiBold,
             fontSize = 13.sp
         )

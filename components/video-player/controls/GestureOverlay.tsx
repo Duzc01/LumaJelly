@@ -1,7 +1,14 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Animated, Pressable, useWindowDimensions } from "react-native";
+import {
+  Animated,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { Text } from "@/components/common/Text";
+import { useControlsSafeAreaInsets } from "@/hooks/useControlsSafeAreaInsets";
 import { useHaptic } from "@/hooks/useHaptic";
 import { useSettings } from "@/utils/atoms/settings";
 import { CONTROLS_CONSTANTS, PLAYER_THEME } from "./constants";
@@ -23,11 +30,19 @@ interface FeedbackState {
   visible: boolean;
   icon: string;
   text: string;
+  /** 0..100 when rendering a Hills-style top progress-bar HUD (volume/brightness). */
+  meterPercent?: number;
   side?: "left" | "right";
   placement?: "center" | "top";
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+const volumeIconForPercent = (percent: number) => {
+  if (percent <= 0) return "volume-mute";
+  if (percent < 40) return "volume-low";
+  return "volume-high";
+};
 
 export const GestureOverlay = ({
   showControls,
@@ -40,6 +55,7 @@ export const GestureOverlay = ({
   videoTopOffset = 0,
 }: Props) => {
   const { settings } = useSettings();
+  const insets = useControlsSafeAreaInsets();
   const lightHaptic = useHaptic("light");
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
 
@@ -55,41 +71,75 @@ export const GestureOverlay = ({
   const isDraggingRef = useRef(false);
   const isHoldSpeedActiveRef = useRef(false);
   const hideScheduledRef = useRef(false);
-  const hideTimeoutRef = useRef<number | null>(null);
+  const hideTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastUpdateTime = useRef(0);
+  const seekAccumRef = useRef<{ side: "left" | "right"; total: number }>({
+    side: "right",
+    total: 0,
+  });
+  const seekAccumResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
+      if (seekAccumResetRef.current) clearTimeout(seekAccumResetRef.current);
+    };
+  }, []);
 
   const showFeedback = useCallback(
     (
       icon: string,
       text: string,
-      side?: "left" | "right",
-      isDuringDrag = false,
-      placement: "center" | "top" = "center",
+      options?: {
+        side?: "left" | "right";
+        isDuringDrag?: boolean;
+        placement?: "center" | "top";
+        meterPercent?: number;
+      },
     ) => {
+      const {
+        side,
+        isDuringDrag = false,
+        placement = "center",
+        meterPercent,
+      } = options ?? {};
+
       requestAnimationFrame(() => {
-        setFeedback({ visible: true, icon, text, side, placement });
+        setFeedback({
+          visible: true,
+          icon,
+          text,
+          side,
+          placement,
+          meterPercent,
+        });
 
         if (!isDuringDrag) {
+          if (hideTimeoutRef.current) {
+            clearTimeout(hideTimeoutRef.current);
+            hideTimeoutRef.current = null;
+          }
           hideScheduledRef.current = false;
+          fadeAnim.stopAnimation();
           Animated.sequence([
             Animated.timing(fadeAnim, {
               toValue: 1,
-              duration: 200,
+              duration: 150,
               useNativeDriver: true,
             }),
-            Animated.delay(1000),
+            Animated.delay(850),
             Animated.timing(fadeAnim, {
               toValue: 0,
-              duration: 300,
+              duration: 240,
               useNativeDriver: true,
             }),
-          ]).start(() => {
+          ]).start(({ finished }) => {
+            if (!finished) return;
             requestAnimationFrame(() => {
               setFeedback((prev) => ({ ...prev, visible: false }));
             });
           });
         } else if (!isDraggingRef.current && !hideScheduledRef.current) {
-          // Cancel any pending hide from a previous drag
           if (hideTimeoutRef.current) {
             clearTimeout(hideTimeoutRef.current);
             hideTimeoutRef.current = null;
@@ -107,19 +157,23 @@ export const GestureOverlay = ({
   const hideDragFeedback = useCallback(() => {
     isDraggingRef.current = false;
     hideScheduledRef.current = true;
+    if (hideTimeoutRef.current) {
+      clearTimeout(hideTimeoutRef.current);
+    }
     hideTimeoutRef.current = setTimeout(() => {
       fadeAnim.stopAnimation();
       Animated.timing(fadeAnim, {
         toValue: 0,
-        duration: 300,
+        duration: 240,
         useNativeDriver: true,
-      }).start(() => {
+      }).start(({ finished }) => {
+        if (!finished) return;
         requestAnimationFrame(() => {
           setFeedback((prev) => ({ ...prev, visible: false }));
           hideScheduledRef.current = false;
         });
       });
-    }, 100) as unknown as number;
+    }, 120);
   }, [fadeAnim]);
 
   const {
@@ -131,60 +185,85 @@ export const GestureOverlay = ({
     endBrightnessDrag,
   } = useVolumeAndBrightness({
     onVolumeChange: (volume: number) => {
-      // Throttle feedback updates during dragging to reduce callback frequency
       const now = Date.now();
-      if (now - lastUpdateTime.current < 50) return; // 50ms throttle
+      if (now - lastUpdateTime.current < 40) return;
       lastUpdateTime.current = now;
 
-      // Defer feedback update to avoid useInsertionEffect warning
       requestAnimationFrame(() => {
-        showFeedback("volume-high", `${volume}%`, "right", true);
+        showFeedback(volumeIconForPercent(volume), `${volume}%`, {
+          isDuringDrag: true,
+          placement: "top",
+          meterPercent: volume,
+        });
       });
     },
     onBrightnessChange: (brightness: number) => {
-      // Throttle feedback updates during dragging to reduce callback frequency
       const now = Date.now();
-      if (now - lastUpdateTime.current < 50) return; // 50ms throttle
+      if (now - lastUpdateTime.current < 40) return;
       lastUpdateTime.current = now;
 
-      // Defer feedback update to avoid useInsertionEffect warning
       requestAnimationFrame(() => {
-        showFeedback("sunny", `${brightness}%`, "left", true);
+        showFeedback("sunny", `${brightness}%`, {
+          isDuringDrag: true,
+          placement: "top",
+          meterPercent: brightness,
+        });
       });
     },
   });
 
+  const triggerAccumulatedSeek = useCallback(
+    (side: "left" | "right") => {
+      const step =
+        side === "right" ? settings.forwardSkipTime : settings.rewindSkipTime;
+      const nextTotal =
+        seekAccumRef.current.side === side
+          ? seekAccumRef.current.total + step
+          : step;
+      seekAccumRef.current = { side, total: nextTotal };
+
+      if (seekAccumResetRef.current) clearTimeout(seekAccumResetRef.current);
+      seekAccumResetRef.current = setTimeout(() => {
+        seekAccumRef.current = { side, total: 0 };
+      }, CONTROLS_CONSTANTS.DOUBLE_TAP_CHAIN_RESET_MS);
+
+      lightHaptic();
+      requestAnimationFrame(() => {
+        if (side === "right") {
+          onSkipForward();
+          showFeedback("play-forward", `+${nextTotal}s`, { side: "right" });
+        } else {
+          onSkipBackward();
+          showFeedback("play-back", `-${nextTotal}s`, { side: "left" });
+        }
+      });
+    },
+    [
+      settings.forwardSkipTime,
+      settings.rewindSkipTime,
+      lightHaptic,
+      onSkipForward,
+      onSkipBackward,
+      showFeedback,
+    ],
+  );
+
   const handleSkipForward = useCallback(() => {
     if (!settings.enableHorizontalSwipeSkip) return;
-    lightHaptic();
-    // Defer all actions to avoid useInsertionEffect warning
-    requestAnimationFrame(() => {
-      onSkipForward();
-      showFeedback("play-forward", `+${settings.forwardSkipTime}s`);
-    });
-  }, [
-    settings.enableHorizontalSwipeSkip,
-    settings.forwardSkipTime,
-    lightHaptic,
-    onSkipForward,
-    showFeedback,
-  ]);
+    triggerAccumulatedSeek("right");
+  }, [settings.enableHorizontalSwipeSkip, triggerAccumulatedSeek]);
 
   const handleSkipBackward = useCallback(() => {
     if (!settings.enableHorizontalSwipeSkip) return;
-    lightHaptic();
-    // Defer all actions to avoid useInsertionEffect warning
-    requestAnimationFrame(() => {
-      onSkipBackward();
-      showFeedback("play-back", `-${settings.rewindSkipTime}s`);
-    });
-  }, [
-    settings.enableHorizontalSwipeSkip,
-    settings.rewindSkipTime,
-    lightHaptic,
-    onSkipBackward,
-    showFeedback,
-  ]);
+    triggerAccumulatedSeek("left");
+  }, [settings.enableHorizontalSwipeSkip, triggerAccumulatedSeek]);
+
+  const handleDoubleTap = useCallback(
+    (side: "left" | "right") => {
+      triggerAccumulatedSeek(side);
+    },
+    [triggerAccumulatedSeek],
+  );
 
   const handleHoldSpeedStart = useCallback(() => {
     if (!settings.enableHoldToSpeed) return;
@@ -192,7 +271,6 @@ export const GestureOverlay = ({
     if (isHoldSpeedActiveRef.current) return;
     isHoldSpeedActiveRef.current = true;
     lightHaptic();
-    // Defer all actions to avoid useInsertionEffect warning
     requestAnimationFrame(() => {
       onHoldSpeedStart?.();
       Animated.timing(scrimOpacity, {
@@ -200,13 +278,10 @@ export const GestureOverlay = ({
         duration: CONTROLS_CONSTANTS.HOLD_SPEED_DIM_DURATION,
         useNativeDriver: true,
       }).start();
-      showFeedback(
-        "play-forward",
-        `${settings.holdToSpeedRate}x`,
-        undefined,
-        true,
-        "top",
-      );
+      showFeedback("play-forward", `${settings.holdToSpeedRate}×`, {
+        isDuringDrag: true,
+        placement: "top",
+      });
     });
   }, [
     settings.enableHoldToSpeed,
@@ -221,7 +296,6 @@ export const GestureOverlay = ({
   const handleHoldSpeedEnd = useCallback(() => {
     if (!isHoldSpeedActiveRef.current) return;
     isHoldSpeedActiveRef.current = false;
-    // Defer all actions to avoid useInsertionEffect warning
     requestAnimationFrame(() => {
       onHoldSpeedEnd?.();
       Animated.timing(scrimOpacity, {
@@ -241,13 +315,11 @@ export const GestureOverlay = ({
     (side: "left" | "right", startY: number) => {
       if (side === "left" && settings.enableLeftSideBrightnessSwipe) {
         lightHaptic();
-        // Defer drag start to avoid useInsertionEffect warning
         requestAnimationFrame(() => {
           startBrightnessDrag(startY);
         });
       } else if (side === "right" && settings.enableRightSideVolumeSwipe) {
         lightHaptic();
-        // Defer drag start to avoid useInsertionEffect warning
         requestAnimationFrame(() => {
           startVolumeDrag(startY);
         });
@@ -264,7 +336,6 @@ export const GestureOverlay = ({
 
   const handleVerticalDragMove = useCallback(
     (side: "left" | "right", deltaY: number) => {
-      // Use requestAnimationFrame to defer drag move updates too
       requestAnimationFrame(() => {
         if (side === "left" && settings.enableLeftSideBrightnessSwipe) {
           updateBrightnessDrag(deltaY);
@@ -283,7 +354,6 @@ export const GestureOverlay = ({
 
   const handleVerticalDragEnd = useCallback(
     (side: "left" | "right") => {
-      // Defer drag end to avoid useInsertionEffect warning
       requestAnimationFrame(() => {
         if (side === "left") {
           endBrightnessDrag();
@@ -296,8 +366,6 @@ export const GestureOverlay = ({
     [endBrightnessDrag, endVolumeDrag, hideDragFeedback],
   );
 
-  // Wiring the long press only while enabled keeps a disabled setting from
-  // swallowing the tap, swipe and drag gestures
   const holdSpeedEnabled = settings.enableHoldToSpeed;
 
   const {
@@ -312,6 +380,7 @@ export const GestureOverlay = ({
     onVerticalDragMove: handleVerticalDragMove,
     onVerticalDragEnd: handleVerticalDragEnd,
     onTap: onToggleControls,
+    onDoubleTap: handleDoubleTap,
     onLongPressStart: holdSpeedEnabled ? handleHoldSpeedStart : undefined,
     onLongPressEnd: holdSpeedEnabled ? handleHoldSpeedEnd : undefined,
     longPressDuration: CONTROLS_CONSTANTS.HOLD_SPEED_DELAY,
@@ -320,14 +389,12 @@ export const GestureOverlay = ({
   });
 
   const isTopFeedback = feedback.placement === "top";
+  const topAnchor = Math.max(insets.top + 14, videoTopOffset + 10);
 
   return (
     <>
       {/* Gesture detection area */}
       {showControls ? (
-        // Controls are visible, so this acts like the old tap overlay. Long
-        // press uses Pressable directly because the swipe and drag gestures
-        // are not active here
         <AnimatedPressable
           onPress={onToggleControls}
           onLongPress={holdSpeedEnabled ? handleHoldSpeedStart : undefined}
@@ -350,8 +417,6 @@ export const GestureOverlay = ({
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
-          // A cancelled touch (backgrounding, a system gesture) never
-          // delivers touchEnd, which would leave the hold engaged
           onTouchCancel={handleTouchCancel}
           style={{
             position: "absolute",
@@ -366,61 +431,117 @@ export const GestureOverlay = ({
         />
       )}
 
-      {/* Feedback overlay */}
+      {/* Hills-style glass HUD overlay (centered top bar for volume/brightness/2x, side pills for double-tap seek) */}
       {feedback.visible && (
-        <Animated.View
-          style={{
-            position: "absolute",
-            top: isTopFeedback ? videoTopOffset + 6 : "50%",
-            left: isTopFeedback
-              ? "50%"
-              : feedback.side === "left"
-                ? "20%"
-                : feedback.side === "right"
-                  ? "80%"
-                  : "50%",
-            transform: isTopFeedback
-              ? [{ translateX: "-50%" }]
-              : [
-                  { translateY: -25 },
-                  {
-                    translateX:
-                      feedback.side === "right"
-                        ? -50
-                        : feedback.side === "left"
-                          ? 0
-                          : -50,
-                  },
-                ],
-            backgroundColor: PLAYER_THEME.SURFACE,
-            borderColor: PLAYER_THEME.BORDER,
-            borderWidth: 1,
-            paddingHorizontal: isTopFeedback ? 12 : 16,
-            paddingVertical: isTopFeedback ? 6 : 10,
-            borderRadius: 999,
-            flexDirection: "row",
-            alignItems: "center",
-            opacity: fadeAnim,
-            zIndex: 20,
-          }}
+        <View
+          pointerEvents='none'
+          style={[
+            styles.hudLayer,
+            isTopFeedback
+              ? { top: topAnchor, justifyContent: "center" }
+              : styles.hudCenterBand,
+          ]}
         >
-          <Ionicons
-            name={feedback.icon as any}
-            size={isTopFeedback ? 14 : 24}
-            color='white'
-            style={{ marginRight: isTopFeedback ? 5 : 8 }}
-          />
-          <Text
-            style={{
-              color: "white",
-              fontSize: isTopFeedback ? 13 : 16,
-              fontWeight: "600",
-            }}
+          <Animated.View
+            style={[
+              styles.hudPill,
+              isTopFeedback && styles.hudTopPill,
+              !isTopFeedback && feedback.side === "left" && styles.hudLeftSeek,
+              !isTopFeedback &&
+                feedback.side === "right" &&
+                styles.hudRightSeek,
+              { opacity: fadeAnim },
+            ]}
           >
-            {feedback.text}
-          </Text>
-        </Animated.View>
+            <Ionicons
+              name={feedback.icon as any}
+              size={isTopFeedback ? 16 : 20}
+              color={PLAYER_THEME.TEXT_PRIMARY}
+            />
+            {typeof feedback.meterPercent === "number" && (
+              <View style={styles.meterTrack}>
+                <View
+                  style={[
+                    styles.meterFill,
+                    {
+                      width: `${Math.max(0, Math.min(100, feedback.meterPercent))}%`,
+                    },
+                  ]}
+                />
+              </View>
+            )}
+            <Text style={isTopFeedback ? styles.hudTopText : styles.hudText}>
+              {feedback.text}
+            </Text>
+          </Animated.View>
+        </View>
       )}
     </>
   );
 };
+
+const styles = StyleSheet.create({
+  hudLayer: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    zIndex: 20,
+  },
+  hudCenterBand: {
+    top: 0,
+    bottom: 0,
+    justifyContent: "center",
+  },
+  hudPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: PLAYER_THEME.SURFACE,
+    borderColor: PLAYER_THEME.BORDER,
+    borderWidth: 0.5,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 999,
+  },
+  hudTopPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    gap: 10,
+  },
+  hudLeftSeek: {
+    position: "absolute",
+    left: "16%",
+  },
+  hudRightSeek: {
+    position: "absolute",
+    right: "16%",
+  },
+  meterTrack: {
+    width: 96,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: PLAYER_THEME.TRACK_BG,
+    overflow: "hidden",
+  },
+  meterFill: {
+    height: "100%",
+    borderRadius: 2,
+    backgroundColor: PLAYER_THEME.TEXT_PRIMARY,
+  },
+  hudTopText: {
+    color: PLAYER_THEME.TEXT_PRIMARY,
+    fontSize: 13,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
+    minWidth: 34,
+    textAlign: "right",
+  },
+  hudText: {
+    color: PLAYER_THEME.TEXT_PRIMARY,
+    fontSize: 15,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
+  },
+});

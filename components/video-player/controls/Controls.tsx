@@ -20,7 +20,6 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  TouchableOpacity,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -821,7 +820,7 @@ export const Controls: FC<Props> = ({
     episodeView,
     onHideControls: hideControls,
     timeout: CONTROLS_CONSTANTS.TIMEOUT,
-    disabled: true,
+    disabled: !isPlaying || showSubtitleScale || controlsLocked,
   });
 
   const switchOnEpisodeMode = useCallback(() => {
@@ -840,6 +839,7 @@ export const Controls: FC<Props> = ({
       // claims it, and returning false leaves the touch to that child.
       onStartShouldSetResponderCapture={() => {
         markStillWatchingInput();
+        handleControlsInteraction();
         return false;
       }}
     >
@@ -873,14 +873,22 @@ export const Controls: FC<Props> = ({
               pointerEvents='box-none'
               style={[styles.unlockContainer, { left: insets.left + 20 }]}
             >
-              <TouchableOpacity
+              <Pressable
                 onPress={unlockControls}
-                style={styles.unlockPill}
+                style={({ pressed }) => [
+                  styles.unlockPill,
+                  pressed && styles.unlockPillPressed,
+                ]}
+                accessibilityRole='button'
                 accessibilityLabel={t("player.unlock")}
               >
-                <Ionicons name='lock-closed' size={16} color='white' />
+                <Ionicons
+                  name='lock-closed'
+                  size={16}
+                  color={PLAYER_THEME.TEXT_PRIMARY}
+                />
                 <Text style={styles.unlockText}>{t("player.unlock")}</Text>
-              </TouchableOpacity>
+              </Pressable>
             </View>
           )}
           {/* Soft Hills-style top and bottom edge gradients when controls show */}
@@ -1073,13 +1081,17 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: 22,
-    backgroundColor: PLAYER_THEME.SURFACE_STRONG,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 999,
+    backgroundColor: PLAYER_THEME.SURFACE,
+    borderWidth: 0.5,
     borderColor: PLAYER_THEME.BORDER,
   },
+  unlockPillPressed: {
+    backgroundColor: PLAYER_THEME.SURFACE_PRESSED,
+    transform: [{ scale: 0.95 }],
+  },
   unlockText: {
-    color: "#FFFFFF",
+    color: PLAYER_THEME.TEXT_PRIMARY,
     fontSize: 13,
     fontWeight: "600",
   },

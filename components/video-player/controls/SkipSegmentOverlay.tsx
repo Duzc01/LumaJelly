@@ -1,7 +1,7 @@
 import type { FC } from "react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet } from "react-native";
+import { StyleSheet, useWindowDimensions } from "react-native";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -9,6 +9,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useControlsSafeAreaInsets } from "@/hooks/useControlsSafeAreaInsets";
+import { SKIP_OVERLAY_OFFSET } from "./constants";
 import NextEpisodeCountDownButton from "./NextEpisodeCountDownButton";
 import SkipButton from "./SkipButton";
 
@@ -39,21 +40,8 @@ interface Props {
   hasChapters?: boolean;
 }
 
-// Offsets are relative to the safe-area insets so they hold in both portrait
-// and landscape (the insets move with the notch / home indicator).
-//
-// Hidden: low, far-right — nothing else is drawn there, this is the familiar
-//         spot and was working fine.
-// Visible: shifted up to clear the horizontal progress bar, while staying below
-//          the vertical volume slider which sits at the vertical middle of the
-//          screen. It only moves left when the chapters icon is actually
-//          rendered in that corner; with no icon there is nothing to clear and
-//          the button keeps the same right inset as when the controls are
-//          hidden, so it does not drift away from the edge.
-const HIDDEN_BOTTOM = 24;
 const EDGE_RIGHT = 24;
-const VISIBLE_BOTTOM = 118;
-const ANIM_DURATION = 250;
+const ANIM_DURATION = 240;
 
 // Keeps `value` true for `duration` ms after it turns false. SkipButton hides
 // itself instantly via a `hidden` (display:none) class, which would preempt
@@ -74,8 +62,8 @@ const useDelayedHide = (value: boolean, duration: number): boolean => {
 
 /**
  * Floating Skip Intro / Skip Credits buttons shown independently of the
- * player controls. They appear on their own during an intro or credits segment
- * without the user having to summon the controls.
+ * player controls. Smoothly dodges above the bottom bar when controls appear,
+ * matching Hills' spring offset transition.
  */
 export const SkipSegmentOverlay: FC<Props> = ({
   showSkipButton,
@@ -98,19 +86,26 @@ export const SkipSegmentOverlay: FC<Props> = ({
   hasChapters: _hasChapters,
 }) => {
   const insets = useControlsSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const isLandscape = width > height;
   const { t } = useTranslation();
 
   const showCredit =
     showSkipCreditButton && (hasContentAfterCredits || !willShowNextEpisode);
   const visible = showSkipButton || showCredit || showNextEpisode;
 
-  // Drive each SkipButton with a lagged flag so it stays visible while the
-  // opacity fade-out plays, instead of disappearing the instant its segment
-  // ends. `visible` above still drives opacity/pointerEvents immediately.
   const renderSkip = useDelayedHide(showSkipButton, ANIM_DURATION);
   const renderCredit = useDelayedHide(showCredit, ANIM_DURATION);
 
+  const visibleOffset = isLandscape
+    ? SKIP_OVERLAY_OFFSET.VISIBLE_LANDSCAPE
+    : SKIP_OVERLAY_OFFSET.VISIBLE_PORTRAIT;
+  const targetTranslateY = controlsVisible
+    ? -(visibleOffset - SKIP_OVERLAY_OFFSET.HIDDEN)
+    : 0;
+
   const opacity = useSharedValue(visible ? 1 : 0);
+  const translateY = useSharedValue(targetTranslateY);
 
   useEffect(() => {
     opacity.value = withTiming(visible ? 1 : 0, {
@@ -119,14 +114,19 @@ export const SkipSegmentOverlay: FC<Props> = ({
     });
   }, [visible, opacity]);
 
+  useEffect(() => {
+    translateY.value = withTiming(targetTranslateY, {
+      duration: ANIM_DURATION,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [targetTranslateY, translateY]);
+
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
+    transform: [{ translateY: translateY.value }],
   }));
 
-  // Position is recomputed on render (no slide animation) so the button never
-  // sweeps through an overlap zone while the controls toggle.
-  const bottom =
-    insets.bottom + (controlsVisible ? VISIBLE_BOTTOM : HIDDEN_BOTTOM);
+  const bottom = insets.bottom + SKIP_OVERLAY_OFFSET.HIDDEN;
   const right = insets.right + EDGE_RIGHT;
 
   return (

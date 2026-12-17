@@ -6,30 +6,37 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-val PlayerDarkScrim = Color(0xB8000000)
-val PlayerPillBackground = Color(0xB8121216)
-val PlayerPillBorder = Color(0x28FFFFFF)
+// Hills dark-glass visual tokens (matches o03 / g87 palette).
+val PlayerDarkScrim = Color(0xAD0B1118)
+val PlayerPillBackground = Color(0x991C2128)
+val PlayerPillHover = Color(0xB82B3139)
+val PlayerPillPressed = Color(0xC7343B43)
+val PlayerPillBorder = Color(0x1AFFFFFF)
+val PlayerTextPrimary = Color(0xFFF5F7FA)
+val PlayerTextSecondary = Color(0xFFBBC1C9)
+val PlayerSurfaceDark = Color(0xFF181D25)
+val PlayerDangerTint = Color(0xFFEF9298)
 // Streamyfin primary purple — keep in sync with constants/Colors.ts `primary`.
 val PlayerAccentColor = Color(0xFF9334E9)
-val PlayerTrackBackground = Color(0x3DFFFFFF)
+val PlayerTrackBackground = Color(0x38FFFFFF)
 
 /** What is active or chosen takes this color where a screen provides one (the remote screen does): the chosen
  *  track's check in a menu, the current episode in the list. Null keeps the local chrome's look. */
 val LocalPlayerActiveColor = staticCompositionLocalOf<Color?> { null }
 val PlayerBufferTrack = Color(0x66FFFFFF)
-val PlayerProgressTrack = Color(0xFFFFFFFF)
+val PlayerProgressTrack = Color(0xFFF5F7FA)
 // The LIVE badge red, keep in sync with constants/Colors.ts `live`.
 val PlayerLiveBadgeColor = Color(0xFFEF4444)
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Color.White,
+    primary = PlayerTextPrimary,
     secondary = PlayerAccentColor,
-    background = Color.Black,
-    surface = Color(0xFF181818),
-    onPrimary = Color.Black,
-    onSecondary = Color.White,
-    onBackground = Color.White,
-    onSurface = Color.White,
+    background = Color(0xFF0B1118),
+    surface = PlayerSurfaceDark,
+    onPrimary = Color(0xFF10151B),
+    onSecondary = PlayerTextPrimary,
+    onBackground = PlayerTextPrimary,
+    onSurface = PlayerTextPrimary,
 )
 
 @Composable

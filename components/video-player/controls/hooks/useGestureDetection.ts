@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { GestureResponderEvent } from "react-native";
+import { CONTROLS_CONSTANTS } from "../constants";
 
 export interface SwipeGestureOptions {
   minDistance?: number;
   maxDuration?: number;
   longPressDuration?: number;
+  doubleTapDelay?: number;
   onSwipeLeft?: () => void;
   onSwipeRight?: () => void;
   onVerticalDragStart?: (side: "left" | "right", initialY: number) => void;
@@ -15,6 +17,7 @@ export interface SwipeGestureOptions {
   ) => void;
   onVerticalDragEnd?: (side: "left" | "right") => void;
   onTap?: () => void;
+  onDoubleTap?: (side: "left" | "right") => void;
   onLongPressStart?: () => void;
   onLongPressEnd?: () => void;
   windowWidth?: number;
@@ -24,13 +27,15 @@ export interface SwipeGestureOptions {
 export const useGestureDetection = ({
   minDistance = 50,
   maxDuration = 800,
-  longPressDuration = 500,
+  longPressDuration = CONTROLS_CONSTANTS.HOLD_SPEED_DELAY,
+  doubleTapDelay = CONTROLS_CONSTANTS.DOUBLE_TAP_WINDOW_MS,
   onSwipeLeft,
   onSwipeRight,
   onVerticalDragStart,
   onVerticalDragMove,
   onVerticalDragEnd,
   onTap,
+  onDoubleTap,
   onLongPressStart,
   onLongPressEnd,
   windowWidth = 400,
@@ -43,9 +48,15 @@ export const useGestureDetection = ({
   const dragSide = useRef<"left" | "right" | null>(null);
   const hasMovedEnough = useRef(false);
   const gestureType = useRef<"none" | "horizontal" | "vertical">("none");
-  const shouldIgnoreTouch = useRef(false);
-  const longPressTimeout = useRef<number | null>(null);
+  const startedInEdgeZone = useRef(false);
+  const longPressTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isLongPressing = useRef(false);
+  const singleTapTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastTapRef = useRef<{ time: number; side: "left" | "right" } | null>(
+    null,
+  );
+  const chainSeekSideRef = useRef<"left" | "right" | null>(null);
+  const chainResetTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const cancelLongPressTimer = useCallback(() => {
     if (longPressTimeout.current !== null) {
@@ -54,8 +65,28 @@ export const useGestureDetection = ({
     }
   }, []);
 
-  // Clear any pending timer on unmount
-  useEffect(() => cancelLongPressTimer, [cancelLongPressTimer]);
+  const cancelSingleTapTimer = useCallback(() => {
+    if (singleTapTimeout.current !== null) {
+      clearTimeout(singleTapTimeout.current);
+      singleTapTimeout.current = null;
+    }
+  }, []);
+
+  const cancelChainResetTimer = useCallback(() => {
+    if (chainResetTimeout.current !== null) {
+      clearTimeout(chainResetTimeout.current);
+      chainResetTimeout.current = null;
+    }
+  }, []);
+
+  // Clear any pending timers on unmount
+  useEffect(() => {
+    return () => {
+      cancelLongPressTimer();
+      cancelSingleTapTimer();
+      cancelChainResetTimer();
+    };
+  }, [cancelLongPressTimer, cancelSingleTapTimer, cancelChainResetTimer]);
 
   const handleTouchStart = useCallback(
     (event: GestureResponderEvent) => {
@@ -64,28 +95,18 @@ export const useGestureDetection = ({
         return;
       }
 
+      const startX = event.nativeEvent.pageX;
       const startY = event.nativeEvent.pageY;
 
-      // Define exclusion zones (15% from top and bottom)
-      const topExclusionZone = windowHeight * 0.15;
-      const bottomExclusionZone = windowHeight * 0.85;
+      // Narrow top/bottom edge strip reserved for system gestures (drags only;
+      // taps anywhere on the video still toggle controls cleanly).
+      const edgeZone = CONTROLS_CONSTANTS.EDGE_DRAG_DEAD_ZONE_PX;
+      startedInEdgeZone.current =
+        startY < edgeZone || startY > windowHeight - edgeZone;
 
-      // Check if touch started in exclusion zones
-      if (startY < topExclusionZone || startY > bottomExclusionZone) {
-        shouldIgnoreTouch.current = true;
-        return;
-      }
-
-      shouldIgnoreTouch.current = false;
       touchStartTime.current = Date.now();
-      touchStartPosition.current = {
-        x: event.nativeEvent.pageX,
-        y: startY,
-      };
-      lastTouchPosition.current = {
-        x: event.nativeEvent.pageX,
-        y: startY,
-      };
+      touchStartPosition.current = { x: startX, y: startY };
+      lastTouchPosition.current = { x: startX, y: startY };
       isDragging.current = false;
       dragSide.current = null;
       hasMovedEnough.current = false;
@@ -93,26 +114,28 @@ export const useGestureDetection = ({
 
       cancelLongPressTimer();
       isLongPressing.current = false;
-      if (onLongPressStart) {
+      if (onLongPressStart && !startedInEdgeZone.current) {
         longPressTimeout.current = setTimeout(() => {
           longPressTimeout.current = null;
           isLongPressing.current = true;
+          cancelSingleTapTimer();
           onLongPressStart();
-        }, longPressDuration) as unknown as number;
+        }, longPressDuration);
       }
     },
-    [windowHeight, cancelLongPressTimer, longPressDuration, onLongPressStart],
+    [
+      windowHeight,
+      cancelLongPressTimer,
+      cancelSingleTapTimer,
+      longPressDuration,
+      onLongPressStart,
+    ],
   );
 
   const handleTouchMove = useCallback(
     (event: GestureResponderEvent) => {
-      // Ignore touch if it started in exclusion zone
-      if (shouldIgnoreTouch.current) {
-        return;
-      }
-
-      // Ignore movement while a long press is held
-      if (isLongPressing.current) {
+      // Ignore drags starting in the system edge strip or while holding 2x speed
+      if (startedInEdgeZone.current || isLongPressing.current) {
         return;
       }
 
@@ -127,15 +150,13 @@ export const useGestureDetection = ({
       const absY = Math.abs(deltaY);
       const totalDistance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
 
-      // Lower threshold for starting gestures - make it more sensitive
       if (!hasMovedEnough.current && totalDistance > 8) {
         hasMovedEnough.current = true;
-        // Movement means this is a swipe or drag, not a long press
         cancelLongPressTimer();
+        cancelSingleTapTimer();
+        lastTapRef.current = null;
 
-        // Determine gesture type based on initial movement direction
         if (absY > absX && absY > 5) {
-          // Vertical gesture - start drag immediately
           gestureType.current = "vertical";
           const side =
             touchStartPosition.current.x < windowWidth / 2 ? "left" : "right";
@@ -143,12 +164,10 @@ export const useGestureDetection = ({
           dragSide.current = side;
           onVerticalDragStart?.(side, touchStartPosition.current.y);
         } else if (absX > absY && absX > 10) {
-          // Horizontal gesture - mark for discrete swipe
           gestureType.current = "horizontal";
         }
       }
 
-      // Continue vertical drag if already dragging
       if (
         isDragging.current &&
         dragSide.current &&
@@ -169,20 +188,17 @@ export const useGestureDetection = ({
       onVerticalDragMove,
       windowWidth,
       cancelLongPressTimer,
+      cancelSingleTapTimer,
     ],
   );
 
   const handleTouchEnd = useCallback(
     (event: GestureResponderEvent) => {
-      // Ignore touch if it started in exclusion zone
-      if (shouldIgnoreTouch.current) {
-        shouldIgnoreTouch.current = false;
-        return;
-      }
+      const wasEdgeTouch = startedInEdgeZone.current;
+      startedInEdgeZone.current = false;
 
       cancelLongPressTimer();
 
-      // Release the long press without treating it as a tap or swipe
       if (isLongPressing.current) {
         isLongPressing.current = false;
         hasMovedEnough.current = false;
@@ -204,7 +220,6 @@ export const useGestureDetection = ({
       const absY = Math.abs(deltaY);
       const totalDistance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
 
-      // End vertical drag if we were dragging
       if (
         isDragging.current &&
         dragSide.current &&
@@ -218,15 +233,14 @@ export const useGestureDetection = ({
         return;
       }
 
-      // Check if gesture is too long for discrete actions
       if (touchDuration > maxDuration) {
         hasMovedEnough.current = false;
         gestureType.current = "none";
         return;
       }
 
-      // Handle discrete horizontal swipes (for skip) only if it was marked as horizontal
       if (
+        !wasEdgeTouch &&
         gestureType.current === "horizontal" &&
         hasMovedEnough.current &&
         absX > absY &&
@@ -242,8 +256,45 @@ export const useGestureDetection = ({
         touchDuration < 300 &&
         totalDistance < 10
       ) {
-        // It's a tap - short duration and small movement
-        onTap?.();
+        const tapSide: "left" | "right" =
+          touchEndPosition.x < windowWidth / 2 ? "left" : "right";
+
+        if (!onDoubleTap) {
+          onTap?.();
+        } else if (chainSeekSideRef.current === tapSide) {
+          // Consecutive tap on the same side while double-tap seek is active
+          // immediately chains another skip (Hills-style multi-tap seek).
+          cancelSingleTapTimer();
+          cancelChainResetTimer();
+          lastTapRef.current = null;
+          onDoubleTap(tapSide);
+          chainResetTimeout.current = setTimeout(() => {
+            chainSeekSideRef.current = null;
+          }, CONTROLS_CONSTANTS.DOUBLE_TAP_CHAIN_RESET_MS);
+        } else if (
+          lastTapRef.current &&
+          lastTapRef.current.side === tapSide &&
+          touchEndTime - lastTapRef.current.time <= doubleTapDelay
+        ) {
+          cancelSingleTapTimer();
+          cancelChainResetTimer();
+          lastTapRef.current = null;
+          chainSeekSideRef.current = tapSide;
+          onDoubleTap(tapSide);
+          chainResetTimeout.current = setTimeout(() => {
+            chainSeekSideRef.current = null;
+          }, CONTROLS_CONSTANTS.DOUBLE_TAP_CHAIN_RESET_MS);
+        } else {
+          chainSeekSideRef.current = null;
+          cancelChainResetTimer();
+          lastTapRef.current = { time: touchEndTime, side: tapSide };
+          cancelSingleTapTimer();
+          singleTapTimeout.current = setTimeout(() => {
+            singleTapTimeout.current = null;
+            lastTapRef.current = null;
+            onTap?.();
+          }, doubleTapDelay);
+        }
       }
 
       hasMovedEnough.current = false;
@@ -252,12 +303,17 @@ export const useGestureDetection = ({
     [
       maxDuration,
       minDistance,
+      doubleTapDelay,
+      windowWidth,
       onSwipeLeft,
       onSwipeRight,
       onVerticalDragEnd,
       onTap,
+      onDoubleTap,
       onLongPressEnd,
       cancelLongPressTimer,
+      cancelSingleTapTimer,
+      cancelChainResetTimer,
     ],
   );
 
@@ -265,6 +321,7 @@ export const useGestureDetection = ({
   // engaged without treating it as a tap or swipe
   const handleTouchCancel = useCallback(() => {
     cancelLongPressTimer();
+    cancelSingleTapTimer();
     if (isLongPressing.current) {
       isLongPressing.current = false;
       onLongPressEnd?.();
@@ -276,8 +333,13 @@ export const useGestureDetection = ({
     dragSide.current = null;
     hasMovedEnough.current = false;
     gestureType.current = "none";
-    shouldIgnoreTouch.current = false;
-  }, [cancelLongPressTimer, onLongPressEnd, onVerticalDragEnd]);
+    startedInEdgeZone.current = false;
+  }, [
+    cancelLongPressTimer,
+    cancelSingleTapTimer,
+    onLongPressEnd,
+    onVerticalDragEnd,
+  ]);
 
   return {
     handleTouchStart,

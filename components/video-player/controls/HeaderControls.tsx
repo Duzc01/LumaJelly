@@ -2,7 +2,13 @@ import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client";
 import { type FC, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Platform, StyleSheet, TouchableOpacity, View } from "react-native";
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { Text } from "@/components/common/Text";
 import useRouter from "@/hooks/useAppRouter";
 import { useControlsSafeAreaInsets } from "@/hooks/useControlsSafeAreaInsets";
@@ -93,6 +99,8 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useControlsSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const isCompact = windowWidth < 500;
   const lightHapticFeedback = useHaptic("light");
   const { orientation, lockOrientation } = useOrientation();
   const [isTogglingOrientation, setIsTogglingOrientation] = useState(false);
@@ -109,7 +117,7 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
   }, [showControls]);
 
   useEffect(() => {
-    if (!showControls) return;
+    if (!showControls || isCompact) return;
     if (!getTechnicalInfo) {
       setThroughputText(formatThroughput(null, fallbackBitrate));
       return;
@@ -130,7 +138,7 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
       cancelled = true;
       clearInterval(interval);
     };
-  }, [showControls, getTechnicalInfo, fallbackBitrate]);
+  }, [showControls, isCompact, getTechnicalInfo, fallbackBitrate]);
 
   const onClose = async () => {
     lightHapticFeedback();
@@ -166,30 +174,43 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
   return (
     <View
       style={{
-        paddingTop: insets.top + HEADER_LAYOUT.CONTAINER_PADDING - 2,
-        paddingBottom: HEADER_LAYOUT.CONTAINER_PADDING - 2,
+        paddingTop: insets.top + HEADER_LAYOUT.CONTAINER_PADDING - 4,
+        paddingBottom: HEADER_LAYOUT.CONTAINER_PADDING - 4,
         paddingLeft: insets.left + HEADER_LAYOUT.CONTAINER_PADDING + 4,
         paddingRight: insets.right + HEADER_LAYOUT.CONTAINER_PADDING + 4,
       }}
       pointerEvents={showControls ? "box-none" : "none"}
     >
+      {/* Compact portrait puts clock/rate in a dedicated top strip so buttons never collide */}
+      {isCompact && (
+        <View style={styles.compactStatusRow} pointerEvents='none'>
+          <Text style={styles.clockText}>{clock}</Text>
+          {throughputText && (
+            <Text style={styles.throughputText}>{throughputText}</Text>
+          )}
+        </View>
+      )}
       <View
         style={styles.barRow}
         pointerEvents={showControls ? "box-none" : "none"}
       >
-        {/* Left: Back arrow (Hills style) */}
+        {/* Left: Hills-style 42dp glass back button + HW+/TC badge */}
         <View style={styles.leftGroup} pointerEvents='box-none'>
-          <TouchableOpacity
+          <Pressable
             onPress={onClose}
-            style={styles.iconButton}
+            style={({ pressed }) => [
+              styles.backButton,
+              pressed && styles.buttonPressed,
+            ]}
+            accessibilityRole='button'
             accessibilityLabel={t("common.close")}
           >
             <Ionicons
               name='arrow-back'
               size={ICON_SIZES.HEADER}
-              color='white'
+              color={PLAYER_THEME.TEXT_PRIMARY}
             />
-          </TouchableOpacity>
+          </Pressable>
           {playMethod && (
             <View style={styles.badge} pointerEvents='none'>
               <Text style={styles.badgeText}>
@@ -199,79 +220,105 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
           )}
         </View>
 
-        {/* Center: Compact live wall-clock + throughput/bitrate (Hills style) */}
-        <View pointerEvents='none' style={styles.clockContainer}>
-          <View style={styles.statusCluster}>
-            <Text style={styles.clockText}>{clock}</Text>
-            {throughputText && (
-              <Text style={styles.throughputText}>{throughputText}</Text>
-            )}
+        {/* Center: Live wall-clock + throughput/bitrate on landscape/wide layouts */}
+        {!isCompact && (
+          <View pointerEvents='none' style={styles.clockContainer}>
+            <View style={styles.statusCluster}>
+              <Text style={styles.clockText}>{clock}</Text>
+              {throughputText && (
+                <Text style={styles.throughputText}>{throughputText}</Text>
+              )}
+            </View>
           </View>
-        </View>
+        )}
 
-        {/* Right: Compact utility row */}
+        {/* Right: Utility row */}
         <View style={styles.rightGroup} pointerEvents='box-none'>
           {/* Rotate toggle is Android-only: iOS does not reliably rotate the
             player back to portrait programmatically. */}
           {Platform.OS === "android" && (
-            <TouchableOpacity
+            <Pressable
               onPress={toggleOrientation}
               disabled={isTogglingOrientation}
-              style={styles.iconButton}
+              style={({ pressed }) => [
+                styles.iconButton,
+                pressed && styles.buttonPressed,
+              ]}
+              accessibilityRole='button'
               accessibilityLabel={t("accessibility.toggle_orientation")}
               accessibilityHint={t("accessibility.toggle_orientation_hint")}
             >
               <MaterialIcons
                 name='screen-rotation'
                 size={ICON_SIZES.HEADER}
-                color='white'
+                color={PLAYER_THEME.TEXT_PRIMARY}
                 style={{ opacity: isTogglingOrientation ? 0.5 : 1 }}
               />
-            </TouchableOpacity>
+            </Pressable>
           )}
           {item?.Type === "Episode" && (
-            <TouchableOpacity
+            <Pressable
               onPress={switchOnEpisodeMode}
-              style={styles.iconButton}
+              style={({ pressed }) => [
+                styles.iconButton,
+                pressed && styles.buttonPressed,
+              ]}
+              accessibilityRole='button'
             >
-              <Ionicons name='list' size={ICON_SIZES.HEADER} color='white' />
-            </TouchableOpacity>
+              <Ionicons
+                name='list'
+                size={ICON_SIZES.HEADER}
+                color={PLAYER_THEME.TEXT_PRIMARY}
+              />
+            </Pressable>
           )}
-          {previousItem && (
-            <TouchableOpacity
+          {!isCompact && previousItem && (
+            <Pressable
               onPress={goToPreviousItem}
-              style={styles.iconButton}
+              style={({ pressed }) => [
+                styles.iconButton,
+                pressed && styles.buttonPressed,
+              ]}
+              accessibilityRole='button'
             >
               <Ionicons
                 name='play-skip-back'
                 size={ICON_SIZES.HEADER - 2}
-                color='white'
+                color={PLAYER_THEME.TEXT_PRIMARY}
               />
-            </TouchableOpacity>
+            </Pressable>
           )}
-          {nextItem && (
-            <TouchableOpacity
+          {!isCompact && nextItem && (
+            <Pressable
               onPress={() => goToNextItem({ isAutoPlay: false })}
-              style={styles.iconButton}
+              style={({ pressed }) => [
+                styles.iconButton,
+                pressed && styles.buttonPressed,
+              ]}
+              accessibilityRole='button'
             >
               <Ionicons
                 name='play-skip-forward'
                 size={ICON_SIZES.HEADER - 2}
-                color='white'
+                color={PLAYER_THEME.TEXT_PRIMARY}
               />
-            </TouchableOpacity>
+            </Pressable>
           )}
           {!Platform.isTV && startPictureInPicture && (
-            <TouchableOpacity
+            <Pressable
               onPress={startPictureInPicture}
-              style={styles.iconButton}
+              style={({ pressed }) => [
+                styles.iconButton,
+                pressed && styles.buttonPressed,
+              ]}
+              accessibilityRole='button'
             >
               <MaterialIcons
                 name='picture-in-picture-alt'
                 size={ICON_SIZES.HEADER}
-                color='white'
+                color={PLAYER_THEME.TEXT_PRIMARY}
               />
-            </TouchableOpacity>
+            </Pressable>
           )}
           <ZoomToggle
             isZoomedToFill={isZoomedToFill}
@@ -279,23 +326,25 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
             disabled={!onZoomToggle}
           />
           {onToggleTechnicalInfo && (
-            <TouchableOpacity
+            <Pressable
               onPress={() => {
                 lightHapticFeedback();
                 onToggleTechnicalInfo();
               }}
-              style={[
+              style={({ pressed }) => [
                 styles.iconButton,
                 showTechnicalInfo && styles.activeIconButton,
+                pressed && styles.buttonPressed,
               ]}
+              accessibilityRole='button'
               accessibilityLabel={t("player.menu.show_technical_info")}
             >
               <Ionicons
                 name='information-circle-outline'
                 size={ICON_SIZES.HEADER}
-                color='white'
+                color={PLAYER_THEME.TEXT_PRIMARY}
               />
-            </TouchableOpacity>
+            </Pressable>
           )}
           {shouldShowPlayerMenu({ isTV: Platform.isTV }) && (
             <View pointerEvents='auto'>
@@ -317,6 +366,13 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
 };
 
 const styles = StyleSheet.create({
+  compactStatusRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    marginBottom: 4,
+  },
   barRow: {
     position: "relative",
     flexDirection: "row",
@@ -333,6 +389,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 4,
   },
+  backButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: PLAYER_THEME.SURFACE,
+    borderWidth: 0.5,
+    borderColor: PLAYER_THEME.BORDER,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   iconButton: {
     width: 38,
     height: 38,
@@ -340,19 +406,25 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  buttonPressed: {
+    backgroundColor: PLAYER_THEME.SURFACE_PRESSED,
+    transform: [{ scale: 0.94 }],
+  },
   activeIconButton: {
-    backgroundColor: PLAYER_THEME.ACCENT_SOFT,
+    backgroundColor: PLAYER_THEME.SURFACE_HOVER,
+    borderWidth: 0.5,
+    borderColor: PLAYER_THEME.BORDER,
   },
   badge: {
     paddingHorizontal: 7,
-    paddingVertical: 2,
+    paddingVertical: 3,
     borderRadius: 6,
     backgroundColor: PLAYER_THEME.SURFACE,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 0.5,
     borderColor: PLAYER_THEME.BORDER,
   },
   badgeText: {
-    color: "#FFFFFF",
+    color: PLAYER_THEME.TEXT_PRIMARY,
     fontSize: 10,
     fontWeight: "700",
     letterSpacing: 0.4,
@@ -372,13 +444,13 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   clockText: {
-    color: "rgba(255, 255, 255, 0.9)",
+    color: PLAYER_THEME.TEXT_PRIMARY,
     fontSize: 13,
     fontWeight: "600",
     fontVariant: ["tabular-nums"],
   },
   throughputText: {
-    color: "rgba(255, 255, 255, 0.76)",
+    color: PLAYER_THEME.TEXT_SECONDARY,
     fontSize: 12,
     fontWeight: "500",
     fontVariant: ["tabular-nums"],

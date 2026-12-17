@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -96,12 +97,16 @@ fun PlayerTopBar(
         ) {
             IconButton(
                 onClick = { viewModel.close() },
-                modifier = Modifier.size(40.dp)
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(PlayerPillBackground)
+                    .border(0.5.dp, PlayerPillBorder, CircleShape)
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = viewModel.strings.get("close", "Close"),
-                    tint = Color.White
+                    tint = PlayerTextPrimary
                 )
             }
 
@@ -109,13 +114,13 @@ fun PlayerTopBar(
                 val badge = if (method == "Transcode") "TC" else "HW+"
                 Text(
                     text = badge,
-                    color = Color.White,
+                    color = PlayerTextPrimary,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
                         .background(PlayerPillBackground)
-                        .border(1.dp, PlayerPillBorder, RoundedCornerShape(6.dp))
+                        .border(0.5.dp, PlayerPillBorder, RoundedCornerShape(6.dp))
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 )
             }

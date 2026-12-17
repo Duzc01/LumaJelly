@@ -17,11 +17,11 @@ struct SkipSegmentButton: View {
 				Image(systemName: "forward.fill")
 					.font(.system(size: 12, weight: .semibold))
 			}
-			.foregroundStyle(.white)
-			.padding(.horizontal, 18)
-			.padding(.vertical, 10)
-			.background(.ultraThinMaterial, in: Capsule())
-			.overlay(Capsule().stroke(.white.opacity(0.25), lineWidth: 1))
+			.foregroundStyle(Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255))
+			.padding(.horizontal, 16)
+			.padding(.vertical, 9)
+			.background(Color(red: 28 / 255, green: 33 / 255, blue: 40 / 255, opacity: 0.60), in: Capsule())
+			.overlay(Capsule().stroke(.white.opacity(0.10), lineWidth: 0.5))
 		}
 	}
 

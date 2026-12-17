@@ -1,6 +1,9 @@
 package expo.modules.mpvplayer.nativeplayer.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -27,12 +30,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -132,14 +142,14 @@ fun PlayerScreen(
                             .size(42.dp)
                             .clip(CircleShape)
                             .background(PlayerPillBackground)
-                            .border(1.dp, PlayerPillBorder, CircleShape)
+                            .border(0.5.dp, PlayerPillBorder, CircleShape)
                             .clickable { viewModel.lockControls() },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.LockOpen,
                             contentDescription = viewModel.strings.get("lockControls", "Lock Controls"),
-                            tint = Color.White,
+                            tint = PlayerTextPrimary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -218,7 +228,19 @@ fun PlayerScreen(
             }
         }
 
-        // Layer 6: Action Pills (Skip Segment, Next Episode Countdown)
+        // Layer 6: Action Pills (Skip Segment, Next Episode Countdown) — smooth spring dodge above bottom bar (Hills oz7 parity)
+        val skipBottomPadding by animateDpAsState(
+            targetValue = when {
+                !viewModel.controlsVisible -> 24.dp
+                isCompact -> 144.dp
+                else -> 124.dp
+            },
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMediumLow
+            ),
+            label = "skipPillDodge"
+        )
         if (!viewModel.controlsLocked) {
             Box(
                 modifier = Modifier
@@ -226,9 +248,7 @@ fun PlayerScreen(
                     .windowInsetsPadding(
                         WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
                     )
-                    // Clears the bottom bar, which carries a chapter label and
-                    // an ends-at line above the scrubber (iOS parity).
-                    .padding(end = 24.dp, bottom = if (viewModel.controlsVisible) 148.dp else 32.dp),
+                    .padding(end = 24.dp, bottom = skipBottomPadding),
                 contentAlignment = Alignment.BottomEnd
             ) {
                 val countdown = viewModel.countdownRemaining
@@ -299,17 +319,16 @@ fun PlayerScreen(
             }
         }
 
-        // Layer 9: Unlock Controls Pill (in lock mode) — top edge, same slot as
-        // the 2× pill above (iOS PlayerControlsRootView parity).
+        // Layer 9: Unlock Controls Pill (in lock mode) — left center slot matching the Lock button (Hills re5 parity)
         if (viewModel.controlsLocked && viewModel.unlockButtonRevealed) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(
-                        WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
                     )
-                    .padding(top = 24.dp),
-                contentAlignment = Alignment.TopCenter
+                    .padding(start = 16.dp),
+                contentAlignment = Alignment.CenterStart
             ) {
                 UnlockControlsPill(viewModel = viewModel)
             }
@@ -366,75 +385,119 @@ private fun HillsSpeedPill(
     val step = 0.25
     val minSpeed = 0.5
     val maxSpeed = 3.0
+    val presets = remember { listOf(3.0, 2.0, 1.5, 1.25, 1.0, 0.75, 0.5) }
     val isModified = kotlin.math.abs(speed - 1.0) > 0.01
+    var menuExpanded by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = modifier
-            .width(42.dp)
-            .clip(RoundedCornerShape(21.dp))
-            .background(PlayerPillBackground)
-            .border(1.dp, PlayerPillBorder, RoundedCornerShape(21.dp))
-            .padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        Box(
+    Box(modifier = modifier) {
+        Column(
             modifier = Modifier
-                .size(34.dp)
-                .clip(CircleShape)
-                .clickable(enabled = speed < maxSpeed) {
-                    val next = (((speed + step) * 4.0).roundToInt() / 4.0).coerceIn(minSpeed, maxSpeed)
-                    onSpeedChange(next)
-                },
-            contentAlignment = Alignment.Center
+                .width(42.dp)
+                .clip(RoundedCornerShape(percent = 50))
+                .background(PlayerPillBackground)
+                .border(0.5.dp, PlayerPillBorder, RoundedCornerShape(percent = 50))
+                .padding(2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Icon(
-                imageVector = Icons.Default.Add,
-                contentDescription = "Increase playback speed",
-                tint = if (speed < maxSpeed) Color.White else Color.White.copy(alpha = 0.35f),
-                modifier = Modifier.size(16.dp)
-            )
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onSpeedChange(1.0) }
-                .padding(vertical = 2.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            val label = if (speed % 1.0 == 0.0) {
-                String.format(Locale.US, "%.1fx", speed)
-            } else if ((speed * 10) % 1.0 == 0.0) {
-                String.format(Locale.US, "%.1fx", speed)
-            } else {
-                String.format(Locale.US, "%.2fx", speed)
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .clickable(enabled = speed < maxSpeed) {
+                        val next = (((speed + step) * 4.0).roundToInt() / 4.0).coerceIn(minSpeed, maxSpeed)
+                        onSpeedChange(next)
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "Increase playback speed",
+                    tint = if (speed < maxSpeed) PlayerTextPrimary else PlayerTextPrimary.copy(alpha = 0.35f),
+                    modifier = Modifier.size(18.dp)
+                )
             }
-            Text(
-                text = label,
-                color = if (isModified) PlayerAccentColor else Color.White,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1
-            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { menuExpanded = true }
+                    .padding(vertical = 3.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                val label = if (speed % 1.0 == 0.0 || (speed * 10) % 1.0 == 0.0) {
+                    String.format(Locale.US, "%.1f×", speed)
+                } else {
+                    String.format(Locale.US, "%.2f×", speed)
+                }
+                Text(
+                    text = label,
+                    color = if (isModified) PlayerAccentColor else PlayerTextPrimary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .clickable(enabled = speed > minSpeed) {
+                        val next = (((speed - step) * 4.0).roundToInt() / 4.0).coerceIn(minSpeed, maxSpeed)
+                        onSpeedChange(next)
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Remove,
+                    contentDescription = "Decrease playback speed",
+                    tint = if (speed > minSpeed) PlayerTextPrimary else PlayerTextPrimary.copy(alpha = 0.35f),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
 
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(CircleShape)
-                .clickable(enabled = speed > minSpeed) {
-                    val next = (((speed - step) * 4.0).roundToInt() / 4.0).coerceIn(minSpeed, maxSpeed)
-                    onSpeedChange(next)
-                },
-            contentAlignment = Alignment.Center
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+            containerColor = PlayerSurfaceDark
         ) {
-            Icon(
-                imageVector = Icons.Default.Remove,
-                contentDescription = "Decrease playback speed",
-                tint = if (speed > minSpeed) Color.White else Color.White.copy(alpha = 0.35f),
-                modifier = Modifier.size(16.dp)
-            )
+            presets.forEach { preset ->
+                val selected = kotlin.math.abs(speed - preset) < 0.01
+                val presetLabel = if (preset % 1.0 == 0.0 || (preset * 10) % 1.0 == 0.0) {
+                    String.format(Locale.US, "%.1f×", preset)
+                } else {
+                    String.format(Locale.US, "%.2f×", preset)
+                }
+                DropdownMenuItem(
+                    text = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = presetLabel,
+                                color = if (selected) PlayerAccentColor else PlayerTextPrimary,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                            if (selected) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = PlayerAccentColor,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    },
+                    onClick = {
+                        onSpeedChange(preset)
+                        menuExpanded = false
+                    }
+                )
+            }
         }
     }
 }

@@ -104,10 +104,11 @@ struct PlayerControlsRootView: View {
 						Image(systemName: "forward.fill")
 							.font(.system(size: 11, weight: .semibold))
 					}
-					.foregroundStyle(.white)
+					.foregroundStyle(Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255))
 					.padding(.horizontal, 14)
 					.padding(.vertical, 8)
-					.background(.black.opacity(0.55), in: Capsule())
+					.background(Color(red: 28 / 255, green: 33 / 255, blue: 40 / 255, opacity: 0.60), in: Capsule())
+					.overlay(Capsule().stroke(.white.opacity(0.10), lineWidth: 0.5))
 					Spacer()
 				}
 				.padding(.top, 24)
@@ -134,9 +135,9 @@ struct PlayerControlsRootView: View {
 				.allowsHitTesting(false)
 			}
 
-			// Lock mode: taps only toggle this transient unlock pill.
+			// Lock mode: taps reveal the transient unlock pill at the same left-edge slot as the lock button (Hills re5 parity).
 			if viewModel.controlsLocked && viewModel.unlockButtonRevealed {
-				VStack {
+				HStack {
 					Button {
 						viewModel.unlockControls()
 					} label: {
@@ -146,14 +147,15 @@ struct PlayerControlsRootView: View {
 							Text(viewModel.str("unlock", "Unlock"))
 								.font(.footnote.weight(.semibold))
 						}
-						.foregroundStyle(.white)
+						.foregroundStyle(Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255))
 						.padding(.horizontal, 14)
-						.padding(.vertical, 9)
-						.background(.black.opacity(0.55), in: Capsule())
+						.padding(.vertical, 10)
+						.background(Color(red: 28 / 255, green: 33 / 255, blue: 40 / 255, opacity: 0.60), in: Capsule())
+						.overlay(Capsule().stroke(.white.opacity(0.10), lineWidth: 0.5))
 					}
 					Spacer()
 				}
-				.padding(.top, 24)
+				.padding(.horizontal, 16)
 				.transition(.opacity)
 			}
 
@@ -372,7 +374,11 @@ struct PlayerControlsRootView: View {
 							viewModel.brightnessController.isUserInteracting = viewModel.capabilities.brightness
 							dragStartLevel = viewModel.brightnessController.brightness
 						} else {
-							dragStartLevel = viewModel.volumeController.volume
+							let sysVol = viewModel.volumeController.volume
+							let boostExtra = (viewModel.capabilities.decoderSettings && sysVol >= 0.99)
+								? max(0, min(1, Double(viewModel.volumeBoostPercent - 100) / 100.0))
+								: 0
+							dragStartLevel = sysVol + boostExtra
 							viewModel.volumeController.isUserInteracting = true
 						}
 					}
@@ -392,7 +398,21 @@ struct PlayerControlsRootView: View {
 							viewModel.revealBrightnessSliderTransiently()
 						}
 					} else {
-						viewModel.volumeController.setVolume(level)
+						// Hills-style seamless volume swipe: 0..100% system volume, then 100..200% software boost.
+						let supportsBoost = viewModel.capabilities.decoderSettings
+						let clamped = max(0, min(supportsBoost ? 2.0 : 1.0, level))
+						if clamped <= 1.0 {
+							viewModel.volumeController.setVolume(clamped)
+							if supportsBoost && viewModel.volumeBoostPercent != 100 {
+								viewModel.setVolumeBoost(100)
+							}
+						} else {
+							viewModel.volumeController.setVolume(1.0)
+							let boost = max(100, min(200, 100 + Int(((clamped - 1.0) * 100.0).rounded())))
+							if viewModel.volumeBoostPercent != boost {
+								viewModel.setVolumeBoost(boost)
+							}
+						}
 						viewModel.revealVolumeSliderTransiently()
 					}
 				case nil:
@@ -477,10 +497,10 @@ struct PlayerControlsRootView: View {
 				} label: {
 					Image(systemName: "lock.open")
 						.font(.system(size: 16, weight: .semibold))
-						.foregroundStyle(.white)
+						.foregroundStyle(Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255))
 						.frame(width: 42, height: 42)
-						.background(Color(white: 0.08, opacity: 0.72), in: Circle())
-						.overlay(Circle().stroke(.white.opacity(0.16), lineWidth: 1))
+						.background(Color(red: 28 / 255, green: 33 / 255, blue: 40 / 255, opacity: 0.60), in: Circle())
+						.overlay(Circle().stroke(.white.opacity(0.10), lineWidth: 0.5))
 				}
 				.accessibilityLabel(viewModel.str("lockControls", "Lock Controls"))
 				.transition(.opacity)
@@ -580,6 +600,7 @@ struct PlayerControlsRootView: View {
 			.bottom,
 			viewModel.controlsVisible ? bottomBarHeight : hiddenControlsBottomPadding
 		)
+		.animation(.spring(response: 0.28, dampingFraction: 0.88), value: viewModel.controlsVisible)
 	}
 
 	private var fullWidthBottomChrome: some View {
@@ -948,14 +969,15 @@ private struct HillsSpeedPill: View {
 	private let step = 0.25
 	private let minSpeed = 0.5
 	private let maxSpeed = 3.0
+	private let presets: [Double] = [3.0, 2.0, 1.5, 1.25, 1.0, 0.75, 0.5]
 
 	private var isModified: Bool { abs(speed - 1.0) > 0.01 }
 
-	private var formattedSpeed: String {
-		if speed.truncatingRemainder(dividingBy: 1.0) == 0 || (speed * 10).truncatingRemainder(dividingBy: 1.0) == 0 {
-			return String(format: "%.1fx", speed)
+	private func formatSpeed(_ value: Double) -> String {
+		if value.truncatingRemainder(dividingBy: 1.0) == 0 || (value * 10).truncatingRemainder(dividingBy: 1.0) == 0 {
+			return String(format: "%.1f×", value)
 		}
-		return String(format: "%.2fx", speed)
+		return String(format: "%.2f×", value)
 	}
 
 	var body: some View {
@@ -965,19 +987,29 @@ private struct HillsSpeedPill: View {
 				onSpeedChange(next)
 			} label: {
 				Image(systemName: "plus")
-					.font(.system(size: 13, weight: .semibold))
-					.foregroundStyle(speed < maxSpeed ? .white : .white.opacity(0.35))
-					.frame(width: 34, height: 32)
+					.font(.system(size: 14, weight: .semibold))
+					.foregroundStyle(speed < maxSpeed ? Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255) : .white.opacity(0.35))
+					.frame(width: 38, height: 36)
 					.contentShape(Circle())
 			}
 			.disabled(speed >= maxSpeed)
 
-			Button {
-				onSpeedChange(1.0)
+			Menu {
+				ForEach(presets, id: \.self) { preset in
+					Button {
+						onSpeedChange(preset)
+					} label: {
+						if abs(speed - preset) < 0.01 {
+							Label(formatSpeed(preset), systemImage: "checkmark")
+						} else {
+							Text(formatSpeed(preset))
+						}
+					}
+				}
 			} label: {
-				Text(formattedSpeed)
+				Text(formatSpeed(speed))
 					.font(.system(size: 11, weight: .semibold).monospacedDigit())
-					.foregroundStyle(isModified ? Color(red: 0.576, green: 0.204, blue: 0.914) : .white)
+					.foregroundStyle(isModified ? Color(red: 0.576, green: 0.204, blue: 0.914) : Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255))
 					.frame(width: 40, height: 22)
 					.contentShape(Rectangle())
 			}
@@ -987,17 +1019,17 @@ private struct HillsSpeedPill: View {
 				onSpeedChange(next)
 			} label: {
 				Image(systemName: "minus")
-					.font(.system(size: 13, weight: .semibold))
-					.foregroundStyle(speed > minSpeed ? .white : .white.opacity(0.35))
-					.frame(width: 34, height: 32)
+					.font(.system(size: 14, weight: .semibold))
+					.foregroundStyle(speed > minSpeed ? Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255) : .white.opacity(0.35))
+					.frame(width: 38, height: 36)
 					.contentShape(Circle())
 			}
 			.disabled(speed <= minSpeed)
 		}
-		.padding(.vertical, 4)
+		.padding(2)
 		.frame(width: 42)
-		.background(Color(white: 0.08, opacity: 0.72), in: Capsule())
-		.overlay(Capsule().stroke(.white.opacity(0.16), lineWidth: 1))
+		.background(Color(red: 28 / 255, green: 33 / 255, blue: 40 / 255, opacity: 0.60), in: Capsule())
+		.overlay(Capsule().stroke(.white.opacity(0.10), lineWidth: 0.5))
 	}
 }
 #endif

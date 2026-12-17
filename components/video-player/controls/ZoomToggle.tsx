@@ -1,8 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
-import { Platform, TouchableOpacity, View } from "react-native";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { useHaptic } from "@/hooks/useHaptic";
-import { ICON_SIZES } from "./constants";
+import { ICON_SIZES, PLAYER_THEME } from "./constants";
 
 interface ZoomToggleProps {
   isZoomedToFill: boolean;
@@ -27,24 +27,41 @@ export const ZoomToggle: React.FC<ZoomToggleProps> = ({
   if (Platform.isTV) return null;
 
   return (
-    <TouchableOpacity
+    <Pressable
       onPress={handlePress}
       disabled={disabled}
-      style={{
-        width: 38,
-        height: 38,
-        borderRadius: 19,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
+      style={({ pressed }) => [
+        styles.button,
+        isZoomedToFill && styles.activeButton,
+        pressed && styles.buttonPressed,
+      ]}
     >
       <View style={{ opacity: disabled ? 0.5 : 1 }}>
         <Ionicons
           name={isZoomedToFill ? "contract-outline" : "expand-outline"}
           size={ICON_SIZES.HEADER}
-          color='white'
+          color={PLAYER_THEME.TEXT_PRIMARY}
         />
       </View>
-    </TouchableOpacity>
+    </Pressable>
   );
 };
+
+const styles = StyleSheet.create({
+  button: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  activeButton: {
+    backgroundColor: PLAYER_THEME.SURFACE_HOVER,
+    borderWidth: 0.5,
+    borderColor: PLAYER_THEME.BORDER,
+  },
+  buttonPressed: {
+    backgroundColor: PLAYER_THEME.SURFACE_PRESSED,
+    transform: [{ scale: 0.94 }],
+  },
+});

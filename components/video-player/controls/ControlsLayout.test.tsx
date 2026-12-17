@@ -62,6 +62,13 @@ jest.mock("@/components/video-player/controls/contexts/VideoContext", () => ({
 jest.mock("@/components/video-player/controls/contexts/PlayerContext", () => ({
   usePlayerContext: () => ({ downloadedItem: null }),
 }));
+jest.mock("@/providers/GlobalModalProvider", () => ({
+  useGlobalModal: () => ({
+    showModal: jest.fn(),
+    hideModal: jest.fn(),
+    isVisible: false,
+  }),
+}));
 jest.mock("@/components/video-player/controls/dropdown/DropdownView", () => ({
   __esModule: true,
   default: () => null,
@@ -185,5 +192,29 @@ describe("Player control bar layout & touch bounds", () => {
     const speedButtons = screen.getAllByLabelText("player.menu.speed");
     await fireEvent.press(speedButtons[0]);
     expect(setPlaybackSpeed).toHaveBeenCalledWith(1.25, expect.anything());
+    expect(screen.getAllByText("1.0×").length).toBeGreaterThanOrEqual(1);
+  });
+
+  test("SpeedPill steps cleanly above 2.0x up to 3.0x", async () => {
+    const setPlaybackSpeed = jest.fn();
+    await render(
+      <CenterControls
+        showControls={true}
+        isPlaying={true}
+        isBuffering={false}
+        showAudioSlider={false}
+        setShowAudioSlider={jest.fn()}
+        togglePlay={jest.fn()}
+        handleSkipBackward={jest.fn()}
+        handleSkipForward={jest.fn()}
+        playbackSpeed={2.5}
+        setPlaybackSpeed={setPlaybackSpeed}
+      />,
+    );
+
+    const speedButtons = screen.getAllByLabelText("player.menu.speed");
+    await fireEvent.press(speedButtons[0]);
+    expect(setPlaybackSpeed).toHaveBeenCalledWith(2.75, expect.anything());
+    expect(screen.getByText("2.5×")).toBeTruthy();
   });
 });

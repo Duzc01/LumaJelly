@@ -5,7 +5,7 @@ import type {
 } from "@jellyfin/sdk/lib/generated-client";
 import { type FC, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Slider } from "react-native-awesome-slider";
 import { type SharedValue } from "react-native-reanimated";
 import { ChapterList } from "@/components/chapters/ChapterList";
@@ -237,32 +237,39 @@ export const BottomControls: FC<BottomControlsProps> = ({
         style={styles.actionRow}
         pointerEvents={showControls ? "box-none" : "none"}
       >
-        <TouchableOpacity
+        <Pressable
           onPress={togglePlay}
-          style={styles.playToggle}
+          style={({ pressed }) => [
+            styles.playToggle,
+            pressed && styles.actionPressed,
+          ]}
           hitSlop={8}
+          accessibilityRole='button'
           accessibilityLabel={isPlaying ? "Pause" : "Play"}
         >
           <Ionicons
             name={isPlaying ? "pause" : "play"}
             size={ICON_SIZES.BOTTOM}
-            color='white'
+            color={PLAYER_THEME.TEXT_PRIMARY}
           />
-        </TouchableOpacity>
+        </Pressable>
 
         <View style={styles.rightActions}>
           {hasChapters && (
             <Pressable
               onPress={() => setChapterListVisible(true)}
               hitSlop={10}
-              style={styles.chapterTrigger}
+              style={({ pressed }) => [
+                styles.chapterTrigger,
+                pressed && styles.actionPressed,
+              ]}
               accessibilityRole='button'
               accessibilityLabel={t("chapters.open")}
             >
               <Ionicons
                 name='bookmarks-outline'
                 size={ICON_SIZES.BOTTOM - 1}
-                color='white'
+                color={PLAYER_THEME.TEXT_PRIMARY}
               />
             </Pressable>
           )}
@@ -349,5 +356,9 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
+  },
+  actionPressed: {
+    backgroundColor: PLAYER_THEME.SURFACE_PRESSED,
+    transform: [{ scale: 0.94 }],
   },
 });

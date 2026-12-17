@@ -101,8 +101,8 @@ private fun CenterControlsContent(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val scrim = if (style.disc) Color.Transparent else PlayerPillBackground
-    val playInk = if (style.disc) Color.Black else Color.White
-    val borderMod = if (style.disc) Modifier else Modifier.border(1.dp, PlayerPillBorder, CircleShape)
+    val playInk = if (style.disc) Color.Black else PlayerTextPrimary
+    val borderMod = if (style.disc) Modifier else Modifier.border(0.5.dp, PlayerPillBorder, CircleShape)
 
     Row(
         modifier = if (style.fit) modifier.fillMaxWidth() else modifier,

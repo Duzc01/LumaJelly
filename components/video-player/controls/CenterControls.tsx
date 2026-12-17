@@ -3,8 +3,8 @@ import type { FC } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Platform,
+  Pressable,
   StyleSheet,
-  TouchableOpacity,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -76,105 +76,137 @@ export const CenterControls: FC<CenterControlsProps> = ({
         {/* Left edge: Hills-style lock button */}
         {!Platform.isTV && onLockControls && (
           <View style={styles.leftEdge} pointerEvents='box-none'>
-            <TouchableOpacity
+            <Pressable
               onPress={onLockControls}
-              style={styles.sideCircleButton}
+              style={({ pressed }) => [
+                styles.sideCircleButton,
+                pressed && styles.glassPressed,
+              ]}
+              accessibilityRole='button'
               accessibilityLabel={t("player.lock_controls")}
             >
-              <Ionicons name='lock-open-outline' size={20} color='white' />
-            </TouchableOpacity>
+              <Ionicons
+                name='lock-open-outline'
+                size={20}
+                color={PLAYER_THEME.TEXT_PRIMARY}
+              />
+            </Pressable>
           </View>
         )}
 
-        {/* Center transport cluster — clean translucent circular pills */}
+        {/* Center transport cluster — Hills cool-slate dark glass circular pills */}
         <View
           style={[styles.transportRow, isCompact && styles.transportRowCompact]}
           pointerEvents='box-none'
         >
           {!Platform.isTV && (
-            <TouchableOpacity
+            <Pressable
               onPress={handleSkipBackward}
-              style={styles.skipButton}
+              style={({ pressed }) => [
+                styles.skipButton,
+                pressed && styles.glassPressed,
+              ]}
               hitSlop={8}
+              accessibilityRole='button'
             >
               <View style={styles.skipInner}>
                 <Ionicons
                   name='refresh-outline'
                   size={ICON_SIZES.CENTER}
-                  color='white'
+                  color={PLAYER_THEME.TEXT_PRIMARY}
                   style={{
                     transform: [{ scaleY: -1 }, { rotate: "180deg" }],
                   }}
                 />
                 <Text style={styles.skipLabel}>{settings?.rewindSkipTime}</Text>
               </View>
-            </TouchableOpacity>
+            </Pressable>
           )}
 
           {!Platform.isTV && hasChapters && (
-            <TouchableOpacity
+            <Pressable
               onPress={goToPreviousChapter}
               disabled={!hasPreviousChapter}
-              style={[
+              style={({ pressed }) => [
                 styles.chapterButton,
+                pressed && styles.glassPressed,
                 { opacity: hasPreviousChapter ? 1 : 0.3 },
               ]}
+              accessibilityRole='button'
             >
-              <Ionicons name='play-back' size={22} color='white' />
-            </TouchableOpacity>
+              <Ionicons
+                name='play-back'
+                size={22}
+                color={PLAYER_THEME.TEXT_PRIMARY}
+              />
+            </Pressable>
           )}
 
-          <TouchableOpacity
+          <Pressable
             onPress={togglePlay}
-            style={styles.playButton}
+            style={({ pressed }) => [
+              styles.playButton,
+              pressed && styles.glassPressed,
+            ]}
+            accessibilityRole='button'
             accessibilityLabel={isPlaying ? "Pause" : "Play"}
           >
             {!isBuffering ? (
               <Ionicons
                 name={isPlaying ? "pause" : "play"}
                 size={34}
-                color='white'
+                color={PLAYER_THEME.TEXT_PRIMARY}
                 style={!isPlaying ? { marginLeft: 3 } : undefined}
               />
             ) : (
               <Loader size={"large"} />
             )}
-          </TouchableOpacity>
+          </Pressable>
 
           {!Platform.isTV && hasChapters && (
-            <TouchableOpacity
+            <Pressable
               onPress={goToNextChapter}
               disabled={!hasNextChapter}
-              style={[
+              style={({ pressed }) => [
                 styles.chapterButton,
+                pressed && styles.glassPressed,
                 { opacity: hasNextChapter ? 1 : 0.3 },
               ]}
+              accessibilityRole='button'
             >
-              <Ionicons name='play-forward' size={22} color='white' />
-            </TouchableOpacity>
+              <Ionicons
+                name='play-forward'
+                size={22}
+                color={PLAYER_THEME.TEXT_PRIMARY}
+              />
+            </Pressable>
           )}
 
           {!Platform.isTV && (
-            <TouchableOpacity
+            <Pressable
               onPress={handleSkipForward}
-              style={styles.skipButton}
+              style={({ pressed }) => [
+                styles.skipButton,
+                pressed && styles.glassPressed,
+              ]}
               hitSlop={8}
+              accessibilityRole='button'
             >
               <View style={styles.skipInner}>
                 <Ionicons
                   name='refresh-outline'
                   size={ICON_SIZES.CENTER}
-                  color='white'
+                  color={PLAYER_THEME.TEXT_PRIMARY}
                 />
                 <Text style={styles.skipLabel}>
                   {settings?.forwardSkipTime}
                 </Text>
               </View>
-            </TouchableOpacity>
+            </Pressable>
           )}
         </View>
 
-        {/* Right edge: Hills-style vertical speed pill (+ / 1.0x / -) */}
+        {/* Right edge: Hills-style vertical speed pill (+ / 1.0× / -) */}
         {!Platform.isTV && setPlaybackSpeed && (
           <View style={styles.rightEdge} pointerEvents='box-none'>
             <SpeedPill
@@ -194,7 +226,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   centerBand: {
-    minHeight: 112,
+    minHeight: 118,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -216,7 +248,7 @@ const styles = StyleSheet.create({
     height: 42,
     borderRadius: 21,
     backgroundColor: PLAYER_THEME.SURFACE,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 0.5,
     borderColor: PLAYER_THEME.BORDER,
     alignItems: "center",
     justifyContent: "center",
@@ -234,7 +266,7 @@ const styles = StyleSheet.create({
     height: 68,
     borderRadius: 34,
     backgroundColor: PLAYER_THEME.SURFACE,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 0.5,
     borderColor: PLAYER_THEME.BORDER,
     alignItems: "center",
     justifyContent: "center",
@@ -244,7 +276,7 @@ const styles = StyleSheet.create({
     height: 52,
     borderRadius: 26,
     backgroundColor: PLAYER_THEME.SURFACE,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 0.5,
     borderColor: PLAYER_THEME.BORDER,
     alignItems: "center",
     justifyContent: "center",
@@ -254,10 +286,14 @@ const styles = StyleSheet.create({
     height: 42,
     borderRadius: 21,
     backgroundColor: PLAYER_THEME.SURFACE,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 0.5,
     borderColor: PLAYER_THEME.BORDER,
     alignItems: "center",
     justifyContent: "center",
+  },
+  glassPressed: {
+    backgroundColor: PLAYER_THEME.SURFACE_PRESSED,
+    transform: [{ scale: 0.94 }],
   },
   skipInner: {
     position: "relative",
@@ -266,7 +302,7 @@ const styles = StyleSheet.create({
   },
   skipLabel: {
     position: "absolute",
-    color: "white",
+    color: PLAYER_THEME.TEXT_PRIMARY,
     fontSize: 11,
     fontWeight: "700",
     fontVariant: ["tabular-nums"],

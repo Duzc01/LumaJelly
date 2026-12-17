@@ -1,10 +1,20 @@
 import { Ionicons } from "@expo/vector-icons";
-import type { FC } from "react";
+import { type FC, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/common/Text";
+import {
+  type OptionGroup,
+  PlatformDropdown,
+} from "@/components/PlatformDropdown";
 import { useHaptic } from "@/hooks/useHaptic";
-import { PLAYER_THEME, SPEED_MAX, SPEED_MIN, SPEED_STEP } from "./constants";
+import {
+  PLAYER_THEME,
+  SPEED_MAX,
+  SPEED_MIN,
+  SPEED_PRESETS,
+  SPEED_STEP,
+} from "./constants";
 import { PlaybackSpeedScope } from "./utils/playback-speed-settings";
 
 interface SpeedPillProps {
@@ -15,12 +25,36 @@ interface SpeedPillProps {
 const clampSpeed = (speed: number) =>
   Math.round(Math.min(SPEED_MAX, Math.max(SPEED_MIN, speed)) * 100) / 100;
 
+const formatSpeed = (speed: number) =>
+  Number.isInteger(speed) || Math.abs((speed * 10) % 1) < 0.001
+    ? `${speed.toFixed(1)}×`
+    : `${speed}×`;
+
 export const SpeedPill: FC<SpeedPillProps> = ({
   playbackSpeed,
   setPlaybackSpeed,
 }) => {
   const { t } = useTranslation();
   const lightHaptic = useHaptic("light");
+
+  const speedGroups = useMemo<OptionGroup[]>(() => {
+    if (!setPlaybackSpeed) return [];
+    return [
+      {
+        title: t("player.menu.speed"),
+        options: SPEED_PRESETS.map((preset) => ({
+          type: "radio" as const,
+          label: formatSpeed(preset),
+          value: preset.toString(),
+          selected: Math.abs(playbackSpeed - preset) < 0.01,
+          onPress: () => {
+            lightHaptic();
+            setPlaybackSpeed(preset, PlaybackSpeedScope.All);
+          },
+        })),
+      },
+    ];
+  }, [playbackSpeed, setPlaybackSpeed, lightHaptic, t]);
 
   if (!setPlaybackSpeed) return null;
 
@@ -32,43 +66,56 @@ export const SpeedPill: FC<SpeedPillProps> = ({
     }
   };
 
-  const handleReset = () => {
-    if (playbackSpeed === 1.0) return;
-    lightHaptic();
-    setPlaybackSpeed(1.0, PlaybackSpeedScope.All);
-  };
-
-  const formatted = Number.isInteger(playbackSpeed)
-    ? `${playbackSpeed.toFixed(1)}x`
-    : `${playbackSpeed}x`;
+  const formatted = formatSpeed(playbackSpeed);
+  const isModified = Math.abs(playbackSpeed - 1.0) > 0.01;
 
   return (
     <View style={styles.pill}>
-      <TouchableOpacity
+      <Pressable
         onPress={() => handleStep(SPEED_STEP)}
         disabled={playbackSpeed >= SPEED_MAX}
-        style={[styles.button, playbackSpeed >= SPEED_MAX && styles.disabled]}
+        style={({ pressed }) => [
+          styles.button,
+          pressed && styles.buttonPressed,
+          playbackSpeed >= SPEED_MAX && styles.disabled,
+        ]}
+        accessibilityRole='button'
         accessibilityLabel={t("player.menu.speed")}
-        hitSlop={6}
+        hitSlop={4}
       >
-        <Ionicons name='add' size={18} color='white' />
-      </TouchableOpacity>
-      <TouchableOpacity
-        onPress={handleReset}
-        style={styles.labelButton}
-        accessibilityLabel={`${t("player.menu.speed")} ${formatted}`}
-      >
-        <Text style={styles.label}>{formatted}</Text>
-      </TouchableOpacity>
-      <TouchableOpacity
+        <Ionicons name='add' size={18} color={PLAYER_THEME.TEXT_PRIMARY} />
+      </Pressable>
+
+      <PlatformDropdown
+        title={t("player.menu.speed")}
+        groups={speedGroups}
+        trigger={
+          <View
+            style={styles.labelButton}
+            accessibilityLabel={`${t("player.menu.speed")} ${formatted}`}
+          >
+            <Text style={[styles.label, isModified && styles.labelModified]}>
+              {formatted}
+            </Text>
+          </View>
+        }
+        bottomSheetConfig={{ enablePanDownToClose: true }}
+      />
+
+      <Pressable
         onPress={() => handleStep(-SPEED_STEP)}
         disabled={playbackSpeed <= SPEED_MIN}
-        style={[styles.button, playbackSpeed <= SPEED_MIN && styles.disabled]}
+        style={({ pressed }) => [
+          styles.button,
+          pressed && styles.buttonPressed,
+          playbackSpeed <= SPEED_MIN && styles.disabled,
+        ]}
+        accessibilityRole='button'
         accessibilityLabel={t("player.menu.speed")}
-        hitSlop={6}
+        hitSlop={4}
       >
-        <Ionicons name='remove' size={18} color='white' />
-      </TouchableOpacity>
+        <Ionicons name='remove' size={18} color={PLAYER_THEME.TEXT_PRIMARY} />
+      </Pressable>
     </View>
   );
 };
@@ -77,31 +124,39 @@ const styles = StyleSheet.create({
   pill: {
     backgroundColor: PLAYER_THEME.SURFACE,
     borderColor: PLAYER_THEME.BORDER,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 20,
-    paddingVertical: 4,
-    paddingHorizontal: 4,
+    borderWidth: 0.5,
+    borderRadius: 999,
+    padding: 2,
     alignItems: "center",
     gap: 2,
   },
   button: {
-    width: 34,
-    height: 30,
+    width: 38,
+    height: 36,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 15,
+    borderRadius: 19,
+  },
+  buttonPressed: {
+    backgroundColor: PLAYER_THEME.SURFACE_PRESSED,
+    transform: [{ scale: 0.94 }],
   },
   labelButton: {
-    paddingVertical: 3,
-    paddingHorizontal: 5,
+    minWidth: 38,
+    paddingVertical: 4,
+    paddingHorizontal: 4,
     alignItems: "center",
     justifyContent: "center",
+    borderRadius: 12,
   },
   label: {
-    color: "#FFFFFF",
-    fontSize: 12,
+    color: PLAYER_THEME.TEXT_PRIMARY,
+    fontSize: 11,
     fontWeight: "600",
     fontVariant: ["tabular-nums"],
+  },
+  labelModified: {
+    color: PLAYER_THEME.ACCENT,
   },
   disabled: {
     opacity: 0.35,
