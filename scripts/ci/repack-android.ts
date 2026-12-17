@@ -12,7 +12,11 @@
 import { spawn } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { type Options, repackAppAndroidAsync } from "@expo/repack-app";
+import {
+  type AndroidSigningOptions,
+  type Options,
+  repackAppAndroidAsync,
+} from "@expo/repack-app";
 
 export type SpawnAsync = NonNullable<Options["spawnAsync"]>;
 
@@ -132,6 +136,32 @@ const spawnProcess: SpawnAsync = (command, args, options) => {
 };
 
 /**
+ * Reads Android release signing options from environment variables when
+ * `ANDROID_KEYSTORE_FILE` is set; otherwise returns undefined so repack-app
+ * falls back to the standard React Native debug keystore.
+ */
+export const androidSigningOptionsFromEnv = (
+  env: Record<string, string | undefined> = process.env,
+): AndroidSigningOptions | undefined => {
+  const keyStorePath = env.ANDROID_KEYSTORE_FILE;
+  if (!keyStorePath) return undefined;
+  const keyStorePassword = env.ANDROID_KEYSTORE_PASSWORD;
+  if (!keyStorePassword) {
+    throw new Error(
+      "ANDROID_KEYSTORE_PASSWORD is required when ANDROID_KEYSTORE_FILE is set",
+    );
+  }
+  return {
+    keyStorePath,
+    keyStorePassword: "env:ANDROID_KEYSTORE_PASSWORD",
+    ...(env.ANDROID_KEY_ALIAS ? { keyAlias: env.ANDROID_KEY_ALIAS } : {}),
+    ...(env.ANDROID_KEY_PASSWORD
+      ? { keyPassword: "env:ANDROID_KEY_PASSWORD" }
+      : {}),
+  };
+};
+
+/**
  * Usage: `bun scripts/ci/repack-android.ts <source apk> <build tools dir>
  * <output apk> <working dir>`, from the project root, with the environment
  * the repack needs (NODE_ENV, EXPO_TV). With no signing options, repack-app
@@ -147,6 +177,7 @@ const main = async () => {
     androidBuildToolsDir,
     outputPath,
     workingDirectory,
+    androidSigningOptions: androidSigningOptionsFromEnv(),
     spawnAsync: withDeclaredAttributes(spawnProcess),
   });
   console.log(`Updated APK created at ${outputPath}`);

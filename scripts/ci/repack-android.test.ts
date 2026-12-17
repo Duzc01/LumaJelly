@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
+  androidSigningOptionsFromEnv,
   declareAttributes,
   missingAttributes,
   type SpawnAsync,
@@ -189,5 +190,35 @@ describe("withDeclaredAttributes", () => {
     await expect(withDeclaredAttributes(spawn)("java", args)).rejects.toThrow();
     expect(spawn).toHaveBeenCalledTimes(1);
     expect(spawn).toHaveBeenCalledWith("java", args, undefined);
+  });
+});
+
+describe("androidSigningOptionsFromEnv", () => {
+  it("returns undefined when ANDROID_KEYSTORE_FILE is absent", () => {
+    expect(androidSigningOptionsFromEnv({})).toBeUndefined();
+  });
+
+  it("maps keystore env vars to apksigner env: options without embedding secrets in argv", () => {
+    expect(
+      androidSigningOptionsFromEnv({
+        ANDROID_KEYSTORE_FILE: "/tmp/release.keystore",
+        ANDROID_KEYSTORE_PASSWORD: "store-secret",
+        ANDROID_KEY_ALIAS: "lumajelly",
+        ANDROID_KEY_PASSWORD: "key-secret",
+      }),
+    ).toEqual({
+      keyStorePath: "/tmp/release.keystore",
+      keyStorePassword: "env:ANDROID_KEYSTORE_PASSWORD",
+      keyAlias: "lumajelly",
+      keyPassword: "env:ANDROID_KEY_PASSWORD",
+    });
+  });
+
+  it("throws if ANDROID_KEYSTORE_FILE is set without ANDROID_KEYSTORE_PASSWORD", () => {
+    expect(() =>
+      androidSigningOptionsFromEnv({
+        ANDROID_KEYSTORE_FILE: "/tmp/release.keystore",
+      }),
+    ).toThrow("ANDROID_KEYSTORE_PASSWORD");
   });
 });
