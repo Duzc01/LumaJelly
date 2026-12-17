@@ -177,15 +177,28 @@ jobs:
             "$RUNNER_TEMP/repack"
 
       # ── Fallback path: full Gradle native build (native changes or first seed) ──
-      - name: 💾 Cache Gradle global
+      - name: 💾 Restore Gradle toolchain, transforms, plugins, and CMake
+        id: gradle-toolchain-cache
         if: ${{ steps.repack.outcome != 'success' }}
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/caches/modules-2
+            ~/.gradle/caches/jars-9
+            ~/.gradle/caches/9.*/transforms
+            ~/.gradle/caches/9.*/kotlin-dsl
+            ~/.gradle/caches/9.*/groovy-dsl
+            ~/.gradle/caches/9.*/scripts
             ~/.gradle/wrapper
-          key: ${{ runner.os }}-${{ runner.arch }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+            /usr/local/lib/android/sdk/cmake/3.22.1
+            node_modules/@react-native/gradle-plugin/*/build
+            node_modules/expo-dev-launcher/expo-dev-launcher-gradle-plugin/build
+            node_modules/expo-modules-autolinking/android/expo-gradle-plugin/*/build
+            node_modules/expo/node_modules/expo-modules-autolinking/android/expo-gradle-plugin/*/build
+            node_modules/expo-modules-core/expo-module-gradle-plugin/build
+          key: ${{ runner.os }}-${{ runner.arch }}-gradle-toolchain-v2-${{ hashFiles('bun.lock', 'plugins/withGradleProperties.ts') }}
           restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-gradle-toolchain-v2-
             ${{ runner.os }}-${{ runner.arch }}-gradle-
 
       - name: 💾 Cache Gradle build cache
@@ -193,60 +206,41 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.gradle/caches/build-cache-1
-          key: ${{ runner.os }}-${{ runner.arch }}-gradle-build-cache-${{ steps.fp.outputs.android_hash }}-${{ github.run_id }}
+          key: ${{ runner.os }}-${{ runner.arch }}-gradle-build-cache-v2-${{ steps.fp.outputs.android_hash }}
           restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-gradle-build-cache-${{ steps.fp.outputs.android_hash }}-
-            ${{ runner.os }}-${{ runner.arch }}-gradle-build-cache-
+            ${{ runner.os }}-${{ runner.arch }}-gradle-build-cache-v2-
 
-      - name: 💾 Cache C/C++ native compilation (ccache)
+      - name: 💾 Restore C/C++ native compilation cache (ccache)
+        id: ccache-cache
         if: ${{ steps.repack.outcome != 'success' }}
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ccache
-          key: ${{ runner.os }}-${{ runner.arch }}-ccache-v1-${{ steps.fp.outputs.android_hash }}-${{ github.run_id }}
+          key: ${{ runner.os }}-${{ runner.arch }}-ccache-v2-${{ hashFiles('bun.lock', 'plugins/withGradleProperties.ts', 'modules/**/CMakeLists.txt') }}
           restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-ccache-v1-${{ steps.fp.outputs.android_hash }}-
-            ${{ runner.os }}-${{ runner.arch }}-ccache-v1-
+            ${{ runner.os }}-${{ runner.arch }}-ccache-v2-
 
       - name: 🛠️ Setup ccache, prebuild, and tune Gradle
         if: ${{ steps.repack.outcome != 'success' }}
         env:
           ENABLE_MINIFY: ${{ inputs.minify || false }}
+          EXPO_TV: "0"
         run: |
           if ! command -v ccache >/dev/null 2>&1; then
             sudo apt-get update -qq
             sudo apt-get install -y -qq --no-install-recommends ccache
           fi
 
-          bun run prebuild
+          bunx expo prebuild --platform android --no-install --clean
 
           if [ -n "${ANDROID_KEYSTORE_FILE:-}" ]; then
             bun scripts/ci/configure-android-signing.ts
           fi
 
-          set_prop() {
-            local key="$1"
-            local val="$2"
-            local file="android/gradle.properties"
-            if grep -q "^${key}=" "$file" 2>/dev/null; then
-              sed -i "s|^${key}=.*|${key}=${val}|" "$file"
-            else
-              echo "${key}=${val}" >> "$file"
-            fi
-          }
-
-          set_prop "org.gradle.caching" "true"
-          set_prop "org.gradle.parallel" "true"
-          set_prop "org.gradle.workers.max" "4"
-          set_prop "org.gradle.jvmargs" "-Xmx8192m -XX:MaxMetaspaceSize=1536m -XX:+UseParallelGC"
-
-          # R8 minification + resource shrinking adds ~5 min on GitHub runners.
-          # Skip it by default on personal dev snapshot builds; official releases
-          # and build-apps.yml keep app.json's R8 settings untouched.
-          if [ "$ENABLE_MINIFY" != "true" ]; then
-            set_prop "android.enableMinifyInReleaseBuilds" "false"
-            set_prop "android.enableShrinkResourcesInReleaseBuilds" "false"
-          fi
+          # Strip Sentry Gradle instrumentation & Hermes sourcemap composition
+          # when SENTRY_AUTH_TOKEN is absent, disable R8/PNG crunch unless
+          # `minify` is requested, and tune Gradle/Kotlin caches for CI.
+          bun scripts/ci/tune-android-dev-build.ts
 
       - name: 💾 Cache project Gradle (.gradle)
         if: ${{ steps.repack.outcome != 'success' }}
@@ -265,24 +259,66 @@ jobs:
           # CI artifact ships arm64 only (phones); overrides app.json buildArchs
           # for this build only.
           ORG_GRADLE_PROJECT_reactNativeArchitectures: arm64-v8a
-          GRADLE_OPTS: -Xmx8192m -XX:MaxMetaspaceSize=1536m -XX:+UseParallelGC
+          GRADLE_OPTS: -Xmx6144m -XX:MaxMetaspaceSize=1536m -XX:+UseParallelGC
           EXPO_METRO_CACHE_RESTORE_DIR: ${{ runner.temp }}/metro-cache-restore
           EXPO_METRO_CACHE_OUTPUT_DIR: ${{ runner.temp }}/metro-cache-output
           CMAKE_C_COMPILER_LAUNCHER: ccache
           CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          CCACHE_BASEDIR: ${{ github.workspace }}
+          CCACHE_NOHASHDIR: "1"
+          CCACHE_COMPILERCHECK: content
           CCACHE_MAXSIZE: 1G
           CCACHE_COMPRESS: "1"
-          CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
+          CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime,file_stat_matches,random_seed
         run: |
           export CCACHE_DIR="$HOME/.cache/ccache"
+          ccache --zero-stats || true
           cd android
           ./gradlew assembleRelease \
             --build-cache \
             --parallel \
             --no-daemon \
             -x lintVitalRelease \
-            -x lintVitalAnalyzeRelease
-          ccache --show-stats || true
+            -x lintVitalAnalyzeRelease \
+            -x testReleaseUnitTest \
+            -x compileReleaseUnitTestKotlin
+          ccache --show-stats -v || true
+
+      - name: 🧹 Prune volatile Gradle locks before cache save
+        if: ${{ steps.repack.outcome != 'success' }}
+        continue-on-error: true
+        run: |
+          find "$HOME/.gradle/caches" -type f \( -name '*.lock' -o -name 'gc.properties' \) -delete 2>/dev/null || true
+          find "$HOME/.gradle/caches/build-cache-1" -type f -atime +2 -delete 2>/dev/null || true
+
+      - name: 💾 Save Gradle toolchain, transforms, plugins, and CMake
+        if: ${{ steps.repack.outcome != 'success' && steps.gradle-toolchain-cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/jars-9
+            ~/.gradle/caches/9.*/transforms
+            ~/.gradle/caches/9.*/kotlin-dsl
+            ~/.gradle/caches/9.*/groovy-dsl
+            ~/.gradle/caches/9.*/scripts
+            ~/.gradle/wrapper
+            /usr/local/lib/android/sdk/cmake/3.22.1
+            node_modules/@react-native/gradle-plugin/*/build
+            node_modules/expo-dev-launcher/expo-dev-launcher-gradle-plugin/build
+            node_modules/expo-modules-autolinking/android/expo-gradle-plugin/*/build
+            node_modules/expo/node_modules/expo-modules-autolinking/android/expo-gradle-plugin/*/build
+            node_modules/expo-modules-core/expo-module-gradle-plugin/build
+          key: ${{ runner.os }}-${{ runner.arch }}-gradle-toolchain-v2-${{ hashFiles('bun.lock', 'plugins/withGradleProperties.ts') }}
+
+      - name: 💾 Save C/C++ native compilation cache (ccache)
+        if: ${{ steps.repack.outcome != 'success' && steps.ccache-cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ccache
+          key: ${{ runner.os }}-${{ runner.arch }}-ccache-v2-${{ hashFiles('bun.lock', 'plugins/withGradleProperties.ts', 'modules/**/CMakeLists.txt') }}
 
       # ── Shared post-build steps ──
       - name: 💾 Prepare Metro cache for save
