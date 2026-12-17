@@ -279,9 +279,7 @@ jobs:
             --parallel \
             --no-daemon \
             -x lintVitalRelease \
-            -x lintVitalAnalyzeRelease \
-            -x testReleaseUnitTest \
-            -x compileReleaseUnitTestKotlin
+            -x lintVitalAnalyzeRelease
           ccache --show-stats -v || true
 
       - name: 🧹 Prune volatile Gradle locks before cache save
