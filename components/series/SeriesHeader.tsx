@@ -12,9 +12,10 @@ import { ItemActions } from "./SeriesActions";
 interface Props {
   item: BaseItemDto;
   actionSlot?: React.ReactNode;
+  overviewOverride?: string | null;
 }
 
-export const SeriesHeader = ({ item, actionSlot }: Props) => {
+export const SeriesHeader = ({ item, actionSlot, overviewOverride }: Props) => {
   const startYear = useMemo(() => {
     if (item?.StartDate) {
       return new Date(item.StartDate)
@@ -108,7 +109,7 @@ export const SeriesHeader = ({ item, actionSlot }: Props) => {
       {actionSlot ? <View style={styles.actionWrap}>{actionSlot}</View> : null}
 
       <OverviewText
-        text={item?.Overview}
+        text={overviewOverride || item?.Overview}
         characterLimit={140}
         showHeading={false}
         style={styles.overview}

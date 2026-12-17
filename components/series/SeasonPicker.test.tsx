@@ -451,3 +451,58 @@ describe("SeasonPicker online", () => {
     ).toBeNull();
   });
 });
+
+describe("SeasonPicker Hills in-place selection and direct play", () => {
+  test("selects unselected episode in-place, plays selected episode, and plays via card play button", async () => {
+    mockOffline = true;
+    const ep1 = episode(1, "Pilot");
+    const ep2 = episode(1, "Second");
+    mockDownloads = [ep1, ep2];
+    const store = createStore();
+    store.set(seasonIndexAtom, { [SERIES.Id!]: 1 });
+
+    const onSelectEpisode = jest.fn();
+    const onPlayEpisode = jest.fn();
+    const client = new QueryClient({
+      defaultOptions: {
+        queries: { gcTime: Number.POSITIVE_INFINITY, retry: false },
+      },
+    });
+
+    await render(
+      <QueryClientProvider client={client}>
+        <JotaiProvider store={store}>
+          <SeasonPicker
+            item={SERIES}
+            selectedEpisodeId={ep1.item.Id}
+            onSelectEpisode={onSelectEpisode}
+            onPlayEpisode={onPlayEpisode}
+          />
+        </JotaiProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByText("Pilot")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Second")).toBeTruthy());
+
+    // Tapping unselected ep2 switches in-place instead of navigating
+    await fireEvent.press(
+      screen.getByTestId(`season-episode-card-${ep2.item.Id}`),
+    );
+    expect(onSelectEpisode).toHaveBeenCalledWith(ep2.item);
+    expect(onPlayEpisode).not.toHaveBeenCalled();
+
+    // Tapping already-selected ep1 plays directly
+    await fireEvent.press(
+      screen.getByTestId(`season-episode-card-${ep1.item.Id}`),
+    );
+    expect(onPlayEpisode).toHaveBeenCalledWith(ep1.item);
+
+    // Tapping the card play badge on unselected ep2 plays ep2 directly
+    onPlayEpisode.mockClear();
+    await fireEvent.press(
+      screen.getByTestId(`season-episode-play-${ep2.item.Id}`),
+    );
+    expect(onPlayEpisode).toHaveBeenCalledWith(ep2.item);
+  });
+});

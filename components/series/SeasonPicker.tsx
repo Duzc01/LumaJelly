@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
 import { getShowApi } from "@jellyfin/sdk/lib/utils/api";
 import { useQuery } from "@tanstack/react-query";
@@ -45,6 +46,9 @@ import { episodeRowState } from "./episodeRowState";
 type Props = {
   item: BaseItemDto;
   initialSeasonIndex?: number;
+  selectedEpisodeId?: string | null;
+  onSelectEpisode?: (episode: BaseItemDto) => void;
+  onPlayEpisode?: (episode: BaseItemDto) => void;
 };
 
 export const seasonIndexAtom = atom<SeasonIndexState>({});
@@ -62,29 +66,80 @@ const EpisodeHorizontalCard: React.FC<{
   episode?: BaseItemDto;
   availability?: string | null;
   isOffline: boolean;
+  isSelected?: boolean;
   onPress: () => void;
+  onPlayPress?: () => void;
   onLongPress?: () => void;
-}> = ({ card, episode, availability, isOffline, onPress, onLongPress }) => {
+}> = ({
+  card,
+  episode,
+  availability,
+  isOffline,
+  isSelected = false,
+  onPress,
+  onPlayPress,
+  onLongPress,
+}) => {
   const overview = episode?.Overview;
+  const { t } = useTranslation();
   return (
     <TouchableOpacity
       testID={`season-episode-card-${card.id}`}
       activeOpacity={0.85}
       onPress={onPress}
       onLongPress={onLongPress}
+      accessibilityState={{ selected: isSelected }}
       style={[styles.episodeCard, { opacity: card.dimmed ? 0.5 : 1 }]}
     >
-      <CardArtwork
-        card={card}
-        width={EPISODE_CARD_WIDTH}
-        height={EPISODE_CARD_HEIGHT}
-        cornerRadius={CARD_LAYOUTS.wide.cornerRadius}
-        edgeProgress
-        overlay={availability ? <CardPill label={availability} /> : null}
-      />
+      <View
+        style={[styles.artworkFrame, isSelected && styles.artworkFrameSelected]}
+      >
+        <CardArtwork
+          card={card}
+          width={EPISODE_CARD_WIDTH}
+          height={EPISODE_CARD_HEIGHT}
+          cornerRadius={CARD_LAYOUTS.wide.cornerRadius}
+          edgeProgress
+          overlay={availability ? <CardPill label={availability} /> : null}
+        />
+        {onPlayPress && !availability ? (
+          <TouchableOpacity
+            testID={`season-episode-play-${card.id}`}
+            accessibilityRole='button'
+            accessibilityLabel={t("player.play")}
+            activeOpacity={0.8}
+            hitSlop={6}
+            onPress={(event) => {
+              event.stopPropagation?.();
+              onPlayPress();
+            }}
+            style={[
+              styles.cardPlayButton,
+              isSelected && styles.cardPlayButtonSelected,
+            ]}
+          >
+            <Ionicons
+              name='play'
+              size={14}
+              color={
+                isSelected
+                  ? HillsTheme.accentForeground
+                  : HillsTheme.textPrimary
+              }
+              style={styles.cardPlayIcon}
+            />
+          </TouchableOpacity>
+        ) : null}
+      </View>
       <View style={styles.episodeMetaRow}>
         <View style={styles.episodeTextCol}>
-          <Text numberOfLines={1} style={styles.episodeTitle}>
+          <Text
+            numberOfLines={1}
+            style={[
+              styles.episodeTitle,
+              isSelected && styles.episodeTitleSelected,
+            ]}
+          >
             {card.title}
           </Text>
           {(card.subtitle || card.detail) && (
@@ -108,7 +163,13 @@ const EpisodeHorizontalCard: React.FC<{
   );
 };
 
-export const SeasonPicker: React.FC<Props> = ({ item, initialSeasonIndex }) => {
+export const SeasonPicker: React.FC<Props> = ({
+  item,
+  initialSeasonIndex,
+  selectedEpisodeId,
+  onSelectEpisode,
+  onPlayEpisode,
+}) => {
   const [api] = useAtom(apiAtom);
   const [user] = useAtom(userAtom);
   const [seasonIndexState, setSeasonIndexState] = useAtom(seasonIndexAtom);
@@ -274,23 +335,71 @@ export const SeasonPicker: React.FC<Props> = ({ item, initialSeasonIndex }) => {
 
   const { availabilityLabel } = useEpisodeAirLabels();
 
+  const handleEpisodePress = useCallback(
+    (cardId: string, episode?: BaseItemDto) => {
+      if (!episode || (!onSelectEpisode && !onPlayEpisode)) {
+        handlePress(cardId);
+        return;
+      }
+      const isUnavailable = Boolean(availabilityLabel(episode));
+      if (
+        selectedEpisodeId &&
+        episode.Id === selectedEpisodeId &&
+        onPlayEpisode &&
+        !isUnavailable
+      ) {
+        onPlayEpisode(episode);
+        return;
+      }
+      if (onSelectEpisode) {
+        onSelectEpisode(episode);
+        return;
+      }
+      if (onPlayEpisode && !isUnavailable) {
+        onPlayEpisode(episode);
+      }
+    },
+    [
+      availabilityLabel,
+      handlePress,
+      onPlayEpisode,
+      onSelectEpisode,
+      selectedEpisodeId,
+    ],
+  );
+
   const renderEpisodeItem = useCallback(
     ({ item: card }: { item: CardData }) => {
       const episode = episodeById.get(card.id);
+      const isSelected = Boolean(
+        selectedEpisodeId && card.id === selectedEpisodeId,
+      );
       return (
         <EpisodeHorizontalCard
           card={card}
           episode={episode}
           availability={availabilityLabel(episode)}
           isOffline={isOffline}
-          onPress={() => handlePress(card.id)}
+          isSelected={isSelected}
+          onPress={() => handleEpisodePress(card.id, episode)}
+          onPlayPress={
+            episode && onPlayEpisode ? () => onPlayEpisode(episode) : undefined
+          }
           onLongPress={
             handleLongPress ? () => handleLongPress(card.id) : undefined
           }
         />
       );
     },
-    [availabilityLabel, episodeById, handleLongPress, handlePress, isOffline],
+    [
+      availabilityLabel,
+      episodeById,
+      handleEpisodePress,
+      handleLongPress,
+      isOffline,
+      onPlayEpisode,
+      selectedEpisodeId,
+    ],
   );
 
   return (
@@ -391,6 +500,35 @@ const styles = StyleSheet.create({
   episodeCard: {
     width: EPISODE_CARD_WIDTH,
   },
+  artworkFrame: {
+    position: "relative",
+    borderRadius: CARD_LAYOUTS.wide.cornerRadius + 2,
+    borderWidth: 2,
+    borderColor: "transparent",
+  },
+  artworkFrameSelected: {
+    borderColor: HillsTheme.accent,
+  },
+  cardPlayButton: {
+    position: "absolute",
+    right: 7,
+    bottom: 9,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(16, 17, 20, 0.78)",
+    borderWidth: 0.75,
+    borderColor: "rgba(255, 255, 255, 0.24)",
+  },
+  cardPlayButtonSelected: {
+    backgroundColor: HillsTheme.accent,
+    borderColor: HillsTheme.accent,
+  },
+  cardPlayIcon: {
+    marginLeft: 1.5,
+  },
   episodeMetaRow: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -406,6 +544,10 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "600",
     lineHeight: 17,
+  },
+  episodeTitleSelected: {
+    color: HillsTheme.accent,
+    fontWeight: "700",
   },
   episodeSubline: {
     color: HillsTheme.textSecondary,

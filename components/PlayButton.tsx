@@ -56,6 +56,7 @@ interface Props extends React.ComponentProps<typeof TouchableOpacity> {
   item: BaseItemDto;
   selectedOptions: SelectedOptions;
   colors?: ThemeColors;
+  label?: string;
 }
 
 const ANIMATION_DURATION = 500;
@@ -65,6 +66,7 @@ export const PlayButton: React.FC<Props> = ({
   item,
   selectedOptions,
   colors,
+  label,
   disabled,
 }: Props) => {
   const isOffline = useOfflineMode();
@@ -600,7 +602,7 @@ export const PlayButton: React.FC<Props> = ({
                 { fontWeight: "700", fontSize: 15, flexShrink: 1 },
               ]}
             >
-              {targetLabel ?? (
+              {targetLabel ?? label ?? (
                 <>
                   {runtimeTicksToMinutes(
                     (item?.RunTimeTicks || 0) - playbackPositionTicks,

@@ -1,16 +1,10 @@
-import { Ionicons } from "@expo/vector-icons";
+import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
 import { useLocalSearchParams, useNavigation } from "expo-router";
 import { useAtom } from "jotai";
 import type React from "react";
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Platform,
-  Pressable,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Platform, useWindowDimensions, View } from "react-native";
 import { AddToFavorites } from "@/components/AddToFavorites";
 import { OutputButton } from "@/components/cast/OutputButton";
 import {
@@ -23,41 +17,41 @@ import {
 } from "@/components/common/HeaderButton";
 import { HeaderIcon } from "@/components/common/HeaderIcon";
 import { Image } from "@/components/common/ServerImage";
-import { Text } from "@/components/common/Text";
 import { DownloadItems } from "@/components/DownloadItem";
 import { ItemDetailExtras } from "@/components/item/ItemDetailExtras";
 import { ItemPeopleSections } from "@/components/item/ItemPeopleSections";
 import { ParallaxScrollView } from "@/components/ParallaxPage";
 import { SimilarItems } from "@/components/SimilarItems";
-import { NextUp } from "@/components/series/NextUp";
 import {
   SeasonPicker,
   seasonIndexAtom,
 } from "@/components/series/SeasonPicker";
+import { SeriesActiveEpisodePanel } from "@/components/series/SeriesActiveEpisodePanel";
 import { SeriesHeader } from "@/components/series/SeriesHeader";
 import { TVSeriesPage } from "@/components/series/TVSeriesPage";
 import { useSeriesQueries } from "@/components/series/useSeriesQueries";
 import { SyncPlayButton } from "@/components/syncplay/SyncPlayButton";
 import { FLOATING_TAB_BAR_CLEARANCE } from "@/constants/BottomNav";
-import { HillsTheme } from "@/constants/Colors";
 import { LOGO_HEIGHT } from "@/constants/Images";
-import useRouter from "@/hooks/useAppRouter";
 import { useItemAmbientPalette } from "@/hooks/useItemAmbientPalette";
 import { useLeaveWhenGone } from "@/hooks/useLeaveWhenGone";
+import { usePlayMedia } from "@/hooks/usePlayMedia";
 import { playableQueueItems, useShuffleQueue } from "@/hooks/useShuffleQueue";
+import { useDownload } from "@/providers/DownloadProvider";
 import { apiAtom } from "@/providers/JellyfinProvider";
 import { OfflineModeProvider } from "@/providers/OfflineModeProvider";
+import { useSettings } from "@/utils/atoms/settings";
+import { toBitrateRequest } from "@/utils/bitrate";
+import { getDefaultPlaySettings } from "@/utils/jellyfin/getDefaultPlaySettings";
 import { getItemImageUrl } from "@/utils/jellyfin/image/getItemImageUrl";
 import { storage } from "@/utils/mmkv";
 import { getSeriesPlaybackTarget } from "@/utils/seriesPlaybackTarget";
-import { formatDuration } from "@/utils/time";
 
 // Height of the backdrop header, in layout points.
 const HEADER_HEIGHT = 400;
 
 const page: React.FC = () => {
   const navigation = useNavigation();
-  const router = useRouter();
   const { t } = useTranslation();
   const { width: windowWidth } = useWindowDimensions();
   const params = useLocalSearchParams();
@@ -82,6 +76,12 @@ const page: React.FC = () => {
 
   const [api] = useAtom(apiAtom);
   const { startShuffle } = useShuffleQueue();
+  const playMedia = usePlayMedia();
+  const { settings } = useSettings();
+  const { getDownloadedItemById } = useDownload();
+  const [selectedEpisodeId, setSelectedEpisodeId] = useState<string | null>(
+    null,
+  );
 
   // The series and its episodes, from the server or, offline, from the
   // downloads. Covered by components/series/useSeriesQueries.test.tsx.
@@ -89,6 +89,10 @@ const page: React.FC = () => {
     seriesId,
     isOffline,
   );
+
+  useEffect(() => {
+    setSelectedEpisodeId(null);
+  }, [seriesId]);
 
   // Offline, the series is nothing but its downloaded episodes, so the series
   // query answers null once the last one is deleted. There is nothing left to
@@ -156,73 +160,60 @@ const page: React.FC = () => {
     [allEpisodes],
   );
 
-  const primaryPlayAction = useMemo(() => {
-    if (!playbackTarget?.Id) return null;
-    const resumeTicks = playbackTarget.UserData?.PlaybackPositionTicks ?? 0;
-    const runtimeTicks = playbackTarget.RunTimeTicks ?? 0;
-    const progress =
-      resumeTicks > 0 && runtimeTicks > 0
-        ? Math.min(1, Math.max(0.03, resumeTicks / runtimeTicks))
-        : 0;
-    const episodeTag =
-      playbackTarget.ParentIndexNumber != null &&
-      playbackTarget.IndexNumber != null
-        ? `S${playbackTarget.ParentIndexNumber}:E${playbackTarget.IndexNumber}`
-        : null;
-    const label =
-      resumeTicks > 0
-        ? episodeTag
-          ? `${t("home.continue_watching")} · ${episodeTag}`
-          : t("home.continue_watching")
-        : episodeTag
-          ? `${t("player.play")} · ${episodeTag}`
-          : t("player.play");
-    const subLabel = resumeTicks > 0 ? formatDuration(resumeTicks) : null;
+  const activeEpisode = useMemo(() => {
+    if (selectedEpisodeId && allEpisodes?.length) {
+      const selected = allEpisodes.find((ep) => ep.Id === selectedEpisodeId);
+      if (selected) return selected;
+    }
+    return playbackTarget;
+  }, [allEpisodes, playbackTarget, selectedEpisodeId]);
 
+  const handleSelectEpisode = useCallback((episode: BaseItemDto) => {
+    if (!episode.Id) return;
+    setSelectedEpisodeId(episode.Id);
+  }, []);
+
+  const handlePlayEpisode = useCallback(
+    (episode: BaseItemDto) => {
+      if (!episode.Id) return;
+      setSelectedEpisodeId(episode.Id);
+      const positionTicks = episode.UserData?.PlaybackPositionTicks ?? 0;
+      const downloadedItem = getDownloadedItemById(episode.Id);
+      if (isOffline && downloadedItem) {
+        void playMedia(
+          {
+            itemId: episode.Id,
+            offline: true,
+            playbackPositionTicks: positionTicks,
+          },
+          { item: episode },
+        );
+        return;
+      }
+      const { mediaSource, audioIndex, subtitleIndex, bitrate } =
+        getDefaultPlaySettings(episode, settings);
+      void playMedia(
+        {
+          itemId: episode.Id,
+          audioIndex,
+          subtitleIndex,
+          mediaSourceId: mediaSource?.Id ?? undefined,
+          bitrateValue: toBitrateRequest(bitrate),
+          offline: isOffline,
+          playbackPositionTicks: positionTicks,
+        },
+        { item: episode },
+      );
+    },
+    [getDownloadedItemById, isOffline, playMedia, settings],
+  );
+
+  const primaryPlayAction = useMemo(() => {
+    if (!activeEpisode?.Id) return null;
     return (
-      <View>
-        <Pressable
-          testID='series-primary-play'
-          accessibilityRole='button'
-          accessibilityLabel={label}
-          onPress={() =>
-            router.push({
-              pathname: "/items/page",
-              params: {
-                id: playbackTarget.Id!,
-                ...(isOffline ? { offline: "true" } : {}),
-              },
-            })
-          }
-          style={({ pressed }) => [
-            styles.playButton,
-            pressed && styles.playButtonPressed,
-          ]}
-        >
-          <Ionicons
-            name='play-circle'
-            size={22}
-            color={HillsTheme.accentForeground}
-          />
-          <Text numberOfLines={1} style={styles.playButtonText}>
-            {label}
-          </Text>
-          {subLabel ? (
-            <Text numberOfLines={1} style={styles.playButtonSubText}>
-              {subLabel}
-            </Text>
-          ) : null}
-        </Pressable>
-        {progress > 0 && (
-          <View style={styles.playProgressTrack}>
-            <View
-              style={[styles.playProgressFill, { width: `${progress * 100}%` }]}
-            />
-          </View>
-        )}
-      </View>
+      <SeriesActiveEpisodePanel episode={activeEpisode} isOffline={isOffline} />
     );
-  }, [isOffline, playbackTarget, router, t]);
+  }, [activeEpisode, isOffline]);
 
   const initialSeasonIndex = useMemo(() => {
     if (requestedSeasonIndex !== undefined) return requestedSeasonIndex;
@@ -340,14 +331,19 @@ const page: React.FC = () => {
           className='flex flex-col pt-2'
           style={{ paddingBottom: FLOATING_TAB_BAR_CLEARANCE }}
         >
-          <SeriesHeader item={item} actionSlot={primaryPlayAction} />
-          {!isOffline && (
-            <View className='mb-4'>
-              <NextUp seriesId={seriesId} />
-            </View>
-          )}
+          <SeriesHeader
+            item={item}
+            actionSlot={primaryPlayAction}
+            overviewOverride={activeEpisode?.Overview}
+          />
           {allEpisodes !== undefined && (
-            <SeasonPicker item={item} initialSeasonIndex={initialSeasonIndex} />
+            <SeasonPicker
+              item={item}
+              initialSeasonIndex={initialSeasonIndex}
+              selectedEpisodeId={activeEpisode?.Id ?? null}
+              onSelectEpisode={handleSelectEpisode}
+              onPlayEpisode={handlePlayEpisode}
+            />
           )}
           {!isOffline && <ItemPeopleSections item={item} className='mt-4' />}
           {!isOffline && <SimilarItems item={item} className='mt-4' />}
@@ -357,46 +353,5 @@ const page: React.FC = () => {
     </OfflineModeProvider>
   );
 };
-
-const styles = StyleSheet.create({
-  playButton: {
-    height: 48,
-    borderRadius: 999,
-    backgroundColor: HillsTheme.accentSolid,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingHorizontal: 18,
-  },
-  playButtonPressed: {
-    opacity: 0.85,
-  },
-  playButtonText: {
-    color: HillsTheme.accentForeground,
-    fontSize: 15,
-    fontWeight: "700",
-    flexShrink: 1,
-  },
-  playButtonSubText: {
-    color: "rgba(16, 17, 20, 0.72)",
-    fontSize: 13,
-    fontWeight: "600",
-    fontVariant: ["tabular-nums"],
-  },
-  playProgressTrack: {
-    height: 3.5,
-    borderRadius: 999,
-    backgroundColor: "rgba(255, 255, 255, 0.14)",
-    overflow: "hidden",
-    marginTop: 7,
-    marginHorizontal: 6,
-  },
-  playProgressFill: {
-    height: "100%",
-    borderRadius: 999,
-    backgroundColor: HillsTheme.accent,
-  },
-});
 
 export default page;
