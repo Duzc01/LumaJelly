@@ -37,6 +37,7 @@ import { StreamystatsPromotedWatchlists } from "@/components/home/StreamystatsPr
 import { StreamystatsRecommendations } from "@/components/home/StreamystatsRecommendations";
 import { Loader } from "@/components/Loader";
 import { MediaListSection } from "@/components/medialists/MediaListSection";
+import { FLOATING_TAB_BAR_CLEARANCE } from "@/constants/BottomNav";
 import { Colors } from "@/constants/Colors";
 import { UPCOMING_HOME_PAGE_SIZE } from "@/constants/Upcoming";
 import useRouter from "@/hooks/useAppRouter";
@@ -591,7 +592,9 @@ const HomeMobile = () => {
       contentContainerStyle={{
         paddingLeft: insets.left,
         paddingRight: insets.right,
-        paddingBottom: 16,
+        paddingBottom: Platform.isTV
+          ? 16
+          : insets.bottom + FLOATING_TAB_BAR_CLEARANCE,
       }}
     >
       <View

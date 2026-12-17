@@ -65,6 +65,7 @@ export const jellyfinProbeModule = () => ({
 export const blurModule = () => ({
   ...jest.requireActual("expo-blur"),
   BlurView: ({ children }: { children: unknown }) => children,
+  BlurTargetView: ({ children }: { children: unknown }) => children,
 });
 
 /** `react-native-qrcode-svg` drawing nothing: the code is native SVG. */

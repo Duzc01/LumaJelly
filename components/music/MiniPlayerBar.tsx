@@ -1,6 +1,11 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useAtom } from "jotai";
-import React, { useCallback, useMemo } from "react";
+import React, {
+  type ComponentRef,
+  type RefObject,
+  useCallback,
+  useMemo,
+} from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
@@ -23,6 +28,12 @@ import { GlassSurface } from "@/components/common/GlassSurface";
 import { Text } from "@/components/common/Text";
 import { ArtworkImage } from "@/components/music/ArtworkImage";
 import { DEFAULT_AUDIOBOOK_SKIP_BACK_SECONDS } from "@/constants/Audiobooks";
+import {
+  FLOATING_MINI_PLAYER_GAP,
+  FLOATING_TAB_BAR_BOTTOM_GAP,
+  FLOATING_TAB_BAR_COLORS,
+  FLOATING_TAB_BAR_HEIGHT,
+} from "@/constants/BottomNav";
 import useRouter from "@/hooks/useAppRouter";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import {
@@ -37,7 +48,6 @@ import { audiobookCoverUrl } from "@/utils/audiobooks/images";
 import { getItemImageUrl } from "@/utils/jellyfin/image/getItemImageUrl";
 
 const HORIZONTAL_MARGIN = Platform.OS === "android" ? 12 : 20;
-const BOTTOM_TAB_HEIGHT = Platform.OS === "android" ? 56 : 52;
 const BAR_HEIGHT = Platform.OS === "android" ? 58 : 50;
 
 // Layout points, shared by the box and the image request sized from it.
@@ -55,7 +65,11 @@ const rubberBand = (distance: number, scale: number = 8): number => {
   return sign * scale * Math.log(1 + absDistance / scale);
 };
 
-export const MiniPlayerBar: React.FC = () => {
+interface MiniPlayerBarProps {
+  blurTarget?: RefObject<ComponentRef<typeof View> | null>;
+}
+
+export const MiniPlayerBar: React.FC<MiniPlayerBarProps> = ({ blurTarget }) => {
   const [api] = useAtom(apiAtom);
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -302,16 +316,29 @@ export const MiniPlayerBar: React.FC = () => {
           styles.container,
           {
             bottom:
-              BOTTOM_TAB_HEIGHT +
               insets.bottom +
-              (Platform.OS === "android" ? 32 : 4),
+              FLOATING_TAB_BAR_BOTTOM_GAP +
+              FLOATING_TAB_BAR_HEIGHT +
+              FLOATING_MINI_PLAYER_GAP,
           },
           animatedContainerStyle,
         ]}
       >
         <Animated.View style={[styles.touchable, animatedBarStyle]}>
-          {Platform.OS === "ios" && !Platform.isTV ? (
-            <GlassSurface style={styles.blurContainer}>
+          {!Platform.isTV ? (
+            <GlassSurface
+              blurTarget={blurTarget}
+              cornerRadius={BAR_HEIGHT / 2}
+              intensity={Platform.OS === "ios" ? 64 : 58}
+              tint={Platform.OS === "ios" ? "systemChromeMaterialDark" : "dark"}
+              iosTintColor={FLOATING_TAB_BAR_COLORS.iosLiquidGlassTint}
+              overlayColor={
+                Platform.OS === "ios"
+                  ? FLOATING_TAB_BAR_COLORS.iosBlurOverlay
+                  : FLOATING_TAB_BAR_COLORS.androidBlurOverlay
+              }
+              style={[styles.blurContainer, styles.glassShell]}
+            >
               <View
                 style={{
                   flex: 1,
@@ -350,6 +377,11 @@ const styles = StyleSheet.create({
   },
   blurContainer: {
     flex: 1,
+  },
+  glassShell: {
+    borderRadius: 50,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: FLOATING_TAB_BAR_COLORS.border,
   },
   androidContainer: {
     flex: 1,

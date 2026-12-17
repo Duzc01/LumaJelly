@@ -51,6 +51,7 @@ import {
   SeerrIndexPage,
   SeerrSearchSort,
 } from "@/components/seerr/SeerrIndexPage";
+import { FLOATING_TAB_BAR_CLEARANCE } from "@/constants/BottomNav";
 import { SEARCH_RESULT_LIMIT } from "@/constants/Search";
 import useRouter from "@/hooks/useAppRouter";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
@@ -819,7 +820,9 @@ export default function SearchPage() {
       contentContainerStyle={{
         paddingLeft: insets.left,
         paddingRight: insets.right,
-        paddingBottom: 60,
+        paddingBottom: Platform.isTV
+          ? 60
+          : insets.bottom + FLOATING_TAB_BAR_CLEARANCE,
       }}
     >
       <View

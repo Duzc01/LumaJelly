@@ -20,12 +20,19 @@ const mockSegmentsContext = createContext<string[]>([
 jest.mock("expo-router", () => {
   const { createElement, useContext: readContext } = require("react");
   const { Text: Label } = require("react-native");
+  const TabsScreen = ({ name }: { name: string }) => {
+    mockMobileScreenRenders[name] = (mockMobileScreenRenders[name] ?? 0) + 1;
+    return null;
+  };
+  const Tabs = ({ children }: { children?: ReactNode }) => children;
+  Tabs.Screen = TabsScreen;
   return {
     ...jest.requireActual("@/test-utils/expoRouterModule"),
     useSegments: () => readContext(mockSegmentsContext),
     Redirect: ({ href }: { href: string }) =>
       createElement(Label, null, `redirect:${href}`),
     Stack: () => null,
+    Tabs,
   };
 });
 
@@ -70,6 +77,7 @@ jest.mock("@/utils/atoms/settings", () =>
 // trigger rendered, since recreating the triggers on every navigation is the
 // regression this guards.
 const mockTriggerRenders: Record<string, number> = {};
+const mockMobileScreenRenders: Record<string, number> = {};
 jest.mock("expo-router/native-tabs", () => {
   const { createElement } = require("react");
   const { Text: Label } = require("react-native");
@@ -112,6 +120,9 @@ beforeEach(() => {
   childRenders = 0;
   for (const name of Object.keys(mockTriggerRenders)) {
     delete mockTriggerRenders[name];
+  }
+  for (const name of Object.keys(mockMobileScreenRenders)) {
+    delete mockMobileScreenRenders[name];
   }
   stubReactNative();
 });
@@ -164,8 +175,21 @@ describe("TabsIndexGate", () => {
 });
 
 describe("TabLayout", () => {
-  // Every navigation used to re-render this layout and recreate each trigger.
-  test("a tab switch does not re-render the native tab triggers", async () => {
+  // Every navigation used to re-render this layout and recreate each tab screen.
+  test("a tab switch does not re-render the mobile tab screens", async () => {
+    await renderLayout();
+    const rendered = { ...mockMobileScreenRenders };
+    expect(Object.keys(rendered).length).toBeGreaterThan(0);
+    expect(Object.keys(mockTriggerRenders)).toHaveLength(0);
+
+    await navigate(["(auth)", "(tabs)", "(search)"]);
+    await navigate(["(auth)", "(tabs)", "(libraries)"]);
+
+    expect(mockMobileScreenRenders).toEqual(rendered);
+  });
+
+  test("on tvOS a tab switch does not re-render the native tab triggers", async () => {
+    stubReactNative({ OS: "ios", isTV: true });
     await renderLayout();
     const rendered = { ...mockTriggerRenders };
     expect(Object.keys(rendered).length).toBeGreaterThan(0);
@@ -181,6 +205,7 @@ describe("TabLayout", () => {
 
     expect(screen.getByText("redirect:/(auth)/(tabs)/(home)")).toBeTruthy();
     expect(Object.keys(mockTriggerRenders)).toHaveLength(0);
+    expect(Object.keys(mockMobileScreenRenders)).toHaveLength(0);
   });
 
   test("on TV the Menu key is intercepted only off the home tab root", async () => {

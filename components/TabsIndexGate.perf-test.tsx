@@ -16,12 +16,19 @@ const mockSegmentsContext = createContext<string[]>([
   "(home)",
 ]);
 jest.mock("expo-router", () => {
-  const { useContext: readContext } = require("react");
+  const { createElement, useContext: readContext } = require("react");
+  const { Text, View } = require("react-native");
+  const TabsScreen = ({ options }: { options?: { title?: string } }) =>
+    options?.title ? createElement(Text, null, options.title) : null;
+  const Tabs = ({ children }: { children?: ReactNode }) =>
+    createElement(View, null, children);
+  Tabs.Screen = TabsScreen;
   return {
     ...jest.requireActual("@/test-utils/expoRouter").expoRouterModule,
     useSegments: () => readContext(mockSegmentsContext),
     Redirect: () => null,
     Stack: () => null,
+    Tabs,
   };
 });
 

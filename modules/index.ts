@@ -19,6 +19,17 @@ export type {
   HeroCarouselViewProps,
 } from "./hero-carousel";
 export { HeroCarouselView, isHeroCarouselAvailable } from "./hero-carousel";
+// HyperOS Glass (Android HyperOS 4 Liquid Glass + HyperOS 1-3 MiBlur)
+export type {
+  HyperOSGlassCapability,
+  HyperOSGlassModeChangeEvent,
+  HyperOSGlassViewProps,
+} from "./hyperos-glass";
+export {
+  getHyperOSGlassCapability,
+  getHyperOSGlassView,
+  isHyperOSGlassAvailable,
+} from "./hyperos-glass";
 // MPV Player (iOS + Android)
 // Presented native player (iOS + Android phone/tablet)
 export type {

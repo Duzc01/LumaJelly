@@ -1,9 +1,17 @@
-import { Stack, useSegments } from "expo-router";
+import { BlurTargetView } from "expo-blur";
+import { Stack, Tabs, useSegments } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
-import { useCallback, useEffect, useMemo } from "react";
+import type { ComponentRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, View } from "react-native";
 import { SystemBars } from "react-native-edge-to-edge";
+import {
+  createFloatingTabBarBridge,
+  FloatingTabBarBridgeSync,
+  FloatingTabBarHost,
+  type FloatingTabBarNavProps,
+} from "@/components/navigation/FloatingTabBar";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { TabsIndexGate } from "@/components/TabsIndexGate";
 import type { TVNavBarTab } from "@/components/tv/TVNavBar";
@@ -235,6 +243,81 @@ function NativeTabsLayout() {
   );
 }
 
+function FloatingTabsLayout() {
+  const { t } = useTranslation();
+  const blurTargetRef = useRef<ComponentRef<typeof View>>(null);
+  const tabBarBridge = useMemo(() => createFloatingTabBarBridge(), []);
+
+  const renderTabBar = useCallback(
+    (tabBarProps: FloatingTabBarNavProps) => (
+      <FloatingTabBarBridgeSync
+        bridge={tabBarBridge}
+        tabBarProps={tabBarProps}
+      />
+    ),
+    [tabBarBridge],
+  );
+
+  return (
+    <View style={{ flex: 1 }}>
+      <SystemBars hidden={false} style='light' />
+      <BlurTargetView ref={blurTargetRef} style={{ flex: 1 }}>
+        <Tabs
+          tabBar={renderTabBar as React.ComponentProps<typeof Tabs>["tabBar"]}
+          screenOptions={{
+            headerShown: false,
+            sceneStyle: { backgroundColor: "#000000" },
+          }}
+        >
+          <Tabs.Screen
+            name='(home)'
+            options={{
+              title: t("tabs.home"),
+            }}
+            listeners={{
+              tabPress: () => eventBus.emit("scrollToTop"),
+            }}
+          />
+          <Tabs.Screen
+            name='(search)'
+            options={{
+              title: t("tabs.search"),
+            }}
+            listeners={{
+              tabPress: () => eventBus.emit("searchTabPressed"),
+            }}
+          />
+          <Tabs.Screen
+            name='(libraries)'
+            options={{
+              title: t("tabs.library"),
+            }}
+          />
+          <Tabs.Screen
+            name='(more)'
+            options={{
+              title: t("tabs.more"),
+              tabBarButtonTestID: "more-tab",
+            }}
+          />
+          <Tabs.Screen name='index' options={{ href: null }} />
+          <Tabs.Screen name='(tv-favorites)' options={{ href: null }} />
+          <Tabs.Screen name='(tv-watchlists)' options={{ href: null }} />
+          <Tabs.Screen name='(tv-settings)' options={{ href: null }} />
+        </Tabs>
+      </BlurTargetView>
+      <FloatingTabBarHost
+        bridge={tabBarBridge}
+        blurTarget={Platform.OS === "android" ? blurTargetRef : undefined}
+      />
+      <MiniPlayerBar
+        blurTarget={Platform.OS === "android" ? blurTargetRef : undefined}
+      />
+      <MusicPlaybackEngine />
+    </View>
+  );
+}
+
 // Covered by components/TabsIndexGate.test.tsx and components/TabsIndexGate.perf-test.tsx.
 export default function TabLayout() {
   const isAndroidTV = Platform.isTV && Platform.OS === "android";
@@ -243,10 +326,12 @@ export default function TabLayout() {
       <TVHomeBackHandler />
       {isAndroidTV ? (
         <TVTabLayout />
-      ) : (
+      ) : Platform.isTV ? (
         <NativeTabContentContext.Provider value>
           <NativeTabsLayout />
         </NativeTabContentContext.Provider>
+      ) : (
+        <FloatingTabsLayout />
       )}
     </TabsIndexGate>
   );

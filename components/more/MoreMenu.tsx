@@ -4,6 +4,7 @@ import { Platform, ScrollView, View } from "react-native";
 import { ListGroup } from "@/components/list/ListGroup";
 import { ListItem } from "@/components/list/ListItem";
 import { CustomLinksGroup } from "@/components/more/CustomLinksGroup";
+import { FLOATING_TAB_BAR_CLEARANCE } from "@/constants/BottomNav";
 import useRouter from "@/hooks/useAppRouter";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { userAtom } from "@/providers/JellyfinProvider";
@@ -29,6 +30,9 @@ export const MoreMenu: React.FC = () => {
       contentContainerStyle={{
         paddingLeft: insets.left,
         paddingRight: insets.right,
+        paddingBottom: Platform.isTV
+          ? 0
+          : insets.bottom + FLOATING_TAB_BAR_CLEARANCE,
       }}
     >
       <View
