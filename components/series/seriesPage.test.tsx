@@ -62,6 +62,9 @@ jest.mock("@/components/series/SeasonPicker", () => ({
 jest.mock("@/components/item/ItemPeopleSections", () => ({
   ItemPeopleSections: () => null,
 }));
+jest.mock("@/components/item/ItemDetailExtras", () => ({
+  ItemDetailExtras: () => null,
+}));
 jest.mock("@/hooks/useItemAmbientPalette", () => ({
   useItemAmbientPalette: () =>
     jest.requireActual("@/utils/ambientColor").DEFAULT_HOME_AMBIENT_PALETTE,

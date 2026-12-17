@@ -148,7 +148,7 @@ describe("FloatingTabBar", () => {
 
     expect(screen.getByTestId("hyperos-native-glass")).toBeTruthy();
     expect(capturedHyperOSProps?.preferLiquidGlass).toBe(true);
-    expect(capturedHyperOSProps?.cornerRadius).toBe(0);
+    expect(capturedHyperOSProps?.cornerRadius).toBe(30);
 
     await act(async () => {
       capturedHyperOSProps?.onModeChange?.({

@@ -914,6 +914,7 @@
     "load_failed": "Couldn't load the custom links"
   },
   "player": {
+    "play": "Play",
     "live": "LIVE",
     "auto_subtitles_enabled": "Subtitles on while muted",
     "auto_subtitles_restart_required": "These subtitles need playback to restart. Enable it in Settings, Audio and subtitles.",
@@ -1058,6 +1059,25 @@
     "collections": "Collections",
     "video": "Video",
     "more_details": "More details",
+    "details": {
+      "gallery": "Gallery",
+      "studios": "Studios",
+      "external_links": "External links",
+      "media_info": "Media info",
+      "tags": "Tags",
+      "file_name": "File",
+      "file_path": "Path",
+      "container": "Container",
+      "file_size": "Size",
+      "bitrate": "Bitrate",
+      "resolution": "Resolution",
+      "video_codec": "Video",
+      "audio_tracks": "Audio",
+      "subtitle_tracks": "Subtitles",
+      "release_date": "Release date",
+      "date_added": "Date added",
+      "production_location": "Region"
+    },
     "media_options": "Media options",
     "quality": "Quality",
     "quality_auto": "Auto",

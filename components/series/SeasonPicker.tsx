@@ -24,7 +24,6 @@ import {
   getDownloadedEpisodesForSeason,
   keepThroughDownloadRefresh,
 } from "@/utils/downloads/offline-series";
-import { seasonLabel } from "@/utils/seasonLabel";
 import {
   findRememberedSeason,
   replacementSeason,
@@ -50,11 +49,13 @@ type Props = {
 
 export const seasonIndexAtom = atom<SeasonIndexState>({});
 
-const EPISODE_CARD_WIDTH = 228;
+const EPISODE_CARD_WIDTH = 168;
 const EPISODE_CARD_ASPECT_RATIO = 16 / 9;
-const EPISODE_CARD_HEIGHT = EPISODE_CARD_WIDTH / EPISODE_CARD_ASPECT_RATIO;
-const EPISODE_CARD_GAP = 12;
-const EPISODE_LOADING_HEIGHT = 216;
+const EPISODE_CARD_HEIGHT = Math.round(
+  EPISODE_CARD_WIDTH / EPISODE_CARD_ASPECT_RATIO,
+);
+const EPISODE_CARD_GAP = 10;
+const EPISODE_LOADING_HEIGHT = 160;
 
 const EpisodeHorizontalCard: React.FC<{
   card: CardData;
@@ -99,7 +100,7 @@ const EpisodeHorizontalCard: React.FC<{
         ) : null}
       </View>
       {overview ? (
-        <Text numberOfLines={2} style={styles.episodeOverview}>
+        <Text numberOfLines={1} style={styles.episodeOverview}>
           {overview}
         </Text>
       ) : null}
@@ -237,14 +238,6 @@ export const SeasonPicker: React.FC<Props> = ({ item, initialSeasonIndex }) => {
     [episodes],
   );
 
-  const sortedSeasons = useMemo(
-    () =>
-      [...seasons].sort(
-        (left, right) => Number(left.IndexNumber) - Number(right.IndexNumber),
-      ),
-    [seasons],
-  );
-
   const handleSelectSeason = useCallback(
     (season: BaseItemDto) => {
       if (!item.Id) return;
@@ -344,46 +337,6 @@ export const SeasonPicker: React.FC<Props> = ({ item, initialSeasonIndex }) => {
           </TouchableOpacity>
         )}
       </View>
-      {sortedSeasons.length > 1 ? (
-        <FlatList
-          data={sortedSeasons}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          keyExtractor={(season, index) =>
-            season.Id ?? String(season.IndexNumber ?? index)
-          }
-          contentContainerStyle={styles.seasonPillsContent}
-          ItemSeparatorComponent={() => <View style={{ width: 8 }} />}
-          renderItem={({ item: season }) => {
-            const isSelected =
-              Number(season.IndexNumber) === Number(seasonIndex);
-            const label = seasonLabel(t, season.Name, season.IndexNumber);
-            return (
-              <TouchableOpacity
-                testID={`season-pill-${season.IndexNumber ?? season.Id}`}
-                activeOpacity={0.8}
-                accessibilityRole='tab'
-                accessibilityState={{ selected: isSelected }}
-                onPress={() => handleSelectSeason(season)}
-                style={[
-                  styles.seasonPill,
-                  isSelected && styles.seasonPillSelected,
-                ]}
-              >
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.seasonPillText,
-                    isSelected && styles.seasonPillTextSelected,
-                  ]}
-                >
-                  {label}
-                </Text>
-              </TouchableOpacity>
-            );
-          }}
-        />
-      ) : null}
       <View style={styles.episodesWrap}>
         {episodeRow === "loading" ? (
           <View
@@ -429,33 +382,8 @@ const styles = StyleSheet.create({
   container: {
     marginTop: 4,
   },
-  seasonPillsContent: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-  },
-  seasonPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: HillsTheme.surfaceElevated,
-    borderWidth: 1,
-    borderColor: HillsTheme.borderSubtle,
-  },
-  seasonPillSelected: {
-    backgroundColor: HillsTheme.accentSolid,
-    borderColor: HillsTheme.accentSolid,
-  },
-  seasonPillText: {
-    color: HillsTheme.textSecondary,
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  seasonPillTextSelected: {
-    color: HillsTheme.accentForeground,
-    fontWeight: "700",
-  },
   episodesWrap: {
-    marginTop: 14,
+    marginTop: 12,
   },
   episodesListContent: {
     paddingHorizontal: 16,
@@ -467,21 +395,21 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-start",
     justifyContent: "space-between",
-    marginTop: 8,
-    gap: 6,
+    marginTop: 6,
+    gap: 4,
   },
   episodeTextCol: {
     flex: 1,
   },
   episodeTitle: {
     color: HillsTheme.textPrimary,
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "600",
-    lineHeight: 19,
+    lineHeight: 17,
   },
   episodeSubline: {
     color: HillsTheme.textSecondary,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "500",
     marginTop: 2,
     fontVariant: ["tabular-nums"],
@@ -491,8 +419,8 @@ const styles = StyleSheet.create({
   },
   episodeOverview: {
     color: HillsTheme.textMuted,
-    fontSize: 12,
-    lineHeight: 16,
-    marginTop: 4,
+    fontSize: 11,
+    lineHeight: 15,
+    marginTop: 3,
   },
 });

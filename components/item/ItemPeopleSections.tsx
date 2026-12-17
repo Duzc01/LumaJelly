@@ -38,7 +38,13 @@ export const ItemPeopleSections: React.FC<Props> = ({ item, ...props }) => {
     enabled && !isOffline,
   );
 
-  const people = useMemo(() => (Array.isArray(data) ? data : []), [data]);
+  const people = useMemo(() => {
+    const fetchedPeople = Array.isArray(data) ? data : [];
+    const fallbackPeople = Array.isArray(item.People) ? item.People : [];
+    if (fetchedPeople.length === 0) return fallbackPeople;
+    if (fallbackPeople.length === 0) return fetchedPeople;
+    return [...fetchedPeople, ...fallbackPeople];
+  }, [data, item.People]);
 
   const itemWithPeople = useMemo(() => {
     return { ...item, People: people } as BaseItemDto;

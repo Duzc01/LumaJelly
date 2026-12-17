@@ -25,6 +25,7 @@ import { HeaderIcon } from "@/components/common/HeaderIcon";
 import { Image } from "@/components/common/ServerImage";
 import { Text } from "@/components/common/Text";
 import { DownloadItems } from "@/components/DownloadItem";
+import { ItemDetailExtras } from "@/components/item/ItemDetailExtras";
 import { ItemPeopleSections } from "@/components/item/ItemPeopleSections";
 import { ParallaxScrollView } from "@/components/ParallaxPage";
 import { SimilarItems } from "@/components/SimilarItems";
@@ -350,6 +351,7 @@ const page: React.FC = () => {
           )}
           {!isOffline && <ItemPeopleSections item={item} className='mt-4' />}
           {!isOffline && <SimilarItems item={item} className='mt-4' />}
+          <ItemDetailExtras item={item} />
         </View>
       </ParallaxScrollView>
     </OfflineModeProvider>

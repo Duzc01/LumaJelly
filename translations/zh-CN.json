@@ -917,6 +917,7 @@
     "no_links": "无链接"
   },
   "player": {
+    "play": "播放",
     "live": "直播",
     "auto_subtitles_enabled": "静音期间已打开字幕",
     "auto_subtitles_restart_required": "这些字幕需要重启播放。请在设置的“音频与字幕”中开启该选项。",
@@ -1042,7 +1043,7 @@
   "item_card": {
     "next_up": "下一个",
     "no_items_to_display": "无项目显示",
-    "cast_and_crew": "演员和工作人员",
+    "cast_and_crew": "演职人员",
     "series": "剧集",
     "seasons": "季",
     "episode_number": "第 {{episode_number}} 集",
@@ -1062,6 +1063,25 @@
     "collections": "合集",
     "video": "视频",
     "more_details": "更多详情",
+    "details": {
+      "gallery": "相册",
+      "studios": "工作室",
+      "external_links": "外部链接",
+      "media_info": "媒体信息",
+      "tags": "标签",
+      "file_name": "文件名",
+      "file_path": "文件路径",
+      "container": "封装格式",
+      "file_size": "文件大小",
+      "bitrate": "码率",
+      "resolution": "分辨率",
+      "video_codec": "视频轨道",
+      "audio_tracks": "音频轨道",
+      "subtitle_tracks": "字幕轨道",
+      "release_date": "上映日期",
+      "date_added": "入库时间",
+      "production_location": "制片地区"
+    },
     "media_options": "媒体选项",
     "quality": "画质",
     "quality_auto": "自动",

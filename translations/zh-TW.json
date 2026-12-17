@@ -852,6 +852,7 @@
     "could_not_open_link": "無法開啟此連結"
   },
   "player": {
+    "play": "播放",
     "live": "直播",
     "auto_subtitles_enabled": "靜音期間已開啟字幕",
     "auto_subtitles_restart_required": "這些字幕需要重新啟動播放。請在設定的「音訊與字幕」中開啟該選項。",
@@ -961,7 +962,7 @@
   "item_card": {
     "next_up": "下一個",
     "no_items_to_display": "無項目顯示",
-    "cast_and_crew": "演員和工作人員",
+    "cast_and_crew": "演職人員",
     "series": "系列",
     "seasons": "季",
     "season": "季",
@@ -980,6 +981,25 @@
     "collections": "合輯",
     "video": "影片",
     "more_details": "更多詳情",
+    "details": {
+      "gallery": "相簿",
+      "studios": "工作室",
+      "external_links": "外部連結",
+      "media_info": "媒體資訊",
+      "tags": "標籤",
+      "file_name": "檔案名稱",
+      "file_path": "檔案路徑",
+      "container": "封裝格式",
+      "file_size": "檔案大小",
+      "bitrate": "位元率",
+      "resolution": "解析度",
+      "video_codec": "視訊軌道",
+      "audio_tracks": "音訊軌道",
+      "subtitle_tracks": "字幕軌道",
+      "release_date": "上映日期",
+      "date_added": "加入時間",
+      "production_location": "製作地區"
+    },
     "media_options": "媒體選項",
     "quality": "質量",
     "audio": "音頻",

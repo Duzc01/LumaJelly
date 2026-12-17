@@ -14,9 +14,7 @@ import {
   FLOATING_TAB_BAR_PADDING_HORIZONTAL,
   FLOATING_TAB_BAR_PADDING_VERTICAL,
   FLOATING_TAB_BAR_RADIUS,
-  FLOATING_TAB_PILL_HEIGHT,
   FLOATING_TAB_PILL_RADIUS,
-  FLOATING_TAB_PILL_WIDTH,
 } from "@/constants/BottomNav";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 
@@ -230,7 +228,8 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
       style={[
         styles.outerWrapper,
         {
-          bottom: FLOATING_TAB_BAR_BOTTOM_GAP,
+          bottom: insets.bottom + FLOATING_TAB_BAR_BOTTOM_GAP,
+          paddingHorizontal: horizontalPadding,
         },
       ]}
     >
@@ -247,13 +246,7 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
             ? FLOATING_TAB_BAR_COLORS.iosBlurOverlay
             : FLOATING_TAB_BAR_COLORS.androidBlurOverlay
         }
-        style={[
-          styles.flatBar,
-          {
-            paddingBottom: insets.bottom,
-            paddingHorizontal: horizontalPadding,
-          },
-        ]}
+        style={styles.capsule}
       >
         <View style={styles.row} accessibilityRole='tablist'>
           {visibleRoutes.map(({ route, routeIndex }) => {
@@ -326,15 +319,11 @@ export const FloatingTabBar: React.FC<FloatingTabBarProps> = ({
                 onLongPress={handleLongPress}
                 style={({ pressed }) => [
                   styles.tabItem,
+                  isFocused && styles.tabItemActive,
                   pressed && styles.tabItemPressed,
                 ]}
               >
-                <View
-                  style={[
-                    styles.iconIndicator,
-                    isFocused && styles.iconIndicatorActive,
-                  ]}
-                >
+                <View style={styles.iconBox}>
                   <Ionicons
                     name={iconName}
                     size={iconSize}
@@ -366,42 +355,43 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 0,
     right: 0,
+    alignItems: "center",
     zIndex: 50,
   },
-  flatBar: {
-    width: "100%",
-    alignItems: "center",
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: FLOATING_TAB_BAR_COLORS.border,
-  },
-  row: {
+  capsule: {
     width: "100%",
     maxWidth: FLOATING_TAB_BAR_MAX_WIDTH,
     height: FLOATING_TAB_BAR_HEIGHT,
+    borderRadius: FLOATING_TAB_BAR_RADIUS,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: FLOATING_TAB_BAR_COLORS.border,
+  },
+  row: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: FLOATING_TAB_BAR_PADDING_HORIZONTAL,
     paddingVertical: FLOATING_TAB_BAR_PADDING_VERTICAL,
+    gap: 2,
   },
   tabItem: {
     flex: 1,
     height: "100%",
+    borderRadius: FLOATING_TAB_PILL_RADIUS,
     alignItems: "center",
     justifyContent: "center",
-    gap: 3,
+    gap: 2,
+  },
+  tabItemActive: {
+    backgroundColor: FLOATING_TAB_BAR_COLORS.activePillBackground,
   },
   tabItemPressed: {
     opacity: 0.76,
   },
-  iconIndicator: {
-    width: FLOATING_TAB_PILL_WIDTH,
-    height: FLOATING_TAB_PILL_HEIGHT,
-    borderRadius: FLOATING_TAB_PILL_RADIUS,
+  iconBox: {
+    height: 23,
     alignItems: "center",
     justifyContent: "center",
-  },
-  iconIndicatorActive: {
-    backgroundColor: FLOATING_TAB_BAR_COLORS.activePillBackground,
   },
   tabLabel: {
     fontSize: 11,

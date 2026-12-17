@@ -13,7 +13,7 @@ import { ItemImage } from "@/components/common/ItemImage";
 import { Image } from "@/components/common/ServerImage";
 import { DownloadSingleItem } from "@/components/DownloadItem";
 import { ItemCollections } from "@/components/ItemCollections";
-import { ItemCredits } from "@/components/item/ItemCredits";
+import { ItemDetailExtras } from "@/components/item/ItemDetailExtras";
 import { ItemPeopleSections } from "@/components/item/ItemPeopleSections";
 import { UnplayableNotice } from "@/components/item/UnplayableNotice";
 import { MediaSourceButton } from "@/components/MediaSourceButton";
@@ -363,8 +363,6 @@ const ItemContentMobile: React.FC<ItemContentProps> = ({
             <SeasonEpisodesCarousel item={item} loading={loading} />
           )}
 
-          <ItemCredits people={item.People} className='px-4 mb-5' />
-
           {item.Type !== "Program" && (
             <>
               {item.Type === "Episode" && !isOffline && (
@@ -376,6 +374,11 @@ const ItemContentMobile: React.FC<ItemContentProps> = ({
               {!isOffline && <ItemCollections itemId={item.Id} />}
 
               {!isOffline && <SimilarItems item={item} />}
+
+              <ItemDetailExtras
+                item={itemWithSources ?? item}
+                mediaSource={selectedOptions.mediaSource}
+              />
             </>
           )}
         </View>

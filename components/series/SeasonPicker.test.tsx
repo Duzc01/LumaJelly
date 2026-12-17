@@ -194,7 +194,7 @@ describe("SeasonPicker Request more", () => {
     expect(screen.queryByLabelText("seerr.request_more")).toBeNull();
   });
 
-  test("renders episodes in a horizontal FlatList and switches seasons via season pills", async () => {
+  test("renders compact episodes in a horizontal FlatList without duplicate season pills", async () => {
     mockDownloads = [episode(1, "Pilot"), episode(2, "Return")];
     const store = createStore();
     store.set(seasonIndexAtom, { [SERIES.Id!]: 1 });
@@ -206,10 +206,8 @@ describe("SeasonPicker Request more", () => {
       "season-episodes-horizontal-list",
     );
     expect(horizontalList.props.horizontal).toBe(true);
-
-    await fireEvent.press(screen.getByTestId("season-pill-2"));
-    await waitFor(() => expect(screen.getByText("Return")).toBeTruthy());
-    expect(store.get(seasonIndexAtom)[SERIES.Id!]).toBe(2);
+    expect(screen.queryByTestId("season-pill-1")).toBeNull();
+    expect(screen.queryByTestId("season-pill-2")).toBeNull();
   });
 });
 

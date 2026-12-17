@@ -6,7 +6,6 @@ import { StyleSheet, View } from "react-native";
 import { HillsTheme } from "@/constants/Colors";
 import { AwardsBadge } from "../AwardsBadge";
 import { Text } from "../common/Text";
-import { ItemCredits } from "../item/ItemCredits";
 import { OverviewText } from "../OverviewText";
 import { ItemActions } from "./SeriesActions";
 
@@ -114,7 +113,6 @@ export const SeriesHeader = ({ item, actionSlot }: Props) => {
         showHeading={false}
         style={styles.overview}
       />
-      <ItemCredits people={item.People} style={styles.credits} />
     </View>
   );
 };
@@ -187,8 +185,5 @@ const styles = StyleSheet.create({
   },
   overview: {
     marginTop: 14,
-  },
-  credits: {
-    marginTop: 12,
   },
 });
