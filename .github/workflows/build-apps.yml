@@ -564,7 +564,7 @@ jobs:
           tv: "0"
           expo-token: ${{ secrets.EXPO_TOKEN }}
           # The app and every extension it embeds; each needs its own profile.
-          bundle-identifiers: com.fredrikburmester.streamyfin com.fredrikburmester.streamyfin.downloadactivity
+          bundle-identifiers: com.duzc.lumafin com.duzc.lumafin.downloadactivity
           # Match the build metadata of the signed CI artifacts.
           build-profile: ci
 
@@ -645,7 +645,7 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           bun scripts/ci/fetch-ios-credentials.ts "$RUNNER_TEMP/signing" --build-number \
-            com.fredrikburmester.streamyfin com.fredrikburmester.streamyfin.downloadactivity
+            com.duzc.lumafin com.duzc.lumafin.downloadactivity
           printf 'build_number=%s\n' "$(cat "$RUNNER_TEMP/signing/build-number")" >> "$GITHUB_OUTPUT"
 
       - name: 📦 Sign this run's unsigned IPA

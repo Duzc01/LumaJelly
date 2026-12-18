@@ -24,21 +24,38 @@ const catalogTargetSdk = Number(
 const appJson = JSON.parse(readFileSync(join(__dirname, "app.json"), "utf8"));
 
 /** The plugins of the resolved config, for a phone or a TV build. */
-const resolvedPlugins = (tv: boolean) => {
+const resolvedConfig = (tv: boolean) => {
   const previous = process.env.EXPO_TV;
   process.env.EXPO_TV = tv ? "1" : "0";
   try {
-    return (
-      resolveConfig({
-        config: structuredClone(appJson.expo),
-      } as ConfigContext).plugins ?? []
-    );
+    return resolveConfig({
+      config: structuredClone(appJson.expo),
+    } as ConfigContext);
   } finally {
     // Assigning undefined would store the string "undefined".
     if (previous === undefined) delete process.env.EXPO_TV;
     else process.env.EXPO_TV = previous;
   }
 };
+
+const resolvedPlugins = (tv: boolean) => resolvedConfig(tv).plugins ?? [];
+
+test.each([false, true])(
+  "isolates Lumafin's installed identity and update source (TV: %s)",
+  (tv) => {
+    const config = resolvedConfig(tv);
+    expect(config.name).toBe("Lumafin");
+    expect(config.slug).toBe("lumafin");
+    expect(config.scheme).toBe("lumafin");
+    expect(config.android?.package).toBe("com.duzc.lumafin");
+    expect(config.ios?.bundleIdentifier).toBe("com.duzc.lumafin");
+    expect(config.updates).toEqual({ enabled: false });
+    expect(appJson.expo.extra.eas?.projectId).toBeUndefined();
+    expect(appJson.expo.android.googleServicesFile).toBeUndefined();
+    expect(appJson.expo.ios.appleTeamId).toBeUndefined();
+    expect(appJson.expo.owner).toBeUndefined();
+  },
+);
 
 /** The targetSdkVersion pinned in the resolved config; the last entry wins at prebuild. */
 const pinnedTargetSdk = (tv: boolean): number | undefined => {

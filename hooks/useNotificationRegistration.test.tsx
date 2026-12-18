@@ -15,6 +15,14 @@ jest.mock("@/providers/JellyfinProvider", () =>
 );
 
 const mockPush = jest.fn();
+let mockProjectId: string | undefined;
+jest.mock("expo-constants", () => ({
+  expoConfig: {
+    get extra() {
+      return { eas: { projectId: mockProjectId } };
+    },
+  },
+}));
 const mockNotifications = Notifications as unknown as Record<
   keyof typeof Notifications,
   jest.Mock
@@ -60,6 +68,7 @@ const setTV = (isTV: boolean) =>
   Object.defineProperty(Platform, "isTV", { value: isTV, configurable: true });
 
 beforeEach(() => {
+  mockProjectId = "lumafin-test-project";
   store = createStore();
   setTV(false);
   Object.defineProperty(Platform, "OS", { value: "ios", configurable: true });
@@ -84,6 +93,14 @@ afterEach(() => {
 });
 
 const admin = (Id: string) => ({ Id, Policy: { IsAdministrator: true } });
+
+test("keeps local notifications without requesting a token for an unconfigured project", async () => {
+  mockProjectId = undefined;
+  await renderHook(() => useNotificationRegistration(), { wrapper });
+  await settle();
+  expect(mockNotifications.getPermissionsAsync).toHaveBeenCalled();
+  expect(mockNotifications.getExpoPushTokenAsync).not.toHaveBeenCalled();
+});
 
 test("listens and registers once on mount", async () => {
   await renderHook(() => useNotificationRegistration(), { wrapper });

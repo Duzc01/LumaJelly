@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Streamyfin",
-    "slug": "streamyfin",
+    "name": "Lumafin",
+    "slug": "lumafin",
     "version": "0.56.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
-    "scheme": "streamyfin",
+    "scheme": "lumafin",
     "userInterfaceStyle": "dark",
     "assetBundlePatterns": ["**/*"],
     "ios": {
@@ -42,9 +42,8 @@
           }
         ]
       },
-      "bundleIdentifier": "com.fredrikburmester.streamyfin",
-      "icon": "./assets/images/icon-ios-liquid-glass.icon",
-      "appleTeamId": "MWD5K362T8"
+      "bundleIdentifier": "com.duzc.lumafin",
+      "icon": "./assets/images/icon-ios-liquid-glass.icon"
     },
     "android": {
       "adaptiveIcon": {
@@ -52,7 +51,7 @@
         "monochromeImage": "./assets/images/icon-android-themed.png",
         "backgroundColor": "#2E2E2E"
       },
-      "package": "com.fredrikburmester.streamyfin",
+      "package": "com.duzc.lumafin",
       "permissions": [
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
@@ -61,8 +60,7 @@
         "android.permission.CHANGE_WIFI_MULTICAST_STATE",
         "android.permission.REQUEST_INSTALL_PACKAGES"
       ],
-      "blockedPermissions": ["android.permission.ACTIVITY_RECOGNITION"],
-      "googleServicesFile": "./google-services.json"
+      "blockedPermissions": ["android.permission.ACTIVITY_RECOGNITION"]
     },
     "plugins": [
       [
@@ -103,20 +101,6 @@
               "./assets/fonts/subtitles/NotoSansHebrew-Regular.ttf",
               "./assets/fonts/subtitles/NotoSansCJKsc-Regular.otf"
             ]
-          }
-        }
-      ],
-      [
-        "@sentry/react-native/expo",
-        {
-          "organization": "streamyfin",
-          "project": "react-native",
-          "url": "https://sentry.io/",
-          "experimental_android": {
-            "enableAndroidGradlePlugin": true,
-            "uploadNativeSymbols": false,
-            "autoUploadNativeSymbols": false,
-            "includeNativeSources": false
           }
         }
       ],
@@ -204,17 +188,10 @@
     "extra": {
       "router": {
         "origin": false
-      },
-      "eas": {
-        "projectId": "e79219d1-797f-4fbe-9fa1-cfd360690a68"
       }
     },
-    "owner": "streamyfin",
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
     "updates": {
-      "url": "https://u.expo.dev/e79219d1-797f-4fbe-9fa1-cfd360690a68"
+      "enabled": false
     }
   }
 }

@@ -4,7 +4,7 @@
   import os
 
   private let liveActivityLog = Logger(
-    subsystem: "com.fredrikburmester.streamyfin",
+    subsystem: "com.duzc.lumafin",
     category: "LiveActivity"
   )
 
@@ -60,7 +60,7 @@
     }
 
     private let queue = DispatchQueue(
-      label: "com.fredrikburmester.streamyfin.downloadliveactivity"
+      label: "com.duzc.lumafin.downloadliveactivity"
     )
     private var tracker: Tracker?
     private var isEnabled = true

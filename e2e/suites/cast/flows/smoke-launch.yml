@@ -3,7 +3,7 @@
 # release APK): a debug build is an Expo dev client waiting for Metro. Run with
 # e2e/bench/maestro.py. The screen is found by its test ids, never by its text: with no
 # language stored the app speaks the device's, and `maestro test` cannot set the locale.
-appId: com.fredrikburmester.streamyfin
+appId: com.duzc.lumafin
 ---
 - launchApp:
     clearState: true

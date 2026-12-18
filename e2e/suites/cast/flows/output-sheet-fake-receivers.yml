@@ -1,4 +1,4 @@
-appId: com.fredrikburmester.streamyfin
+appId: com.duzc.lumafin
 # Tier 1: the output sheet on the fake receivers of a tier 1 build (e2e/README.md, "Fake Cast receivers"). The Cast
 # button opens it, "Bench TV" connects, the button says so, and Disconnect ends the session. Signs in first: the
 # button shows only with a server session. Needs SERVER_URL, USERNAME and PASSWORD for a server the device reaches

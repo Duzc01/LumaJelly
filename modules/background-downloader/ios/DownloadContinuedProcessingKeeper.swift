@@ -23,10 +23,10 @@
     static let shared = DownloadContinuedProcessingKeeper()
 
     /// Must be declared in BGTaskSchedulerPermittedIdentifiers (see withDownloadLiveActivity.ts).
-    private static let taskIdentifier = "com.fredrikburmester.streamyfin.downloads"
+    private static let taskIdentifier = "com.duzc.lumafin.downloads"
 
     private let queue = DispatchQueue(
-      label: "com.fredrikburmester.streamyfin.downloadkeeper"
+      label: "com.duzc.lumafin.downloadkeeper"
     )
     private var task: BGContinuedProcessingTask?
     private var isRegistered = false

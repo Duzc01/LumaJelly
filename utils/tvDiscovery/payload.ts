@@ -142,7 +142,7 @@ function getTVDiscoveryRoute(item: BaseItemDto): string {
     }
   }
 
-  return `streamyfin://topshelf/item?${params.join("&")}`;
+  return `lumafin://topshelf/item?${params.join("&")}`;
 }
 
 function getTVDiscoveryPlayRoute(item: BaseItemDto, route: string): string {
@@ -153,7 +153,7 @@ function getTVDiscoveryPlayRoute(item: BaseItemDto, route: string): string {
   // button on the remote from being a dead key on those tiles.
   if (!isPlayableItem(item)) return route;
 
-  return `streamyfin://topshelf/play?id=${encodeURIComponent(item.Id!)}`;
+  return `lumafin://topshelf/play?id=${encodeURIComponent(item.Id!)}`;
 }
 
 function sectionFromItems(

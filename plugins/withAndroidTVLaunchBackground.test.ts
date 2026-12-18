@@ -18,7 +18,7 @@ jest.mock("expo/config-plugins", () => ({
   },
 }));
 
-const SAMPLE_MAIN_ACTIVITY = `package com.fredrikburmester.streamyfin
+const SAMPLE_MAIN_ACTIVITY = `package com.duzc.lumafin
 import expo.modules.splashscreen.SplashScreenManager
 
 import android.os.Build

@@ -68,8 +68,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     config.plugins?.push([
       "expo-camera",
       {
-        cameraPermission:
-          "Allow Streamyfin to access the camera to scan QR codes for TV login.",
+        cameraPermission: `Allow ${config.name} to access the camera to scan QR codes for TV login.`,
       },
     ]);
   } else {
@@ -79,22 +78,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     config.plugins?.push("./plugins/withAndroidTVLaunchBackground.ts");
   }
 
-  // Sentry source-map/dSYM upload needs SENTRY_AUTH_TOKEN; without it the
-  // injected build phases fail Release builds outright. Disable upload unless
-  // the token is present (EAS secret / CI env), so it self-enables with it.
-  for (const plugin of config.plugins ?? []) {
-    if (Array.isArray(plugin) && plugin[0] === "@sentry/react-native/expo") {
-      plugin[1] = {
-        ...plugin[1],
-        disableAutoUpload: !process.env.SENTRY_AUTH_TOKEN,
-      };
-    }
-  }
-
-  // Only override googleServicesFile if env var is set
-  const androidConfig: { googleServicesFile?: string } = {};
   if (process.env.GOOGLE_SERVICES_JSON) {
-    androidConfig.googleServicesFile = process.env.GOOGLE_SERVICES_JSON;
+    config.android = {
+      ...config.android,
+      googleServicesFile: process.env.GOOGLE_SERVICES_JSON,
+    };
   }
 
   config.extra = { ...config.extra, build: buildMeta };
@@ -109,8 +97,5 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     };
   }
 
-  return {
-    ...(Object.keys(androidConfig).length > 0 && { android: androidConfig }),
-    ...config,
-  } as ExpoConfig;
+  return config as ExpoConfig;
 };

@@ -164,7 +164,7 @@ class PlaybackService : Service() {
         ensureChannel(this)
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentTitle("Streamyfin")
+            .setContentTitle("Lumafin")
             .build()
     }
 }

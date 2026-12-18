@@ -344,7 +344,7 @@ internal object TvRecommendationsPublisher {
         val updated = Channel.Builder()
           .setType(TvContractCompat.Channels.TYPE_PREVIEW)
           .setDisplayName(displayName)
-          .setAppLinkIntentUri(buildIntentUri(context, "streamyfin://"))
+          .setAppLinkIntentUri(buildIntentUri(context, "lumafin://"))
           .build()
 
         try {
@@ -380,7 +380,7 @@ internal object TvRecommendationsPublisher {
     val channel = Channel.Builder()
       .setType(TvContractCompat.Channels.TYPE_PREVIEW)
       .setDisplayName(displayName)
-      .setAppLinkIntentUri(buildIntentUri(context, "streamyfin://"))
+      .setAppLinkIntentUri(buildIntentUri(context, "lumafin://"))
       .build()
 
     val channelUri = try {

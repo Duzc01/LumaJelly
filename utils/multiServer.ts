@@ -285,7 +285,7 @@ let sharedJellyfin: Jellyfin | null = null;
 export const getSharedJellyfinClient = (): Jellyfin => {
   if (!sharedJellyfin) {
     sharedJellyfin = new Jellyfin({
-      clientInfo: { name: "Streamyfin", version: APP_VERSION },
+      clientInfo: { name: "Lumafin", version: APP_VERSION },
       deviceInfo: {
         name: getDeviceName(),
         id: getOrSetDeviceId(),

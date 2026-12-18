@@ -28,7 +28,7 @@ apply from: new File(["node", "--print", "require('path').dirname(require.resolv
 project.ext.shouldSentryAutoUploadGeneral = { -> return false }
 
 android {
-    namespace 'com.fredrikburmester.streamyfin'
+    namespace 'com.duzc.lumafin'
 }
 
   sentry {
@@ -75,7 +75,7 @@ describe("tune-android-dev-build", () => {
     expect(out).toContain('hermesFlags = ["-O"]');
     expect(out).not.toContain("-output-source-map");
     expect(out).toContain('apply plugin: "com.android.application"');
-    expect(out).toContain("namespace 'com.fredrikburmester.streamyfin'");
+    expect(out).toContain("namespace 'com.duzc.lumafin'");
   });
 
   it("updates gradle.properties cleanly with trailing newline when minify is disabled", () => {

@@ -1,3 +1,4 @@
+import Constants from "expo-constants";
 import * as Device from "expo-device";
 import type { EventSubscription } from "expo-modules-core";
 import type {
@@ -12,7 +13,6 @@ import { useAtomValue } from "jotai";
 import { useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 import {
-  EXPO_PROJECT_ID,
   NOTIFICATION_PERMISSIONS,
   PERMISSION_ASKED_KEY,
 } from "@/constants/Notifications";
@@ -89,6 +89,7 @@ const checkAndRequestPermissions = async (Notifications: any) => {
  * changes.
  */
 export const useNotificationRegistration = (): ExpoPushToken | undefined => {
+  const projectId = Constants.expoConfig?.extra?.eas?.projectId;
   const user = useAtomValue(userAtom);
   const userId = user?.Id;
   const isAdministrator = !!user?.Policy?.IsAdministrator;
@@ -148,9 +149,9 @@ export const useNotificationRegistration = (): ExpoPushToken | undefined => {
     // refreshes nothing until the registration got a token.
     const pushToken: EventSubscription = Notifications.addPushTokenListener(
       (devicePushToken: DevicePushToken) => {
-        if (tokenFetch.current !== "done") return;
+        if (!projectId || tokenFetch.current !== "done") return;
         Notifications.getExpoPushTokenAsync({
-          projectId: EXPO_PROJECT_ID,
+          projectId,
           devicePushToken,
         })
           .then((token: ExpoPushToken) => {
@@ -168,7 +169,7 @@ export const useNotificationRegistration = (): ExpoPushToken | undefined => {
       response?.remove();
       pushToken?.remove();
     };
-  }, []);
+  }, [projectId]);
 
   useEffect(() => {
     if (Platform.isTV) return;
@@ -221,10 +222,10 @@ export const useNotificationRegistration = (): ExpoPushToken | undefined => {
       }
 
       // only create push token for real devices (pointless for emulators)
-      if (Device.isDevice && tokenFetch.current === "idle") {
+      if (projectId && Device.isDevice && tokenFetch.current === "idle") {
         tokenFetch.current = "pending";
         Notifications.getExpoPushTokenAsync({
-          projectId: EXPO_PROJECT_ID,
+          projectId,
         })
           .then((token: ExpoPushToken) => {
             // The roll listener may already have refreshed it: that token is
@@ -247,7 +248,7 @@ export const useNotificationRegistration = (): ExpoPushToken | undefined => {
     };
 
     void registerNotifications();
-  }, [userId, isAdministrator]);
+  }, [userId, isAdministrator, projectId]);
 
   return expoPushToken;
 };

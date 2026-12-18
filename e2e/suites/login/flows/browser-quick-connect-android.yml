@@ -1,4 +1,4 @@
-appId: com.fredrikburmester.streamyfin
+appId: com.duzc.lumafin
 # Tier 1: the login through the server's web page (components/login/Login.tsx, "browser"). The button starts Quick
 # Connect and opens the server's Quick Connect page in a Custom Tab; the flow signs in there with the account's
 # password, authorizes the prefilled code and closes the tab, as Android leaves that to the user. The app must reach

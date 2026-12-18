@@ -118,7 +118,7 @@ jobs:
 
           if [ "$FULL_BUILD" != "true" ]; then
             bun scripts/ci/find-native-build.ts \
-              "android_apk_source=luma-jelly-android-apk-fp-$android_hash" ||
+              "android_apk_source=lumafin-android-apk-fp-$android_hash" ||
               echo "::warning::Lookup for an earlier APK failed; falling back to a full Gradle build."
           fi
 
@@ -149,7 +149,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_RUN_ID: ${{ steps.fp.outputs.android_apk_source }}
-          ARTIFACT_NAME: luma-jelly-android-apk-fp-${{ steps.fp.outputs.android_hash }}
+          ARTIFACT_NAME: lumafin-android-apk-fp-${{ steps.fp.outputs.android_hash }}
         run: |
           for attempt in 1 2 3; do
             gh run download "$SOURCE_RUN_ID" -R "$GITHUB_REPOSITORY" -n "$ARTIFACT_NAME" -D "$RUNNER_TEMP/source" && break
@@ -378,7 +378,7 @@ jobs:
       - name: 📤 Upload APK artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: luma-jelly-android-apk-fp-${{ steps.fp.outputs.android_hash }}
+          name: lumafin-android-apk-fp-${{ steps.fp.outputs.android_hash }}
           path: android/app/build/outputs/apk/release/*.apk
           retention-days: 14
           # APKs are already ZIP-compressed; skipping re-compression saves upload time.
@@ -399,7 +399,7 @@ jobs:
           TAG: dev-snapshot
         run: |
           api_version=$(jq -r '.expo.version' app.json)
-          asset="LumaJelly-${api_version}-dev-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}.apk"
+          asset="Lumafin-${api_version}-dev-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}.apk"
           cp "${{ steps.meta.outputs.apk }}" "$asset"
           mode_suffix=""
           if [ "${{ steps.meta.outputs.build_mode }}" = "repack" ]; then

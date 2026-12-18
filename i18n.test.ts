@@ -61,6 +61,17 @@ describe("i18n", () => {
     await i18n.changeLanguage("en");
   });
 
+  it.each(["en", "zh-CN", "zh-TW"])(
+    "shows the client name and preserves the plugin name in %s",
+    async (language) => {
+      await i18n.changeLanguage(language);
+      expect(i18n.t("home.intro.welcome_to_streamyfin")).toContain("Lumafin");
+      expect(i18n.t("home.settings.notifications.unsupported")).toContain(
+        "Streamyfin",
+      );
+    },
+  );
+
   it("offers only languages it has a catalogue for", async () => {
     for (const { value } of APP_LANGUAGES) {
       await i18n.changeLanguage(value);

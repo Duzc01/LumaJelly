@@ -4,6 +4,7 @@ bun.lockb
 package-lock.json
 
 # Expo and React Native Build Artifacts
+/google-services.json
 .expo/
 dist/
 dist-web/

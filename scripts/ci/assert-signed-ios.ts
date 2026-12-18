@@ -93,7 +93,7 @@ export function assertBundleGroups(
   const groups = entitlements[APP_GROUPS];
   assert.deepEqual(
     groups,
-    ["group.com.fredrikburmester.streamyfin.downloads"],
+    ["group.com.duzc.lumafin.downloads"],
     `${id} must have exactly the downloads app group.`,
   );
   assertAppGroupsAuthorized(profileEntitlements, groups);

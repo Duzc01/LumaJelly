@@ -4,6 +4,18 @@ import { requireOnPlatform, stubReactNative } from "@/test-utils/reactNative";
 // only the pure scrubbers are under test here, so each mock covers the surface
 // the module under test touches.
 const initCalls: unknown[] = [];
+let mockSentryDsn: string | undefined = "https://test@example.com/1";
+jest.mock("@/constants/Sentry", () => {
+  const mocked = { ...jest.requireActual("@/constants/Sentry") };
+  Object.defineProperty(mocked, "SENTRY_DSN", {
+    enumerable: true,
+    get: () => mockSentryDsn,
+  });
+  return mocked;
+});
+beforeEach(() => {
+  mockSentryDsn = "https://test@example.com/1";
+});
 jest.mock("@sentry/react-native", () => ({
   init: (options: unknown) => {
     initCalls.push(options);
@@ -33,7 +45,7 @@ jest.mock("@/utils/version", () => ({
 }));
 // What the native side says the build is; each case sets what it needs.
 const mockBuild: { applicationId: string | null; isDevice: boolean | null } = {
-  applicationId: "com.fredrikburmester.streamyfin",
+  applicationId: "com.duzc.lumafin",
   isDevice: true,
 };
 jest.mock("expo-application", () => ({
@@ -262,6 +274,16 @@ describe("dev builds do not report", () => {
     (globalThis as { __DEV__?: boolean }).__DEV__ = value;
   };
 
+  test("a build without a DSN never starts the SDK or wraps the root", () => {
+    setDev(false);
+    mockSentryDsn = undefined;
+    initializeSentryIfConsented();
+    expect(initCalls).toHaveLength(0);
+    const Root = () => null;
+    expect(wrapRootIfSentryEnabled(Root)).toBe(Root);
+    expect(Sentry.wrap).not.toHaveBeenCalled();
+  });
+
   test("a dev build never initializes the SDK", () => {
     setDev(true);
     initializeSentryIfConsented();
@@ -298,7 +320,7 @@ describe("dev builds do not report", () => {
     mockBuild.applicationId = "com.gauvino.streamyfin";
     initializeSentryIfConsented();
     expect(initCalls).toHaveLength(0);
-    mockBuild.applicationId = "com.fredrikburmester.streamyfin";
+    mockBuild.applicationId = "com.duzc.lumafin";
   });
 
   // expo-device guesses on Android, from Build fields that real hardware
@@ -317,10 +339,10 @@ describe("dev builds do not report", () => {
   // team id.
   test("the official build re-signed for sideloading initializes, and says so", () => {
     setDev(false);
-    mockBuild.applicationId = "com.fredrikburmester.streamyfin.ABCDE12345";
+    mockBuild.applicationId = "com.duzc.lumafin.ABCDE12345";
     const [options] = initializesOn("ios");
     expect(tagsOf(options)["build.identifier"]).toBe("resigned");
-    mockBuild.applicationId = "com.fredrikburmester.streamyfin";
+    mockBuild.applicationId = "com.duzc.lumafin";
   });
 
   // Ordering matters: initializeSentry latches on success, so the release
@@ -418,7 +440,7 @@ describe("reportsFromBuild — which builds report at all", () => {
     expect(
       reportsFromBuild({
         ...store,
-        applicationId: "com.fredrikburmester.streamyfin.ABCDE12345",
+        applicationId: "com.duzc.lumafin.ABCDE12345",
       }),
     ).toBe(true);
   });
@@ -474,17 +496,15 @@ describe("applicationIdKind — whose build an identifier names", () => {
   });
 
   test("an official identifier with a suffix is the build re-signed", () => {
-    expect(
-      applicationIdKind("com.fredrikburmester.streamyfin.ABCDE12345"),
-    ).toBe("resigned");
+    expect(applicationIdKind("com.duzc.lumafin.ABCDE12345")).toBe("resigned");
   });
 
   // Only a whole extra segment counts: an identifier that merely starts
   // with the same letters is somebody else's app.
   test.each([
     "com.gauvino.streamyfin",
-    "com.fredrikburmester.streamyfin2",
-    "com.fredrikburmester.streamyfintv",
+    "com.duzc.lumafin2",
+    "com.duzc.lumafintv",
     "com.fredrikburmester",
     "",
   ])("%p is a fork's", (applicationId) => {

@@ -12,6 +12,7 @@ import { Linking, Platform, TouchableOpacity, View } from "react-native";
 import { Button } from "@/components/Button";
 import { SettingSwitch } from "@/components/common/SettingSwitch";
 import { Text } from "@/components/common/Text";
+import { SENTRY_DSN } from "@/constants/Sentry";
 import useRouter from "@/hooks/useAppRouter";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { useSettings } from "@/utils/atoms/settings";
@@ -199,53 +200,55 @@ export const IntroSheet = forwardRef<IntroSheetRef>((_, ref) => {
             </View>
           </View>
 
-          <View>
-            <Text className='text-lg font-bold'>
-              {t("home.intro.crash_reports_title")}
-            </Text>
-            {/* The whole row toggles: the Switch itself isn't focusable on TV,
+          {!!SENTRY_DSN && (
+            <View>
+              <Text className='text-lg font-bold'>
+                {t("home.intro.crash_reports_title")}
+              </Text>
+              {/* The whole row toggles: the Switch itself isn't focusable on TV,
                 so the TouchableOpacity carries the remote-select press there. */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              disabled={sentryLocked}
-              onPress={() =>
-                updateSettings({ sentryEnabled: !settings?.sentryEnabled })
-              }
-              className='flex flex-row items-center mt-2'
-            >
-              <View
-                style={{
-                  width: 50,
-                  height: 50,
-                }}
-                className='flex items-center justify-center'
+              <TouchableOpacity
+                activeOpacity={0.7}
+                disabled={sentryLocked}
+                onPress={() =>
+                  updateSettings({ sentryEnabled: !settings?.sentryEnabled })
+                }
+                className='flex flex-row items-center mt-2'
               >
-                <Ionicons name='bug-outline' size={28} color='white' />
-              </View>
-              <View className='shrink flex-1 ml-2 mr-3'>
-                <Text className='shrink text-xs'>
-                  {t("home.intro.crash_reports_description")}
-                </Text>
-              </View>
-              {/* Presentational only — the row press above is the single
+                <View
+                  style={{
+                    width: 50,
+                    height: 50,
+                  }}
+                  className='flex items-center justify-center'
+                >
+                  <Ionicons name='bug-outline' size={28} color='white' />
+                </View>
+                <View className='shrink flex-1 ml-2 mr-3'>
+                  <Text className='shrink text-xs'>
+                    {t("home.intro.crash_reports_description")}
+                  </Text>
+                </View>
+                {/* Presentational only — the row press above is the single
                   mutation path. The inertness has to come from a wrapping
                   View: a Switch ignores its own pointerEvents on Android, so
                   its native touch handler flipped it and the controlled value
                   snapped it straight back — a toggle that couldn't be
                   disabled by tapping the one control that looks tappable. */}
-              <View pointerEvents='none'>
-                <SettingSwitch
-                  value={settings?.sentryEnabled === true}
-                  disabled={sentryLocked}
-                />
-              </View>
-            </TouchableOpacity>
-            {sentryLocked && (
-              <Text className='text-xs text-red-500 mt-1'>
-                {t("home.settings.disabled_by_admin")}
-              </Text>
-            )}
-          </View>
+                <View pointerEvents='none'>
+                  <SettingSwitch
+                    value={settings?.sentryEnabled === true}
+                    disabled={sentryLocked}
+                  />
+                </View>
+              </TouchableOpacity>
+              {sentryLocked && (
+                <Text className='text-xs text-red-500 mt-1'>
+                  {t("home.settings.disabled_by_admin")}
+                </Text>
+              )}
+            </View>
+          )}
 
           <View>
             <Button

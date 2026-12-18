@@ -26,7 +26,7 @@ export const GITHUB_API_VERSION = "2022-11-28";
 export const UPDATE_CHECK_TIMEOUT_MS = 15_000;
 
 /** Cache file a downloaded APK takes before the installer opens. */
-export const UPDATE_APK_FILE_NAME = "luma-jelly-update.apk";
+export const UPDATE_APK_FILE_NAME = "lumafin-update.apk";
 
 export const ANDROID_APK_MIME_TYPE = "application/vnd.android.package-archive";
 /** Intent.ACTION_VIEW */

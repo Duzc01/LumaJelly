@@ -46,13 +46,13 @@ describe("signingOptions", () => {
 
 const EAS_APP_ENTITLEMENTS = `<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
-  <key>application-identifier</key><string>ABCDE12345.com.fredrikburmester.streamyfin</string>
+  <key>application-identifier</key><string>ABCDE12345.com.duzc.lumafin</string>
   <key>aps-environment</key><string>production</string>
   <key>beta-reports-active</key><true/>
   <key>com.apple.developer.networking.wifi-info</key><true/>
   <key>com.apple.developer.team-identifier</key><string>ABCDE12345</string>
   <key>com.apple.security.application-groups</key>
-  <array><string>group.com.fredrikburmester.streamyfin.downloads</string></array>
+  <array><string>group.com.duzc.lumafin.downloads</string></array>
   <key>get-task-allow</key><false/>
 </dict></plist>`;
 
@@ -62,8 +62,8 @@ describe("unsigned app entitlements", () => {
   const profile = {
     ...expected,
     [groups]: [
-      "group.com.fredrikburmester.streamyfin.downloads",
-      "group.com.fredrikburmester.streamyfin.tvtopshelf",
+      "group.com.duzc.lumafin.downloads",
+      "group.com.duzc.lumafin.tvtopshelf",
     ],
     "keychain-access-groups": ["ABCDE12345.*", "com.apple.token"],
   };
@@ -80,10 +80,10 @@ describe("unsigned app entitlements", () => {
   it("rejects a renewed profile missing the configured downloads group before signing", () => {
     const renewed = {
       ...profile,
-      [groups]: ["group.com.fredrikburmester.streamyfin.tvtopshelf"],
+      [groups]: ["group.com.duzc.lumafin.tvtopshelf"],
     };
     expect(() => unsignedAppEntitlements(renewed, config)).toThrow(
-      "group.com.fredrikburmester.streamyfin.downloads",
+      "group.com.duzc.lumafin.downloads",
     );
   });
 

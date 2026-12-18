@@ -3,7 +3,11 @@ import { isAxiosError } from "axios";
 import * as Application from "expo-application";
 import * as Device from "expo-device";
 import { Platform } from "react-native";
-import { OFFICIAL_APPLICATION_IDS, REDACTED_SERVER } from "@/constants/Sentry";
+import {
+  OFFICIAL_APPLICATION_IDS,
+  REDACTED_SERVER,
+  SENTRY_DSN,
+} from "@/constants/Sentry";
 import {
   describeHttpError,
   isAbortLikeError,
@@ -17,13 +21,6 @@ import {
   readStoredSettings,
 } from "@/utils/storedSettings";
 import { getVersionInfo } from "@/utils/version";
-
-// Public Sentry DSN for org "streamyfin", project "react-native". A DSN only
-// allows submitting events, so shipping it in the client bundle is fine.
-// EXPO_PUBLIC_SENTRY_DSN overrides it (e.g. to point a fork at its own org).
-const PROJECT_SENTRY_DSN =
-  "https://5c548edf47663532bb529ba72b2ddbb1@o4509610343596032.ingest.de.sentry.io/4509610370728016";
-const SENTRY_DSN = process.env.EXPO_PUBLIC_SENTRY_DSN ?? PROJECT_SENTRY_DSN;
 
 // Dev builds stay out of Sentry entirely. Their frames carry local absolute
 // paths — the developer's username and worktree layout — Metro reloads throw
@@ -133,7 +130,7 @@ const reportsFromThisBuild = (): boolean =>
     debugOverride: sentryDebugInDev,
     applicationId: readNative(() => Application.applicationId),
     isDevice: readIsDevice(),
-    reportsToProject: SENTRY_DSN === PROJECT_SENTRY_DSN,
+    reportsToProject: true,
   });
 
 let initialized = false;
@@ -353,7 +350,10 @@ export const initializeSentryIfConsented = () => {
 // builds skip init.
 export const wrapRootIfSentryEnabled = (
   component: Parameters<typeof Sentry.wrap>[0],
-) => (__DEV__ && !sentryDebugInDev ? component : Sentry.wrap(component));
+) =>
+  !SENTRY_DSN || (__DEV__ && !sentryDebugInDev)
+    ? component
+    : Sentry.wrap(component);
 
 // Consent changes run strictly in sequence: Sentry.close() tears the native
 // SDK down asynchronously, and an init racing ahead of an in-flight close

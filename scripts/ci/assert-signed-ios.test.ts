@@ -6,7 +6,7 @@ import { APP_GROUPS } from "./fetch-ios-credentials";
 
 describe("signed bundle groups", () => {
   const extension = "com.example.app.downloadactivity";
-  const downloads = "group.com.fredrikburmester.streamyfin.downloads";
+  const downloads = "group.com.duzc.lumafin.downloads";
   const signed = {
     [APP_GROUPS]: [downloads],
     "keychain-access-groups": ["ABCDE12345.*", "com.apple.token"],

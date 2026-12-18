@@ -39,6 +39,7 @@ import {
   SAVED_SUBTITLES_CACHE_DIR,
   SUBTITLE_PREFETCH_CACHE_DIR,
 } from "@/constants/Playback";
+import { SENTRY_DSN } from "@/constants/Sentry";
 import {
   STILL_WATCHING_PRESET_ORDER,
   type StillWatchingPreset,
@@ -1560,12 +1561,14 @@ export default function SettingsTV() {
               updateSettings({ openSubtitlesEnabled: value })
             }
           />
-          <TVSettingsToggle
-            label={t("home.settings.plugins.crash_reports")}
-            value={settings.sentryEnabled}
-            disabledByAdmin={pluginSettings?.sentryEnabled?.locked === true}
-            onToggle={(value) => updateSettings({ sentryEnabled: value })}
-          />
+          {!!SENTRY_DSN && (
+            <TVSettingsToggle
+              label={t("home.settings.plugins.crash_reports")}
+              value={settings.sentryEnabled}
+              disabledByAdmin={pluginSettings?.sentryEnabled?.locked === true}
+              onToggle={(value) => updateSettings({ sentryEnabled: value })}
+            />
+          )}
 
           {/* Custom proxy auth headers for Jellyfin and each integration */}
           <TVCustomHeadersSection serverUrl={storage.getString("serverUrl")} />

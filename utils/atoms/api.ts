@@ -16,7 +16,7 @@ const initialApi = (() => {
       const id = getOrSetDeviceId();
       const deviceName = getDeviceName();
       const jellyfinInstance = new Jellyfin({
-        clientInfo: { name: "Streamyfin", version: APP_VERSION },
+        clientInfo: { name: "Lumafin", version: APP_VERSION },
         deviceInfo: {
           name: deviceName,
           id,

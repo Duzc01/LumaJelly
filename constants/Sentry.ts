@@ -11,9 +11,9 @@
  * A build re-signed for sideloading keeps the identifier and gains a suffix
  * (utils/sentry.ts `applicationIdKind`), so it is still told by this list.
  */
-export const OFFICIAL_APPLICATION_IDS: readonly string[] = [
-  "com.fredrikburmester.streamyfin",
-];
+export const OFFICIAL_APPLICATION_IDS: readonly string[] = ["com.duzc.lumafin"];
+
+export const SENTRY_DSN = process.env.EXPO_PUBLIC_SENTRY_DSN;
 
 /**
  * How many distinct failures one session remembers having reported. Past the
