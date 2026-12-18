@@ -1100,6 +1100,8 @@
     "view_series": "View series",
     "view_season": "View season",
     "select_season": "Select season",
+    "select_episode": "Select episode",
+    "episode_count": "{{count}} episodes",
     "no_episodes_for_this_season": "No episodes for this season",
     "episodes_load_failed": "Couldn't load the episodes.",
     "missing": "Missing",

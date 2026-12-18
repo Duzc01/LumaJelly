@@ -567,4 +567,80 @@ describe("SeasonPicker Hills in-place selection and direct play", () => {
     );
     expect(frameStyle.overflow).toBe("hidden");
   });
+
+  test("opens the quick episode grid sheet, selects an episode, closes the sheet, and scrolls the carousel to it", async () => {
+    const { FlatList } = jest.requireActual("react-native");
+    const scrollToOffsetSpy = jest
+      .spyOn(FlatList.prototype, "scrollToOffset")
+      .mockImplementation(() => {});
+    try {
+      mockOffline = true;
+      const ep1 = episode(1, "Pilot");
+      const ep2 = {
+        ...episode(1, "Second"),
+        item: {
+          ...episode(1, "Second").item,
+          Id: "ep-s1-second",
+          IndexNumber: 2,
+        },
+      };
+      const ep3 = {
+        ...episode(1, "Third"),
+        item: {
+          ...episode(1, "Third").item,
+          Id: "ep-s1-third",
+          IndexNumber: 3,
+        },
+      };
+      mockDownloads = [ep1, ep2, ep3];
+      const store = createStore();
+      store.set(seasonIndexAtom, { [SERIES.Id!]: 1 });
+
+      const onSelectEpisode = jest.fn();
+      const client = new QueryClient({
+        defaultOptions: {
+          queries: { gcTime: Number.POSITIVE_INFINITY, retry: false },
+        },
+      });
+
+      await render(
+        <QueryClientProvider client={client}>
+          <JotaiProvider store={store}>
+            <SeasonPicker
+              item={SERIES}
+              selectedEpisodeId={ep1.item.Id}
+              onSelectEpisode={onSelectEpisode}
+            />
+          </JotaiProvider>
+        </QueryClientProvider>,
+      );
+
+      await waitFor(() => expect(screen.getByText("Third")).toBeTruthy());
+      expect(screen.queryByTestId("episode-grid-sheet")).toBeNull();
+
+      const trigger = screen.getByTestId("season-quick-episode-picker-button");
+      await fireEvent.press(trigger);
+
+      expect(await screen.findByTestId("episode-grid-sheet")).toBeTruthy();
+      const cell1 = screen.getByTestId(`episode-grid-cell-${ep1.item.Id}`);
+      const cell3 = screen.getByTestId(`episode-grid-cell-${ep3.item.Id}`);
+      expect(cell1.props.accessibilityState).toEqual({ selected: true });
+      expect(cell3.props.accessibilityState).toEqual({ selected: false });
+      expect(screen.getByText("1")).toBeTruthy();
+      expect(screen.getByText("2")).toBeTruthy();
+      expect(screen.getByText("3")).toBeTruthy();
+
+      scrollToOffsetSpy.mockClear();
+      await fireEvent.press(cell3);
+
+      expect(onSelectEpisode).toHaveBeenCalledWith(ep3.item);
+      expect(screen.queryByTestId("episode-grid-sheet")).toBeNull();
+      expect(scrollToOffsetSpy).toHaveBeenCalledWith({
+        offset: 2 * (168 + 10),
+        animated: true,
+      });
+    } finally {
+      scrollToOffsetSpy.mockRestore();
+    }
+  });
 });

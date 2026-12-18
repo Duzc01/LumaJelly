@@ -1105,6 +1105,8 @@
     "view_series": "查看剧集",
     "view_season": "查看本季",
     "select_season": "选择季",
+    "select_episode": "选择分集",
+    "episode_count": "共 {{count}} 集",
     "no_episodes_for_this_season": "本季无剧集",
     "episodes_load_failed": "无法加载剧集。",
     "missing": "缺失",

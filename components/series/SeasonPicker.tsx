@@ -4,10 +4,17 @@ import { getShowApi } from "@jellyfin/sdk/lib/utils/api";
 import { useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { atom, useAtom } from "jotai";
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FlatList, StyleSheet, TouchableOpacity, View } from "react-native";
+import {
+  FlatList,
+  Platform,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { CardArtwork } from "@/components/cards/CardArtwork";
+import { EpisodeGridSheet } from "@/components/series/EpisodeGridSheet";
 import {
   SeasonDropdown,
   type SeasonIndexState,
@@ -25,6 +32,7 @@ import {
   getDownloadedEpisodesForSeason,
   keepThroughDownloadRefresh,
 } from "@/utils/downloads/offline-series";
+import { seasonLabel } from "@/utils/seasonLabel";
 import {
   findRememberedSeason,
   replacementSeason,
@@ -67,6 +75,8 @@ const EPISODE_ARTWORK_HEIGHT = Math.round(
 const EPISODE_FRAME_HEIGHT =
   EPISODE_ARTWORK_HEIGHT + EPISODE_FRAME_BORDER_WIDTH * 2;
 const EPISODE_CARD_GAP = 10;
+const EPISODE_CARD_STRIDE = EPISODE_CARD_WIDTH + EPISODE_CARD_GAP;
+const EPISODE_LIST_HORIZONTAL_PADDING = 16;
 const EPISODE_LOADING_HEIGHT = 160;
 
 const EpisodeHorizontalCard: React.FC<{
@@ -185,6 +195,9 @@ export const SeasonPicker: React.FC<Props> = ({
   const isOffline = useOfflineMode();
   const requestMore = useSeerrSeriesRequest(item);
   const { getDownloadedItems, refreshKey } = useDownload();
+  const [episodeSheetOpen, setEpisodeSheetOpen] = useState(false);
+  const episodesListRef = useRef<FlatList<CardData>>(null);
+  const lastScrolledKeyRef = useRef<string | null>(null);
 
   const seasonIndex = useMemo(
     () => seasonIndexState[item.Id ?? ""],
@@ -239,6 +252,15 @@ export const SeasonPicker: React.FC<Props> = ({
     () => findRememberedSeason(seasons, seasonIndex)?.Id ?? null,
     [seasons, seasonIndex],
   );
+
+  const selectedSeasonTitle = useMemo(() => {
+    if (seasonIndex === undefined || seasonIndex === null) return null;
+    return seasonLabel(
+      t,
+      findRememberedSeason(seasons, seasonIndex)?.Name,
+      seasonIndex,
+    );
+  }, [seasons, seasonIndex, t]);
 
   // For offline mode, we use season index number instead of ID
   const selectedSeasonNumber = useMemo(() => {
@@ -343,6 +365,75 @@ export const SeasonPicker: React.FC<Props> = ({
 
   const { availabilityLabel } = useEpisodeAirLabels();
 
+  const scrollToEpisodeIndex = useCallback(
+    (index: number, animated: boolean) => {
+      if (index < 0) return;
+      episodesListRef.current?.scrollToOffset({
+        offset: index * EPISODE_CARD_STRIDE,
+        animated,
+      });
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!selectedEpisodeId || cards.length === 0) return;
+    const targetIndex = cards.findIndex(
+      (card) => card.id === selectedEpisodeId,
+    );
+    if (targetIndex < 0) return;
+    const scrollKey = `${selectedSeasonId ?? selectedSeasonNumber ?? ""}:${selectedEpisodeId}`;
+    if (lastScrolledKeyRef.current === scrollKey) return;
+    const animated = lastScrolledKeyRef.current !== null;
+    lastScrolledKeyRef.current = scrollKey;
+    scrollToEpisodeIndex(targetIndex, animated);
+  }, [
+    cards,
+    scrollToEpisodeIndex,
+    selectedEpisodeId,
+    selectedSeasonId,
+    selectedSeasonNumber,
+  ]);
+
+  const handleSelectEpisodeFromGrid = useCallback(
+    (episode: BaseItemDto) => {
+      if (episode.Id) {
+        const targetIndex = cards.findIndex((card) => card.id === episode.Id);
+        if (targetIndex >= 0) {
+          lastScrolledKeyRef.current = `${selectedSeasonId ?? selectedSeasonNumber ?? ""}:${episode.Id}`;
+          scrollToEpisodeIndex(targetIndex, true);
+        }
+      }
+      if (onSelectEpisode) {
+        onSelectEpisode(episode);
+      } else if (episode.Id) {
+        handlePress(episode.Id);
+      }
+    },
+    [
+      cards,
+      handlePress,
+      onSelectEpisode,
+      scrollToEpisodeIndex,
+      selectedSeasonId,
+      selectedSeasonNumber,
+    ],
+  );
+
+  const isEpisodeUnavailable = useCallback(
+    (episode: BaseItemDto) => Boolean(availabilityLabel(episode)),
+    [availabilityLabel],
+  );
+
+  const getEpisodeItemLayout = useCallback(
+    (_data: ArrayLike<CardData> | null | undefined, index: number) => ({
+      length: EPISODE_CARD_WIDTH,
+      offset: EPISODE_LIST_HORIZONTAL_PADDING + index * EPISODE_CARD_STRIDE,
+      index,
+    }),
+    [],
+  );
+
   const handleEpisodePress = useCallback(
     (cardId: string, episode?: BaseItemDto) => {
       if (!episode || (!onSelectEpisode && !onPlayEpisode)) {
@@ -423,11 +514,26 @@ export const SeasonPicker: React.FC<Props> = ({
           state={seasonIndexState}
           onSelect={handleSelectSeason}
         />
+        {!Platform.isTV && (episodes?.length ?? 0) > 0 ? (
+          <TouchableOpacity
+            testID='season-quick-episode-picker-button'
+            accessibilityRole='button'
+            accessibilityLabel={t("item_card.select_episode")}
+            activeOpacity={0.75}
+            onPress={() => setEpisodeSheetOpen(true)}
+            style={styles.quickEpisodeButton}
+          >
+            <Ionicons
+              name='grid-outline'
+              size={17}
+              color={HillsTheme.textPrimary}
+            />
+          </TouchableOpacity>
+        ) : null}
         {episodes?.length && !isOffline ? (
           <View className='flex flex-row items-center' style={{ gap: 8 }}>
             <DownloadItems
               title={t("item_card.download.download_season")}
-              className='ml-2'
               items={episodes || []}
               MissingDownloadIconComponent={SeasonDownloadIcon}
               DownloadedIconComponent={SeasonDownloadedIcon}
@@ -465,16 +571,18 @@ export const SeasonPicker: React.FC<Props> = ({
           </View>
         ) : cards.length > 0 ? (
           <FlatList
+            ref={episodesListRef}
             testID='season-episodes-horizontal-list'
             data={cards}
             horizontal
             showsHorizontalScrollIndicator={false}
             keyExtractor={(card) => card.id}
+            getItemLayout={getEpisodeItemLayout}
             contentContainerStyle={styles.episodesListContent}
             ItemSeparatorComponent={() => (
               <View style={{ width: EPISODE_CARD_GAP }} />
             )}
-            snapToInterval={EPISODE_CARD_WIDTH + EPISODE_CARD_GAP}
+            snapToInterval={EPISODE_CARD_STRIDE}
             snapToAlignment='start'
             decelerationRate='fast'
             renderItem={renderEpisodeItem}
@@ -490,6 +598,15 @@ export const SeasonPicker: React.FC<Props> = ({
           </View>
         ) : null}
       </View>
+      <EpisodeGridSheet
+        visible={episodeSheetOpen}
+        onClose={() => setEpisodeSheetOpen(false)}
+        seasonTitle={selectedSeasonTitle}
+        episodes={episodes ?? []}
+        selectedEpisodeId={selectedEpisodeId}
+        isUnavailable={isEpisodeUnavailable}
+        onSelectEpisode={handleSelectEpisodeFromGrid}
+      />
       {actionSheet}
     </View>
   );
@@ -499,11 +616,21 @@ const styles = StyleSheet.create({
   container: {
     marginTop: 4,
   },
+  quickEpisodeButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    borderWidth: 1,
+    borderColor: HillsTheme.border,
+  },
   episodesWrap: {
     marginTop: 12,
   },
   episodesListContent: {
-    paddingHorizontal: 16,
+    paddingHorizontal: EPISODE_LIST_HORIZONTAL_PADDING,
   },
   episodeCard: {
     width: EPISODE_CARD_WIDTH,
