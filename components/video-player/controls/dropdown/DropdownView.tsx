@@ -217,6 +217,10 @@ interface DropdownViewProps {
   onOpenSkipIntroOutro?: () => void;
   skipIntroOutroBadge?: string;
   onStartPictureInPicture?: () => Promise<void>;
+  onOpenCast?: () => void;
+  castConnected?: boolean;
+  castConnecting?: boolean;
+  castDeviceName?: string | null;
   onMenuOpenChange?: (open: boolean) => void;
 }
 
@@ -229,6 +233,10 @@ const DropdownView = ({
   onOpenSkipIntroOutro,
   skipIntroOutroBadge,
   onStartPictureInPicture,
+  onOpenCast,
+  castConnected = false,
+  castConnecting = false,
+  castDeviceName = null,
   onMenuOpenChange,
 }: DropdownViewProps) => {
   const { settings, pluginSettings } = useSettings();
@@ -300,6 +308,26 @@ const DropdownView = ({
       );
     }
 
+    if (onOpenCast) {
+      const castStatusValue = castConnected
+        ? (castDeviceName ?? t("accessibility.cast_connected"))
+        : castConnecting
+          ? t("cast.output.connecting")
+          : undefined;
+      items.push(
+        { type: "divider", id: "cast-divider" },
+        {
+          type: "action",
+          id: "cast",
+          label: t("cast.output.title"),
+          value: castStatusValue,
+          icon: castConnected ? "tv" : "tv-outline",
+          selected: castConnected,
+          onPress: onOpenCast,
+        },
+      );
+    }
+
     if (onStartPictureInPicture) {
       items.push(
         { type: "divider", id: "display-divider" },
@@ -344,6 +372,10 @@ const DropdownView = ({
     showTechnicalInfo,
     onToggleTechnicalInfo,
     onStartPictureInPicture,
+    onOpenCast,
+    castConnected,
+    castConnecting,
+    castDeviceName,
   ]);
 
   // Memoize the trigger to prevent re-renders

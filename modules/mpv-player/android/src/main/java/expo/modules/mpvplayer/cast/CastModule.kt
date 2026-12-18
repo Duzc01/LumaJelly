@@ -329,14 +329,21 @@ class CastModule : Module() {
             OutputPickerPresenter.strings = OutputPickerStrings(strings.toMap())
             // The button's own view, which the popover follows across a rotation; its frame is the fallback.
             val anchorView = (options["anchorTag"] as? Number)?.let { tag -> appContext.findView<View>(tag.toInt()) }
+            val handOff = options["handOff"] == true
             OutputPickerPresenter.present(
                 activity,
                 anchorRect(options["anchor"], activity),
                 options["playingHere"] as? String,
                 anchorView,
+                onHandOff =
+                    if (handOff) {
+                        { if (!destroyed) sendEvent("onOutputPickerAction", mapOf("action" to "handOff")) }
+                    } else {
+                        null
+                    },
                 // JS leaves this device out (a SyncPlay member): it only stops the receiver then.
                 onPlayHere =
-                    if (options["playHere"] == false) {
+                    if (handOff || options["playHere"] == false) {
                         null
                     } else {
                         { if (!destroyed) sendEvent("onOutputPickerAction", mapOf("action" to "playHere")) }

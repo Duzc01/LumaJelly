@@ -488,6 +488,25 @@ test("onOutputPickerAction relays remote", () => {
   expect(mockCast.listeners.onOutputPickerAction).toHaveLength(0);
 });
 
+test("presentOutputPicker forwards handOff and onOutputPickerAction relays handOff", async () => {
+  const seen: string[] = [];
+  const subscription = onOutputPickerAction((action) => seen.push(action));
+
+  const options = {
+    strings: { title: "Output" },
+    playingHere: "Big Buck Bunny",
+    playHere: false,
+    handOff: true,
+  };
+  await expect(presentOutputPicker(options)).resolves.toBe(true);
+  expect(mockCast.outputPickerCalls).toEqual([options]);
+
+  emitCastEvent(mockCast, "onOutputPickerAction", { action: "handOff" });
+  subscription.remove();
+
+  expect(seen).toEqual(["handOff"]);
+});
+
 test("onRemoteTargetChanged hands each state the module publishes", () => {
   const seen: RemoteTargetState[] = [];
   const subscription = onRemoteTargetChanged((state) => seen.push(state));

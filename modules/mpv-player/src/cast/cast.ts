@@ -103,6 +103,9 @@ export const presentOutputPicker = (
 ): Promise<boolean> =>
   CastNative?.presentOutputPicker(options) ?? Promise.resolve(false);
 
+export const dismissOutputPicker = (): Promise<void> =>
+  CastNative?.dismissOutputPicker?.() ?? Promise.resolve();
+
 type EventName = keyof CastNativeEvents;
 type Listener<K extends EventName> = CastNativeEvents[K];
 

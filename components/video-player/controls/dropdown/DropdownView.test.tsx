@@ -63,3 +63,30 @@ test("only includes secondary actions not already exposed on the player chrome",
     expect(ids).not.toContain(duplicateId);
   }
 });
+
+test("includes cast entry in More menu with connection state and invokes onOpenCast", async () => {
+  const onOpenCast = jest.fn();
+  await render(
+    <DropdownView
+      onOpenCast={onOpenCast}
+      castConnected={true}
+      castDeviceName='Living Room TV'
+    />,
+  );
+
+  const castItem = mockItems.find((item) => item.id === "cast");
+  expect(castItem).toBeDefined();
+  expect(castItem?.type).toBe("action");
+  if (castItem?.type === "action") {
+    expect(castItem.selected).toBe(true);
+    expect(castItem.value).toBe("Living Room TV");
+    expect(castItem.icon).toBe("tv");
+    castItem.onPress();
+  }
+  expect(onOpenCast).toHaveBeenCalledTimes(1);
+});
+
+test("omits cast entry when onOpenCast is not provided", async () => {
+  await render(<DropdownView />);
+  expect(mockItems.find((item) => item.id === "cast")).toBeUndefined();
+});

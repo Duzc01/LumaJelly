@@ -56,6 +56,7 @@ import {
 import { VideoPlayerView } from "@/components/video-player/VideoPlayerView";
 import { PROGRESS_REPORT_INTERVAL } from "@/constants/Playback";
 import useRouter from "@/hooks/useAppRouter";
+import { useDirectPlayerCast } from "@/hooks/useDirectPlayerCast";
 import { useHaptic } from "@/hooks/useHaptic";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { useOrientation } from "@/hooks/useOrientation";
@@ -1417,6 +1418,27 @@ export default function DirectPlayerPage() {
     videoRef.current?.pause?.();
   }, []);
 
+  const {
+    canCast,
+    castConnected,
+    castConnecting,
+    castDeviceName,
+    openCastPicker,
+  } = useDirectPlayerCast({
+    api,
+    userId: user?.Id,
+    item,
+    offline,
+    mediaSourceId: stream?.mediaSource?.Id ?? mediaSourceId,
+    audioIndex: currentAudioIndex,
+    subtitleIndex: currentSubtitleIndex,
+    isPlayingRef,
+    getSessionPositionTicks,
+    play,
+    pause,
+    setPlaying,
+  });
+
   const seek = useCallback(
     (position: number) => {
       // A seek made before MPV has reported a position is where the session
@@ -2245,6 +2267,10 @@ export default function DirectPlayerPage() {
                   showControls={showControls}
                   setShowControls={setShowControls}
                   startPictureInPicture={startPictureInPicture}
+                  onOpenCast={canCast ? openCastPicker : undefined}
+                  castConnected={castConnected}
+                  castConnecting={castConnecting}
+                  castDeviceName={castDeviceName}
                   play={play}
                   pause={pause}
                   seek={seek}

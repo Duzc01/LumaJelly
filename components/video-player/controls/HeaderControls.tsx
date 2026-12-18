@@ -33,6 +33,10 @@ interface HeaderControlsProps {
   item: BaseItemDto;
   showControls: boolean;
   startPictureInPicture?: () => Promise<void>;
+  onOpenCast?: () => void;
+  castConnected?: boolean;
+  castConnecting?: boolean;
+  castDeviceName?: string | null;
   switchOnEpisodeMode: () => void;
   goToPreviousItem: () => void;
   goToNextItem: (options: { isAutoPlay?: boolean }) => void;
@@ -88,6 +92,10 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
   item,
   showControls,
   startPictureInPicture,
+  onOpenCast,
+  castConnected = false,
+  castConnecting = false,
+  castDeviceName = null,
   switchOnEpisodeMode: _switchOnEpisodeMode,
   goToPreviousItem: _goToPreviousItem,
   goToNextItem: _goToNextItem,
@@ -282,6 +290,10 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
                 onStartPictureInPicture={
                   !Platform.isTV ? startPictureInPicture : undefined
                 }
+                onOpenCast={!Platform.isTV ? onOpenCast : undefined}
+                castConnected={castConnected}
+                castConnecting={castConnecting}
+                castDeviceName={castDeviceName}
               />
             </View>
           )}

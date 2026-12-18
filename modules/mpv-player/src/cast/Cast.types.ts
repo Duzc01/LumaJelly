@@ -401,13 +401,18 @@ export interface OutputPickerOptions {
    * receiver. Left out, it can.
    */
   playHere?: boolean;
+  /**
+   * Opened from a local player whose currently playing video can be handed off to the picked receiver
+   * ("Play on" / automatic hand-off once connected). Emits `"handOff"` on `onOutputPickerAction`.
+   */
+  handOff?: boolean;
 }
 
 /**
  * Asked from the sheet, after it has closed: the panel's remote, or this device chosen while the receiver plays,
  * which takes the receiver's video over here.
  */
-export type OutputPickerAction = "remote" | "playHere";
+export type OutputPickerAction = "remote" | "playHere" | "handOff";
 
 export type CastNativeEvents = {
   onCastStateChanged: (payload: { state: CastStateValue }) => void;

@@ -111,6 +111,10 @@ interface Props {
   mediaSource?: MediaSourceInfo | null;
   seek: (ticks: number) => void;
   startPictureInPicture?: () => Promise<void>;
+  onOpenCast?: () => void;
+  castConnected?: boolean;
+  castConnecting?: boolean;
+  castDeviceName?: string | null;
   play: () => void;
   pause: () => void;
   aspectRatio?: AspectRatio;
@@ -151,6 +155,10 @@ export const Controls: FC<Props> = ({
   item,
   seek,
   startPictureInPicture,
+  onOpenCast,
+  castConnected = false,
+  castConnecting = false,
+  castDeviceName = null,
   play,
   pause,
   togglePlay,
@@ -1018,6 +1026,10 @@ export const Controls: FC<Props> = ({
           item={item}
           showControls={showControls && !controlsLocked}
           startPictureInPicture={startPictureInPicture}
+          onOpenCast={onOpenCast}
+          castConnected={castConnected}
+          castConnecting={castConnecting}
+          castDeviceName={castDeviceName}
           switchOnEpisodeMode={switchOnEpisodeMode}
           goToPreviousItem={goToPreviousItem}
           goToNextItem={goToNextItem}
