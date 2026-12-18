@@ -408,7 +408,7 @@ export const PlayerPopoverMenu: FC<PlayerPopoverMenuProps> = ({
                       styles.row,
                       entry.selected && styles.rowSelected,
                       pressed && !entry.disabled && styles.rowPressed,
-                      entry.disabled && styles.rowDisabled,
+                      entry.disabled && !entry.selected && styles.rowDisabled,
                     ]}
                   >
                     {entry.icon && (

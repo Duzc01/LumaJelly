@@ -1178,6 +1178,7 @@ class PlayerViewModel : PlayerEngine.Delegate {
     }
 
     fun selectQuality(item: TrackMenuItemRecord) {
+        if (item.selected) return
         haptic()
         emit?.invoke("onQualitySelected", mapOf(
             "bitrateValue" to item.jellyfinIndex,

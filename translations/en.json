@@ -756,7 +756,7 @@
         "file_deleted": "{{item}} deleted"
       },
       "failure": {
-        "conversion": "The server could not convert {{item}} for download. Try again, or download it at Max quality.",
+        "conversion": "The server could not convert {{item}} for download. Try again, or download it at Original quality.",
         "refused": "The server refused to send {{item}} (HTTP {{status}}).",
         "no_space": "There is not enough free space on this device for {{item}}.",
         "connection": "The connection to the server dropped while downloading {{item}}.",
@@ -1117,6 +1117,7 @@
     "media_options": "Media options",
     "quality": "Quality",
     "quality_auto": "Auto",
+    "quality_max": "Original",
     "audio": "Audio",
     "subtitles": {
       "label": "Subtitle",

@@ -102,6 +102,7 @@ fun QualityMenu(
                 PopoverActionRow(
                     label = q.label,
                     selected = q.selected,
+                    enabled = !q.selected,
                     onClick = {
                         viewModel.selectQuality(q)
                         expanded = false
@@ -570,6 +571,7 @@ fun MoreMenu(
                         PopoverActionRow(
                             label = q.label,
                             selected = q.selected,
+                            enabled = !q.selected,
                             onClick = {
                                 viewModel.selectQuality(q)
                                 closeMenu()
@@ -644,6 +646,7 @@ fun ColumnScope.QualityMenuItems(viewModel: PlayerViewModel, onPicked: () -> Uni
                     }
                 },
                 onClick = {
+                    if (q.selected) return@DropdownMenuItem
                     viewModel.selectQuality(q)
                     onPicked()
                 }

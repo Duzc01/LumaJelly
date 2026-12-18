@@ -46,14 +46,14 @@ export const BitrateSelector: React.FC<Props> = ({
       {
         options: BITRATES.map((bitrate) => ({
           type: "radio" as const,
-          label: bitrate.key,
+          label: bitrateLabel(t, bitrate),
           value: bitrate,
           selected: bitrate.key === selected?.key,
           onPress: () => onChange(bitrate),
         })),
       },
     ],
-    [selected, onChange],
+    [selected, onChange, t],
   );
 
   const handleOptionSelect = (optionId: string) => {
@@ -64,6 +64,8 @@ export const BitrateSelector: React.FC<Props> = ({
     setOpen(false);
   };
 
+  const selectedBitrate = BITRATES.find((b) => b.key === selected?.key);
+
   const trigger = (
     <View className='flex flex-col' {...props}>
       <Text className='opacity-50 mb-1 text-xs'>{t("item_card.quality")}</Text>
@@ -72,7 +74,7 @@ export const BitrateSelector: React.FC<Props> = ({
         onPress={() => setOpen(true)}
       >
         <Text numberOfLines={1}>
-          {BITRATES.find((b) => b.key === selected?.key)?.key}
+          {selectedBitrate ? bitrateLabel(t, selectedBitrate) : undefined}
         </Text>
       </TouchableOpacity>
     </View>

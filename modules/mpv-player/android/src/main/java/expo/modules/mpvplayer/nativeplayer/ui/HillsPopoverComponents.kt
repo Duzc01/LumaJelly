@@ -123,6 +123,7 @@ fun PopoverActionRow(
     icon: ImageVector? = null,
     value: String? = null,
     selected: Boolean = false,
+    enabled: Boolean = true,
     labelColor: Color = PlayerTextPrimary,
 ) {
     Row(
@@ -132,7 +133,7 @@ fun PopoverActionRow(
             .heightIn(min = 40.dp)
             .clip(PopoverRowShape)
             .background(if (selected) PlayerPopoverSelected else Color.Transparent)
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

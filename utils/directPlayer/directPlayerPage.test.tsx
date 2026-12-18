@@ -94,7 +94,7 @@ let mockPlayerMounts = 0;
 type ControlsProps = {
   progress: { get: () => number; set: (ms: number) => void };
   seek: (ms: number) => void;
-  onBitrateChange?: (bitrate: number | undefined) => void;
+  onBitrateChange?: (bitrate: number | string | undefined) => void;
   onAudioIndexChange?: (index: number) => void;
   onRefreshSubtitleTracks?: () => Promise<unknown>;
   onSubtitleIndexChange?: (index: number) => void;
@@ -1579,6 +1579,32 @@ describe("direct player quality", () => {
     expect(
       new URLSearchParams(String(href).split("?")[1]).get("bitrateValue"),
     ).toBe("max");
+  });
+
+  test("ignores an inline mobile switch to the already-active quality", async () => {
+    mockParams.bitrateValue = "max";
+    mockRouter.setParams.mockClear();
+    mockPlayer.destroy.mockClear();
+
+    await openPlayer();
+    await act(async () => mockControlsProps?.onBitrateChange?.("max"));
+
+    expect(mockPlayer.destroy).not.toHaveBeenCalled();
+    expect(mockRouter.setParams).not.toHaveBeenCalled();
+  });
+
+  test("re-negotiates cleanly on mobile when switching to a different quality", async () => {
+    mockParams.bitrateValue = "max";
+    mockRouter.setParams.mockClear();
+    mockPlayer.destroy.mockClear();
+
+    await openPlayer();
+    await act(async () => mockControlsProps?.onBitrateChange?.("8000000"));
+
+    expect(mockPlayer.destroy).toHaveBeenCalledTimes(1);
+    expect(mockRouter.setParams).toHaveBeenCalledWith(
+      expect.objectContaining({ bitrateValue: "8000000" }),
+    );
   });
 });
 

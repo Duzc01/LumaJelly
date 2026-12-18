@@ -758,7 +758,7 @@
         "download_failed_for_item": "下载失败 {{item}} - {{error}}"
       },
       "failure": {
-        "conversion": "服务器无法为下载转换 {{item}}。请重试，或选择“最高”画质下载。",
+        "conversion": "服务器无法为下载转换 {{item}}。请重试，或选择“原画”画质下载。",
         "refused": "服务器拒绝发送 {{item}}（HTTP {{status}}）。",
         "no_space": "此设备上的可用空间不足，无法下载 {{item}}。",
         "connection": "下载 {{item}} 时与服务器的连接断开。",
@@ -1121,6 +1121,7 @@
     "media_options": "媒体选项",
     "quality": "画质",
     "quality_auto": "自动",
+    "quality_max": "原画",
     "audio": "音频",
     "subtitles": {
       "label": "字幕",

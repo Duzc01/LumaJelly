@@ -16,6 +16,11 @@ describe("the quality choices", () => {
       value: AUTO,
       selected: false,
     });
+    expect(bitrateOptions(t, MAX)[1]).toEqual({
+      label: "translated:item_card.quality_max",
+      value: MAX,
+      selected: true,
+    });
   });
 
   // The table holds the caps only; the pickers put Auto in front of them.

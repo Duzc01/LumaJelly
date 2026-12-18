@@ -235,10 +235,10 @@ describe("DownloadSingleItem", () => {
     await render(<DownloadSingleItem item={MOVIE} />);
 
     const bitrates = screen
-      .getAllByText(/^(Max|\d+ [MK]b\/s)$/)
+      .getAllByText(/^(item_card\.quality_max|\d+ [MK]b\/s)$/)
       .map((option) => option.props.children);
     expect(bitrates).toEqual([
-      "Max",
+      "item_card.quality_max",
       "8 Mb/s",
       "4 Mb/s",
       "2 Mb/s",
@@ -852,9 +852,11 @@ describe("the quality of a download", () => {
 
     // The sheet lists its qualities as it renders, as the test above reads them: Auto is none of them.
     const qualities = screen
-      .getAllByText(/^(Auto|item_card\.quality_auto|Max|\d+ [MK]b\/s)$/)
+      .getAllByText(
+        /^(Auto|item_card\.quality_auto|Max|item_card\.quality_max|\d+ [MK]b\/s)$/,
+      )
       .map((option) => option.props.children);
-    expect(qualities).toContain("Max");
+    expect(qualities).toContain("item_card.quality_max");
     expect(qualities).not.toContain("Auto");
     expect(qualities).not.toContain("item_card.quality_auto");
   });

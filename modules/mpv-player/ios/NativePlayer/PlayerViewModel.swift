@@ -1373,6 +1373,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
 	/// Bitrate change always re-negotiates the stream in JS — no optimistic
 	/// checkmark; the fresh config carries the new selection.
 	func selectQuality(_ item: TrackMenuItemRecord) {
+		guard !item.selected else { return }
 		emit?("onQualitySelected", [
 			"bitrateValue": item.jellyfinIndex,
 			"positionSec": displayPosition,

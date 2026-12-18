@@ -7,7 +7,7 @@ import { Platform, StyleSheet, View } from "react-native";
 import useRouter from "@/hooks/useAppRouter";
 import { useOfflineMode } from "@/providers/OfflineModeProvider";
 import { useSettings } from "@/utils/atoms/settings";
-import { playerQualityOptions } from "@/utils/bitrate";
+import { playerQualityOptions, routeBitrateParam } from "@/utils/bitrate";
 import { subtitleDelayQuery } from "@/utils/directPlayer/subtitleDelayParam";
 import { ICON_SIZES, PLAYER_PILL, PLAYER_THEME } from "./constants";
 import { useVideoContext } from "./contexts/VideoContext";
@@ -37,8 +37,15 @@ export const QualityQuickPicker: FC<QualityQuickPickerProps> = ({
   const playbackPositionRef = useRef(playbackPosition);
   playbackPositionRef.current = playbackPosition;
 
+  const activeBitrate = routeBitrateParam(
+    bitrateValue,
+    settings.defaultBitrate,
+    item,
+  );
+
   const changeBitrate = useCallback(
     (bitrate: string) => {
+      if (bitrate === activeBitrate) return;
       if (onBitrateChange) {
         onBitrateChange(bitrate);
         return;
@@ -49,7 +56,7 @@ export const QualityQuickPicker: FC<QualityQuickPickerProps> = ({
         ...subtitleDelayQuery(getSubtitleDelay?.() ?? subtitleDelay),
       });
     },
-    [onBitrateChange, getSubtitleDelay, subtitleDelay, router],
+    [activeBitrate, onBitrateChange, getSubtitleDelay, subtitleDelay, router],
   );
 
   const qualityItems = useMemo<PlayerPopoverItem[]>(() => {
@@ -64,6 +71,7 @@ export const QualityQuickPicker: FC<QualityQuickPickerProps> = ({
       id: `quality-${option.value}`,
       label: option.label,
       selected: option.selected,
+      disabled: option.selected,
       onPress: () => changeBitrate(option.value),
     }));
   }, [

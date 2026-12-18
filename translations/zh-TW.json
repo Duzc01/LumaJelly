@@ -1038,6 +1038,8 @@
     },
     "media_options": "媒體選項",
     "quality": "質量",
+    "quality_auto": "自動",
+    "quality_max": "原畫",
     "audio": "音頻",
     "subtitles": {
       "label": "字幕",

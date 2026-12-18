@@ -217,7 +217,9 @@ test("Auto leads the qualities and can be picked again", async () => {
   expect(chromecast[0]).toBe(
     "home.settings.remote_quality.chromecast / item_card.quality_auto",
   );
-  expect(chromecast).toContain("home.settings.remote_quality.chromecast / Max");
+  expect(chromecast).toContain(
+    "home.settings.remote_quality.chromecast / item_card.quality_max",
+  );
   await act(async () =>
     fireEvent.press(
       screen.getByLabelText(

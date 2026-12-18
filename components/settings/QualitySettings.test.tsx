@@ -277,7 +277,7 @@ describe("the default quality setting", () => {
 
     expect(choicesOf("home.settings.other.default_quality")).toEqual([
       "item_card.quality_auto",
-      "Max (selected)",
+      "item_card.quality_max (selected)",
       "8 Mb/s",
       "4 Mb/s",
       "2 Mb/s",

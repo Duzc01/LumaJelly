@@ -1595,9 +1595,19 @@ export default function DirectPlayerPage() {
   // player-replace path as track changes while transcoding.
   const handleBitrateChange = useCallback(
     (bitrate: BitrateRequest | undefined) => {
+      const nextBitrate = withDefaultBitrate(
+        liveTvBitrateRequest(item, bitrate),
+        settings.defaultBitrate,
+      );
+      if (nextBitrate === effectiveBitrateValue) return;
       replaceWithTrackSelection({ bitrateValue: bitrate?.toString() ?? "" });
     },
-    [replaceWithTrackSelection],
+    [
+      item,
+      settings.defaultBitrate,
+      effectiveBitrateValue,
+      replaceWithTrackSelection,
+    ],
   );
 
   // Mobile in-place quality switch: updates route params without unmounting
@@ -1605,12 +1615,19 @@ export default function DirectPlayerPage() {
   // uninterrupted while the new stream negotiates at the live position.
   const handleInlineBitrateChange = useCallback(
     (bitrate: string) => {
+      const nextBitrate = withDefaultBitrate(
+        liveTvBitrateRequest(item, parseBitrateParam(bitrate)),
+        settings.defaultBitrate,
+      );
+      if (nextBitrate === effectiveBitrateValue) return;
       const liveTicks = getSessionPositionTicks();
       initialPlaybackTicksRef.current = liveTicks;
       initialSeekDoneRef.current = false;
       livePositionStreamRef.current = null;
       setTracksReady(false);
       setHasPlaybackStarted(false);
+      setStream(null);
+      setStreamStatus({ isLoading: true, isError: false });
       videoRef.current?.destroy().catch(() => {});
       router.setParams({
         bitrateValue: bitrate,
@@ -1618,7 +1635,14 @@ export default function DirectPlayerPage() {
         ...subtitleDelayQuery(getSubtitleDelay()),
       });
     },
-    [getSessionPositionTicks, getSubtitleDelay, router],
+    [
+      item,
+      settings.defaultBitrate,
+      effectiveBitrateValue,
+      getSessionPositionTicks,
+      getSubtitleDelay,
+      router,
+    ],
   );
 
   // Subtitle changes from TV menus and automatic selection on mute.
@@ -2176,7 +2200,7 @@ export default function DirectPlayerPage() {
                   isSeeking={isSeeking}
                   progress={progress}
                   cacheProgress={cacheProgress}
-                  isBuffering={isBuffering}
+                  isBuffering={isBuffering && hasPlaybackStarted}
                   showControls={showControls}
                   setShowControls={setShowControls}
                   play={play}
@@ -2213,7 +2237,7 @@ export default function DirectPlayerPage() {
                   isSeeking={isSeeking}
                   progress={progress}
                   cacheProgress={cacheProgress}
-                  isBuffering={isBuffering}
+                  isBuffering={isBuffering && hasPlaybackStarted}
                   onManualOrientationChange={() => {
                     manualOrientationRef.current = true;
                   }}

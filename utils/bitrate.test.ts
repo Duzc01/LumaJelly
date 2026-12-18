@@ -144,8 +144,10 @@ describe("bitrateLabel", () => {
     );
   });
 
-  test("names the other qualities by their key", () => {
-    expect(bitrateLabel(t, MAX_BITRATE)).toBe("Max");
+  test("names Max (Original) in the app language and keeps numeric caps by key", () => {
+    expect(bitrateLabel(t, MAX_BITRATE)).toBe(
+      "translated:item_card.quality_max",
+    );
     expect(bitrateLabel(t, EIGHT_MBPS)).toBe("8 Mb/s");
   });
 });

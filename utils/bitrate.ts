@@ -63,6 +63,10 @@ export const liveTvBitrateRequest = <T extends BitrateRequest | undefined>(
 export const isAutoBitrate = (bitrate?: Pick<Bitrate, "key"> | null) =>
   bitrate?.key === AUTO_BITRATE_KEY;
 
+/** Uncapped direct-play / original quality ("Max" persisted key). */
+export const isMaxBitrate = (bitrate?: Pick<Bitrate, "key"> | null) =>
+  bitrate?.key === MAX_BITRATE_KEY;
+
 /** A quality without a bitrate that is not Auto sets no cap. */
 export const toBitrateRequest = (bitrate: Bitrate): BitrateRequest => {
   if (isAutoBitrate(bitrate)) return AUTO_BITRATE_VALUE;
@@ -141,6 +145,9 @@ export const fromNativeQualityIndex = (index: number): BitrateRequest => {
 export const toDownloadBitrate = (bitrate: Bitrate): Bitrate =>
   isAutoBitrate(bitrate) ? MAX_BITRATE : bitrate;
 
-/** The other qualities are named by their key, the same in every language. */
-export const bitrateLabel = (t: TFunction, bitrate: Bitrate): string =>
-  isAutoBitrate(bitrate) ? t("item_card.quality_auto") : bitrate.key;
+/** Auto and Original (Max) are localized; numeric bitrate caps keep their key. */
+export const bitrateLabel = (t: TFunction, bitrate: Bitrate): string => {
+  if (isAutoBitrate(bitrate)) return t("item_card.quality_auto");
+  if (isMaxBitrate(bitrate)) return t("item_card.quality_max");
+  return bitrate.key;
+};
