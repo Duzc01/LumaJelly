@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { atom, createStore, Provider } from "jotai";
 import type { ReactNode } from "react";
+import { StyleSheet } from "react-native";
 import { ServersManager } from "@/components/servers/ServersManager";
 import { buildServerSessionKey } from "@/utils/multiServer";
 import type { SavedServer } from "@/utils/secureCredentials";
@@ -268,5 +269,28 @@ describe("ServersManager private server unlock", () => {
       "user-1",
       true,
     );
+  });
+
+  test("keeps the custom header title vertically centred in the native header", async () => {
+    const view = await renderServersManager();
+    await view.rerender(
+      <Provider store={view.store}>
+        <QueryClientProvider client={view.queryClient}>
+          <ServersManager />
+          {capturedHeaderTitle ? capturedHeaderTitle() : null}
+        </QueryClientProvider>
+      </Provider>,
+    );
+
+    const headerTitle = screen.getByTestId("servers-header-title");
+    expect(StyleSheet.flatten(headerTitle.props.style)).toMatchObject({
+      justifyContent: "center",
+    });
+    expect(
+      StyleSheet.flatten(screen.getByText("servers.title").props.style),
+    ).toMatchObject({
+      includeFontPadding: false,
+      textAlignVertical: "center",
+    });
   });
 });

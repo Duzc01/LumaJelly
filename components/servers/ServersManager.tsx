@@ -647,13 +647,25 @@ export const ServersManager: React.FC = () => {
 
 const styles = StyleSheet.create({
   headerTitlePressable: {
+    // Android renders a custom headerTitle inside the native Toolbar's left
+    // subview. That subview is full height, but the React wrapper inside it is
+    // not guaranteed to centre its child, so the title used to sit above the
+    // native back arrow. Filling the 56dp Toolbar content height and centring
+    // the text keeps both on the same centre line; iOS keeps its intrinsic
+    // height because UIKit already centres the titleView.
+    ...(Platform.OS === "android" ? { height: 56 } : null),
+    justifyContent: "center",
     paddingHorizontal: 6,
-    paddingVertical: 4,
   },
   headerTitleText: {
-    fontSize: 17,
-    fontWeight: "600",
     color: HillsTheme.textPrimary,
+    includeFontPadding: false,
+    textAlignVertical: "center",
+    ...Platform.select({
+      ios: { fontSize: 17, fontWeight: "600", lineHeight: 22 },
+      android: { fontSize: 20, fontWeight: "500", lineHeight: 24 },
+      default: { fontSize: 17, fontWeight: "600" },
+    }),
   },
   root: {
     flex: 1,
