@@ -76,6 +76,15 @@ class MediaSegmentRecord : Record {
     @Field var skipMode: String = "ask"
 }
 
+class SkipIntroOutroRecord : Record {
+    @Field var skipIntro: Boolean = false
+    @Field var introStartSec: Int = 0
+    @Field var introEndSec: Int = 90
+    @Field var skipOutro: Boolean = false
+    @Field var outroDurationSec: Int = 90
+    @Field var skipMode: String = "ask"
+}
+
 class TrickplayRecord : Record {
     @Field var intervalMs: Double = 0.0
     @Field var tileCols: Int = 0
@@ -188,6 +197,7 @@ class PlayerPresentConfigRecord : Record {
     @Field var metadata: MetadataRecord? = null
     @Field var chapters: List<ChapterRecord> = emptyList()
     @Field var segments: List<MediaSegmentRecord> = emptyList()
+    @Field var skipIntroOutro: SkipIntroOutroRecord? = null
     @Field var trickplay: TrickplayRecord? = null
     @Field var nextEpisode: NextEpisodeRecord? = null
     @Field var episodeList: List<EpisodeListItemRecord> = emptyList()

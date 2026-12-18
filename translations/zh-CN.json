@@ -1068,7 +1068,24 @@
     "segment_skipped_recap": "已跳过前情提要",
     "segment_skipped_commercial": "已跳过广告",
     "segment_skipped_preview": "已跳过预告",
-    "chromecast_server_unreachable": "Chromecast 无法连接到您的 Jellyfin 服务器"
+    "chromecast_server_unreachable": "Chromecast 无法连接到您的 Jellyfin 服务器",
+    "skip_intro_outro": {
+      "title": "跳过片头/片尾",
+      "skip_intro": "跳过片头",
+      "intro_start": "片头开始时间",
+      "intro_end": "片头结束时间",
+      "set_intro_start": "设为当前播放位置",
+      "set_intro_end": "设为当前播放位置",
+      "invalid_range": "片头结束时间需晚于开始时间",
+      "skip_outro": "跳过片尾",
+      "outro_duration": "片尾时长",
+      "set_outro_remaining": "设为剩余播放时间",
+      "skip_mode": "跳过方式",
+      "mode_button": "显示跳过按钮",
+      "mode_auto": "自动跳过",
+      "status_on": "已开启",
+      "status_auto": "自动"
+    }
   },
   "chapters": {
     "title": "章节",

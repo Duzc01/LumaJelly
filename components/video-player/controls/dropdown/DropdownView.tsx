@@ -214,6 +214,8 @@ interface DropdownViewProps {
   showTechnicalInfo?: boolean;
   onToggleTechnicalInfo?: () => void;
   onOpenSubtitleScale?: () => void;
+  onOpenSkipIntroOutro?: () => void;
+  skipIntroOutroBadge?: string;
   onStartPictureInPicture?: () => Promise<void>;
   onMenuOpenChange?: (open: boolean) => void;
 }
@@ -224,6 +226,8 @@ const DropdownView = ({
   showTechnicalInfo = false,
   onToggleTechnicalInfo,
   onOpenSubtitleScale,
+  onOpenSkipIntroOutro,
+  skipIntroOutroBadge,
   onStartPictureInPicture,
   onMenuOpenChange,
 }: DropdownViewProps) => {
@@ -282,6 +286,20 @@ const DropdownView = ({
       });
     }
 
+    if (onOpenSkipIntroOutro) {
+      items.push(
+        { type: "divider", id: "skip-intro-outro-divider" },
+        {
+          type: "action",
+          id: "skip-intro-outro",
+          label: t("player.skip_intro_outro.title"),
+          value: skipIntroOutroBadge,
+          icon: "play-skip-forward-outline",
+          onPress: onOpenSkipIntroOutro,
+        },
+      );
+    }
+
     if (onStartPictureInPicture) {
       items.push(
         { type: "divider", id: "display-divider" },
@@ -321,6 +339,8 @@ const DropdownView = ({
     openSubtitleScale,
     subtitleDelay,
     onSubtitleDelayChange,
+    onOpenSkipIntroOutro,
+    skipIntroOutroBadge,
     showTechnicalInfo,
     onToggleTechnicalInfo,
     onStartPictureInPicture,

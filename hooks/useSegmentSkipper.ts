@@ -27,6 +27,8 @@ interface UseSegmentSkipperProps {
   currentTime: number;
   totalDuration?: number;
   seek: (time: number) => void;
+  /** Per-series/season override from the in-player Skip Intro/Outro panel. */
+  skipModeOverride?: SegmentSkipMode;
 }
 
 interface UseSegmentSkipperReturn {
@@ -47,6 +49,7 @@ export const useSegmentSkipper = ({
   currentTime,
   totalDuration,
   seek,
+  skipModeOverride,
 }: UseSegmentSkipperProps): UseSegmentSkipperReturn => {
   const { settings } = useSettings();
   const haptic = useHaptic();
@@ -54,7 +57,7 @@ export const useSegmentSkipper = ({
   // Mirror the declared default rather than "none": settings is only missing
   // while it loads, and hiding the button there would contradict defaultValues.
   const skipMode: SegmentSkipMode =
-    settings?.[SEGMENT_TO_SETTING[segmentType]] ?? "ask";
+    skipModeOverride ?? settings?.[SEGMENT_TO_SETTING[segmentType]] ?? "ask";
 
   const currentSegment = useMemo(
     () =>

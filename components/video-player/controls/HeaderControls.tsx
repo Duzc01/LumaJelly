@@ -50,6 +50,8 @@ interface HeaderControlsProps {
   showTechnicalInfo?: boolean;
   onToggleTechnicalInfo?: () => void;
   onOpenSubtitleScale?: () => void;
+  onOpenSkipIntroOutro?: () => void;
+  skipIntroOutroBadge?: string;
   getTechnicalInfo?: () => Promise<TechnicalInfo>;
   fallbackBitrate?: number | null;
   playMethod?: "DirectPlay" | "DirectStream" | "Transcode";
@@ -101,6 +103,8 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
   showTechnicalInfo = false,
   onToggleTechnicalInfo,
   onOpenSubtitleScale,
+  onOpenSkipIntroOutro,
+  skipIntroOutroBadge,
   getTechnicalInfo,
   fallbackBitrate,
   playMethod,
@@ -273,6 +277,8 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
                 showTechnicalInfo={showTechnicalInfo}
                 onToggleTechnicalInfo={onToggleTechnicalInfo}
                 onOpenSubtitleScale={onOpenSubtitleScale}
+                onOpenSkipIntroOutro={onOpenSkipIntroOutro}
+                skipIntroOutroBadge={skipIntroOutroBadge}
                 onStartPictureInPicture={
                   !Platform.isTV ? startPictureInPicture : undefined
                 }

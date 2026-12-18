@@ -57,6 +57,10 @@ import { COMMON_SUBTITLE_LANGUAGES } from "@/utils/opensubtitles/api";
 import { generateDeviceProfile } from "@/utils/profiles/native";
 import { SEGMENT_SKIP_KEY, SEGMENT_SKIPPED_KEY } from "@/utils/segments";
 import {
+  getSkipIntroOutroConfig,
+  sanitizeSkipIntroOutro,
+} from "@/utils/seriesSkipIntroOutro";
+import {
   getDisplayVideoDimensions,
   getEffectiveSubtitleMarginY,
   getSubtitleBaseScaleMultiplier,
@@ -193,6 +197,19 @@ export const buildNativePlayerStrings = (
   stopPlayback: t("player.stopPlayback"),
   stopPlayingTitle: t("player.stopPlayingTitle", { title: "%TITLE%" }),
   stopPlayingConfirm: t("player.stopPlayingConfirm"),
+  skipIntroOutro: t("player.skip_intro_outro.title"),
+  introStartTime: t("player.skip_intro_outro.intro_start"),
+  introEndTime: t("player.skip_intro_outro.intro_end"),
+  setCurrentPosition: t("player.skip_intro_outro.set_intro_start"),
+  introInvalidRange: t("player.skip_intro_outro.invalid_range"),
+  skipOutro: t("player.skip_intro_outro.skip_outro"),
+  outroDuration: t("player.skip_intro_outro.outro_duration"),
+  setRemainingTime: t("player.skip_intro_outro.set_outro_remaining"),
+  skipMode: t("player.skip_intro_outro.skip_mode"),
+  skipModeButton: t("player.skip_intro_outro.mode_button"),
+  skipModeAuto: t("player.skip_intro_outro.mode_auto"),
+  skipStatusOn: t("player.skip_intro_outro.status_on"),
+  skipStatusAuto: t("player.skip_intro_outro.status_auto"),
 });
 
 /** Mirror of hooks/usePlaybackSpeed.ts (media > series > default). */
@@ -726,6 +743,9 @@ export async function buildNativePlayerConfig(params: {
         name: c.Name ?? undefined,
         startSec: ticksToSeconds(c.StartPositionTicks ?? 0),
       })) ?? [],
+    skipIntroOutro: Platform.isTV
+      ? undefined
+      : sanitizeSkipIntroOutro(getSkipIntroOutroConfig(item)),
     trickplay: buildTrickplayDescriptor(item, {
       api,
       offline,

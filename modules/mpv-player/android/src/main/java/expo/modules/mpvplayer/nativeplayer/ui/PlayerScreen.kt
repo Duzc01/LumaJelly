@@ -340,6 +340,16 @@ fun PlayerScreen(
             )
         }
 
+        if (viewModel.showSkipIntroOutro) {
+            SkipIntroOutroSheet(
+                viewModel = viewModel,
+                onDismiss = {
+                    viewModel.showSkipIntroOutro = false
+                    viewModel.scheduleAutoHide()
+                }
+            )
+        }
+
         if (viewModel.showSubtitleSearch) {
             SubtitleSearchSheet(
                 viewModel = viewModel,

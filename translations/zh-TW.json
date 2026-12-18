@@ -987,7 +987,24 @@
     "segment_skipped_outro": "已略過片尾",
     "segment_skipped_recap": "已略過前情提要",
     "segment_skipped_commercial": "已略過廣告",
-    "segment_skipped_preview": "已略過預告"
+    "segment_skipped_preview": "已略過預告",
+    "skip_intro_outro": {
+      "title": "略過片頭/片尾",
+      "skip_intro": "略過片頭",
+      "intro_start": "片頭開始時間",
+      "intro_end": "片頭結束時間",
+      "set_intro_start": "設為目前播放位置",
+      "set_intro_end": "設為目前播放位置",
+      "invalid_range": "片頭結束時間須晚於開始時間",
+      "skip_outro": "略過片尾",
+      "outro_duration": "片尾時長",
+      "set_outro_remaining": "設為剩餘播放時間",
+      "skip_mode": "略過方式",
+      "mode_button": "顯示略過按鈕",
+      "mode_auto": "自動略過",
+      "status_on": "已開啟",
+      "status_auto": "自動"
+    }
   },
   "chapters": {
     "title": "章節",

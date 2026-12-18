@@ -197,6 +197,8 @@ final class PlayerViewModel: NSObject, ObservableObject {
 	@Published var scrubPosition: Double = 0
 	@Published var showTechnicalInfo = false
 	@Published var showEpisodeList = false
+	@Published var showSkipIntroOutro = false
+	@Published var skipIntroOutro = SkipIntroOutroRecord()
 	@Published var syncPlay: SyncPlayStateRecord?
 	@Published var showSyncPlayQueue = false
 	private let syncPlayScheduler = SyncPlayCommandScheduler()
@@ -600,6 +602,18 @@ final class PlayerViewModel: NSObject, ObservableObject {
 		imageHeaders = config.imageHeaders
 		chapters = config.chapters.sorted { $0.startSec < $1.startSec }
 		segments = config.segments
+		if let incomingSkip = config.skipIntroOutro {
+			var sanitized = SkipIntroOutroRecord()
+			sanitized.skipIntro = incomingSkip.skipIntro
+			sanitized.introStartSec = min(600, max(0, incomingSkip.introStartSec))
+			sanitized.introEndSec = min(600, max(0, incomingSkip.introEndSec))
+			sanitized.skipOutro = incomingSkip.skipOutro
+			sanitized.outroDurationSec = min(300, max(0, incomingSkip.outroDurationSec))
+			sanitized.skipMode = incomingSkip.skipMode == "auto" ? "auto" : "ask"
+			skipIntroOutro = sanitized
+		} else {
+			skipIntroOutro = SkipIntroOutroRecord()
+		}
 		nextEpisode = config.nextEpisode
 		episodeList = config.episodeList
 		subtitleMenu = config.tracks?.subtitles ?? []
@@ -660,6 +674,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
 		countdownRemaining = nil
 		showStillWatching = false
 		showEpisodeList = false
+		showSkipIntroOutro = false
 		// A server-side subtitle download lands via this reload path — the
 		// sheet's job is done.
 		showSubtitleSearch = false
@@ -675,6 +690,30 @@ final class PlayerViewModel: NSObject, ObservableObject {
 		// again, and make it re-earn its arming delay on the fresh timeline.
 		autoSkippedSegmentIds.removeAll()
 		autoSkipStableSince = nil
+	}
+
+	var hasActiveManualSkip: Bool {
+		(skipIntroOutro.skipIntro && skipIntroOutro.introEndSec > skipIntroOutro.introStartSec)
+			|| (skipIntroOutro.skipOutro && skipIntroOutro.outroDurationSec > 0)
+	}
+
+	func updateSkipIntroOutro(_ next: SkipIntroOutroRecord) {
+		var normalized = SkipIntroOutroRecord()
+		normalized.skipIntro = next.skipIntro
+		normalized.introStartSec = min(600, max(0, next.introStartSec))
+		normalized.introEndSec = min(600, max(0, next.introEndSec))
+		normalized.skipOutro = next.skipOutro
+		normalized.outroDurationSec = min(300, max(0, next.outroDurationSec))
+		normalized.skipMode = next.skipMode == "auto" ? "auto" : "ask"
+		skipIntroOutro = normalized
+		emit?("onSkipIntroOutroChanged", [
+			"skipIntro": normalized.skipIntro,
+			"introStartSec": normalized.introStartSec,
+			"introEndSec": normalized.introEndSec,
+			"skipOutro": normalized.skipOutro,
+			"outroDurationSec": normalized.outroDurationSec,
+			"skipMode": normalized.skipMode,
+		])
 	}
 
 	func updateNextEpisode(_ next: NextEpisodeRecord?) {
@@ -750,7 +789,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
 	}
 
 	private var canAutoHide: Bool {
-		isPlaying && !isScrubbing && !isBuffering && !showEpisodeList
+		isPlaying && !isScrubbing && !isBuffering && !showEpisodeList && !showSkipIntroOutro
 			&& !showSyncPlayQueue && !showSubtitleScaleControl && !showTechnicalInfo && errorMessage == nil
 	}
 

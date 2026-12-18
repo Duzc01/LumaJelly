@@ -270,10 +270,32 @@ export type NativePlayerStrings = Partial<
     | "pause"
     | "castConnecting"
     | "reconnecting"
-    | "playbackPosition",
+    | "playbackPosition"
+    | "skipIntroOutro"
+    | "introStartTime"
+    | "introEndTime"
+    | "setCurrentPosition"
+    | "introInvalidRange"
+    | "skipOutro"
+    | "outroDuration"
+    | "setRemainingTime"
+    | "skipMode"
+    | "skipModeButton"
+    | "skipModeAuto"
+    | "skipStatusOn"
+    | "skipStatusAuto",
     string
   >
 >;
+
+export type NativePlayerSkipIntroOutroConfig = {
+  skipIntro: boolean;
+  introStartSec: number;
+  introEndSec: number;
+  skipOutro: boolean;
+  outroDurationSec: number;
+  skipMode: "ask" | "auto";
+};
 
 export type NativePlayerUIOptions = {
   orientationLock?: "landscape" | "portrait" | "none";
@@ -395,6 +417,7 @@ export type NativePlayerConfig = {
   imageHeaders?: Record<string, string>;
   chapters?: NativePlayerChapter[];
   segments?: NativePlayerSegment[];
+  skipIntroOutro?: NativePlayerSkipIntroOutroConfig;
   trickplay?: NativePlayerTrickplay;
   nextEpisode?: NativePlayerNextEpisode;
   episodeList?: NativePlayerEpisodeListItem[];
@@ -517,6 +540,7 @@ export type NativePlayerEvents = {
     resultId: string;
     positionSec: number;
   }) => void;
+  onSkipIntroOutroChanged: (payload: NativePlayerSkipIntroOutroConfig) => void;
   /**
    * System volume crossed zero (either direction). JS may auto-enable
    * subtitles while muted (settings.subtitlesOnMute) and revert on unmute.

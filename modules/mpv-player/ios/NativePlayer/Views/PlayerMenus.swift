@@ -179,13 +179,35 @@ struct MoreMenu<MenuLabel: View>: View {
 				}
 			}
 			if !viewModel.isSyncPlayActive && viewModel.capabilities.sleepTimer { sleepTimerMenu }
+			if !includeBarDuplicates && !viewModel.isLive {
+				Divider()
+				Button {
+					viewModel.controlsVisible = false
+					viewModel.showSkipIntroOutro = true
+				} label: {
+					if viewModel.hasActiveManualSkip {
+						let badge = viewModel.skipIntroOutro.skipMode == "auto"
+							? viewModel.str("skipStatusAuto", "Auto")
+							: viewModel.str("skipStatusOn", "On")
+						Label(
+							"\(viewModel.str("skipIntroOutro", "Skip Intro/Outro")) (\(badge))",
+							systemImage: "forward.end.fill"
+						)
+					} else {
+						Label(viewModel.str("skipIntroOutro", "Skip Intro/Outro"), systemImage: "forward.end")
+					}
+				}
+			}
 			if viewModel.capabilities.cast && !viewModel.isSyncPlayActive, let castAnchor {
 				Divider()
+					let castMenuLabel =
+						viewModel.outputPickerStrings["title"].flatMap { $0.isEmpty ? nil : $0 }
+							?? viewModel.castButtonLabel
 				Button {
 					viewModel.openOutputSheet(anchor: castAnchor)
 				} label: {
 					Label(
-						viewModel.castButtonLabel,
+							castMenuLabel,
 						systemImage: viewModel.castPhase == .connected ? "tv.badge.wifi.fill" : "tv"
 					)
 				}

@@ -280,6 +280,7 @@ class PlayerViewModel : PlayerEngine.Delegate {
     var scrubPosition by mutableDoubleStateOf(0.0)
     var showTechnicalInfo by mutableStateOf(false)
     var showEpisodeList by mutableStateOf(false)
+    var showSkipIntroOutro by mutableStateOf(false)
     var doubleTapSeekForward by mutableStateOf<Boolean?>(null)
     var showSubtitleSearch by mutableStateOf(false)
     var showSubtitleScaleOverlay by mutableStateOf(false)
@@ -295,6 +296,7 @@ class PlayerViewModel : PlayerEngine.Delegate {
     var playMethod by mutableStateOf<String?>(null)
     var chapters by mutableStateOf<List<ChapterRecord>>(emptyList())
     var segments by mutableStateOf<List<MediaSegmentRecord>>(emptyList())
+    var skipIntroOutro by mutableStateOf(SkipIntroOutroRecord())
     var activeSegment by mutableStateOf<MediaSegmentRecord?>(null)
     /** False while the remote screen's track menus are inactive (RemoteScreenModel): a choice then changes nothing. */
     var trackChoicesEnabled by mutableStateOf(true)
@@ -524,6 +526,16 @@ class PlayerViewModel : PlayerEngine.Delegate {
         playMethod = config.stream.playMethod
         chapters = config.chapters.sortedBy { it.startSec }
         segments = config.segments
+        config.skipIntroOutro?.let { incoming ->
+            skipIntroOutro = SkipIntroOutroRecord().apply {
+                skipIntro = incoming.skipIntro
+                introStartSec = incoming.introStartSec.coerceIn(0, 600)
+                introEndSec = incoming.introEndSec.coerceIn(0, 600)
+                skipOutro = incoming.skipOutro
+                outroDurationSec = incoming.outroDurationSec.coerceIn(0, 300)
+                skipMode = if (incoming.skipMode == "auto") "auto" else "ask"
+            }
+        }
         nextEpisode = config.nextEpisode
         episodeList = config.episodeList
         subtitleMenu = config.tracks?.subtitles ?: emptyList()
@@ -582,6 +594,7 @@ class PlayerViewModel : PlayerEngine.Delegate {
         countdownRemaining = null
         showStillWatching = false
         showEpisodeList = false
+        showSkipIntroOutro = false
         showSubtitleSearch = false
         downloadingResultId = null
         errorMessage = null
@@ -600,6 +613,33 @@ class PlayerViewModel : PlayerEngine.Delegate {
         // "auto" would never fire for the segment already under the playhead.
         resetAutoSkipState()
         checkSegmentsAndCountdown(displayPosition)
+    }
+
+    val hasActiveManualSkip: Boolean
+        get() = (skipIntroOutro.skipIntro && skipIntroOutro.introEndSec > skipIntroOutro.introStartSec) ||
+            (skipIntroOutro.skipOutro && skipIntroOutro.outroDurationSec > 0)
+
+    fun updateSkipIntroOutro(next: SkipIntroOutroRecord) {
+        val normalized = SkipIntroOutroRecord().apply {
+            skipIntro = next.skipIntro
+            introStartSec = next.introStartSec.coerceIn(0, 600)
+            introEndSec = next.introEndSec.coerceIn(0, 600)
+            skipOutro = next.skipOutro
+            outroDurationSec = next.outroDurationSec.coerceIn(0, 300)
+            skipMode = if (next.skipMode == "auto") "auto" else "ask"
+        }
+        skipIntroOutro = normalized
+        emit?.invoke(
+            "onSkipIntroOutroChanged",
+            mapOf(
+                "skipIntro" to normalized.skipIntro,
+                "introStartSec" to normalized.introStartSec,
+                "introEndSec" to normalized.introEndSec,
+                "skipOutro" to normalized.skipOutro,
+                "outroDurationSec" to normalized.outroDurationSec,
+                "skipMode" to normalized.skipMode,
+            )
+        )
     }
 
     private fun resetAutoSkipState() {
@@ -712,7 +752,7 @@ class PlayerViewModel : PlayerEngine.Delegate {
     }
 
     private fun canAutoHide(): Boolean {
-        return isPlaying && !isScrubbing && !isBuffering && !showSyncPlayQueue && !showEpisodeList && !showTechnicalInfo && !showSubtitleSearch && tvMenuRoute.isEmpty() && !showExitConfirmation && errorMessage == null
+        return isPlaying && !isScrubbing && !isBuffering && !showSyncPlayQueue && !showEpisodeList && !showSkipIntroOutro && !showTechnicalInfo && !showSubtitleSearch && tvMenuRoute.isEmpty() && !showExitConfirmation && errorMessage == null
     }
 
     private fun revealUnlockButton() {

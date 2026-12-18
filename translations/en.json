@@ -1064,7 +1064,24 @@
     "segment_skipped_outro": "Credits skipped",
     "segment_skipped_recap": "Recap skipped",
     "segment_skipped_commercial": "Commercial skipped",
-    "segment_skipped_preview": "Preview skipped"
+    "segment_skipped_preview": "Preview skipped",
+    "skip_intro_outro": {
+      "title": "Skip Intro/Outro",
+      "skip_intro": "Skip Intro",
+      "intro_start": "Intro Start Time",
+      "intro_end": "Intro End Time",
+      "set_intro_start": "Set to current position",
+      "set_intro_end": "Set to current position",
+      "invalid_range": "Intro end time must be later than start time",
+      "skip_outro": "Skip Outro",
+      "outro_duration": "Outro Duration",
+      "set_outro_remaining": "Set to remaining time",
+      "skip_mode": "Skip Mode",
+      "mode_button": "Show Skip Button",
+      "mode_auto": "Auto Skip",
+      "status_on": "On",
+      "status_auto": "Auto"
+    }
   },
   "chapters": {
     "title": "Chapters",

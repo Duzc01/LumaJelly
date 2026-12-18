@@ -57,6 +57,10 @@ import {
 import { getPlayingRunTimeTicks } from "@/utils/jellyfin/mediaSourceVersion";
 import { SEGMENT_SKIP_KEY, useSegments } from "@/utils/segments";
 import {
+  mergeSegmentsWithManualSkip,
+  useSkipIntroOutroConfig,
+} from "@/utils/seriesSkipIntroOutro";
+import {
   decideStillWatchingOnce,
   isStillWatchingDueAtEnd,
   markStillWatchingInput,
@@ -86,6 +90,7 @@ import { useVideoNavigation } from "./hooks/useVideoNavigation";
 import { useVideoSlider } from "./hooks/useVideoSlider";
 import { useVideoTime } from "./hooks/useVideoTime";
 import { SegmentSkippedNotice } from "./SegmentSkippedNotice";
+import { SkipIntroOutroPanel } from "./SkipIntroOutroPanel";
 import { SkipSegmentOverlay } from "./SkipSegmentOverlay";
 import { TechnicalInfoOverlay } from "./TechnicalInfoOverlay";
 import { useControlsTimeout } from "./useControlsTimeout";
@@ -190,6 +195,7 @@ export const Controls: FC<Props> = ({
   const lightHapticFeedback = useHaptic("light");
 
   const [episodeView, setEpisodeView] = useState(false);
+  const [skipIntroOutroView, setSkipIntroOutroView] = useState(false);
   const [showAudioSlider, setShowAudioSlider] = useState(false);
   const [showSubtitleScale, setShowSubtitleScale] = useState(false);
   const [controlsLocked, setControlsLocked] = useState(false);
@@ -332,7 +338,13 @@ export const Controls: FC<Props> = ({
     if (e?.eventType !== "press") return;
     markStillWatchingInput();
     // Nothing may resume playback under the prompt but its own answer.
-    if (episodeView || showAudioSlider || stillWatchingVisible) return;
+    if (
+      episodeView ||
+      skipIntroOutroView ||
+      showAudioSlider ||
+      stillWatchingVisible
+    )
+      return;
     const key = e.key;
 
     if (key === " " || key === "Spacebar" || key === "Space") {
@@ -504,6 +516,22 @@ export const Controls: FC<Props> = ({
     api,
   );
 
+  const {
+    config: manualSkipConfig,
+    hasSavedConfig: hasManualSkipConfig,
+    isActive: hasActiveManualSkipConfig,
+  } = useSkipIntroOutroConfig(item);
+
+  const mergedSkip = useMemo(
+    () =>
+      mergeSegmentsWithManualSkip(
+        segments,
+        hasManualSkipConfig ? manualSkipConfig : null,
+        maxMs > 0 ? maxMs / 1000 : undefined,
+      ),
+    [segments, hasManualSkipConfig, manualSkipConfig, maxMs],
+  );
+
   // Unified segment orchestration (identical mechanism on mobile and TV):
   // overlap priority + a single auto-skip driver live in the shared hook.
   const {
@@ -515,16 +543,23 @@ export const Controls: FC<Props> = ({
     hasContentAfterCredits,
     skippedNotice,
   } = useMediaSegments({
-    segments,
+    segments: mergedSkip.segments,
     currentTime,
     maxMs,
     seek,
     play,
     isPlaying,
     isBuffering,
+    introSkipModeOverride: mergedSkip.introSkipModeOverride,
+    outroSkipModeOverride: mergedSkip.outroSkipModeOverride,
   });
 
   const { t } = useTranslation();
+  const skipIntroOutroBadge = hasActiveManualSkipConfig
+    ? manualSkipConfig.skipMode === "auto"
+      ? t("player.skip_intro_outro.status_auto")
+      : t("player.skip_intro_outro.status_on")
+    : undefined;
   const skipSegmentButtonText = t(
     SEGMENT_SKIP_KEY[activeSegment?.type ?? "Intro"],
   );
@@ -807,15 +842,23 @@ export const Controls: FC<Props> = ({
     episodeView,
     onHideControls: hideControls,
     timeout: CONTROLS_CONSTANTS.TIMEOUT,
-    disabled: !isPlaying || showSubtitleScale || controlsLocked,
+    disabled:
+      !isPlaying || showSubtitleScale || skipIntroOutroView || controlsLocked,
   });
 
   const switchOnEpisodeMode = useCallback(() => {
+    setSkipIntroOutroView(false);
     setEpisodeView(true);
     if (isPlaying) {
       togglePlay();
     }
   }, [isPlaying, togglePlay]);
+
+  const openSkipIntroOutro = useCallback(() => {
+    setEpisodeView(false);
+    setShowControls(false);
+    setSkipIntroOutroView(true);
+  }, [setShowControls]);
 
   return (
     <View
@@ -992,6 +1035,8 @@ export const Controls: FC<Props> = ({
           showTechnicalInfo={showTechnicalInfo}
           onToggleTechnicalInfo={onToggleTechnicalInfo}
           onOpenSubtitleScale={openSubtitleScale}
+          onOpenSkipIntroOutro={openSkipIntroOutro}
+          skipIntroOutroBadge={skipIntroOutroBadge}
           getTechnicalInfo={getTechnicalInfo}
           fallbackBitrate={mediaSource?.Bitrate}
           playMethod={playMethod}
@@ -1031,6 +1076,14 @@ export const Controls: FC<Props> = ({
           item={item}
           close={() => setEpisodeView(false)}
           goToItem={goToItemByUser}
+        />
+      )}
+      {skipIntroOutroView && (
+        <SkipIntroOutroPanel
+          item={item}
+          currentTimeMs={currentTime}
+          durationMs={maxMs}
+          onClose={() => setSkipIntroOutroView(false)}
         />
       )}
       {stillWatchingVisible && (

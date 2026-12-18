@@ -187,6 +187,11 @@ import {
   type SegmentBuckets,
   toNativeSegments,
 } from "@/utils/segments";
+import {
+  getSkipIntroOutroConfig,
+  mergeSegmentsWithManualSkip,
+  saveSkipIntroOutroConfig,
+} from "@/utils/seriesSkipIntroOutro";
 import { rememberSeriesTrack } from "@/utils/seriesTrackMemory";
 import {
   decideStillWatchingOnce,
@@ -231,6 +236,8 @@ interface NativeSession extends NativePlayerSessionSeed {
   positionMs: number;
   isPlaying: boolean;
   hasPlaybackStarted: boolean;
+  serverSegments?: SegmentBuckets;
+  durationSec?: number;
   /** Dedupe key of the last "stopped" report (sessionId || itemId). */
   reportedStopKey: string | null;
   /** Set once releaseLiveStream has given this session's reference back. */
@@ -913,10 +920,25 @@ const NativePlayerProviderInner: React.FC<{
         return;
       }
       if (sessionRef.current !== session) return;
+      session.serverSegments = segments;
 
       // The skip modes are resolved here rather than natively, so the native
       // player never reads settings and stays in step with the JS players.
-      const mapped = toNativeSegments(segments, settingsRef.current);
+      const durationSec =
+        session.durationSec ??
+        (session.item.RunTimeTicks
+          ? ticksToSeconds(session.item.RunTimeTicks)
+          : undefined);
+      const manualSkip = getSkipIntroOutroConfig(session.item);
+      const merged = mergeSegmentsWithManualSkip(
+        segments,
+        manualSkip,
+        durationSec,
+      );
+      const mapped = toNativeSegments(merged.segments, settingsRef.current, {
+        introSkipMode: merged.introSkipModeOverride,
+        outroSkipMode: merged.outroSkipModeOverride,
+      });
       await updateNativePlayerSegments(mapped);
     } catch {
       // Segments are progressive enhancement — never fail playback for them.
@@ -2504,6 +2526,9 @@ const NativePlayerProviderInner: React.FC<{
       addNativePlayerListener("onProgress", (payload) => {
         const session = sessionRef.current;
         if (!session || session.awaitingLoad) return;
+        if (payload.duration > 0) {
+          session.durationSec = payload.duration;
+        }
         // A seek's own tick carries its target, not what the cache holds.
         if (!payload.trackingOnly && payload.duration > 0) {
           session.cachedToEnd =
@@ -2645,6 +2670,27 @@ const NativePlayerProviderInner: React.FC<{
         const session = sessionRef.current;
         if (!session) return;
         void handleSubtitleDownload(session, payload.resultId);
+      }),
+
+      addNativePlayerListener("onSkipIntroOutroChanged", (payload) => {
+        const session = sessionRef.current;
+        if (!session) return;
+        const saved = saveSkipIntroOutroConfig(session.item, payload);
+        const durationSec =
+          session.durationSec ??
+          (session.item.RunTimeTicks
+            ? ticksToSeconds(session.item.RunTimeTicks)
+            : undefined);
+        const merged = mergeSegmentsWithManualSkip(
+          session.serverSegments,
+          saved,
+          durationSec,
+        );
+        const mapped = toNativeSegments(merged.segments, settingsRef.current, {
+          introSkipMode: merged.introSkipModeOverride,
+          outroSkipMode: merged.outroSkipModeOverride,
+        });
+        void updateNativePlayerSegments(mapped);
       }),
 
       addNativePlayerListener("onTrackSelectionRequested", (payload) => {

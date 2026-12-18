@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PictureInPicture
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.DropdownMenuItem
@@ -507,6 +508,30 @@ fun MoreMenu(
                         )
                         hasPreviousSection = true
                     }
+                    if (!includeBarDuplicates && !viewModel.isLive) {
+                        if (hasPreviousSection) PopoverDivider()
+                        val skipBadge = if (viewModel.hasActiveManualSkip) {
+                            if (viewModel.skipIntroOutro.skipMode == "auto") {
+                                viewModel.str("skipStatusAuto", "Auto")
+                            } else {
+                                viewModel.str("skipStatusOn", "On")
+                            }
+                        } else {
+                            null
+                        }
+                        PopoverActionRow(
+                            label = viewModel.str("skipIntroOutro", "Skip Intro/Outro"),
+                            value = skipBadge,
+                            icon = Icons.Default.SkipNext,
+                            selected = viewModel.hasActiveManualSkip,
+                            onClick = {
+                                closeMenu()
+                                viewModel.controlsVisible = false
+                                viewModel.showSkipIntroOutro = true
+                            }
+                        )
+                        hasPreviousSection = true
+                    }
 
                     val hasCast = viewModel.capabilities.cast && !viewModel.syncPlayActive && castAnchor != null
                     val hasQueue = viewModel.syncPlayActive
@@ -514,8 +539,12 @@ fun MoreMenu(
 
                     if (hasCast) {
                         val connected = viewModel.castPhase == TargetPhase.CONNECTED
+                        val castMenuLabel =
+                            viewModel.uiOptions.outputPickerStrings["title"]
+                                ?.takeIf { it.isNotBlank() }
+                                ?: viewModel.castButtonLabel
                         PopoverActionRow(
-                            label = viewModel.castButtonLabel,
+                            label = castMenuLabel,
                             icon = if (connected) Icons.Default.CastConnected else Icons.Default.Cast,
                             selected = connected,
                             onClick = {

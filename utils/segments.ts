@@ -231,6 +231,10 @@ export const fetchAndParseSegments = async (
 export const toNativeSegments = (
   segments: SegmentBuckets,
   settings: Settings | null | undefined,
+  overrides?: {
+    introSkipMode?: SegmentSkipMode;
+    outroSkipMode?: SegmentSkipMode;
+  },
 ): NativePlayerSegment[] => {
   const bucketsByType: Array<
     [NativePlayerSegmentType, MediaTimeSegment[], SegmentSkipMode]
@@ -241,9 +245,17 @@ export const toNativeSegments = (
       settings?.skipCommercial ?? "ask",
     ],
     ["Recap", segments.recapSegments, settings?.skipRecap ?? "ask"],
-    ["Intro", segments.introSegments, settings?.skipIntro ?? "ask"],
+    [
+      "Intro",
+      segments.introSegments,
+      overrides?.introSkipMode ?? settings?.skipIntro ?? "ask",
+    ],
     ["Preview", segments.previewSegments, settings?.skipPreview ?? "ask"],
-    ["Outro", segments.creditSegments, settings?.skipOutro ?? "ask"],
+    [
+      "Outro",
+      segments.creditSegments,
+      overrides?.outroSkipMode ?? settings?.skipOutro ?? "ask",
+    ],
   ];
   return bucketsByType.flatMap(([type, bucket, skipMode]) =>
     skipMode === "none"

@@ -61,6 +61,15 @@ struct MediaSegmentRecord: Record {
 	@Field var skipMode: String = "ask"
 }
 
+struct SkipIntroOutroRecord: Record {
+	@Field var skipIntro: Bool = false
+	@Field var introStartSec: Int = 0
+	@Field var introEndSec: Int = 90
+	@Field var skipOutro: Bool = false
+	@Field var outroDurationSec: Int = 90
+	@Field var skipMode: String = "ask"
+}
+
 struct TrickplayRecord: Record {
 	@Field var intervalMs: Double = 0  // Jellyfin Interval
 	@Field var tileCols: Int = 0       // Jellyfin TileWidth (tiles per row)
@@ -237,6 +246,7 @@ struct PlayerPresentConfigRecord: Record {
 	@Field var imageHeaders: [String: String]?
 	@Field var chapters: [ChapterRecord] = []
 	@Field var segments: [MediaSegmentRecord] = []
+	@Field var skipIntroOutro: SkipIntroOutroRecord?
 	@Field var trickplay: TrickplayRecord?
 	@Field var nextEpisode: NextEpisodeRecord?
 	@Field var episodeList: [EpisodeListItemRecord] = []

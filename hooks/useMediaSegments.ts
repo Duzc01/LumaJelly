@@ -41,6 +41,10 @@ interface UseMediaSegmentsProps {
   isPlaying: boolean;
   /** True while the player is (re)buffering; auto-skip waits for this to clear. */
   isBuffering?: boolean;
+  /** Per-series/season override for Intro skip mode from the player panel. */
+  introSkipModeOverride?: SegmentSkipMode;
+  /** Per-series/season override for Outro skip mode from the player panel. */
+  outroSkipModeOverride?: SegmentSkipMode;
 }
 
 export interface UseMediaSegmentsReturn {
@@ -83,6 +87,8 @@ export const useMediaSegments = ({
   play,
   isPlaying,
   isBuffering = false,
+  introSkipModeOverride,
+  outroSkipModeOverride,
 }: UseMediaSegmentsProps): UseMediaSegmentsReturn => {
   // Keep sub-second precision: segment boundaries are fractional seconds, so
   // flooring currentTime would detect segments up to ~1s late / end them early.
@@ -119,6 +125,7 @@ export const useMediaSegments = ({
     segmentType: "Intro",
     currentTime: currentTimeSeconds,
     seek: seekSeconds,
+    skipModeOverride: introSkipModeOverride,
   });
   const outroSkipper = useSegmentSkipper({
     segments: segments?.creditSegments ?? [],
@@ -126,6 +133,7 @@ export const useMediaSegments = ({
     currentTime: currentTimeSeconds,
     totalDuration: maxSeconds,
     seek: seekSeconds,
+    skipModeOverride: outroSkipModeOverride,
   });
   const recapSkipper = useSegmentSkipper({
     segments: segments?.recapSegments ?? [],
