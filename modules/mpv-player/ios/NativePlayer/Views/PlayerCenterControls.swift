@@ -130,7 +130,7 @@ struct PlayerCenterControls: View {
 					.overlay(Circle().stroke(.white.opacity(0.10), lineWidth: 0.5))
 					.contentShape(Circle())
 			}
-			.opacity(viewModel.isBuffering ? 0 : 1)
+			.opacity((viewModel.isBuffering || viewModel.isSwitchingItem) ? 0 : 1)
 
 			if hasChapters {
 				pillControlButton(systemName: "forward.fill", iconSize: m.jumpIconSize, frame: m.sideButton) {
@@ -180,7 +180,7 @@ struct PlayerCenterControls: View {
 			} label: {
 				ZStack {
 					Circle().fill(.white)
-					if showsSpinner ?? viewModel.isBuffering {
+					if showsSpinner ?? (viewModel.isBuffering || viewModel.isSwitchingItem) {
 						ProgressView().tint(.black)
 					} else {
 						Image(systemName: viewModel.isPlaying ? "pause.fill" : "play.fill")

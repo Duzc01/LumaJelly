@@ -226,6 +226,16 @@ jest.mock("@/utils/nativePlayer/buildNativePlayerConfig", () => ({
     subtitleIndex: params.subtitleIndex,
   }),
   trackTagLabels: () => ({}),
+  buildPendingNativePlayerConfig: (params: {
+    req: { itemId: string };
+    item?: { Id?: string; Name?: string };
+  }) => ({
+    stream: { url: "", pending: true, autoplay: true },
+    metadata: {
+      itemId: params.item?.Id ?? params.req.itemId,
+      title: params.item?.Name,
+    },
+  }),
   buildNativePlayerConfig: async (params: {
     req: {
       itemId: string;
@@ -580,9 +590,12 @@ const open = async (itemId: string) => {
     await play(itemId);
   });
   await settle();
+  const activeUrl =
+    mockNative.loaded[mockNative.loaded.length - 1] ||
+    mockNative.presented[mockNative.presented.length - 1];
   await act(async () =>
     mockNative.emit("onLoad", {
-      url: mockNative.presented[mockNative.presented.length - 1],
+      url: activeUrl,
     }),
   );
 };
@@ -739,9 +752,8 @@ test("a tap while preparation is pending shares the same negotiation", async () 
     await Promise.all([prepared.done, opened.done]);
   });
   expect(mockNegotiation.params).toHaveLength(1);
-  expect(mockNative.presented).toEqual([
-    expect.stringContaining("/episode-1/"),
-  ]);
+  expect(mockNative.presented).toEqual([""]);
+  expect(mockNative.loaded).toEqual([expect.stringContaining("/episode-1/")]);
 });
 
 test("a different request does not consume another playback's preparation", async () => {
@@ -761,9 +773,8 @@ test("a different request does not consume another playback's preparation", asyn
     ).resolves.toBe(true);
   });
   expect(mockNegotiation.params).toHaveLength(2);
-  expect(mockNative.presented).toEqual([
-    expect.stringContaining("/episode-1/"),
-  ]);
+  expect(mockNative.presented).toEqual([""]);
+  expect(mockNative.loaded).toEqual([expect.stringContaining("/episode-1/")]);
 });
 
 test("a failed preparation is negotiated again when the user taps Play", async () => {
@@ -1045,7 +1056,9 @@ describe("a swap the player closes under", () => {
       expect(log.logAndCaptureError).not.toHaveBeenCalled();
       expect(mockNative.presented).toHaveLength(1);
       // Nor a load into the player that is on its way out.
-      expect(mockNative.loaded).toHaveLength(0);
+      expect(mockNative.loaded).toEqual([
+        expect.stringContaining("/Videos/item-1/"),
+      ]);
     },
   );
 
@@ -1102,7 +1115,9 @@ describe("a swap the player closes under", () => {
       await swap.done;
     });
 
-    expect(mockNative.loaded).toHaveLength(0);
+    expect(mockNative.loaded).toEqual([
+      expect.stringContaining("/Videos/item-1/"),
+    ]);
     expect(closedLiveStreams()).toEqual(["live-play-session-2"]);
   });
 });
@@ -1137,7 +1152,7 @@ describe("a swap whose stream ended under it", () => {
     await settle();
 
     expect(mockNative.presented).toEqual([
-      "https://jellyfin.example.com/Videos/item-1/stream?PlaySessionId=play-session-1",
+      "",
       "https://jellyfin.example.com/Videos/item-2/stream?PlaySessionId=play-session-2",
     ]);
     expect(log.logAndCaptureError).not.toHaveBeenCalled();
@@ -1168,7 +1183,9 @@ describe("a swap whose stream ended under it", () => {
     });
 
     expect(mockNative.presented).toHaveLength(1);
-    expect(mockNative.loaded).toHaveLength(0);
+    expect(mockNative.loaded).toEqual([
+      expect.stringContaining("/Videos/item-1/"),
+    ]);
     expect(log.logAndCaptureError).not.toHaveBeenCalled();
   });
 });
@@ -1188,6 +1205,7 @@ describe("a play while the player is up", () => {
 
     expect(mockNative.presented).toHaveLength(1);
     expect(mockNative.loaded).toEqual([
+      "https://jellyfin.example.com/Videos/item-1/stream?PlaySessionId=play-session-1",
       "https://jellyfin.example.com/Videos/item-3/stream?PlaySessionId=play-session-2",
     ]);
     // The outgoing session is closed on the server before the new one starts.
@@ -1236,19 +1254,25 @@ describe("a play while the player is up", () => {
         });
         await settle();
 
-        expect(mockNative.presented).toEqual([
-          expect.stringContaining("/Videos/item-1/"),
-          expect.stringContaining("/Videos/item-4/"),
-        ]);
+        expect(mockNative.presented).toEqual(["", ""]);
         expect(activeAfterStop).toBe(false);
         expect(serverReports()).toEqual(["start play-session-3"]);
       } else {
         expect(mockNative.presented).toHaveLength(1);
         expect(serverReports()).toEqual(["start play-session-2"]);
       }
-      expect(mockNative.loaded).toEqual([
-        expect.stringContaining("/Videos/item-3/"),
-      ]);
+      expect(mockNative.loaded).toEqual(
+        cancelled
+          ? [
+              expect.stringContaining("/Videos/item-1/"),
+              expect.stringContaining("/Videos/item-3/"),
+              expect.stringContaining("/Videos/item-4/"),
+            ]
+          : [
+              expect.stringContaining("/Videos/item-1/"),
+              expect.stringContaining("/Videos/item-3/"),
+            ],
+      );
       expect(reportsBeforeSetup).toEqual([]);
     },
   );
@@ -1269,7 +1293,10 @@ describe("a play while the player is up", () => {
         await settle();
         const replacement = await start(() => play("item-3"));
         await settle();
-        expect(mockNative.loaded).toHaveLength(1);
+        expect(mockNative.loaded).toEqual([
+          expect.stringContaining("/Videos/item-1/"),
+          expect.stringContaining("/Videos/item-3/"),
+        ]);
 
         if (cause === "host loss") {
           mockNative.presentationCancellation = "PRESENT_HOST_LOST";
@@ -1316,7 +1343,9 @@ describe("a play while the player is up", () => {
     await settle();
 
     await act(async () => {
-      mockNative.emit("onLoad", { url: mockNative.loaded[0] });
+      mockNative.emit("onLoad", {
+        url: mockNative.loaded[mockNative.loaded.length - 1],
+      });
       mockNative.emit("onPlaybackStateChange", { isPlaying: true });
     });
     await settle();
@@ -1518,7 +1547,8 @@ describe("a play overtaken before it took the player", () => {
       await expect(second.done).resolves.toBe(true);
     });
     await settle();
-    expect(mockNative.presented).toEqual([
+    expect(mockNative.presented).toEqual([""]);
+    expect(mockNative.loaded).toEqual([
       expect.stringContaining("/Videos/item-3/"),
     ]);
   });
@@ -1554,7 +1584,8 @@ describe("a player ended before it was presented", () => {
       await expect(play("item-3")).resolves.toBe(true);
     });
 
-    expect(mockNative.presented).toEqual([
+    expect(mockNative.presented).toEqual(["", ""]);
+    expect(mockNative.loaded).toEqual([
       expect.stringContaining("/Videos/item-1/"),
       expect.stringContaining("/Videos/item-3/"),
     ]);
@@ -1602,7 +1633,10 @@ describe("an episode picked while its item is still being fetched", () => {
     await answerFetch();
 
     // Nothing loaded into item-3's player, and its session left running.
-    expect(mockNative.loaded).toHaveLength(0);
+    expect(mockNative.loaded).toEqual([
+      expect.stringContaining("/Videos/item-1/"),
+      expect.stringContaining("/Videos/item-3/"),
+    ]);
     expect(serverReports()).toEqual([
       "start play-session-1",
       "stop play-session-1",
@@ -1626,7 +1660,7 @@ describe("an episode picked while its item is still being fetched", () => {
     await answerFetch();
 
     expect(mockNative.presented).toEqual([
-      "https://jellyfin.example.com/Videos/item-1/stream?PlaySessionId=play-session-1",
+      "",
       "https://jellyfin.example.com/Videos/item-2/stream?PlaySessionId=play-session-2",
     ]);
     expect(log.logAndCaptureError).not.toHaveBeenCalled();
@@ -1923,7 +1957,9 @@ describe("Auto during playback", () => {
     finishClosing();
     await releaseNegotiations();
 
-    expect(mockNative.loaded).toHaveLength(0);
+    expect(mockNative.loaded).toEqual([
+      expect.stringContaining("/Videos/item-1/"),
+    ]);
     expect(mockKeepPlaybackRate).not.toHaveBeenCalled();
   });
 
@@ -2122,7 +2158,9 @@ describe("Auto during playback", () => {
       mockSyncPlay.enabled = false;
     }
 
-    expect(mockNative.loaded).toHaveLength(0);
+    expect(mockNative.loaded).toEqual([
+      expect.stringContaining("/Videos/item-1/"),
+    ]);
     expect(mockKeepPlaybackRate).not.toHaveBeenCalled();
   });
 
@@ -2465,7 +2503,10 @@ describe("a Live TV stream", () => {
     );
     await settle();
 
-    expect(mockNative.loaded).toHaveLength(1);
+    expect(mockNative.loaded).toEqual([
+      expect.stringContaining("PlaySessionId=play-session-1"),
+      expect.stringContaining("PlaySessionId=play-session-2"),
+    ]);
     expect(liveStreamReleases()).toEqual(["live-play-session-1"]);
   });
 
@@ -2510,6 +2551,7 @@ describe("a Live TV stream", () => {
     await releaseStops();
 
     expect(mockNative.loaded).toEqual([
+      expect.stringContaining("PlaySessionId=play-session-1"),
       expect.stringContaining("PlaySessionId=play-session-3"),
     ]);
     // The first pick's stream never played; the second pick's plays on.
@@ -2530,7 +2572,9 @@ describe("a Live TV stream", () => {
     finishClosing();
     await releaseStops();
 
-    expect(mockNative.loaded).toEqual([]);
+    expect(mockNative.loaded).toEqual([
+      expect.stringContaining("PlaySessionId=play-session-1"),
+    ]);
     expect(liveStreamReleases().sort()).toEqual([
       "live-play-session-1",
       "live-play-session-2",
@@ -3148,7 +3192,9 @@ describe("background sidecar delivery", () => {
     ).toHaveBeenCalledWith(SIDECAR_FILE);
     expect(fakeFiles.downloads()).toEqual([]);
     // No renegotiation: the stream was not reloaded.
-    expect(mockNative.loaded).toHaveLength(0);
+    expect(mockNative.loaded).toEqual([
+      expect.stringContaining("/Videos/item-1/"),
+    ]);
   });
 
   test("does not attach a cached sidecar when the user switched subtitles off during its lookup", async () => {
@@ -3257,7 +3303,10 @@ describe("background sidecar delivery", () => {
 
     expect(fakeFiles.downloads()).toEqual([]);
     // The re-negotiation loaded the new stream into the player.
-    expect(mockNative.loaded).toHaveLength(1);
+    expect(mockNative.loaded).toEqual([
+      expect.stringContaining("PlaySessionId=play-session-1"),
+      expect.stringContaining("PlaySessionId=play-session-2"),
+    ]);
   });
 });
 
@@ -3706,6 +3755,168 @@ describe("orientation lock timing on native presentation", () => {
     } finally {
       rn.Platform.OS = previousOS;
       rn.Platform.isTV = previousIsTV;
+    }
+  });
+});
+
+describe("immediate native opening and fast episode switches", () => {
+  test("opens a pending shell immediately while PlaybackInfo is in flight, then loads the stream", async () => {
+    await mount();
+    holdNegotiations();
+
+    const opening = await start(() => play("item-1"));
+    await settle();
+
+    expect(mockNative.presented).toEqual([""]);
+    expect(mockNative.loaded).toEqual([]);
+
+    await releaseNegotiations();
+    await act(async () => {
+      await expect(opening.done).resolves.toBe(true);
+    });
+
+    expect(mockNative.presented).toEqual([""]);
+    expect(mockNative.loaded).toEqual([
+      expect.stringContaining("/Videos/item-1/"),
+    ]);
+  });
+
+  test("dismissing the pending shell cancels playback cleanly and releases live streams", async () => {
+    await mount();
+    mockNegotiation.live = true;
+    holdNegotiations();
+
+    const opening = await start(() => play("item-1"));
+    await settle();
+    expect(mockNative.presented).toEqual([""]);
+
+    await startClosing("closeButton");
+    finishClosing();
+    await releaseNegotiations();
+
+    await act(async () => {
+      await expect(opening.done).resolves.toBe(true);
+    });
+    expect(mockNative.loaded).toEqual([]);
+    expect(closedLiveStreams()).toEqual(["live-play-session-1"]);
+  });
+
+  test("dismisses the pending shell and declines when PlaybackInfo fails", async () => {
+    await mount();
+    mockNegotiation.failing.add("item-1");
+    holdNegotiations();
+
+    const opening = await start(() => play("item-1"));
+    await settle();
+    expect(mockNative.presented).toEqual([""]);
+    expect(mockNative.session).not.toBeNull();
+
+    await releaseNegotiations();
+    await act(async () => {
+      await expect(opening.done).resolves.toBe(false);
+    });
+    expect(mockNative.session).toBeNull();
+    expect(mockNative.loaded).toEqual([]);
+  });
+
+  test("onEpisodeSelected reuses the cached episode list item without calling getItem", async () => {
+    await mount();
+    api.mock.resetHandlers();
+    api.mock.onGet(/\/Shows\/series-1\/Episodes/).reply(200, {
+      Items: [
+        {
+          Id: "item-1",
+          Name: "Episode 1",
+          Type: "Episode",
+          SeriesId: "series-1",
+          MediaSources: [{ Id: "source-1" }],
+        },
+        {
+          Id: "item-2",
+          Name: "Episode 2",
+          Type: "Episode",
+          SeriesId: "series-1",
+          MediaSources: [{ Id: "source-2" }],
+        },
+      ],
+    });
+    api.mock.onAny().reply(200, {});
+
+    await open("item-1");
+    await settle();
+    const itemFetchesBefore = api.mock.history.get.filter((request) =>
+      /\/Users\/.+\/Items\/item-2/.test(request.url ?? ""),
+    ).length;
+
+    await act(async () => {
+      mockNative.emit("onEpisodeSelected", {
+        itemId: "item-2",
+        positionSec: 45,
+      });
+    });
+    await settle();
+
+    const itemFetchesAfter = api.mock.history.get.filter((request) =>
+      /\/Users\/.+\/Items\/item-2/.test(request.url ?? ""),
+    ).length;
+    expect(itemFetchesAfter).toBe(itemFetchesBefore);
+    expect(mockNegotiation.params[1]?.item).toEqual(
+      expect.objectContaining({
+        Id: "item-2",
+        MediaSources: [{ Id: "source-2" }],
+      }),
+    );
+    expect(mockNative.loaded).toEqual([
+      expect.stringContaining("/Videos/item-1/"),
+      expect.stringContaining("/Videos/item-2/"),
+    ]);
+  });
+
+  test("VOD next-episode swap passes partial MediaSources and does not block on reportPlaybackStopped", async () => {
+    await mount();
+    const nextWithSources = {
+      ...mockNextEpisode,
+      MediaSources: [{ Id: "source-next" }],
+    };
+    mockPlayback.nextItem = nextWithSources;
+    try {
+      await open("item-1");
+      let releaseStop = () => {};
+      api.mock.resetHandlers();
+      api.mock
+        .onPost("https://jellyfin.example.com/Sessions/Playing/Stopped")
+        .reply(
+          () =>
+            new Promise((resolve) => {
+              releaseStop = () => resolve([200, {}]);
+            }),
+        );
+      api.mock.onAny().reply(200, {});
+
+      await act(async () => {
+        mockNative.emit("onNextEpisodeRequested", {
+          reason: "userTap",
+          positionSec: 120,
+        });
+      });
+      await settle();
+
+      expect(mockNative.loaded).toEqual([
+        expect.stringContaining("/Videos/item-1/"),
+        expect.stringContaining("/Videos/item-2/"),
+      ]);
+      expect(mockNegotiation.params[1]?.item).toEqual(
+        expect.objectContaining({
+          Id: "item-2",
+          MediaSources: [{ Id: "source-next" }],
+        }),
+      );
+      await act(async () => {
+        releaseStop();
+      });
+      await settle();
+    } finally {
+      mockPlayback.nextItem = mockNextEpisode;
     }
   });
 });

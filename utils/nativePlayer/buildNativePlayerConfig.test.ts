@@ -13,6 +13,7 @@ import { getStreamUrl } from "@/utils/jellyfin/media/getStreamUrl";
 import {
   buildNativePlayerConfig,
   buildNativePlayerStrings,
+  buildPendingNativePlayerConfig,
 } from "./buildNativePlayerConfig";
 
 jest.mock("@/utils/customHeaders", () =>
@@ -772,5 +773,45 @@ describe("the native player's play button", () => {
 
     const strings = buildNativePlayerStrings(english.t);
     expect([strings.play, strings.pause]).toEqual(["Play", "Pause"]);
+  });
+});
+
+describe("buildPendingNativePlayerConfig", () => {
+  test("builds a synchronous pending shell config with item metadata", () => {
+    const config = buildPendingNativePlayerConfig({
+      api: { basePath: "https://jellyfin.example.com" } as Api,
+      settings: {
+        defaultVideoOrientation: 0,
+        forwardSkipTime: 30,
+        rewindSkipTime: 10,
+        enableHoldToSpeed: true,
+        holdToSpeedRate: 2,
+        enablePinchToZoom: true,
+        confirmBeforeStoppingPlayback: false,
+        playbackSpeedPerShow: {},
+        playbackSpeedPerMedia: {},
+      } as Settings,
+      req: {
+        itemId: "ep-1",
+        offline: false,
+        playbackPositionTicks: 300_000_000,
+      },
+      item: {
+        Id: "ep-1",
+        Name: "Pilot",
+        Type: "Episode",
+        SeriesName: "Show",
+        ParentIndexNumber: 1,
+        IndexNumber: 1,
+      } as BaseItemDto,
+      strings: {} as NativePlayerStrings,
+    });
+
+    expect(config.stream.url).toBe("");
+    expect(config.stream.pending).toBe(true);
+    expect(config.stream.autoplay).toBe(true);
+    expect(config.stream.startPositionSec).toBe(30);
+    expect(config.metadata?.itemId).toBe("ep-1");
+    expect(config.metadata?.title).toBe("Pilot");
   });
 });

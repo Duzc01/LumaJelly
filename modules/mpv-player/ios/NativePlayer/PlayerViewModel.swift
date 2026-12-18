@@ -164,6 +164,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
 
 	@Published var isPlaying = false
 	@Published var isBuffering = true
+	@Published var isSwitchingItem = false
 	@Published var isReadyToSeek = false
 	/// Authoritative position from the renderer (~1Hz), seconds. Not
 	/// published on purpose — no view renders it, and publishing would fire
@@ -645,6 +646,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
 			subtitleSearchLanguage = config.ui.subtitleSearchDefaultLanguage
 		}
 		currentItemId = newItemId
+		isSwitchingItem = false
 		metadata = config.metadata
 		imageHeaders = config.imageHeaders
 		chapters = config.chapters.sorted { $0.startSec < $1.startSec }
@@ -719,6 +721,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
 		// new config, and a release after that must not restore a stale one.
 		isHoldSpeedActive = false
 		speedBeforeHold = nil
+		isSwitchingItem = false
 		isBuffering = true
 		isReadyToSeek = false
 		isScrubbing = false
@@ -870,6 +873,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
 
 	func togglePlayPause() {
 		guard let engine else { return }
+		if isSwitchingItem { return }
 		haptic()
 		if isSyncPlayActive {
 			syncPlayAction(engine.isPaused() ? "play" : "pause")
@@ -1107,9 +1111,13 @@ final class PlayerViewModel: NSObject, ObservableObject {
 	func continueWatchingTapped() {
 		haptic()
 		showStillWatching = false
+		let pos = displayPosition
+		if let next = nextEpisode {
+			beginItemTransition(title: next.title, subtitle: next.subtitle)
+		}
 		emit?("onNextEpisodeRequested", [
 			"reason": "userTap",
-			"positionSec": displayPosition,
+			"positionSec": pos,
 		])
 	}
 
@@ -1579,10 +1587,14 @@ final class PlayerViewModel: NSObject, ObservableObject {
 
 	func playNextEpisode() {
 		if isSyncPlayActive { syncPlayAction("next"); return }
+		let pos = displayPosition
 		disarmCountdownForEpisodeChange()
+		if let next = nextEpisode {
+			beginItemTransition(title: next.title, subtitle: next.subtitle)
+		}
 		emit?("onNextEpisodeRequested", [
 			"reason": "userTap",
-			"positionSec": displayPosition,
+			"positionSec": pos,
 		])
 	}
 
@@ -1614,9 +1626,13 @@ final class PlayerViewModel: NSObject, ObservableObject {
 
 	func playPreviousEpisode() {
 		if isSyncPlayActive { syncPlayAction("previous"); return }
+		let pos = displayPosition
 		disarmCountdownForEpisodeChange()
+		if let currentIndex = episodeList.firstIndex(where: \.isCurrent), currentIndex > 0 {
+			beginItemTransition(title: episodeList[currentIndex - 1].title)
+		}
 		emit?("onPreviousEpisodeRequested", [
-			"positionSec": displayPosition,
+			"positionSec": pos,
 		])
 	}
 
@@ -1631,11 +1647,34 @@ final class PlayerViewModel: NSObject, ObservableObject {
 	func selectEpisode(_ episode: EpisodeListItemRecord) {
 		showEpisodeList = false
 		guard !episode.isCurrent else { return }
+		let pos = displayPosition
 		disarmCountdownForEpisodeChange()
+		beginItemTransition(title: episode.title)
 		emit?("onEpisodeSelected", [
 			"itemId": episode.itemId,
-			"positionSec": displayPosition,
+			"positionSec": pos,
 		])
+	}
+
+	func cancelItemTransition() {
+		isSwitchingItem = false
+	}
+
+	private func beginItemTransition(title: String? = nil, subtitle: String? = nil) {
+		guard !isSyncPlayActive, engine is RenderingEngine else { return }
+		isSwitchingItem = true
+		showEpisodeList = false
+		showSkipIntroOutro = false
+		showSubtitleSearch = false
+		showStillWatching = false
+		errorMessage = nil
+		engine?.pause()
+		if title != nil || subtitle != nil {
+			var updated = metadata ?? MetadataRecord()
+			if let title { updated.title = title }
+			if let subtitle { updated.subtitle = subtitle }
+			metadata = updated
+		}
 	}
 
 	// MARK: PiP / close
@@ -1720,6 +1759,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
 		onOutputSheetRequested = nil
 		cancelSyncPlayCommands()
 		isTearingDown = true
+		isSwitchingItem = false
 		isHoldSpeedActive = false
 		speedBeforeHold = nil
 		autoHideTask?.cancel()
@@ -1759,9 +1799,13 @@ final class PlayerViewModel: NSObject, ObservableObject {
 						// block startCountdown's already-running guard forever.
 						self.countdownTask = nil
 						self.countdownFired = true
+						let pos = self.displayPosition
+						if let nextEpisode = self.nextEpisode {
+							self.beginItemTransition(title: nextEpisode.title, subtitle: nextEpisode.subtitle)
+						}
 						self.emit?("onNextEpisodeRequested", [
 							"reason": "countdown",
-							"positionSec": self.displayPosition,
+							"positionSec": pos,
 						])
 						return true
 					}
@@ -2123,9 +2167,11 @@ extension PlayerViewModel: PlayerEngineDelegate {
 				countdownFired = true
 				cancelCountdownTask()
 				countdownRemaining = nil
+				let pos = displayPosition
+				beginItemTransition(title: next.title, subtitle: next.subtitle)
 				emit?("onNextEpisodeRequested", [
 					"reason": "countdown",
-					"positionSec": displayPosition,
+					"positionSec": pos,
 				])
 			}
 		} else if nextEpisode?.stillWatchingRequired == true, capabilities.nextEpisodeCountdown {

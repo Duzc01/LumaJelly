@@ -164,6 +164,7 @@ import {
   buildNativeChapters,
   buildNativePlayerConfig,
   buildNativePlayerStrings,
+  buildPendingNativePlayerConfig,
   buildTrackMenus,
   buildTrickplayDescriptor,
   type NativePlayerSessionSeed,
@@ -193,6 +194,7 @@ import {
 } from "@/utils/nativePlayer/syncPlay";
 import { NativeSyncPlayBufferingReporter } from "@/utils/nativePlayer/syncPlayBuffering";
 import { warmUpcomingSubtitles } from "@/utils/nativePlayer/warmUpcomingSubtitles";
+import { hasInitialPlaybackData } from "@/utils/playback/initialPlaybackItem";
 import { generateDeviceProfile } from "@/utils/profiles/native";
 import {
   fetchAndParseSegments,
@@ -406,6 +408,16 @@ interface PreparedNativePlayback {
   needsFullItem: boolean;
   createdAt: number;
   result: Promise<NativePlaybackBuild | null>;
+  settled: boolean;
+  resolved: NativePlaybackBuild | null;
+}
+
+interface PendingNativeShell {
+  token: number;
+  itemId: string;
+  presentPromise: Promise<void>;
+  dismissed: boolean;
+  closingForFailure: boolean;
 }
 
 const PREPARED_PLAYBACK_TTL_MS = 2 * 60_000;
@@ -672,6 +684,8 @@ const NativePlayerProviderInner: React.FC<{
   const playRequestTokenRef = useRef(0);
   const queryClient = useContext(QueryClientContext);
   const preparedPlaybackRef = useRef(new Map<string, PreparedNativePlayback>());
+  const pendingShellRef = useRef<PendingNativeShell | null>(null);
+  const episodeListItemsRef = useRef(new Map<string, BaseItemDto>());
   const [activeItem, setActiveItem] = useState<BaseItemDto | null>(null);
   const [activeDlnaContext, setActiveDlnaContext] = useState<{
     item: BaseItemDto | null;
@@ -1188,6 +1202,7 @@ const NativePlayerProviderInner: React.FC<{
     async (session: NativeSession) => {
       const item = session.item;
       if (item.Type !== "Episode" || !item.SeriesId) {
+        episodeListItemsRef.current.clear();
         await updateNativePlayerEpisodeList([]);
         return;
       }
@@ -1208,11 +1223,17 @@ const NativePlayerProviderInner: React.FC<{
             seasonId: item.SeasonId ?? undefined,
             userId: userRef.current?.Id,
             enableUserData: true,
-            fields: ["Overview"],
+            fields: ["Overview", "MediaSources", "MediaStreams", "Trickplay"],
           });
           episodes = res.data.Items ?? [];
         }
         if (sessionRef.current !== session) return;
+        const nextEpisodeItems = new Map<string, BaseItemDto>();
+        for (const episode of episodes) {
+          if (episode.LocationType === "Virtual" || !episode.Id) continue;
+          nextEpisodeItems.set(episode.Id, episode);
+        }
+        episodeListItemsRef.current = nextEpisodeItems;
         const mapped: NativePlayerEpisodeListItem[] = episodes
           .filter((ep) => ep.LocationType !== "Virtual")
           .map((ep) => ({
@@ -1576,6 +1597,8 @@ const NativePlayerProviderInner: React.FC<{
         needsFullItem: !options?.item && !!options?.partialItem,
         createdAt: now,
         result: Promise.resolve(null),
+        settled: false,
+        resolved: null,
       };
       entry.result = buildNativePlayback(streamRequestFor(req), {
         item: options?.item,
@@ -1587,13 +1610,21 @@ const NativePlayerProviderInner: React.FC<{
           settings,
           subtitleSizeLocked,
         },
-      }).catch((error) => {
-        writeToLog("WARN", "Native playback preparation failed", {
-          itemId: req.itemId,
-          error: error instanceof Error ? error.message : String(error),
+      })
+        .then((built) => {
+          entry.settled = true;
+          entry.resolved = built;
+          return built;
+        })
+        .catch((error) => {
+          entry.settled = true;
+          entry.resolved = null;
+          writeToLog("WARN", "Native playback preparation failed", {
+            itemId: req.itemId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+          return null;
         });
-        return null;
-      });
       entries.set(key, entry);
       while (entries.size > PREPARED_PLAYBACK_LIMIT) {
         const oldestKey = entries.keys().next().value;
@@ -1689,36 +1720,122 @@ const NativePlayerProviderInner: React.FC<{
         ? preparedForFreshPlay.needsFullItem && !options.item
         : !options.item && !!options.partialItem;
 
-      let built = preparedForFreshPlay
-        ? await preparedForFreshPlay.result.catch(() => null)
-        : null;
+      let built =
+        preparedForFreshPlay?.settled && preparedForFreshPlay.resolved
+          ? preparedForFreshPlay.resolved
+          : null;
+      let activeShell: PendingNativeShell | null = null;
+      const canOpenPendingShell =
+        !built &&
+        !options.replace &&
+        !requestedOver &&
+        !req.offline &&
+        options.isCurrent?.() !== false;
+
       if (!built) {
-        built = await buildNativePlayback(serverReq, {
-          item: options.item,
-          partialItem: options.partialItem,
-          seriesEpisode: options.seriesEpisode,
-          maxStreamingBitrate: options.maxStreamingBitrate,
-          // The stream on screen goes on downloading while this one is asked,
-          // unless its cache already holds it to the end.
-          linkInUse,
-        }).catch((error) => {
-          logAndCaptureError("NativePlayer config build failed", error, {
-            offline: req.offline,
+        let buildSettled = false;
+        const buildPromise = (async () => {
+          const fromPrepared = preparedForFreshPlay
+            ? await preparedForFreshPlay.result.catch(() => null)
+            : null;
+          if (fromPrepared) return fromPrepared;
+          return await buildNativePlayback(serverReq, {
+            item: options.item,
+            partialItem: options.partialItem,
+            seriesEpisode: options.seriesEpisode,
+            maxStreamingBitrate: options.maxStreamingBitrate,
+            linkInUse,
+          }).catch((error) => {
+            logAndCaptureError("NativePlayer config build failed", error, {
+              offline: req.offline,
+            });
+            return null;
           });
-          return null;
+        })().finally(() => {
+          buildSettled = true;
         });
+
+        if (canOpenPendingShell) {
+          const seedItem = options.item ?? options.partialItem;
+          const existingShell = pendingShellRef.current;
+          if (
+            existingShell &&
+            !existingShell.dismissed &&
+            !existingShell.closingForFailure
+          ) {
+            existingShell.token = token;
+            existingShell.itemId = req.itemId;
+            activeShell = existingShell;
+            void updateNativePlayerMetadata(
+              seedItem
+                ? buildMetadata(seedItem, buildApi)
+                : { itemId: req.itemId },
+            );
+          } else {
+            if (isNativePlayerPresented()) {
+              await waitForClosingNativePlayer();
+            }
+            if (
+              !buildSettled &&
+              token === playRequestTokenRef.current &&
+              options.isCurrent?.() !== false &&
+              sessionRef.current === null
+            ) {
+              const pendingConfig = buildPendingNativePlayerConfig({
+                api: buildApi,
+                settings: currentSettings,
+                subtitleSizeLocked: preparedSubtitleSizeLocked,
+                req: serverReq,
+                item: seedItem,
+                strings: buildNativePlayerStrings(t),
+                outputPickerStrings: buildOutputPickerStrings(t),
+              });
+              if (syncRef.current.enabled) {
+                pendingConfig.syncPlay =
+                  nativeSyncStateRef.current || undefined;
+                pendingConfig.stream.autoplay = false;
+              }
+              const presentPromise = presentNativePlayer(pendingConfig);
+              void presentPromise.catch(() => {});
+              activeShell = {
+                token,
+                itemId: req.itemId,
+                presentPromise,
+                dismissed: false,
+                closingForFailure: false,
+              };
+              pendingShellRef.current = activeShell;
+            }
+          }
+        }
+
+        built = await buildPromise;
       }
+
+      const dismissOwnedShell = () => {
+        if (!activeShell || pendingShellRef.current !== activeShell) return;
+        if (activeShell.token !== token) return;
+        activeShell.closingForFailure = true;
+        pendingShellRef.current = null;
+        void dismissNativePlayer().catch(() => {});
+        if (managesNativeOrientationInJs()) unlockOrientation();
+        holdInactivity(false);
+      };
+
       // A newer play took over while this one's stream failed: not a
       // decline, or its caller would open the JS player under that one.
       if (!built) {
+        dismissOwnedShell();
         return (
           token !== playRequestTokenRef.current ||
-          options.isCurrent?.() === false
+          options.isCurrent?.() === false ||
+          Boolean(activeShell?.dismissed)
         );
       }
-      if (options.isCurrent?.() === false) {
+      if (options.isCurrent?.() === false || activeShell?.dismissed) {
         // The build may have opened a live stream nothing will play. Not a
         // decline either: the caller moved on.
+        dismissOwnedShell();
         releaseLiveStream(built.seed);
         return true;
       }
@@ -1782,12 +1899,14 @@ const NativePlayerProviderInner: React.FC<{
 
       if (
         token !== playRequestTokenRef.current ||
-        options.isCurrent?.() === false
+        options.isCurrent?.() === false ||
+        activeShell?.dismissed
       ) {
         // A newer play request started while this stream was negotiating —
         // abandon before touching sessionRef or the native player, and close
         // the live stream this build just opened on the server. Not a
         // decline: the newer request plays.
+        dismissOwnedShell();
         releaseLiveStream(session);
         return true;
       }
@@ -1860,32 +1979,43 @@ const NativePlayerProviderInner: React.FC<{
 
       // Into the player on screen (load), or into a new one (present).
       let swapIn = !!(options.replace && previous);
+      let adoptedShell = false;
+      let shellPresented = false;
       try {
         if (swapIn && previous) {
           // Close the OLD server session only now that the new stream is
           // fully negotiated — a config-build failure above must leave the
           // old session playing and reportable.
-          await reportPlaybackStopped(previous);
-          releaseLiveStream(previous);
-          // A newer request started during that round trip: yield to it, as
-          // the token check above does, so the newest request still wins.
-          if (
-            token !== playRequestTokenRef.current ||
-            options.isCurrent?.() === false
-          ) {
-            releaseLiveStream(session);
-            return true;
-          }
-          // A dismiss landed during the round trip (teardownSession clears
-          // sessionRef at once): there is no `previous` to swap out, and a
-          // load issued now would land on a dismissing session. The rule
-          // above decides between a new player and none.
-          if (sessionRef.current !== previous) {
-            if (!continuesAfterStreamEnd(previous)) {
-              dropSwap();
+          const hadLiveStream = Boolean(
+            previous.stream.mediaSource?.LiveStreamId,
+          );
+          if (hadLiveStream) {
+            await reportPlaybackStopped(previous);
+            releaseLiveStream(previous);
+            // A newer request started during that round trip: yield to it, as
+            // the token check above does, so the newest request still wins.
+            if (
+              token !== playRequestTokenRef.current ||
+              options.isCurrent?.() === false
+            ) {
+              releaseLiveStream(session);
               return true;
             }
-            swapIn = false;
+            // A dismiss landed during the round trip (teardownSession clears
+            // sessionRef at once): there is no `previous` to swap out, and a
+            // load issued now would land on a dismissing session. The rule
+            // above decides between a new player and none.
+            if (sessionRef.current !== previous) {
+              if (!continuesAfterStreamEnd(previous)) {
+                dropSwap();
+                return true;
+              }
+              swapIn = false;
+            }
+          } else {
+            void reportPlaybackStopped(previous).finally(() =>
+              releaseLiveStream(previous),
+            );
           }
         }
         if (swapIn && previous) {
@@ -1930,7 +2060,40 @@ const NativePlayerProviderInner: React.FC<{
           } else {
             await load;
           }
+        } else if (
+          activeShell &&
+          pendingShellRef.current === activeShell &&
+          !activeShell.dismissed
+        ) {
+          adoptedShell = true;
+          pendingShellRef.current = null;
+          sessionRef.current = session;
+          session.pendingPresentation =
+            Platform.OS === "android" ? activeShell.presentPromise : undefined;
+          const load = loadNativePlayerStream(built.config);
+          if (session.pendingPresentation) {
+            const [presented, loaded] = await Promise.allSettled([
+              session.pendingPresentation,
+              load,
+            ]);
+            if (presented.status === "rejected") {
+              throw presented.reason;
+            }
+            shellPresented = true;
+            if (loaded.status === "rejected") {
+              throw loaded.reason;
+            }
+          } else {
+            await load;
+            await activeShell.presentPromise;
+            shellPresented = true;
+          }
         } else {
+          if (pendingShellRef.current && !pendingShellRef.current.dismissed) {
+            pendingShellRef.current.closingForFailure = true;
+            pendingShellRef.current = null;
+            void dismissNativePlayer().catch(() => {});
+          }
           // iOS refuses a new player while the one that closed is still
           // fading out, after it has emitted onDismiss.
           await waitForClosingNativePlayer();
@@ -2001,6 +2164,9 @@ const NativePlayerProviderInner: React.FC<{
           // a request whose own player closed has none to restore.
           releaseLiveStream(session);
           sessionRef.current = null;
+          if (adoptedShell && shellPresented && isNativePlayerPresented()) {
+            void dismissNativePlayer().catch(() => {});
+          }
           if (hostLost && syncRef.current.enabled)
             void syncRef.current.stopWatching().catch(() => {});
           if (managesNativeOrientationInJs()) unlockOrientation();
@@ -2225,7 +2391,11 @@ const NativePlayerProviderInner: React.FC<{
 
   /** Switch to another episode in place, carrying over live selections. */
   const playAdjacentItem = useCallback(
-    async (session: NativeSession, target: BaseItemDto) => {
+    async (
+      session: NativeSession,
+      target: BaseItemDto,
+      options?: { itemIsComplete?: boolean },
+    ) => {
       const currentSettings = settingsRef.current;
       if (!currentSettings || !target.Id) return;
 
@@ -2259,13 +2429,26 @@ const NativePlayerProviderInner: React.FC<{
       };
       // Target came from the adjacent-items query without full MediaSources —
       // let the builder refetch it online; offline uses the downloads DB.
-      await beginSession(req, {
-        item: session.offline ? target : undefined,
+      const hasCompleteItem =
+        session.offline || options?.itemIsComplete === true;
+      const replaced = await beginSession(req, {
+        item: hasCompleteItem ? target : undefined,
+        partialItem:
+          !hasCompleteItem && hasInitialPlaybackData(target)
+            ? target
+            : undefined,
         replace: true,
         over: session,
       });
+      if (!replaced && sessionRef.current === session) {
+        void updateNativePlayerMetadata(
+          buildMetadata(session.item, apiRef.current),
+        );
+        void nativePlayerShowNotice(t("player.failed_to_get_stream_url"));
+        void nativePlayerPlay();
+      }
     },
-    [beginSession],
+    [beginSession, t],
   );
 
   const teardownSession = useCallback(
@@ -2275,6 +2458,7 @@ const NativePlayerProviderInner: React.FC<{
       // against a player that is already gone.
       if (sessionRef.current === session) {
         sessionRef.current = null;
+        episodeListItemsRef.current.clear();
         setActiveItem(null);
         setIsActive(false);
         if (outputSheetOpenRef.current) {
@@ -3232,18 +3416,40 @@ const NativePlayerProviderInner: React.FC<{
         }
         void (async () => {
           let target: BaseItemDto | undefined;
+          let itemIsComplete = false;
           if (session.offline) {
             target = downloadUtils.getDownloadedItemById(payload.itemId)
               ?.item as BaseItemDto | undefined;
-          } else if (apiRef.current) {
-            const res = await getLibraryApi(apiRef.current)
-              .getItem({ itemId: payload.itemId, userId: userRef.current?.Id })
-              .catch(() => null);
-            target = res?.data;
+            itemIsComplete = Boolean(target);
+          } else {
+            const cachedEpisode = episodeListItemsRef.current.get(
+              payload.itemId,
+            );
+            if (cachedEpisode && hasInitialPlaybackData(cachedEpisode)) {
+              target = cachedEpisode;
+            } else if (apiRef.current) {
+              const res = await getLibraryApi(apiRef.current)
+                .getItem({
+                  itemId: payload.itemId,
+                  userId: userRef.current?.Id,
+                })
+                .catch(() => null);
+              target = res?.data;
+              itemIsComplete = Boolean(target);
+            }
           }
-          if (!target) return;
+          if (!target) {
+            if (sessionRef.current === session) {
+              void updateNativePlayerMetadata(
+                buildMetadata(session.item, apiRef.current),
+              );
+              void nativePlayerShowNotice(t("player.failed_to_get_stream_url"));
+              void nativePlayerPlay();
+            }
+            return;
+          }
           resetStillWatchingSession();
-          await playAdjacentItem(session, target);
+          await playAdjacentItem(session, target, { itemIsComplete });
         })();
       }),
 
@@ -3346,7 +3552,19 @@ const NativePlayerProviderInner: React.FC<{
       addNativePlayerListener("onDismiss", (payload) => {
         syncBufferingReporter.reset();
         const session = sessionRef.current;
-        if (!session) return;
+        if (!session) {
+          const pendingShell = pendingShellRef.current;
+          if (!pendingShell) return;
+          pendingShell.dismissed = true;
+          pendingShellRef.current = null;
+          nativePipRef.current = false;
+          if (!pendingShell.closingForFailure) {
+            ++playRequestTokenRef.current;
+          }
+          if (managesNativeOrientationInJs()) unlockOrientation();
+          holdInactivity(false);
+          return;
+        }
         nativePipRef.current = false;
         lastDismissalRef.current = { session, reason: payload.reason };
         // Closing the player is not leaving the group: only Leave is.
@@ -3643,7 +3861,15 @@ const NativePlayerProviderInner: React.FC<{
       if (!command) return;
       // A play still on its way gives way to a Stop sent after it: one waiting for a closing player, and one still
       // negotiating while the Stop closes the player it found.
-      if (command === "Stop") ++playRequestTokenRef.current;
+      if (command === "Stop") {
+        ++playRequestTokenRef.current;
+        const pendingShell = pendingShellRef.current;
+        if (pendingShell) {
+          pendingShell.dismissed = true;
+          pendingShellRef.current = null;
+          void dismissNativePlayer().catch(() => {});
+        }
+      }
       const session = sessionRef.current;
       if (!session) return;
 

@@ -14,6 +14,7 @@ struct CacheConfigRecord: Record {
 
 struct StreamConfigRecord: Record {
 	@Field var url: String = ""
+	@Field var pending: Bool = false
 	@Field var headers: [String: String]?
 	@Field var externalSubtitles: [String]?
 	@Field var startPositionSec: Double?

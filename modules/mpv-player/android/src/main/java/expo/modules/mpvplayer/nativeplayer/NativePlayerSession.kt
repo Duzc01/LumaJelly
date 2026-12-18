@@ -108,6 +108,7 @@ class NativePlayerSession(
     private var dedicatedLaunchTimeoutRunnable: Runnable? = null
     private var currentItemId: String? = null
     private var currentOrientationLock: String? = null
+    private var currentStreamPending = false
     private var overlayContainer: FrameLayout? = null
     private var surfaceView: SurfaceView? = null
     private var composeView: ComposeView? = null
@@ -346,6 +347,7 @@ class NativePlayerSession(
         dedicatedActivityOwned = dedicated
         currentItemId = effectiveConfig.metadata?.itemId
         currentOrientationLock = effectiveConfig.ui.orientationLock
+        currentStreamPending = effectiveConfig.stream.pending
         if (dedicated && effectiveConfig.ui.orientationLock != config.ui.orientationLock) {
             activity.requestedOrientation =
                 NativePlayerActivityBridge.screenOrientationForLock(effectiveConfig.ui.orientationLock)
@@ -362,6 +364,8 @@ class NativePlayerSession(
         // from now on, and the player's own texts take their strings from here.
         viewModel.uiOptions = config.ui
         viewModel.strings = PlayerStrings(config.ui.strings)
+        viewModel.metadata = effectiveConfig.metadata
+        viewModel.imageHeaders = effectiveConfig.imageHeaders
         followCastIfAllowed(activity)
         // The menus follow the engine built here: a later load never swaps it.
         viewModel.isMpvEngine = NativeEngineKind.of(config.engine) == NativeEngineKind.MPV
@@ -425,9 +429,12 @@ class NativePlayerSession(
             }
             val configToLoad = pendingConfig ?: config
             pendingConfig = null
+            currentStreamPending = configToLoad.stream.pending
             viewModel.apply(configToLoad)
             followCastIfAllowed(activity)
-            startStream(configToLoad)
+            if (!configToLoad.stream.pending) {
+                startStream(configToLoad)
+            }
         }
 
         if (isDismissing) {
@@ -931,13 +938,14 @@ class NativePlayerSession(
         runOnMain {
             val activity = hostActivity
             val previousItemId = currentItemId
+            val wasPendingStream = currentStreamPending
             val nextItemId = config.metadata?.itemId
             val nextOrientationLock = config.ui.orientationLock
             if (dedicatedActivityOwned &&
                 activity != null &&
                 !activity.isFinishing &&
                 !activity.isDestroyed &&
-                previousItemId != nextItemId &&
+                (previousItemId != nextItemId || wasPendingStream) &&
                 nextOrientationLock != currentOrientationLock
             ) {
                 activity.requestedOrientation =
@@ -945,6 +953,7 @@ class NativePlayerSession(
                 currentOrientationLock = nextOrientationLock
             }
             currentItemId = nextItemId
+            currentStreamPending = config.stream.pending
             if (!rendererStarted) {
                 pendingConfig = config
             } else {
@@ -960,7 +969,9 @@ class NativePlayerSession(
                 viewModel.prepareForReload()
                 viewModel.apply(config)
                 followCastIfAllowed(activity)
-                startStream(config)
+                if (!config.stream.pending) {
+                    startStream(config)
+                }
             }
         }
     }

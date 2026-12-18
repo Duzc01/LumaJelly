@@ -225,6 +225,7 @@ class PlayerViewModel : PlayerEngine.Delegate {
     // MARK: - Playback State (Compose State for fast UI bindings)
     var isPlaying by mutableStateOf(false)
     var isBuffering by mutableStateOf(true)
+    var isSwitchingItem by mutableStateOf(false)
     var isReadyToSeek by mutableStateOf(false)
     var duration by mutableDoubleStateOf(0.0)
     var displayPosition by mutableDoubleStateOf(0.0)
@@ -563,6 +564,7 @@ class PlayerViewModel : PlayerEngine.Delegate {
             subtitleSearchLanguage = config.ui.subtitleSearchDefaultLanguage
         }
         currentItemId = newItemId
+        isSwitchingItem = false
         metadata = config.metadata
         imageHeaders = config.imageHeaders
         val previousUrl = sourceUrl
@@ -632,6 +634,7 @@ class PlayerViewModel : PlayerEngine.Delegate {
         pendingSeekReport.reset()
         isHoldSpeedActive = false
         speedBeforeHold = nilSpeed()
+        isSwitchingItem = false
         isBuffering = true
         isReadyToSeek = false
         isScrubbing = false
@@ -840,6 +843,7 @@ class PlayerViewModel : PlayerEngine.Delegate {
     }
 
     fun playLocal() {
+        isSwitchingItem = false
         engine?.play()
     }
 
@@ -853,6 +857,7 @@ class PlayerViewModel : PlayerEngine.Delegate {
     }
 
     fun togglePlayPause() {
+        if (isSwitchingItem) return
         haptic()
         if (isPlaying) pause() else play()
         scheduleAutoHide()
@@ -1508,9 +1513,14 @@ class PlayerViewModel : PlayerEngine.Delegate {
     fun playPreviousEpisode() {
         if (syncPlayActive) { if (syncPlay?.hasPrevious == true) syncPlayAction("previous"); return }
         haptic()
+        val pos = displayPosition
         disarmCountdownForEpisodeChange()
+        val currentIdx = episodeList.indexOfFirst { it.isCurrent }
+        if (currentIdx > 0) {
+            beginItemTransition(title = episodeList[currentIdx - 1].title)
+        }
         emit?.invoke("onPreviousEpisodeRequested", mapOf(
-            "positionSec" to displayPosition
+            "positionSec" to pos
         ))
     }
 
@@ -1533,10 +1543,38 @@ class PlayerViewModel : PlayerEngine.Delegate {
         if (countdownFired) return
         countdownFired = true
         countdownRemaining = null
+        val pos = displayPosition
+        nextEpisode?.let { next ->
+            beginItemTransition(title = next.title, subtitle = next.subtitle)
+        }
         emit?.invoke("onNextEpisodeRequested", mapOf(
             "reason" to reason,
-            "positionSec" to displayPosition
+            "positionSec" to pos
         ))
+    }
+
+    private fun beginItemTransition(title: String? = null, subtitle: String? = null) {
+        if (syncPlayActive || engine !is RenderingEngine) return
+        isSwitchingItem = true
+        showEpisodeList = false
+        showSkipIntroOutro = false
+        showSubtitleSearch = false
+        showStillWatching = false
+        errorMessage = null
+        engine?.pause()
+        if (title != null || subtitle != null) {
+            val base = metadata
+            metadata = MetadataRecord().apply {
+                itemId = base?.itemId
+                this.title = title ?: base?.title
+                this.subtitle = subtitle ?: base?.subtitle
+                artworkUri = base?.artworkUri
+                artworkHeaders = base?.artworkHeaders
+                artworkAspectRatio = base?.artworkAspectRatio
+                isEpisode = base?.isEpisode ?: true
+            }
+            onMetadataSync?.invoke()
+        }
     }
 
     fun continueWatchingFromStillWatching() {
@@ -1627,12 +1665,16 @@ class PlayerViewModel : PlayerEngine.Delegate {
     // MARK: - Episode List & Subtitle Search
     fun selectEpisode(itemId: String) {
         haptic()
+        val chosen = episodeList.firstOrNull { it.itemId == itemId }
+        showEpisodeList = false
+        if (chosen?.isCurrent == true) return
+        val pos = displayPosition
         disarmCountdownForEpisodeChange()
+        beginItemTransition(title = chosen?.title)
         emit?.invoke("onEpisodeSelected", mapOf(
             "itemId" to itemId,
-            "positionSec" to displayPosition
+            "positionSec" to pos
         ))
-        showEpisodeList = false
     }
 
     fun openSubtitleSearch() {
@@ -1670,6 +1712,7 @@ class PlayerViewModel : PlayerEngine.Delegate {
 
     fun willTeardown() {
         isTearingDown = true
+        isSwitchingItem = false
         unfollowCast?.invoke()
         unfollowCast = null
         onOutputSheetRequested = null

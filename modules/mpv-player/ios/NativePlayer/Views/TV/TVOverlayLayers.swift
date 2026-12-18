@@ -19,7 +19,7 @@ struct TVStatusLayerView: View {
 
 	var body: some View {
 		ZStack {
-			if viewModel.isBuffering && viewModel.errorMessage == nil {
+			if (viewModel.isBuffering || viewModel.isSwitchingItem) && viewModel.errorMessage == nil {
 				ProgressView()
 					.progressViewStyle(.circular)
 					.tint(.white)

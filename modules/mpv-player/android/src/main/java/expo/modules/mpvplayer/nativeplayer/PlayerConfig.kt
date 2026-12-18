@@ -13,6 +13,7 @@ class CacheConfigRecord : Record {
 
 class StreamConfigRecord : Record {
     @Field var url: String = ""
+    @Field var pending: Boolean = false
     @Field var headers: Map<String, String>? = null
     @Field var externalSubtitles: List<String>? = null
     @Field var startPositionSec: Double? = null

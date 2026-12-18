@@ -83,7 +83,7 @@ struct PlayerControlsRootView: View {
 				.zIndex(2.4)
 			}
 
-			if viewModel.isBuffering && !viewModel.isScrubbing && viewModel.errorMessage == nil {
+			if (viewModel.isBuffering || viewModel.isSwitchingItem) && !viewModel.isScrubbing && viewModel.errorMessage == nil {
 				ProgressView()
 					.controlSize(.regular)
 					.tint(.white)

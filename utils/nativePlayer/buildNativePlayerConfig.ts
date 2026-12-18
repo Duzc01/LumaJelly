@@ -476,6 +476,98 @@ export const buildNativeChapters = (item: BaseItemDto): NativePlayerChapter[] =>
     startSec: ticksToSeconds(chapter.StartPositionTicks ?? 0),
   })) ?? [];
 
+export const buildPendingNativePlayerConfig = (params: {
+  api: Api | null;
+  settings: Settings;
+  subtitleSizeLocked?: boolean;
+  req: PlayRequest;
+  item?: BaseItemDto;
+  strings: NativePlayerStrings;
+  outputPickerStrings?: Partial<OutputPickerStrings>;
+}): NativePlayerConfig => {
+  const { api, settings, req, item, strings } = params;
+  const engine = getActivePlayerType(settings);
+  const castAllowed = !req.offline && isCastAvailable();
+  const matchedMediaSource =
+    item?.MediaSources?.find((source) => source.Id === req.mediaSourceId) ??
+    item?.MediaSources?.[0];
+  const imageHeaders = req.offline
+    ? undefined
+    : (() => {
+        const headers = getJellyfinHeaders(api?.basePath);
+        return hasHeaders(headers) ? headers : undefined;
+      })();
+
+  return {
+    stream: {
+      url: "",
+      pending: true,
+      autoplay: true,
+      startPositionSec:
+        req.playbackPositionTicks !== undefined
+          ? ticksToSeconds(req.playbackPositionTicks)
+          : undefined,
+      isLive: isLiveTvItem(item),
+    },
+    engine,
+    voDriver:
+      Platform.OS === "android" && engine === "mpv"
+        ? settings.mpvVoDriver
+        : undefined,
+    metadata: item ? buildMetadata(item, api) : { itemId: req.itemId },
+    imageHeaders,
+    chapters: item ? buildNativeChapters(item) : [],
+    subtitleStyle: {
+      ...buildSubtitleStyle(settings, {
+        scaleLocked: params.subtitleSizeLocked === true,
+        marginY:
+          settings.subtitleMarginY === undefined
+            ? undefined
+            : getEffectiveSubtitleMarginY(settings.subtitleMarginY),
+      }),
+      renderScaleMultiplier:
+        Platform.OS === "android"
+          ? getSubtitleBaseScaleMultiplier(engine)
+          : undefined,
+    },
+    ui: {
+      orientationLock: Platform.isTV
+        ? "none"
+        : toNativeOrientationLock(
+            resolveVideoOrientationLock(
+              settings.defaultVideoOrientation,
+              item ?? null,
+              matchedMediaSource,
+            ),
+          ),
+      allowPip: !Platform.isTV,
+      seekForwardSec: settings.forwardSkipTime,
+      seekBackwardSec: settings.rewindSkipTime,
+      initialPlaybackSpeed: item
+        ? resolveInitialPlaybackSpeed(item, settings)
+        : 1,
+      hapticsEnabled: false,
+      showVolumeSlider: !Platform.isTV && !settings.hideVolumeSlider,
+      showBrightnessSlider: !Platform.isTV && !settings.hideBrightnessSlider,
+      horizontalSwipeSeekEnabled: !Platform.isTV,
+      brightnessSwipeEnabled:
+        !Platform.isTV && settings.enableLeftSideBrightnessSwipe !== false,
+      volumeSwipeEnabled:
+        !Platform.isTV && settings.enableRightSideVolumeSwipe !== false,
+      holdToSpeedEnabled: !Platform.isTV && settings.enableHoldToSpeed,
+      holdToSpeedRate: settings.holdToSpeedRate,
+      pinchToZoomEnabled: !Platform.isTV && settings.enablePinchToZoom,
+      doubleTapToSeekEnabled: false,
+      confirmExitEnabled: settings.confirmBeforeStoppingPlayback,
+      subtitleSearchEnabled: !req.offline && !!api,
+      ...subtitleSearchLanguageOptions(settings),
+      strings,
+      allowCast: castAllowed,
+      outputPickerStrings: castAllowed ? params.outputPickerStrings : undefined,
+    },
+  };
+};
+
 /**
  * Replicates direct-player.tsx's fetchItemData + fetchStreamData + videoSource
  * as one async function for the presented native player. Segments, the

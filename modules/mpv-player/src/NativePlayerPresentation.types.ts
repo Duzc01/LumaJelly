@@ -15,6 +15,7 @@ export type NativePlayerPlayMethod =
 
 export type NativePlayerStreamConfig = {
   url: string;
+  pending?: boolean;
   headers?: Record<string, string>;
   externalSubtitles?: string[];
   startPositionSec?: number;

@@ -33,6 +33,8 @@ final class NativePlayerSession: PresentedPlayer {
 	#if os(iOS)
 	private var pushTransitionDelegate: PlayerPushTransitionDelegate?
 	#endif
+	private var isPendingStream = false
+	private var currentOrientationLock: String = "landscape"
 	private let emit: (String, [String: Any]) -> Void
 	private let onTornDown: () -> Void
 	private let presenterProvider: () -> UIViewController?
@@ -80,6 +82,8 @@ final class NativePlayerSession: PresentedPlayer {
 
 		try engine.start()
 
+		isPendingStream = config.stream.pending
+		currentOrientationLock = config.ui.orientationLock
 		viewModel.apply(config: config)
 		#if os(iOS) && !targetEnvironment(macCatalyst)
 		if viewModel.capabilities.cast { followCast() }
@@ -113,14 +117,16 @@ final class NativePlayerSession: PresentedPlayer {
 
 		// Kick the stream load off immediately so it races the push transition
 		// instead of waiting for it.
-		startStream(config: config)
+		if !config.stream.pending {
+			startStream(config: config)
+		}
 
 		presenter.present(vc, animated: true) { [weak self] in
 			#if os(iOS)
 			// Rotate only after the opaque fullscreen player has pushed in and
 			// covered the detail screen underneath.
 			if let self, !self.isDismissing, self.viewController === vc {
-				vc.applyOrientationLock(config.ui.orientationLock)
+				vc.applyOrientationLock(self.currentOrientationLock)
 			}
 			#endif
 			promise.resolve()
@@ -156,16 +162,21 @@ final class NativePlayerSession: PresentedPlayer {
 	/// handle — no destroy/restart dance is needed on this path.
 	func load(config: PlayerPresentConfigRecord) {
 		let isNewItem = config.metadata?.itemId != viewModel.metadata?.itemId
+		let wasPending = isPendingStream
+		isPendingStream = config.stream.pending
+		currentOrientationLock = config.ui.orientationLock
 		viewModel.prepareForReload()
 		viewModel.apply(config: config)
 		#if os(iOS) && !targetEnvironment(macCatalyst)
-		if isNewItem {
+		if isNewItem || wasPending {
 			viewController?.applyOrientationLock(config.ui.orientationLock)
 		}
 		// A stream that brings the Cast button needs its sheet: a player presented with a downloaded file had none.
 		if viewModel.capabilities.cast && viewModel.onOutputSheetRequested == nil { followCast() }
 		#endif
-		startStream(config: config, force: true)
+		if !config.stream.pending {
+			startStream(config: config, force: true)
+		}
 	}
 
 	private func startStream(config: PlayerPresentConfigRecord, force: Bool = false) {

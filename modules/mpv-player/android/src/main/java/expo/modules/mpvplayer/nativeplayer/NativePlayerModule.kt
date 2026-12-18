@@ -47,7 +47,7 @@ internal fun remotePresentRefusal(presented: Boolean, hasRemoteEngine: Boolean, 
 /** Why presentPlayer refuses [config] before it builds a session, checked in this order; null when it presents it. */
 internal fun presentRefusal(presented: Boolean, config: PlayerPresentConfigRecord): CodedException? = when {
     presented -> PlayerAlreadyPresentedException()
-    config.stream.toVideoLoadConfig() == null -> InvalidStreamUrlException()
+    !config.stream.pending && config.stream.toVideoLoadConfig() == null -> InvalidStreamUrlException()
     NativeEngineKind.of(config.engine) == null -> UnsupportedEngineException(config.engine)
     else -> null
 }

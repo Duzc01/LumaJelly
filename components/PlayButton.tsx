@@ -137,6 +137,12 @@ export const PlayButton: React.FC<Props> = ({
 
   useEffect(() => {
     if (!prefetchNativePlayback || isOffline || !item?.Id) return;
+    const destination = resolvePlay({
+      target,
+      offline: isOffline,
+      longPress: false,
+    });
+    if (destination.where !== "here") return;
     const partialItem = hasInitialPlaybackData(item) ? item : undefined;
     const prepare = (positionTicks: number) => {
       const request = playRequestFor(positionTicks);
@@ -156,6 +162,7 @@ export const PlayButton: React.FC<Props> = ({
     prepareFromRequest,
     playbackPositionTicks,
     settings?.showResumeDialog,
+    target,
   ]);
 
   const playOnTarget = useCallback(

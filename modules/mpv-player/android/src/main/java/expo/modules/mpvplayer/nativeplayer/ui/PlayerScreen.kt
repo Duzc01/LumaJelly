@@ -173,7 +173,7 @@ fun PlayerScreen(
         }
 
         // Layer 4: Buffering Spinner (center stays clean with only this spinner while buffering)
-        if (viewModel.isBuffering && !viewModel.isScrubbing && viewModel.errorMessage == null) {
+        if ((viewModel.isBuffering || viewModel.isSwitchingItem) && !viewModel.isScrubbing && viewModel.errorMessage == null) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()

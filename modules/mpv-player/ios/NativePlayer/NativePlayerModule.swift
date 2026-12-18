@@ -102,7 +102,7 @@ public class NativePlayerModule: Module {
 			let kind: NativeEngineKind
 			switch PresentRefusal.check(
 				presented: self.presented != nil,
-				streamIsValid: config.stream.toVideoLoadConfig() != nil,
+				streamIsValid: config.stream.pending || config.stream.toVideoLoadConfig() != nil,
 				engine: config.engine
 			) {
 			case let .success(checkedKind):
@@ -298,6 +298,7 @@ public class NativePlayerModule: Module {
 		// addressed to the phone must never drive the TV.
 
 		AsyncFunction("play") {
+			self.session?.viewModel.cancelItemTransition()
 			self.session?.engine.play()
 		}.runOnQueue(.main)
 

@@ -7,6 +7,7 @@ import type {
 import { useKeyEventListener } from "expo-key-event";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams } from "expo-router";
+import { useAtomValue } from "jotai";
 import {
   type FC,
   useCallback,
@@ -44,9 +45,11 @@ import { useTrickplay } from "@/hooks/useTrickplay";
 import type { TechnicalInfo } from "@/modules/mpv-player";
 import { useDownload } from "@/providers/DownloadProvider";
 import { DownloadedItem } from "@/providers/Downloads/types";
+import { userAtom } from "@/providers/JellyfinProvider";
 import { useOfflineMode } from "@/providers/OfflineModeProvider";
 import { useSettings } from "@/utils/atoms/settings";
 import { hasChapterMarkers } from "@/utils/chapters";
+import { stashDirectPlayerItem } from "@/utils/directPlayer/pendingInitialItem";
 import { routeTrackSelection } from "@/utils/directPlayer/routeTrackIndexes";
 import { resolveStartTicks } from "@/utils/directPlayer/sessionPosition";
 import { recordedTracks } from "@/utils/downloads/recordedTracks";
@@ -220,6 +223,7 @@ export const Controls: FC<Props> = ({
   transcodeReasons,
 }) => {
   const offline = useOfflineMode();
+  const user = useAtomValue(userAtom);
   const { downloadedItem } = usePlayerContext();
   const { getDownloadedItemById } = useDownload();
   const { settings } = useSettings();
@@ -816,6 +820,10 @@ export const Controls: FC<Props> = ({
           ? recorded.subtitleStreamIndex
           : defaultSubtitleIndex;
 
+      if (!offline && api && user?.Id) {
+        stashDirectPlayerItem(api, user.Id, item);
+      }
+
       // Use setParams instead of replace to avoid unmounting/remounting the player,
       // which would create a new MPV native view and crash with "mp_initialize already initialized".
       router.setParams({
@@ -845,6 +853,8 @@ export const Controls: FC<Props> = ({
       router,
       offline,
       serverVersion,
+      api,
+      user?.Id,
     ],
   );
 

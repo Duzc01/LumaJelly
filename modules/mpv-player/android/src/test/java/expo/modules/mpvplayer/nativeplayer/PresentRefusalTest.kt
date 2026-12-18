@@ -7,9 +7,16 @@ import org.junit.Test
 // presentPlayer refuses before it builds a session, in this order: a player already up, a stream
 // it cannot read, then an engine the chrome does not build, which must never start mpv in its place.
 class PresentRefusalTest {
-    private fun config(url: String = "https://media.example/video.mkv", engine: String? = "mpv") =
+    private fun config(
+        url: String = "https://media.example/video.mkv",
+        engine: String? = "mpv",
+        pending: Boolean = false,
+    ) =
         PlayerPresentConfigRecord().also {
-            it.stream = StreamConfigRecord().also { stream -> stream.url = url }
+            it.stream = StreamConfigRecord().also { stream ->
+                stream.url = url
+                stream.pending = pending
+            }
             it.engine = engine
         }
 
@@ -42,5 +49,14 @@ class PresentRefusalTest {
     @Test
     fun anUnreadableStreamIsRefusedBeforeTheEngine() {
         assertTrue(presentRefusal(presented = false, config(url = "", engine = "cast")) is InvalidStreamUrlException)
+    }
+
+    @Test
+    fun aPendingStreamOpensBeforeItsUrlArrives() {
+        assertNull(presentRefusal(presented = false, config(url = "", engine = "mpv", pending = true)))
+        assertTrue(
+            presentRefusal(presented = false, config(url = "", engine = "cast", pending = true))
+                is UnsupportedEngineException
+        )
     }
 }

@@ -235,6 +235,7 @@ test("with the gate open Play goes to the remote player", async () => {
 });
 
 test("prepares the native player for the resume position and the from-start choice", async () => {
+  mockTarget = mockNoTarget;
   const inProgress = {
     ...(item as object),
     Type: "Episode",
@@ -264,6 +265,7 @@ test("prepares the native player for the resume position and the from-start choi
 });
 
 test("prepares from the episode list's media sources without another lookup", async () => {
+  mockTarget = mockNoTarget;
   const episode = {
     ...(item as object),
     Type: "Episode",
@@ -282,6 +284,24 @@ test("prepares from the episode list's media sources without another lookup", as
     expect.objectContaining({ itemId: "item-1" }),
     { partialItem: episode },
   );
+});
+
+test("skips local native playback preparation while connected to a Cast receiver", async () => {
+  const episode = {
+    ...(item as object),
+    Type: "Episode",
+    MediaSources: [{ Id: "source-1" }],
+  } as never;
+
+  await render(
+    <PlayButton
+      item={episode}
+      selectedOptions={selectedOptions}
+      prefetchNativePlayback
+    />,
+  );
+
+  expect(mockPrepareFromRequest).not.toHaveBeenCalled();
 });
 
 // The item page loads its item without media sources and keeps the chosen one apart: the remote menus come from it.

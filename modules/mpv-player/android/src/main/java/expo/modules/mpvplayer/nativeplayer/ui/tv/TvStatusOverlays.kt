@@ -42,7 +42,7 @@ fun TvStatusOverlays(
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         // 1. Buffering Spinner
-        if (viewModel.isBuffering && viewModel.errorMessage == null) {
+        if ((viewModel.isBuffering || viewModel.isSwitchingItem) && viewModel.errorMessage == null) {
             CircularProgressIndicator(
                 color = TvPalette.OnSurface,
                 strokeWidth = 4.dp,

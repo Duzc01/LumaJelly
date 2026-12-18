@@ -79,7 +79,7 @@ fun CenterControls(
     modifier: Modifier = Modifier,
     style: TransportStyle = TransportStyle(),
     // The remote screen spins from the state of the TV (RemoteScreenModel), not from the engine's loading alone.
-    showsSpinner: Boolean = viewModel.isBuffering && !viewModel.isScrubbing && viewModel.errorMessage == null,
+    showsSpinner: Boolean = (viewModel.isBuffering || viewModel.isSwitchingItem) && !viewModel.isScrubbing && viewModel.errorMessage == null,
     // The remote screen cuts the transport while the session comes back: each button says it disabled to TalkBack.
     enabled: Boolean = true,
     // The reduced remote player has no episodes: neither previous nor next, whatever the view model holds.

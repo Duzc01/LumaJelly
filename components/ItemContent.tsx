@@ -307,6 +307,7 @@ const ItemContentMobile: React.FC<ItemContentProps> = ({
                   selectedOptions={selectedOptions}
                   item={playButtonItem ?? item}
                   colors={itemColors}
+                  prefetchNativePlayback
                   // The resume point shown is still the primary version's.
                   disabled={isVersionPending}
                 />
