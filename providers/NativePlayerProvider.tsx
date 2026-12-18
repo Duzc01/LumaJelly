@@ -55,6 +55,12 @@ import {
 import { useInvalidatePlaybackProgressCache } from "@/hooks/useRevalidatePlaybackProgressCache";
 import { useServerVersion } from "@/hooks/useServerVersion";
 import {
+  type DlnaDevice,
+  getDlnaDevices,
+  isDlnaAvailable,
+  onDlnaDevicesChanged,
+} from "@/modules/dlna-cast";
+import {
   addNativePlayerListener,
   applyNativePlayerSyncPlayCommand,
   cancelNativePlayerSyncPlayCommands,
@@ -711,12 +717,23 @@ const NativePlayerProviderInner: React.FC<{
   const [sessionVersion, setSessionVersion] = useState(0);
   const outputSheetOpenRef = useRef(false);
   const dlnaPositionOverrideTicksRef = useRef<number | null>(null);
+  const dlnaDevicesRef = useRef<DlnaDevice[]>(getDlnaDevices());
   const dlnaCast = useDlnaCast({
     api,
     item: activeDlnaContext.item,
     streamUrl: activeDlnaContext.streamUrl,
     mediaSource: activeDlnaContext.mediaSource,
     offline: activeDlnaContext.offline,
+    getStreamContext: () => {
+      const session = sessionRef.current;
+      if (!session) return null;
+      return {
+        item: session.item,
+        streamUrl: session.stream.url,
+        mediaSource: session.stream.mediaSource,
+        offline: session.offline,
+      };
+    },
     getSessionPositionTicks: () => {
       const override = dlnaPositionOverrideTicksRef.current;
       if (override !== null) return override;
@@ -731,6 +748,26 @@ const NativePlayerProviderInner: React.FC<{
   const dlnaCastRef = useRef(dlnaCast);
   dlnaCastRef.current = dlnaCast;
 
+  const pushDlnaDevicesToPicker = useCallback((devices: DlnaDevice[]) => {
+    const activeId = dlnaCastRef.current.activeDevice?.id ?? null;
+    void updateOutputPickerDlnaDevices(
+      devices.map((device) => ({
+        id: device.id,
+        name: device.name,
+        connected: device.id === activeId,
+      })),
+    ).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const subscription = onDlnaDevicesChanged((nextDevices) => {
+      dlnaDevicesRef.current = nextDevices;
+      if (!outputSheetOpenRef.current) return;
+      pushDlnaDevicesToPicker(nextDevices);
+    });
+    return () => subscription.remove();
+  }, [pushDlnaDevicesToPicker]);
+
   useEffect(() => {
     const subscription = onOutputPickerDismissed(() => {
       if (!outputSheetOpenRef.current) return;
@@ -744,14 +781,9 @@ const NativePlayerProviderInner: React.FC<{
   const dlnaActiveId = dlnaCast.activeDevice?.id ?? null;
   useEffect(() => {
     if (!outputSheetOpenRef.current) return;
-    void updateOutputPickerDlnaDevices(
-      dlnaDevices.map((device) => ({
-        id: device.id,
-        name: device.name,
-        connected: device.id === dlnaActiveId,
-      })),
-    ).catch(() => {});
-  }, [dlnaDevices, dlnaActiveId]);
+    dlnaDevicesRef.current = dlnaDevices;
+    pushDlnaDevicesToPicker(dlnaDevices);
+  }, [dlnaDevices, dlnaActiveId, pushDlnaDevicesToPicker]);
   const nativePipRef = useRef(false);
   // How the last session's player closed, for a request that was meant to
   // swap into it (beginSession).
@@ -3852,16 +3884,23 @@ const NativePlayerProviderInner: React.FC<{
       ),
       addNativePlayerListener("onOutputSheetOpened", () => {
         const controller = dlnaCastRef.current;
-        if (!controller.canDlna) return;
+        const session = sessionRef.current;
+        const canDiscoverDlna =
+          !Platform.isTV &&
+          !syncRef.current.enabled &&
+          !session?.offline &&
+          isDlnaAvailable();
+        if (!canDiscoverDlna) return;
         outputSheetOpenRef.current = true;
         controller.startDiscovery();
-        void updateOutputPickerDlnaDevices(
-          controller.devices.map((device) => ({
-            id: device.id,
-            name: device.name,
-            connected: device.id === controller.activeDevice?.id,
-          })),
-        ).catch(() => {});
+        const knownDevices =
+          dlnaDevicesRef.current.length > 0
+            ? dlnaDevicesRef.current
+            : controller.devices.length > 0
+              ? controller.devices
+              : getDlnaDevices();
+        dlnaDevicesRef.current = knownDevices;
+        pushDlnaDevicesToPicker(knownDevices);
       }),
       addNativePlayerListener(
         "onDlnaAction",
@@ -3889,9 +3928,12 @@ const NativePlayerProviderInner: React.FC<{
             if (wasPlaying) void nativePlayerPlay();
             return;
           }
-          const device = controller.devices.find(
-            (candidate) => candidate.id === deviceId,
-          );
+          const findDevice = (list: DlnaDevice[]) =>
+            list.find((candidate) => candidate.id === deviceId);
+          const device =
+            findDevice(dlnaDevicesRef.current) ??
+            findDevice(controller.devices) ??
+            findDevice(getDlnaDevices());
           if (!device || syncRef.current.enabled) {
             if (wasPlaying) void nativePlayerPlay();
             return;

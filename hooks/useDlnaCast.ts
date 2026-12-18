@@ -28,10 +28,18 @@ import {
   resolveDlnaMimeType,
   resolveDlnaStreamUrl,
 } from "@/utils/dlna/dlnaMedia";
+import { writeErrorLog } from "@/utils/log";
 import { ticksToSeconds } from "@/utils/time";
 
 const STATUS_POLL_INTERVAL_MS = 1500;
 const DISCOVERY_SPINNER_MS = 6000;
+
+export interface DlnaStreamContext {
+  item?: BaseItemDto | null;
+  streamUrl?: string | null;
+  mediaSource?: MediaSourceInfo | null;
+  offline?: boolean;
+}
 
 interface UseDlnaCastParams {
   api: Api | null;
@@ -39,6 +47,7 @@ interface UseDlnaCastParams {
   streamUrl?: string | null;
   mediaSource?: MediaSourceInfo | null;
   offline: boolean;
+  getStreamContext?: () => DlnaStreamContext | null;
   getSessionPositionTicks: () => number;
   pause: () => void;
   setPlaying: (playing: boolean) => void;
@@ -76,6 +85,7 @@ export function useDlnaCast({
   streamUrl,
   mediaSource,
   offline,
+  getStreamContext,
   getSessionPositionTicks,
   pause,
   setPlaying,
@@ -85,10 +95,6 @@ export function useDlnaCast({
   const resolvedUrl = useMemo(
     () => resolveDlnaStreamUrl(streamUrl, api),
     [streamUrl, api],
-  );
-  const mimeType = useMemo(
-    () => resolveDlnaMimeType(mediaSource?.Container, resolvedUrl),
-    [mediaSource?.Container, resolvedUrl],
   );
   const durationSec = useMemo(() => {
     const ticks = mediaSource?.RunTimeTicks ?? item?.RunTimeTicks ?? 0;
@@ -113,6 +119,8 @@ export function useDlnaCast({
 
   const spinnerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
+  const getStreamContextRef = useRef(getStreamContext);
+  getStreamContextRef.current = getStreamContext;
 
   useEffect(() => {
     mountedRef.current = true;
@@ -136,7 +144,10 @@ export function useDlnaCast({
   }, []);
 
   const beginDiscovery = useCallback(() => {
-    if (!canDlna) return;
+    const liveOffline = getStreamContextRef.current?.()?.offline ?? offline;
+    const discoverableNow =
+      !Platform.isTV && !liveOffline && !syncPlay.enabled && isDlnaAvailable();
+    if (!discoverableNow) return;
     setError(null);
     setDiscovering(true);
     setDevices(getDlnaDevices());
@@ -154,7 +165,7 @@ export function useDlnaCast({
         setError(err instanceof Error ? err.message : String(err));
       }
     });
-  }, [canDlna]);
+  }, [offline, syncPlay.enabled]);
 
   const stopDiscovery = useCallback(() => {
     setDiscovering(false);
@@ -218,7 +229,29 @@ export function useDlnaCast({
 
   const castToDevice = useCallback(
     async (device: DlnaDevice) => {
-      if (!resolvedUrl || !canDlna) {
+      const liveContext = getStreamContextRef.current?.();
+      const effectiveItem = liveContext?.item ?? item;
+      const effectiveMediaSource = liveContext?.mediaSource ?? mediaSource;
+      const effectiveOffline = liveContext?.offline ?? offline;
+      const effectiveResolvedUrl = liveContext?.streamUrl
+        ? resolveDlnaStreamUrl(liveContext.streamUrl, api)
+        : resolvedUrl;
+      const effectiveMimeType = resolveDlnaMimeType(
+        effectiveMediaSource?.Container,
+        effectiveResolvedUrl,
+      );
+      const effectiveTicks =
+        effectiveMediaSource?.RunTimeTicks ?? effectiveItem?.RunTimeTicks ?? 0;
+      const effectiveDurationSec =
+        effectiveTicks > 0 ? ticksToSeconds(effectiveTicks) : durationSec;
+      const canCastNow =
+        !Platform.isTV &&
+        !effectiveOffline &&
+        !syncPlay.enabled &&
+        Boolean(effectiveResolvedUrl) &&
+        isDlnaAvailable();
+
+      if (!effectiveResolvedUrl || !canCastNow) {
         const message = t("dlna.load_failed");
         if (mountedRef.current) setError(message);
         throw new Error(message);
@@ -226,16 +259,18 @@ export function useDlnaCast({
       setError(null);
       setCastingDeviceId(device.id);
       const startPositionSec =
-        item?.Type === "TvChannel"
+        effectiveItem?.Type === "TvChannel"
           ? 0
           : ticksToSeconds(getSessionPositionTicks());
       try {
         await loadDlnaMedia({
           deviceId: device.id,
-          url: resolvedUrl,
-          title: item?.Name || "Video",
-          mimeType,
-          ...(durationSec > 0 ? { durationSec } : {}),
+          url: effectiveResolvedUrl,
+          title: effectiveItem?.Name || "Video",
+          mimeType: effectiveMimeType,
+          ...(effectiveDurationSec > 0
+            ? { durationSec: effectiveDurationSec }
+            : {}),
           startPositionSec,
         });
         if (!mountedRef.current) return;
@@ -246,13 +281,26 @@ export function useDlnaCast({
         setStatus({
           transportState: "PLAYING",
           positionSec: startPositionSec,
-          durationSec,
+          durationSec: effectiveDurationSec,
           volume: null,
           muted: null,
         });
         stopDiscovery();
         void pollStatus(device.id);
       } catch (cause) {
+        const errorCode =
+          typeof cause === "object" &&
+          cause !== null &&
+          "code" in cause &&
+          typeof (cause as { code?: unknown }).code === "string"
+            ? (cause as { code: string }).code
+            : undefined;
+        writeErrorLog("DLNA cast loadMedia failed", {
+          deviceId: device.id,
+          deviceName: device.name,
+          code: errorCode,
+          error: cause instanceof Error ? cause.message : String(cause),
+        });
         const message = t("dlna.load_failed");
         if (mountedRef.current) setError(message);
         throw new Error(message, { cause });
@@ -263,13 +311,14 @@ export function useDlnaCast({
       }
     },
     [
-      canDlna,
+      api,
+      item,
+      mediaSource,
+      offline,
+      syncPlay.enabled,
       t,
       resolvedUrl,
-      item?.Type,
-      item?.Name,
       getSessionPositionTicks,
-      mimeType,
       durationSec,
       setPlaying,
       pause,

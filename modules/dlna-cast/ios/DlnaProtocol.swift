@@ -33,6 +33,8 @@ enum DlnaProtocol {
   static let serviceAvTransport = "urn:schemas-upnp-org:service:AVTransport:1"
   static let serviceRenderingControl = "urn:schemas-upnp-org:service:RenderingControl:1"
   static let targetMediaRenderer = "urn:schemas-upnp-org:device:MediaRenderer:1"
+  static let targetRootDevice = "upnp:rootdevice"
+  static let targetSsdpAll = "ssdp:all"
 
   static func buildMSearchRequest(searchTarget: String, mxSeconds: Int = 3) -> String {
     return [
@@ -63,8 +65,14 @@ enum DlnaProtocol {
   }
 
   static func parseDeviceDescription(location: String, data: Data) -> DlnaDeviceRecord? {
+    let sanitizedData: Data
+    if data.count >= 3, data[0] == 0xEF, data[1] == 0xBB, data[2] == 0xBF {
+      sanitizedData = data.dropFirst(3)
+    } else {
+      sanitizedData = data
+    }
     let delegate = DeviceDescriptionParser(location: location)
-    let parser = XMLParser(data: data)
+    let parser = XMLParser(data: sanitizedData)
     parser.delegate = delegate
     parser.shouldProcessNamespaces = false
     guard parser.parse() else { return nil }
@@ -139,7 +147,7 @@ enum DlnaProtocol {
       + "<item id=\"0\" parentID=\"-1\" restricted=\"1\">"
       + "<dc:title>\(safeTitle)</dc:title>"
       + "<upnp:class>object.item.videoItem.movie</upnp:class>"
-      + "<res protocolInfo=\"http-get:*:\(safeMime):DLNA.ORG_OP=01;DLNA.ORG_FLAGS=01700000000000000000000000000000\"\(durationAttr)>"
+      + "<res protocolInfo=\"http-get:*:\(safeMime):*\"\(durationAttr)>"
       + "\(safeUrl)</res>"
       + "</item></DIDL-Lite>"
   }
@@ -175,6 +183,10 @@ private final class DeviceDescriptionParser: NSObject, XMLParserDelegate {
   private var friendlyName: String?
   private var manufacturer: String?
   private var modelName: String?
+  private var fallbackUdn: String?
+  private var fallbackFriendlyName: String?
+  private var fallbackManufacturer: String?
+  private var fallbackModelName: String?
 
   private var deviceDepth = 0
   private var inService = false
@@ -228,13 +240,37 @@ private final class DeviceDescriptionParser: NSObject, XMLParserDelegate {
     case "URLBase":
       if !trimmed.isEmpty { urlBase = trimmed }
     case "UDN":
-      if deviceDepth == 1 && (udn == nil || udn?.isEmpty == true) && !trimmed.isEmpty { udn = trimmed }
+      if !trimmed.isEmpty {
+        if deviceDepth == 1 && (udn == nil || udn?.isEmpty == true) {
+          udn = trimmed
+        } else if deviceDepth > 1 && (fallbackUdn == nil || fallbackUdn?.isEmpty == true) {
+          fallbackUdn = trimmed
+        }
+      }
     case "friendlyName":
-      if deviceDepth == 1 && (friendlyName == nil || friendlyName?.isEmpty == true) && !trimmed.isEmpty { friendlyName = trimmed }
+      if !trimmed.isEmpty {
+        if deviceDepth == 1 && (friendlyName == nil || friendlyName?.isEmpty == true) {
+          friendlyName = trimmed
+        } else if deviceDepth > 1 && (fallbackFriendlyName == nil || fallbackFriendlyName?.isEmpty == true) {
+          fallbackFriendlyName = trimmed
+        }
+      }
     case "manufacturer":
-      if deviceDepth == 1 && (manufacturer == nil || manufacturer?.isEmpty == true) && !trimmed.isEmpty { manufacturer = trimmed }
+      if !trimmed.isEmpty {
+        if deviceDepth == 1 && (manufacturer == nil || manufacturer?.isEmpty == true) {
+          manufacturer = trimmed
+        } else if deviceDepth > 1 && (fallbackManufacturer == nil || fallbackManufacturer?.isEmpty == true) {
+          fallbackManufacturer = trimmed
+        }
+      }
     case "modelName":
-      if deviceDepth == 1 && (modelName == nil || modelName?.isEmpty == true) && !trimmed.isEmpty { modelName = trimmed }
+      if !trimmed.isEmpty {
+        if deviceDepth == 1 && (modelName == nil || modelName?.isEmpty == true) {
+          modelName = trimmed
+        } else if deviceDepth > 1 && (fallbackModelName == nil || fallbackModelName?.isEmpty == true) {
+          fallbackModelName = trimmed
+        }
+      }
     case "serviceType":
       if inService && !trimmed.isEmpty { currentServiceType = trimmed }
     case "controlURL":
@@ -265,13 +301,17 @@ private final class DeviceDescriptionParser: NSObject, XMLParserDelegate {
   func buildRecord() -> DlnaDeviceRecord? {
     guard let avTransportUrl else { return nil }
     let host = URL(string: location)?.host
-    let deviceId = (udn?.isEmpty == false ? udn : nil) ?? location
-    let displayName = (friendlyName?.isEmpty == false ? friendlyName : nil) ?? modelName ?? host ?? "DLNA Device"
+    let resolvedUdn = (udn?.isEmpty == false ? udn : nil) ?? (fallbackUdn?.isEmpty == false ? fallbackUdn : nil)
+    let resolvedFriendlyName = (friendlyName?.isEmpty == false ? friendlyName : nil) ?? (fallbackFriendlyName?.isEmpty == false ? fallbackFriendlyName : nil)
+    let resolvedManufacturer = (manufacturer?.isEmpty == false ? manufacturer : nil) ?? (fallbackManufacturer?.isEmpty == false ? fallbackManufacturer : nil)
+    let resolvedModelName = (modelName?.isEmpty == false ? modelName : nil) ?? (fallbackModelName?.isEmpty == false ? fallbackModelName : nil)
+    let deviceId = resolvedUdn ?? location
+    let displayName = resolvedFriendlyName ?? resolvedModelName ?? host ?? "DLNA Device"
     return DlnaDeviceRecord(
       id: deviceId,
       name: displayName,
-      manufacturer: manufacturer,
-      modelName: modelName,
+      manufacturer: resolvedManufacturer,
+      modelName: resolvedModelName,
       location: location,
       avTransportUrl: avTransportUrl,
       avTransportServiceType: avTransportServiceType,

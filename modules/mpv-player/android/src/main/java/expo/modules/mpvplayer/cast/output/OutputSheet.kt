@@ -116,6 +116,7 @@ fun OutputSheetHost(
     var state by remember { mutableStateOf(controller.state) }
     DisposableEffect(controller) {
         controller.onState = { state = it }
+        state = controller.state
         onDispose { controller.onState = null }
     }
     val widthDp = LocalConfiguration.current.screenWidthDp

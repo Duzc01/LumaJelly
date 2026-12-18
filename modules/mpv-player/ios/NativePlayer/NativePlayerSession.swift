@@ -143,7 +143,6 @@ final class NativePlayerSession: PresentedPlayer {
 			guard let viewModel else { return }
 			let presenter = OutputPickerPresenter.shared
 			presenter.strings = OutputPickerStrings(viewModel.outputPickerStrings)
-			viewModel.notifyOutputSheetOpened()
 			presenter.present(
 				anchor: anchor, playingHere: viewModel.metadata?.title,
 				dlnaDevices: presenter.cachedDlnaDevices,
@@ -153,6 +152,7 @@ final class NativePlayerSession: PresentedPlayer {
 			) {
 				GCKCastContext.sharedInstance().presentDefaultExpandedMediaControls()
 			}
+				viewModel.notifyOutputSheetOpened()
 		}
 	}
 	#endif

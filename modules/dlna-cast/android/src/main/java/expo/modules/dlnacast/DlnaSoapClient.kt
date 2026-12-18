@@ -7,8 +7,8 @@ import java.net.URL
 import java.nio.charset.StandardCharsets
 
 object DlnaSoapClient {
-  private const val CONNECT_TIMEOUT_MS = 4_000
-  private const val READ_TIMEOUT_MS = 6_000
+  private const val CONNECT_TIMEOUT_MS = 5_000
+  private const val READ_TIMEOUT_MS = 10_000
 
   @Throws(IOException::class)
   fun invoke(

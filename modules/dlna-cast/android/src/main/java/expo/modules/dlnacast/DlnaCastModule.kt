@@ -3,6 +3,7 @@ package expo.modules.dlnacast
 import android.app.UiModeManager
 import android.content.Context
 import android.content.res.Configuration
+import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.IOException
@@ -36,6 +37,20 @@ class DlnaCastModule : Module() {
   private fun requireDevice(deviceId: String): DlnaDeviceRecord =
     ensureDiscovery().findDevice(deviceId)
       ?: throw IOException("DLNA device not found: $deviceId")
+
+  private fun queryTransportState(device: DlnaDeviceRecord): String {
+    val transportXml = runCatching {
+      DlnaSoapClient.invoke(
+        device.avTransportUrl,
+        device.avTransportServiceType,
+        "GetTransportInfo",
+        "<InstanceID>0</InstanceID>",
+      )
+    }.getOrNull()
+    return transportXml
+      ?.let { DlnaProtocol.extractXmlTagValue(it, "CurrentTransportState") }
+      ?.uppercase() ?: "UNKNOWN"
+  }
 
   override fun definition() = ModuleDefinition {
     Name("LumaDlnaCast")
@@ -80,14 +95,16 @@ class DlnaCastModule : Module() {
       }
 
       val device = requireDevice(deviceId)
-      // Best-effort Stop first: some renderers reject SetAVTransportURI while actively playing.
-      runCatching {
+      val stopped = runCatching {
         DlnaSoapClient.invoke(
           device.avTransportUrl,
           device.avTransportServiceType,
           "Stop",
           "<InstanceID>0</InstanceID>",
         )
+      }
+      if (stopped.isSuccess) {
+        runCatching { Thread.sleep(200) }
       }
 
       val didl = if (options["omitMetadata"] == true) {
@@ -106,13 +123,31 @@ class DlnaCastModule : Module() {
         "SetAVTransportURI",
         setUriBody,
       )
+      runCatching { Thread.sleep(150) }
 
-      DlnaSoapClient.invoke(
-        device.avTransportUrl,
-        device.avTransportServiceType,
-        "Play",
-        "<InstanceID>0</InstanceID><Speed>1</Speed>",
-      )
+      try {
+        DlnaSoapClient.invoke(
+          device.avTransportUrl,
+          device.avTransportServiceType,
+          "Play",
+          "<InstanceID>0</InstanceID><Speed>1</Speed>",
+        )
+      } catch (playError: CodedException) {
+        if (playError.code != "ERR_DLNA_PLAY") throw playError
+        if (queryTransportState(device) != "PLAYING") {
+          runCatching { Thread.sleep(400) }
+          try {
+            DlnaSoapClient.invoke(
+              device.avTransportUrl,
+              device.avTransportServiceType,
+              "Play",
+              "<InstanceID>0</InstanceID><Speed>1</Speed>",
+            )
+          } catch (retryError: Exception) {
+            if (queryTransportState(device) != "PLAYING") throw retryError
+          }
+        }
+      }
 
       if (startPositionSec > 2.0) {
         val target = DlnaProtocol.formatDlnaDuration(startPositionSec)

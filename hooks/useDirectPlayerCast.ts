@@ -7,6 +7,11 @@ import { Alert, Platform } from "react-native";
 import useRouter from "@/hooks/useAppRouter";
 import type { DlnaCastController } from "@/hooks/useDlnaCast";
 import {
+  type DlnaDevice,
+  getDlnaDevices,
+  onDlnaDevicesChanged,
+} from "@/modules/dlna-cast";
+import {
   castClientFor,
   dismissOutputPicker,
   onOutputPickerAction,
@@ -91,6 +96,7 @@ export function useDirectPlayerCast({
   const handOffPendingRef = useRef(false);
   const sheetOpenedRef = useRef(false);
   const handOffCountRef = useRef(0);
+  const dlnaDevicesRef = useRef<DlnaDevice[]>([]);
 
   const latestRef = useRef({
     api,
@@ -168,9 +174,14 @@ export function useDirectPlayerCast({
           controller.openRemoteSheet();
           return;
         }
-        const device = deviceId
-          ? controller.devices.find((candidate) => candidate.id === deviceId)
-          : undefined;
+        const findDevice = (list: DlnaDevice[]) =>
+          deviceId
+            ? list.find((candidate) => candidate.id === deviceId)
+            : undefined;
+        const device =
+          findDevice(controller.devices) ??
+          findDevice(dlnaDevicesRef.current) ??
+          findDevice(getDlnaDevices());
         if (!device) return;
         void controller
           .castToDevice(device)
@@ -310,10 +321,27 @@ export function useDirectPlayerCast({
     return () => subscription.remove();
   }, []);
 
+  useEffect(() => {
+    const subscription = onDlnaDevicesChanged((nextDevices) => {
+      dlnaDevicesRef.current = nextDevices;
+      if (!mountedRef.current || !sheetOpenedRef.current) return;
+      const activeId = latestRef.current.dlna?.activeDevice?.id ?? null;
+      void updateOutputPickerDlnaDevices(
+        nextDevices.map((device) => ({
+          id: device.id,
+          name: device.name,
+          connected: device.id === activeId,
+        })),
+      ).catch(() => {});
+    });
+    return () => subscription.remove();
+  }, []);
+
   const dlnaDevices = dlna?.devices;
   const dlnaActiveId = dlna?.activeDevice?.id ?? null;
   useEffect(() => {
     if (!sheetOpenedRef.current || !dlnaDevices) return;
+    dlnaDevicesRef.current = dlnaDevices;
     void updateOutputPickerDlnaDevices(
       dlnaDevices.map((device) => ({
         id: device.id,
@@ -326,7 +354,15 @@ export function useDirectPlayerCast({
   const openCastPicker = useCallback(async () => {
     if (!canCast) return;
     const controller = latestRef.current.dlna;
-    if (controller?.canDlna) controller.startDiscovery();
+    if (controller?.canDlna) {
+      controller.startDiscovery();
+    }
+    const initialDevices =
+      controller?.devices && controller.devices.length > 0
+        ? controller.devices
+        : dlnaDevicesRef.current.length > 0
+          ? dlnaDevicesRef.current
+          : getDlnaDevices();
     try {
       const opened = await presentOutputPicker({
         strings: buildOutputPickerStrings(t),
@@ -334,7 +370,7 @@ export function useDirectPlayerCast({
         playHere: false,
         handOff: true,
         dlnaDevices: controller?.canDlna
-          ? controller.devices.map((device) => ({
+          ? initialDevices.map((device) => ({
               id: device.id,
               name: device.name,
               connected: device.id === controller.activeDevice?.id,
@@ -346,8 +382,14 @@ export function useDirectPlayerCast({
         handOffPendingRef.current = true;
         const current = latestRef.current.dlna;
         if (current?.canDlna) {
+          const latestDevices =
+            dlnaDevicesRef.current.length > 0
+              ? dlnaDevicesRef.current
+              : current.devices.length > 0
+                ? current.devices
+                : getDlnaDevices();
           void updateOutputPickerDlnaDevices(
-            current.devices.map((device) => ({
+            latestDevices.map((device) => ({
               id: device.id,
               name: device.name,
               connected: device.id === current.activeDevice?.id,

@@ -35,6 +35,8 @@ object DlnaProtocol {
   const val SERVICE_AV_TRANSPORT = "urn:schemas-upnp-org:service:AVTransport:1"
   const val SERVICE_RENDERING_CONTROL = "urn:schemas-upnp-org:service:RenderingControl:1"
   const val TARGET_MEDIA_RENDERER = "urn:schemas-upnp-org:device:MediaRenderer:1"
+  const val TARGET_ROOT_DEVICE = "upnp:rootdevice"
+  const val TARGET_SSDP_ALL = "ssdp:all"
 
   fun buildMSearchRequest(searchTarget: String, mxSeconds: Int = 3): String =
     buildString {
@@ -62,15 +64,20 @@ object DlnaProtocol {
   }
 
   fun parseDeviceDescription(location: String, xml: String): DlnaDeviceRecord? {
+    val sanitizedXml = xml.removePrefix("\uFEFF").trimStart()
     val factory = XmlPullParserFactory.newInstance().apply { isNamespaceAware = false }
     val parser = factory.newPullParser()
-    parser.setInput(StringReader(xml))
+    parser.setInput(StringReader(sanitizedXml))
 
     var urlBase: String? = null
     var udn: String? = null
     var friendlyName: String? = null
     var manufacturer: String? = null
     var modelName: String? = null
+    var fallbackUdn: String? = null
+    var fallbackFriendlyName: String? = null
+    var fallbackManufacturer: String? = null
+    var fallbackModelName: String? = null
 
     var inService = false
     var currentServiceType: String? = null
@@ -94,11 +101,27 @@ object DlnaProtocol {
               currentServiceType = null
               currentControlUrl = null
             }
-            "URLBase" -> urlBase = safeNextText(parser)
-            "UDN" -> if (deviceDepth == 1 && udn.isNullOrBlank()) udn = safeNextText(parser)
-            "friendlyName" -> if (deviceDepth == 1 && friendlyName.isNullOrBlank()) friendlyName = safeNextText(parser)
-            "manufacturer" -> if (deviceDepth == 1 && manufacturer.isNullOrBlank()) manufacturer = safeNextText(parser)
-            "modelName" -> if (deviceDepth == 1 && modelName.isNullOrBlank()) modelName = safeNextText(parser)
+            "URLBase" -> urlBase = safeNextText(parser)?.takeIf { it.isNotBlank() }
+            "UDN" -> {
+              val text = safeNextText(parser)
+              if (deviceDepth == 1 && udn.isNullOrBlank()) udn = text
+              else if (deviceDepth > 1 && fallbackUdn.isNullOrBlank()) fallbackUdn = text
+            }
+            "friendlyName" -> {
+              val text = safeNextText(parser)
+              if (deviceDepth == 1 && friendlyName.isNullOrBlank()) friendlyName = text
+              else if (deviceDepth > 1 && fallbackFriendlyName.isNullOrBlank()) fallbackFriendlyName = text
+            }
+            "manufacturer" -> {
+              val text = safeNextText(parser)
+              if (deviceDepth == 1 && manufacturer.isNullOrBlank()) manufacturer = text
+              else if (deviceDepth > 1 && fallbackManufacturer.isNullOrBlank()) fallbackManufacturer = text
+            }
+            "modelName" -> {
+              val text = safeNextText(parser)
+              if (deviceDepth == 1 && modelName.isNullOrBlank()) modelName = text
+              else if (deviceDepth > 1 && fallbackModelName.isNullOrBlank()) fallbackModelName = text
+            }
             "serviceType" -> if (inService) currentServiceType = safeNextText(parser)
             "controlURL" -> if (inService) currentControlUrl = safeNextText(parser)
           }
@@ -108,8 +131,8 @@ object DlnaProtocol {
           when (tag) {
             "device" -> if (deviceDepth > 0) deviceDepth--
             "service" -> {
-              val serviceType = currentServiceType.orEmpty()
-              val controlUrl = currentControlUrl.orEmpty()
+              val serviceType = currentServiceType.orEmpty().trim()
+              val controlUrl = currentControlUrl.orEmpty().trim()
               if (controlUrl.isNotBlank()) {
                 val resolved = resolveUrl(urlBase ?: location, controlUrl)
                 if (serviceType.contains("AVTransport", ignoreCase = true) && avTransportUrl == null) {
@@ -132,14 +155,18 @@ object DlnaProtocol {
 
     val resolvedAvTransport = avTransportUrl ?: return null
     val host = runCatching { URI(location).host }.getOrNull()
-    val deviceId = udn?.takeIf { it.isNotBlank() } ?: location
-    val displayName = friendlyName?.takeIf { it.isNotBlank() } ?: modelName ?: host ?: "DLNA Device"
+    val resolvedUdn = udn?.takeIf { it.isNotBlank() } ?: fallbackUdn?.takeIf { it.isNotBlank() }
+    val resolvedFriendlyName = friendlyName?.takeIf { it.isNotBlank() } ?: fallbackFriendlyName?.takeIf { it.isNotBlank() }
+    val resolvedManufacturer = manufacturer?.takeIf { it.isNotBlank() } ?: fallbackManufacturer?.takeIf { it.isNotBlank() }
+    val resolvedModelName = modelName?.takeIf { it.isNotBlank() } ?: fallbackModelName?.takeIf { it.isNotBlank() }
+    val deviceId = resolvedUdn ?: location
+    val displayName = resolvedFriendlyName ?: resolvedModelName ?: host ?: "DLNA Device"
 
     return DlnaDeviceRecord(
       id = deviceId,
       name = displayName,
-      manufacturer = manufacturer?.takeIf { it.isNotBlank() },
-      modelName = modelName?.takeIf { it.isNotBlank() },
+      manufacturer = resolvedManufacturer,
+      modelName = resolvedModelName,
       location = location,
       avTransportUrl = resolvedAvTransport,
       avTransportServiceType = avTransportServiceType,
@@ -216,7 +243,7 @@ object DlnaProtocol {
       append("<item id=\"0\" parentID=\"-1\" restricted=\"1\">")
       append("<dc:title>$safeTitle</dc:title>")
       append("<upnp:class>object.item.videoItem.movie</upnp:class>")
-      append("<res protocolInfo=\"http-get:*:$safeMime:DLNA.ORG_OP=01;DLNA.ORG_FLAGS=01700000000000000000000000000000\"$durationAttr>")
+      append("<res protocolInfo=\"http-get:*:$safeMime:*\"$durationAttr>")
       append(safeUrl)
       append("</res>")
       append("</item>")

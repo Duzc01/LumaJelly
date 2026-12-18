@@ -3,8 +3,23 @@ import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client";
 import { act, renderHook } from "@testing-library/react-native";
 import { Alert } from "react-native";
 import type { DlnaCastController } from "@/hooks/useDlnaCast";
+import type { DlnaDevice } from "@/modules/dlna-cast";
 import type { OutputPickerAction } from "@/modules/mpv-player/src/cast";
 import { useDirectPlayerCast } from "./useDirectPlayerCast";
+
+let mockNativeDlnaDevices: DlnaDevice[] = [];
+const mockDlnaDeviceListeners = new Set<(devices: DlnaDevice[]) => void>();
+jest.mock("@/modules/dlna-cast", () => ({
+  getDlnaDevices: () => mockNativeDlnaDevices,
+  onDlnaDevicesChanged: (listener: (devices: DlnaDevice[]) => void) => {
+    mockDlnaDeviceListeners.add(listener);
+    return {
+      remove: () => {
+        mockDlnaDeviceListeners.delete(listener);
+      },
+    };
+  },
+}));
 
 const mockBack = jest.fn();
 const mockPush = jest.fn();
@@ -98,6 +113,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockActionListeners.clear();
   mockDismissListeners.clear();
+  mockNativeDlnaDevices = [];
+  mockDlnaDeviceListeners.clear();
   mockSyncPlayEnabled = false;
   mockRemoteRouted = true;
   mockTargetState = {
@@ -343,5 +360,69 @@ test("adds DLNA devices to the shared output sheet and handles DLNA actions", as
   });
   expect(dlna.stopDiscovery).toHaveBeenCalledTimes(1);
 
+  await unmount();
+});
+
+test("pushes newly discovered DLNA devices directly to the open sheet and resolves clicks", async () => {
+  const discovered: DlnaDevice = {
+    id: "dlna-late",
+    name: "Bedroom TV",
+    manufacturer: "Xiaomi",
+    modelName: "MiTV",
+    location: "http://192.168.1.60:49152/description.xml",
+    avTransportUrl: "http://192.168.1.60:49152/AVTransport/control",
+    renderingControlUrl: null,
+    host: "192.168.1.60",
+  };
+  const dlna = {
+    canDlna: true,
+    devices: [],
+    activeDevice: null,
+    startDiscovery: jest.fn(),
+    stopDiscovery: jest.fn(),
+    castToDevice: jest.fn(async () => {}),
+    openRemoteSheet: jest.fn(),
+  } as unknown as DlnaCastController;
+
+  const { result, unmount } = await renderHook(() =>
+    useDirectPlayerCast({
+      api: mockApi,
+      userId: "user-1",
+      item: mockItem,
+      offline: false,
+      subtitleIndex: -1,
+      isPlayingRef: { current: true },
+      getSessionPositionTicks: () => 0,
+      play: jest.fn(),
+      pause: jest.fn(),
+      setPlaying: jest.fn(),
+      dlna,
+    }),
+  );
+
+  await act(async () => {
+    await result.current.openCastPicker();
+  });
+
+  await act(async () => {
+    mockNativeDlnaDevices = [discovered];
+    for (const listener of mockDlnaDeviceListeners) {
+      listener([discovered]);
+    }
+  });
+
+  expect(mockUpdateOutputPickerDlnaDevices).toHaveBeenLastCalledWith([
+    { id: "dlna-late", name: "Bedroom TV", connected: false },
+  ]);
+
+  await act(async () => {
+    for (const listener of mockActionListeners) {
+      listener("dlnaCast", "dlna-late");
+    }
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+
+  expect(dlna.castToDevice).toHaveBeenCalledWith(discovered);
   await unmount();
 });

@@ -518,6 +518,52 @@ jest.mock("@/modules/mpv-player/src/cast/CastModule", () => ({
   __esModule: true,
   CastNative: require("@/test-utils/cast").castDoubleModule(() => mockCast),
 }));
+type MockDlnaDevice = {
+  id: string;
+  name: string;
+  manufacturer: string | null;
+  modelName: string | null;
+  location: string;
+  avTransportUrl: string;
+  renderingControlUrl: string | null;
+  host: string | null;
+};
+const mockDlnaState = {
+  available: true,
+  devices: [] as MockDlnaDevice[],
+  listeners: new Set<(devices: MockDlnaDevice[]) => void>(),
+  startDiscovery: jest.fn(async () => {}),
+  stopDiscovery: jest.fn(async () => {}),
+  loadMedia: jest.fn(async (_options: unknown) => {}),
+};
+jest.mock("@/modules/dlna-cast", () => ({
+  isDlnaAvailable: () => mockDlnaState.available,
+  getDlnaDevices: () => mockDlnaState.devices,
+  startDlnaDiscovery: () => mockDlnaState.startDiscovery(),
+  stopDlnaDiscovery: () => mockDlnaState.stopDiscovery(),
+  loadDlnaMedia: (options: unknown) => mockDlnaState.loadMedia(options),
+  playDlna: jest.fn(async () => {}),
+  pauseDlna: jest.fn(async () => {}),
+  stopDlna: jest.fn(async () => {}),
+  seekDlna: jest.fn(async () => {}),
+  getDlnaPlaybackStatus: jest.fn(async () => ({
+    transportState: "PLAYING",
+    positionSec: 0,
+    durationSec: 1800,
+    volume: null,
+    muted: null,
+  })),
+  setDlnaVolume: jest.fn(async () => {}),
+  setDlnaMute: jest.fn(async () => {}),
+  onDlnaDevicesChanged: (listener: (devices: MockDlnaDevice[]) => void) => {
+    mockDlnaState.listeners.add(listener);
+    return {
+      remove: () => {
+        mockDlnaState.listeners.delete(listener);
+      },
+    };
+  },
+}));
 const mockSendToReceiver = jest.fn(
   async (..._args: unknown[]): Promise<unknown> => ({
     status: "loaded" as const,
@@ -712,6 +758,12 @@ beforeEach(() => {
   nativePlayerMock.updateNativePlayerTrackMenus.mockClear();
   nativePlayerMock.updateNativePlayerTrickplay.mockClear();
   delete mockSettings.autoPlayNextEpisode;
+  mockDlnaState.available = true;
+  mockDlnaState.devices = [];
+  mockDlnaState.listeners.clear();
+  mockDlnaState.startDiscovery.mockClear();
+  mockDlnaState.stopDiscovery.mockClear();
+  mockDlnaState.loadMedia.mockClear();
   api.mock.reset();
   api.mock.onAny().reply(200, {});
   log.logAndCaptureError.mockClear();
@@ -2770,6 +2822,58 @@ describe("a Live TV stream", () => {
       )
       .map((request) => JSON.parse(request.data).CanSeek);
     expect(canSeek).toEqual([false]);
+  });
+});
+
+describe("DLNA output sheet discovery and casting", () => {
+  test("starts discovery on output sheet open, forwards live devices, and casts on tap", async () => {
+    await mount();
+    await open("item-1");
+
+    await act(async () => {
+      mockNative.emit("onOutputSheetOpened", {});
+    });
+
+    expect(mockDlnaState.startDiscovery).toHaveBeenCalledTimes(1);
+
+    const tv = {
+      id: "uuid:living-tv",
+      name: "Living Room TV",
+      manufacturer: "Sony",
+      modelName: "Bravia",
+      location: "http://192.168.1.50:49152/description.xml",
+      avTransportUrl: "http://192.168.1.50:49152/AVTransport/control",
+      renderingControlUrl: null,
+      host: "192.168.1.50",
+    };
+    await act(async () => {
+      mockDlnaState.devices = [tv];
+      for (const listener of mockDlnaState.listeners) {
+        listener([tv]);
+      }
+    });
+
+    expect(mockCast.dlnaUpdateCalls.at(-1)).toEqual([
+      { id: "uuid:living-tv", name: "Living Room TV", connected: false },
+    ]);
+
+    await act(async () => {
+      mockNative.emit("onDlnaAction", {
+        action: "cast",
+        deviceId: "uuid:living-tv",
+        positionSec: 45,
+        itemId: "item-1",
+        wasPlaying: true,
+      });
+    });
+    await settle();
+
+    expect(mockDlnaState.loadMedia).toHaveBeenCalledWith(
+      expect.objectContaining({
+        deviceId: "uuid:living-tv",
+        startPositionSec: 45,
+      }),
+    );
   });
 });
 

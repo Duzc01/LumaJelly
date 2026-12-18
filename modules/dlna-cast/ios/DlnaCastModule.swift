@@ -58,6 +58,18 @@ public final class DlnaCastModule: Module {
     return device
   }
 
+  private func queryTransportState(device: DlnaDeviceRecord) -> String {
+    let transportXml = try? invokeSoapSync(
+      controlUrl: device.avTransportUrl,
+      serviceType: device.avTransportServiceType,
+      action: "GetTransportInfo",
+      bodyXml: "<InstanceID>0</InstanceID>"
+    )
+    return transportXml
+      .flatMap { DlnaProtocol.extractXmlTagValue(xml: $0, tagName: "CurrentTransportState") }?
+      .uppercased() ?? "UNKNOWN"
+  }
+
   private func invokeSoapSync(
     controlUrl: String,
     serviceType: String,
@@ -68,7 +80,7 @@ public final class DlnaCastModule: Module {
       throw DlnaSoapError.invalidArguments("Invalid DLNA control URL: \(controlUrl)")
     }
     let envelope = DlnaProtocol.buildSoapEnvelope(serviceType: serviceType, action: action, bodyXml: bodyXml)
-    var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 6.0)
+    var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10.0)
     request.httpMethod = "POST"
     request.setValue("text/xml; charset=\"utf-8\"", forHTTPHeaderField: "Content-Type")
     request.setValue("\"\(serviceType)#\(action)\"", forHTTPHeaderField: "SOAPAction")
@@ -86,7 +98,7 @@ public final class DlnaCastModule: Module {
       semaphore.signal()
     }
     task.resume()
-    if semaphore.wait(timeout: .now() + 7.0) == .timedOut {
+    if semaphore.wait(timeout: .now() + 11.0) == .timedOut {
       task.cancel()
       throw DlnaSoapError.soapFailed("DLNA \(action) timed out")
     }
@@ -148,12 +160,15 @@ public final class DlnaCastModule: Module {
             throw DlnaSoapError.invalidArguments("Missing DLNA deviceId or media url")
           }
           let device = try self.requireDevice(deviceId)
-          _ = try? self.invokeSoapSync(
+          let stopped = (try? self.invokeSoapSync(
             controlUrl: device.avTransportUrl,
             serviceType: device.avTransportServiceType,
             action: "Stop",
             bodyXml: "<InstanceID>0</InstanceID>"
-          )
+          )) != nil
+          if stopped {
+            Thread.sleep(forTimeInterval: 0.2)
+          }
           let didl = options["omitMetadata"] as? Bool == true
             ? ""
             : DlnaProtocol.buildDidlLite(
@@ -171,12 +186,31 @@ public final class DlnaCastModule: Module {
             action: "SetAVTransportURI",
             bodyXml: setUriBody
           )
-          _ = try self.invokeSoapSync(
-            controlUrl: device.avTransportUrl,
-            serviceType: device.avTransportServiceType,
-            action: "Play",
-            bodyXml: "<InstanceID>0</InstanceID><Speed>1</Speed>"
-          )
+          Thread.sleep(forTimeInterval: 0.15)
+          do {
+            _ = try self.invokeSoapSync(
+              controlUrl: device.avTransportUrl,
+              serviceType: device.avTransportServiceType,
+              action: "Play",
+              bodyXml: "<InstanceID>0</InstanceID><Speed>1</Speed>"
+            )
+          } catch DlnaSoapError.rejected(let action, _) where action == "Play" {
+            if self.queryTransportState(device: device) != "PLAYING" {
+              Thread.sleep(forTimeInterval: 0.4)
+              do {
+                _ = try self.invokeSoapSync(
+                  controlUrl: device.avTransportUrl,
+                  serviceType: device.avTransportServiceType,
+                  action: "Play",
+                  bodyXml: "<InstanceID>0</InstanceID><Speed>1</Speed>"
+                )
+              } catch {
+                if self.queryTransportState(device: device) != "PLAYING" {
+                  throw error
+                }
+              }
+            }
+          }
           if startPositionSec > 2.0 {
             let target = DlnaProtocol.formatDuration(startPositionSec)
             let seekBody = "<InstanceID>0</InstanceID><Unit>REL_TIME</Unit><Target>\(target)</Target>"

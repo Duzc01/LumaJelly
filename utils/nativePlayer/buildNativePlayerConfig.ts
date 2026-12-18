@@ -10,6 +10,7 @@ import type { TFunction } from "i18next";
 import { Platform } from "react-native";
 import { AUTO_BITRATE_VALUE } from "@/constants/Bitrate";
 import type { Bitrate } from "@/constants/Playback";
+import { isDlnaAvailable } from "@/modules/dlna-cast";
 import type {
   NativePlayerChapter,
   NativePlayerConfig,
@@ -488,7 +489,7 @@ export const buildPendingNativePlayerConfig = (params: {
 }): NativePlayerConfig => {
   const { api, settings, req, item, strings } = params;
   const engine = getActivePlayerType(settings);
-  const castAllowed = !req.offline && isCastAvailable();
+  const castAllowed = !req.offline && (isCastAvailable() || isDlnaAvailable());
   const matchedMediaSource =
     item?.MediaSources?.find((source) => source.Id === req.mediaSourceId) ??
     item?.MediaSources?.[0];
@@ -799,7 +800,7 @@ export async function buildNativePlayerConfig(params: {
   // The Cast button hands the video off to a receiver: online, where Cast and the output sheet exist (the module
   // answers unavailable on a TV and a Mac). Not tied to SyncPlay: the player hides it while it plays for a group, and
   // shows it once the group is left, which this config, built once, could not follow.
-  const castAllowed = !offline && isCastAvailable();
+  const castAllowed = !offline && (isCastAvailable() || isDlnaAvailable());
 
   const config: NativePlayerConfig = {
     stream: {

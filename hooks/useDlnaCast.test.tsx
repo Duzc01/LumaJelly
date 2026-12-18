@@ -16,6 +16,11 @@ jest.mock("@/providers/SyncPlayProvider", () => ({
   useSyncPlay: () => ({ enabled: mockSyncPlayEnabled }),
 }));
 
+const mockWriteErrorLog = jest.fn();
+jest.mock("@/utils/log", () => ({
+  writeErrorLog: (...args: unknown[]) => mockWriteErrorLog(...args),
+}));
+
 let mockDlnaAvailable = true;
 let mockInitialDevices: DlnaDevice[] = [];
 const mockDeviceListeners = new Set<(devices: DlnaDevice[]) => void>();
@@ -237,6 +242,69 @@ test("discovers devices, casts from live ticks, controls remote playback, and di
   expect(mockStop).toHaveBeenCalledWith(mockTv.id);
   expect(result.current.activeDevice).toBeNull();
   expect(result.current.showingList).toBe(true);
+
+  await unmount();
+});
+
+test("allows discovery before streamUrl is ready and reads live stream context when casting", async () => {
+  const pause = jest.fn();
+  const setPlaying = jest.fn();
+  let liveStreamUrl: string | null = null;
+
+  const { result, unmount } = await renderHook(() =>
+    useDlnaCast({
+      api: mockApi,
+      item: null,
+      streamUrl: null,
+      mediaSource: null,
+      offline: false,
+      getStreamContext: () => ({
+        item: mockItem,
+        streamUrl: liveStreamUrl,
+        mediaSource: mockMediaSource,
+        offline: false,
+      }),
+      getSessionPositionTicks: () => 60 * 10_000_000,
+      pause,
+      setPlaying,
+    }),
+  );
+
+  await act(async () => {
+    result.current.startDiscovery();
+  });
+  expect(mockStartDiscovery).toHaveBeenCalledTimes(1);
+
+  liveStreamUrl = "http://192.168.1.10:8096/Videos/movie-1/stream?static=true";
+  await act(async () => {
+    await result.current.castToDevice(mockTv);
+  });
+  expect(mockLoadMedia).toHaveBeenCalledWith(
+    expect.objectContaining({
+      deviceId: mockTv.id,
+      title: "Dune",
+      startPositionSec: 60,
+    }),
+  );
+
+  mockLoadMedia.mockRejectedValueOnce(
+    Object.assign(new Error("DLNA SetAVTransportURI failed: 714"), {
+      code: "ERR_DLNA_SET_URI",
+    }),
+  );
+  await expect(
+    act(async () => {
+      await result.current.castToDevice(mockTv);
+    }),
+  ).rejects.toThrow("dlna.load_failed");
+  expect(mockWriteErrorLog).toHaveBeenCalledWith(
+    "DLNA cast loadMedia failed",
+    expect.objectContaining({
+      deviceId: mockTv.id,
+      deviceName: mockTv.name,
+      code: "ERR_DLNA_SET_URI",
+    }),
+  );
 
   await unmount();
 });

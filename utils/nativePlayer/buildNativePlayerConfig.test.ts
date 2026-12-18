@@ -45,6 +45,10 @@ jest.mock("@/utils/subtitles/subtitleStyle", () => ({
   buildSubtitleStyle: () => ({}),
 }));
 let mockCastAvailable = true;
+let mockDlnaAvailable = false;
+jest.mock("@/modules/dlna-cast", () => ({
+  isDlnaAvailable: () => mockDlnaAvailable,
+}));
 jest.mock("@/modules/mpv-player/src/cast", () => ({
   isCastAvailable: () => mockCastAvailable,
 }));
@@ -710,6 +714,7 @@ describe("the native player's Cast button", () => {
 
   afterEach(() => {
     mockCastAvailable = true;
+    mockDlnaAvailable = false;
   });
 
   test("is offered online, with the sheet's texts", async () => {
@@ -727,6 +732,16 @@ describe("the native player's Cast button", () => {
     mockCastAvailable = false;
 
     expect((await castButton())?.allowCast).toBe(false);
+  });
+
+  test("is still offered online when Google Cast is unavailable but DLNA is available", async () => {
+    mockCastAvailable = false;
+    mockDlnaAvailable = true;
+
+    const ui = await castButton();
+
+    expect(ui?.allowCast).toBe(true);
+    expect(ui?.outputPickerStrings?.title).toBe("Play on");
   });
 });
 

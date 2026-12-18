@@ -1193,7 +1193,6 @@ class NativePlayerSession(
         viewModel.followCast()
         viewModel.onOutputSheetRequested = { anchor ->
             OutputPickerPresenter.strings = OutputPickerStrings(viewModel.uiOptions.outputPickerStrings)
-            viewModel.notifyOutputSheetOpened()
             OutputPickerPresenter.present(
                 activity,
                 anchor,
@@ -1207,6 +1206,7 @@ class NativePlayerSession(
                     Intent(activity, CastExpandedControllerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 )
             }
+            viewModel.notifyOutputSheetOpened()
         }
     }
 
