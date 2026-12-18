@@ -113,6 +113,7 @@ class NativePlayerActivityTest {
         assertEquals(1, resolved)
         assertEquals(emptyList<String?>(), rejections)
         assertFalse(playerActivity.isFinishing)
+        assertFalse(session.viewModel.controlsVisible)
         assertEquals(
             WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS,
             playerActivity.window.attributes.layoutInDisplayCutoutMode,

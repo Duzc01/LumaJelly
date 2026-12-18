@@ -82,7 +82,7 @@ struct PlayerControlsRootView: View {
 
 			if viewModel.isBuffering && !viewModel.isScrubbing && viewModel.errorMessage == nil {
 				ProgressView()
-					.controlSize(.large)
+					.controlSize(.regular)
 					.tint(.white)
 			}
 

@@ -22,6 +22,7 @@ import android.util.Log
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.animation.PathInterpolator
@@ -365,6 +366,9 @@ class NativePlayerSession(
         // The menus follow the engine built here: a later load never swaps it.
         viewModel.isMpvEngine = NativeEngineKind.of(config.engine) == NativeEngineKind.MPV
         this.engine = newEngine
+        if (!isTv && viewModel.capabilities.autoHide) {
+            viewModel.controlsVisible = false
+        }
 
         // Initialize controllers
         if (!isTv) {
@@ -1277,6 +1281,15 @@ class NativePlayerSession(
                 }
             } else {
                 overlayContainer?.animate()?.cancel()
+                // Detach and hide the video SurfaceView before finish() (matching Findroid's
+                // finishPlayback) so the hardware video plane does not punch through during the
+                // native Activity exit transition.
+                surfaceView?.let { sv ->
+                    sv.holder.removeCallback(this)
+                    sv.visibility = View.GONE
+                }
+                surfaceReady = false
+                rendering?.detachSurface()
             }
             overlayContainer = null
             surfaceView = null
@@ -1341,6 +1354,12 @@ class NativePlayerSession(
                 }
             } else {
                 overlayContainer?.animate()?.cancel()
+                surfaceView?.let { sv ->
+                    sv.holder.removeCallback(this)
+                    sv.visibility = View.GONE
+                }
+                surfaceReady = false
+                rendering?.detachSurface()
             }
             overlayContainer = null
             surfaceView = null

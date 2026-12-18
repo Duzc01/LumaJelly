@@ -184,8 +184,8 @@ fun PlayerScreen(
             ) {
                 CircularProgressIndicator(
                     color = Color.White,
-                    modifier = Modifier.size(44.dp),
-                    strokeWidth = 3.dp
+                    modifier = Modifier.size(24.dp),
+                    strokeWidth = 2.25.dp
                 )
             }
         }

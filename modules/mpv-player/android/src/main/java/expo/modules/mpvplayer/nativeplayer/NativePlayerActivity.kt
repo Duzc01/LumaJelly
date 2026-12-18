@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
 import expo.modules.mpvplayer.ImmersiveModeController
 
 /**
@@ -19,6 +20,7 @@ open class NativePlayerActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.decorView.setBackgroundColor(Color.BLACK)
 
         val sessionId = intent?.getLongExtra(NativePlayerActivityBridge.EXTRA_SESSION_ID, -1L) ?: -1L
