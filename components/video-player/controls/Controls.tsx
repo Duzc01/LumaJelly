@@ -1017,20 +1017,25 @@ export const Controls: FC<Props> = ({
           style={styles.bottomGradient}
         />
       </Animated.View>
-      <AndroidSubtitleScaleOverlay
-        visible={showSubtitleScale}
-        onClose={closeSubtitleScale}
-        onBackgroundPress={hideControls}
-      />
-      {!offline && Boolean(api) && onSubtitleDownloaded && (
-        <SubtitleSearchPanel
-          visible={showSubtitleSearch}
-          item={item}
-          mediaSourceId={mediaSource?.Id}
-          onClose={closeSubtitleSearch}
-          onSubtitleDownloaded={onSubtitleDownloaded}
+      {showSubtitleScale && (
+        <AndroidSubtitleScaleOverlay
+          visible={showSubtitleScale}
+          onClose={closeSubtitleScale}
+          onBackgroundPress={hideControls}
         />
       )}
+      {!offline &&
+        Boolean(api) &&
+        onSubtitleDownloaded &&
+        showSubtitleSearch && (
+          <SubtitleSearchPanel
+            visible={showSubtitleSearch}
+            item={item}
+            mediaSourceId={mediaSource?.Id}
+            onClose={closeSubtitleSearch}
+            onSubtitleDownloaded={onSubtitleDownloaded}
+          />
+        )}
       {/* Technical Info Overlay - rendered outside animated views to stay visible */}
       {getTechnicalInfo && (
         <TechnicalInfoOverlay

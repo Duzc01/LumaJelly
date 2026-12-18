@@ -232,3 +232,34 @@ describe("useRemoteSubtitles — where an OpenSubtitles download is written", ()
     );
   });
 });
+
+describe("useRemoteSubtitles — callback stability", () => {
+  test("keeps reset reference stable across renders and reset calls", async () => {
+    const client = new QueryClient({
+      defaultOptions: {
+        queries: { gcTime: Number.POSITIVE_INFINITY, retry: false },
+        mutations: { gcTime: Number.POSITIVE_INFINITY, retry: false },
+      },
+    });
+    const store = createStore();
+    const { result, rerender } = await renderHook(
+      () => useRemoteSubtitles({ itemId: "item-1", item: { Id: "item-1" } }),
+      {
+        wrapper: ({ children }: { children: React.ReactNode }) => (
+          <QueryClientProvider client={client}>
+            <JotaiProvider store={store}>{children}</JotaiProvider>
+          </QueryClientProvider>
+        ),
+      },
+    );
+    const initialReset = result.current.reset;
+
+    await act(async () => {
+      result.current.reset();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await rerender({});
+
+    expect(result.current.reset).toBe(initialReset);
+  });
+});

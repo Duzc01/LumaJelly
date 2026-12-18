@@ -322,6 +322,13 @@ export function useRemoteSubtitles({
     },
   });
 
+  const { reset: resetSearch } = searchMutation;
+  const { reset: resetDownload } = downloadMutation;
+  const reset = useCallback(() => {
+    resetSearch();
+    resetDownload();
+  }, [resetSearch, resetDownload]);
+
   return {
     // State
     hasOpenSubtitlesApiKey,
@@ -336,9 +343,6 @@ export function useRemoteSubtitles({
     searchAsync: searchMutation.mutateAsync,
     download: downloadMutation.mutate,
     downloadAsync: downloadMutation.mutateAsync,
-    reset: () => {
-      searchMutation.reset();
-      downloadMutation.reset();
-    },
+    reset,
   };
 }

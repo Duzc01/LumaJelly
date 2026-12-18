@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client";
-import { type FC, useEffect, useState } from "react";
+import { type FC, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
@@ -50,6 +50,7 @@ export const SubtitleSearchPanel: FC<SubtitleSearchPanelProps> = ({
   const [selectedLang, setSelectedLang] = useState(initialLang);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [applyError, setApplyError] = useState<string | null>(null);
+  const wasVisibleRef = useRef(visible);
 
   const {
     isSearching,
@@ -77,7 +78,10 @@ export const SubtitleSearchPanel: FC<SubtitleSearchPanelProps> = ({
   }, [visible, item.Id, selectedLang, search]);
 
   useEffect(() => {
-    if (!visible) reset();
+    if (wasVisibleRef.current && !visible) {
+      reset();
+    }
+    wasVisibleRef.current = visible;
   }, [visible, reset]);
 
   const handleDownload = async (result: SubtitleSearchResult) => {
@@ -106,6 +110,8 @@ export const SubtitleSearchPanel: FC<SubtitleSearchPanelProps> = ({
     <Modal
       visible={visible}
       transparent
+      statusBarTranslucent
+      navigationBarTranslucent
       animationType='fade'
       supportedOrientations={[
         "portrait",
