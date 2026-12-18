@@ -487,7 +487,6 @@ export async function buildNativePlayerConfig(params: {
   /** Skip the item refetch when the caller already has it (episode switch). */
   item?: BaseItemDto;
   episodeQueryClient?: QueryClient;
-  isCancelled?: () => boolean;
   /** The output sheet's texts, for the player's Cast button. */
   outputPickerStrings?: Partial<OutputPickerStrings>;
   /**
@@ -525,7 +524,7 @@ export async function buildNativePlayerConfig(params: {
         : (await getLibraryApi(api).getItem({ itemId: req.itemId, userId }))
             .data;
   }
-  if (!item?.Id || params.isCancelled?.()) return null;
+  if (!item?.Id) return null;
 
   const startTicks = resolveStartTicks(
     req.playbackPositionTicks,
@@ -582,7 +581,6 @@ export async function buildNativePlayerConfig(params: {
           autoBitrateOptions(settings),
           { linkInUse: params.linkInUse === true },
         );
-    if (params.isCancelled?.()) return null;
     const res = await getStreamUrl({
       api,
       item,

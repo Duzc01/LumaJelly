@@ -30,6 +30,7 @@ import {
 import { getDownloadedItemById } from "@/providers/Downloads/database";
 import { useGlobalModal } from "@/providers/GlobalModalProvider";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
+import { useNativePlayer } from "@/providers/NativePlayerProvider";
 import { useOfflineMode } from "@/providers/OfflineModeProvider";
 import { useSyncPlay } from "@/providers/SyncPlayProvider";
 import { itemThemeColorAtom } from "@/utils/atoms/primaryColor";
@@ -57,6 +58,7 @@ interface Props extends React.ComponentProps<typeof TouchableOpacity> {
   selectedOptions: SelectedOptions;
   colors?: ThemeColors;
   label?: string;
+  prefetchNativePlayback?: boolean;
 }
 
 const ANIMATION_DURATION = 500;
@@ -68,6 +70,7 @@ export const PlayButton: React.FC<Props> = ({
   colors,
   label,
   disabled,
+  prefetchNativePlayback,
 }: Props) => {
   const isOffline = useOfflineMode();
   const { showActionSheetWithOptions } = useActionSheet();
@@ -92,8 +95,10 @@ export const PlayButton: React.FC<Props> = ({
   const { settings } = useSettings();
   const lightHapticFeedback = useHaptic("light");
   const playMedia = usePlayMedia();
+  const { prepareFromRequest } = useNativePlayer();
   const { enabled: inSyncPlayGroup } = useSyncPlay();
   const store = useStore();
+  const playbackPositionTicks = item?.UserData?.PlaybackPositionTicks || 0;
   // The press waiting for a connection: one at a time, dropped with the button.
   const pendingWait = useRef<AbortController | null>(null);
   useEffect(() => () => pendingWait.current?.abort(), []);
@@ -128,6 +133,22 @@ export const PlayButton: React.FC<Props> = ({
     }),
     [item, selectedOptions, isOffline],
   );
+
+  useEffect(() => {
+    if (!prefetchNativePlayback || isOffline || !item?.Id) return;
+    void prepareFromRequest(playRequestFor(playbackPositionTicks));
+    if (playbackPositionTicks > 0 && settings?.showResumeDialog) {
+      void prepareFromRequest(playRequestFor(0));
+    }
+  }, [
+    isOffline,
+    item?.Id,
+    playRequestFor,
+    prefetchNativePlayback,
+    prepareFromRequest,
+    playbackPositionTicks,
+    settings?.showResumeDialog,
+  ]);
 
   const playOnTarget = useCallback(
     async (positionTicks: number, remote: RemoteTarget, choice: number) => {
@@ -545,7 +566,6 @@ export const PlayButton: React.FC<Props> = ({
     ),
   }));
 
-  const playbackPositionTicks = item?.UserData?.PlaybackPositionTicks || 0;
   const hasPlaybackProgress =
     playbackPositionTicks > 0 && (item?.RunTimeTicks || 0) > 0;
 

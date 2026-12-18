@@ -1,3 +1,4 @@
+import type { Api } from "@jellyfin/sdk";
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client";
 import {
   PlaybackOrder,
@@ -30,7 +31,6 @@ import {
   PlaybackSpeedScope,
   updatePlaybackSpeedSettings,
 } from "@/components/video-player/controls/utils/playback-speed-settings";
-import { NativePlayerOpening } from "@/components/video-player/NativePlayerOpening";
 import {
   ADAPTIVE_CACHE_TARGET_SECONDS,
   ADAPTIVE_STALL_CHECK_MS,
@@ -346,19 +346,62 @@ interface NativePlayerContextValue {
     options?: {
       isCurrent?: () => boolean;
       item?: BaseItemDto;
+      /** Share the full-episode lookup cache with the detail page's preparation. */
       seriesEpisode?: boolean;
     },
   ) => Promise<boolean>;
+  /**
+   * Build the playback config before the user taps Play. A matching
+   * `presentFromRequest` consumes that result and opens the native player
+   * without another item lookup, bitrate test or PlaybackInfo request.
+   */
+  prepareFromRequest: (req: PlayRequest) => Promise<void>;
   isActive: boolean;
 }
 
 const NativePlayerContext = createContext<NativePlayerContextValue>({
   presentFromRequest: async () => false,
+  prepareFromRequest: async () => {},
   isActive: false,
 });
 
 export const useNativePlayer = (): NativePlayerContextValue =>
   useContext(NativePlayerContext);
+
+type NativePlaybackBuild = NonNullable<
+  Awaited<ReturnType<typeof buildNativePlayerConfig>>
+>;
+
+interface PreparedNativePlayback {
+  key: string;
+  api: Api | null;
+  userId?: string;
+  settings: Settings;
+  language: string;
+  subtitleSizeLocked: boolean;
+  createdAt: number;
+  result: Promise<NativePlaybackBuild | null>;
+}
+
+const PREPARED_PLAYBACK_TTL_MS = 2 * 60_000;
+const PREPARED_PLAYBACK_LIMIT = 2;
+
+const playbackPreparationKey = (req: PlayRequest) =>
+  JSON.stringify([
+    req.itemId,
+    req.offline,
+    req.audioIndex ?? null,
+    req.subtitleIndex ?? null,
+    req.subtitlePath ?? null,
+    req.mediaSourceId ?? null,
+    req.bitrateValue ?? null,
+    req.playbackPositionTicks ?? null,
+  ]);
+
+const streamRequestFor = (req: PlayRequest): PlayRequest =>
+  isLocalSubtitleIndex(req.subtitleIndex)
+    ? { ...req, subtitleIndex: SUBTITLES_OFF }
+    : req;
 
 /** SubtitleSelectablePlayer facade over the module-level track functions. */
 const nativePlayerSubtitleFacade: SubtitleSelectablePlayer = {
@@ -516,7 +559,7 @@ const NativePlayerProviderInner: React.FC<{
 }> = ({ children }) => {
   const api = useAtomValue(apiAtom);
   const user = useAtomValue(userAtom);
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const store = useStore();
   const { settings, updateSettings, pluginSettings } = useSettings();
   const { isConnected } = useNetworkStatus();
@@ -603,14 +646,7 @@ const NativePlayerProviderInner: React.FC<{
   // Play mid-swap, fast taps) can interleave — only the newest may commit.
   const playRequestTokenRef = useRef(0);
   const queryClient = useContext(QueryClientContext);
-  const [openingToken, setOpeningToken] = useState<number | null>(null);
-  const cancelOpening = useCallback(() => {
-    if (openingToken === null || openingToken !== playRequestTokenRef.current)
-      return;
-    ++playRequestTokenRef.current;
-    setOpeningToken(null);
-    if (sessionRef.current) void dismissNativePlayer();
-  }, [openingToken]);
+  const preparedPlaybackRef = useRef(new Map<string, PreparedNativePlayback>());
   const [activeItem, setActiveItem] = useState<BaseItemDto | null>(null);
   const [activeDlnaContext, setActiveDlnaContext] = useState<{
     item: BaseItemDto | null;
@@ -735,17 +771,13 @@ const NativePlayerProviderInner: React.FC<{
       },
       stop: async () => {
         ++playRequestTokenRef.current;
-        setOpeningToken(null);
         await dismissNativePlayer();
       },
       cancelScheduledCommands: () => {
         void cancelNativePlayerSyncPlayCommands().catch(() => {});
       },
       scheduleCommand: async (command, executeAtMs) => {
-        if (command.Command === "Stop") {
-          ++playRequestTokenRef.current;
-          setOpeningToken(null);
-        }
+        if (command.Command === "Stop") ++playRequestTokenRef.current;
         if (command.Command === "Stop" && !sessionRef.current) return;
         const applied = await applyNativePlayerSyncPlayCommand({
           commandId: String(++commandId),
@@ -1373,6 +1405,125 @@ const NativePlayerProviderInner: React.FC<{
 
   // MARK: - Present / load
 
+  const buildNativePlayback = useCallback(
+    (
+      req: PlayRequest,
+      options: {
+        item?: BaseItemDto;
+        seriesEpisode?: boolean;
+        maxStreamingBitrate?: { value: number | undefined };
+        linkInUse?: boolean;
+        snapshot?: {
+          api: Api | null;
+          userId?: string;
+          settings: Settings;
+          subtitleSizeLocked: boolean;
+        };
+      },
+    ) => {
+      const snapshot = options.snapshot ?? {
+        api: apiRef.current,
+        userId: userRef.current?.Id,
+        settings: settingsRef.current,
+        subtitleSizeLocked:
+          pluginSettingsRef.current?.subtitleSize?.locked === true,
+      };
+      return buildNativePlayerConfig({
+        api: snapshot.api,
+        userId: snapshot.userId,
+        settings: snapshot.settings,
+        subtitleSizeLocked: snapshot.subtitleSizeLocked,
+        req,
+        getDownloadedItemById: downloadUtils.getDownloadedItemById,
+        strings: buildNativePlayerStrings(t),
+        originalLabel: t("common.original_audio"),
+        qualityLabel: (bitrate) => bitrateLabel(t, bitrate),
+        trackTags: trackTagLabels(t),
+        item: options.item,
+        episodeQueryClient: options.seriesEpisode ? queryClient : undefined,
+        maxStreamingBitrate: options.maxStreamingBitrate,
+        linkInUse: options.linkInUse,
+        outputPickerStrings: buildOutputPickerStrings(t),
+      });
+    },
+    [downloadUtils.getDownloadedItemById, queryClient, t],
+  );
+
+  const subtitleSizeLocked = pluginSettings?.subtitleSize?.locked === true;
+
+  const prepareFromRequest = useCallback(
+    (req: PlayRequest): Promise<void> => {
+      const currentUserId = user?.Id;
+      if (
+        !settings ||
+        !isNativeChromeActive(settings) ||
+        req.offline ||
+        !api ||
+        !currentUserId ||
+        sessionRef.current
+      ) {
+        return Promise.resolve();
+      }
+      const key = playbackPreparationKey(req);
+      const now = Date.now();
+      const entries = preparedPlaybackRef.current;
+      for (const [entryKey, entry] of entries) {
+        if (
+          now - entry.createdAt >= PREPARED_PLAYBACK_TTL_MS ||
+          entry.api !== api ||
+          entry.userId !== currentUserId ||
+          entry.settings !== settings ||
+          entry.language !== i18n.language ||
+          entry.subtitleSizeLocked !== subtitleSizeLocked
+        ) {
+          entries.delete(entryKey);
+        }
+      }
+      const existing = entries.get(key);
+      if (existing) return existing.result.then(() => undefined);
+      const entry: PreparedNativePlayback = {
+        key,
+        api,
+        userId: currentUserId,
+        settings,
+        language: i18n.language,
+        subtitleSizeLocked,
+        createdAt: now,
+        result: Promise.resolve(null),
+      };
+      entry.result = buildNativePlayback(streamRequestFor(req), {
+        seriesEpisode: true,
+        snapshot: {
+          api,
+          userId: currentUserId,
+          settings,
+          subtitleSizeLocked,
+        },
+      }).catch((error) => {
+        writeToLog("WARN", "Native playback preparation failed", {
+          itemId: req.itemId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        return null;
+      });
+      entries.set(key, entry);
+      while (entries.size > PREPARED_PLAYBACK_LIMIT) {
+        const oldestKey = entries.keys().next().value;
+        if (oldestKey === undefined) break;
+        entries.delete(oldestKey);
+      }
+      return entry.result.then(() => undefined);
+    },
+    [
+      api,
+      buildNativePlayback,
+      i18n.language,
+      settings,
+      subtitleSizeLocked,
+      user?.Id,
+    ],
+  );
+
   const beginSession = useCallback(
     async (
       req: PlayRequest,
@@ -1406,12 +1557,6 @@ const NativePlayerProviderInner: React.FC<{
       }
       syncBufferingReporter.reset();
       const token = ++playRequestTokenRef.current;
-      const opening =
-        options.seriesEpisode &&
-        !options.replace &&
-        !req.offline &&
-        !Platform.isTV;
-      setOpeningToken(opening ? token : null);
       // The session a swap is meant for: the caller's, or the one on screen
       // when it was asked for.
       const requestedOver = options.over ?? sessionRef.current;
@@ -1424,41 +1569,51 @@ const NativePlayerProviderInner: React.FC<{
         req.subtitleIndex,
         req.subtitlePath,
       );
-      const serverReq = isLocalSubtitleIndex(req.subtitleIndex)
-        ? { ...req, subtitleIndex: SUBTITLES_OFF }
-        : req;
+      const serverReq = streamRequestFor(req);
 
-      const built = await buildNativePlayerConfig({
-        api: apiRef.current,
-        userId: userRef.current?.Id,
-        settings: currentSettings,
-        subtitleSizeLocked:
-          pluginSettingsRef.current?.subtitleSize?.locked === true,
-        req: serverReq,
-        getDownloadedItemById: downloadUtils.getDownloadedItemById,
-        strings: buildNativePlayerStrings(t),
-        originalLabel: t("common.original_audio"),
-        qualityLabel: (bitrate) => bitrateLabel(t, bitrate),
-        trackTags: trackTagLabels(t),
-        item: options.item,
-        episodeQueryClient: options.seriesEpisode ? queryClient : undefined,
-        isCancelled: opening
-          ? () => token !== playRequestTokenRef.current
-          : undefined,
-        maxStreamingBitrate: options.maxStreamingBitrate,
-        // The stream on screen goes on downloading while this one is asked,
-        // unless its cache already holds it to the end.
-        linkInUse:
-          !!requestedOver &&
-          !requestedOver.offline &&
-          !requestedOver.cachedToEnd,
-        outputPickerStrings: buildOutputPickerStrings(t),
-      }).catch((error) => {
-        logAndCaptureError("NativePlayer config build failed", error, {
-          offline: req.offline,
+      const preparationKey = playbackPreparationKey(req);
+      const preparedEntries = preparedPlaybackRef.current;
+      const prepared = preparedEntries.get(preparationKey);
+      const preparedSubtitleSizeLocked =
+        pluginSettingsRef.current?.subtitleSize?.locked === true;
+      const preparedMatches =
+        !!prepared &&
+        prepared.api === apiRef.current &&
+        prepared.userId === userRef.current?.Id &&
+        prepared.settings === currentSettings &&
+        prepared.language === i18n.language &&
+        prepared.subtitleSizeLocked === preparedSubtitleSizeLocked &&
+        Date.now() - prepared.createdAt < PREPARED_PLAYBACK_TTL_MS;
+      if (prepared && !preparedMatches) {
+        preparedEntries.delete(preparationKey);
+      }
+      const preparedForFreshPlay =
+        preparedMatches && !options.item && !options.replace && !requestedOver
+          ? prepared
+          : null;
+      if (preparedForFreshPlay) preparedEntries.delete(preparationKey);
+
+      let built = preparedForFreshPlay
+        ? await preparedForFreshPlay.result.catch(() => null)
+        : null;
+      if (!built) {
+        built = await buildNativePlayback(serverReq, {
+          item: options.item,
+          seriesEpisode: options.seriesEpisode,
+          maxStreamingBitrate: options.maxStreamingBitrate,
+          // The stream on screen goes on downloading while this one is asked,
+          // unless its cache already holds it to the end.
+          linkInUse:
+            !!requestedOver &&
+            !requestedOver.offline &&
+            !requestedOver.cachedToEnd,
+        }).catch((error) => {
+          logAndCaptureError("NativePlayer config build failed", error, {
+            offline: req.offline,
+          });
+          return null;
         });
-        return null;
-      });
+      }
       // A newer play took over while this one's stream failed: not a
       // decline, or its caller would open the JS player under that one.
       if (!built) {
@@ -1840,6 +1995,8 @@ const NativePlayerProviderInner: React.FC<{
       syncBufferingReporter,
       deliverPendingSubtitles,
       queryClient,
+      buildNativePlayback,
+      i18n.language,
     ],
   );
 
@@ -1860,18 +2017,12 @@ const NativePlayerProviderInner: React.FC<{
         clearSubtitlePrefetchCache();
         warmedSubtitleItemIdsRef.current.clear();
       }
-      const result = beginSession(req, {
+      return beginSession(req, {
         item: options?.item,
         replace: sessionRef.current !== null,
         isCurrent: options?.isCurrent,
         seriesEpisode: options?.seriesEpisode,
       });
-      const token = playRequestTokenRef.current;
-      try {
-        return await result;
-      } finally {
-        setOpeningToken((current) => (current === token ? null : current));
-      }
     },
     [beginSession],
   );
@@ -3345,10 +3496,7 @@ const NativePlayerProviderInner: React.FC<{
       if (!command) return;
       // A play still on its way gives way to a Stop sent after it: one waiting for a closing player, and one still
       // negotiating while the Stop closes the player it found.
-      if (command === "Stop") {
-        ++playRequestTokenRef.current;
-        setOpeningToken(null);
-      }
+      if (command === "Stop") ++playRequestTokenRef.current;
       const session = sessionRef.current;
       if (!session) return;
 
@@ -3495,14 +3643,13 @@ const NativePlayerProviderInner: React.FC<{
   }, [isActive]);
 
   const contextValue = useMemo(
-    () => ({ presentFromRequest, isActive }),
-    [presentFromRequest, isActive],
+    () => ({ presentFromRequest, prepareFromRequest, isActive }),
+    [presentFromRequest, prepareFromRequest, isActive],
   );
 
   return (
     <NativePlayerContext.Provider value={contextValue}>
       {children}
-      {openingToken !== null && <NativePlayerOpening onBack={cancelOpening} />}
       {/* Android TV overlays the player directly on MainActivity without navigating,
           so winning the SystemBars stack keeps system bars hidden there.
           Android phone/tablet uses a dedicated NativePlayerActivity that owns its

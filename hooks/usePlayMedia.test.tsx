@@ -374,7 +374,7 @@ describe("usePlayMedia", () => {
     );
   });
 
-  test("series play with an explicit start uses the native episode entry", async () => {
+  test("a partial episode shares the detail page's lookup cache", async () => {
     mockNativeChromeActive = true;
     mockPresentFromRequest.mockResolvedValue(true);
     const { result } = await renderHook(() => usePlayMedia());
@@ -397,8 +397,9 @@ describe("usePlayMedia", () => {
     );
   });
 
-  // A list's item carries only some fields: the player looks the item up itself.
-  test("leaves the native player its own lookup for a partial item", async () => {
+  // A list's item carries only some fields: the player looks the item up itself,
+  // sharing the cache the detail page prepared.
+  test("shares the episode lookup for a partial item", async () => {
     mockNativeChromeActive = true;
     mockPresentFromRequest.mockResolvedValue(true);
 
@@ -406,7 +407,7 @@ describe("usePlayMedia", () => {
 
     expect(mockPresentFromRequest).toHaveBeenCalledWith(
       { itemId: "episode-1", offline: false },
-      { isCurrent: undefined, item: undefined },
+      { isCurrent: undefined, item: undefined, seriesEpisode: true },
     );
   });
 

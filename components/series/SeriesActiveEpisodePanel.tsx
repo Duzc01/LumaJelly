@@ -136,6 +136,7 @@ export const SeriesActiveEpisodePanel: React.FC<Props> = ({
             item={playButtonItem}
             colors={HILLS_PLAY_COLORS}
             label={playLabel}
+            prefetchNativePlayback
             disabled={isVersionPending}
           />
           <SyncPlayQueueButton

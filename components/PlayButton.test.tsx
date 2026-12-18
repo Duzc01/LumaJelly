@@ -53,6 +53,7 @@ let mockOffline = false;
 let mockDownloaded: object | undefined;
 const mockShowModal = jest.fn();
 const mockPlayMedia = jest.fn(async () => undefined);
+const mockPrepareFromRequest = jest.fn(async () => undefined);
 const mockShowActionSheet = jest.fn();
 const connectedTo = (target: object) => ({
   ...mockNoTarget,
@@ -115,6 +116,9 @@ jest.mock("@/providers/Downloads/database", () => ({
 }));
 jest.mock("@/providers/GlobalModalProvider", () => ({
   useGlobalModal: () => ({ showModal: mockShowModal, hideModal: jest.fn() }),
+}));
+jest.mock("@/providers/NativePlayerProvider", () => ({
+  useNativePlayer: () => ({ prepareFromRequest: mockPrepareFromRequest }),
 }));
 jest.mock("@/providers/JellyfinProvider", () => ({
   apiAtom: jest
@@ -199,6 +203,7 @@ beforeEach(() => {
   mockShowModal.mockClear();
   jest.spyOn(Alert, "alert").mockClear();
   mockPlayMedia.mockClear();
+  mockPrepareFromRequest.mockClear();
   mockShowActionSheet.mockClear();
   mockInGroup = false;
   mockTargetListeners.clear();
@@ -227,6 +232,35 @@ test("with the gate open Play goes to the remote player", async () => {
   expect(showExpandedControls).not.toHaveBeenCalled();
   expect(Alert.alert).not.toHaveBeenCalled();
   expect(mockPlayMedia).not.toHaveBeenCalled();
+});
+
+test("prepares the native player for the resume position and the from-start choice", async () => {
+  const inProgress = {
+    ...(item as object),
+    Type: "Episode",
+    UserData: { PlaybackPositionTicks: 600_000_000 },
+  } as never;
+  await render(
+    <PlayButton
+      item={inProgress}
+      selectedOptions={selectedOptions}
+      prefetchNativePlayback
+    />,
+  );
+  expect(mockPrepareFromRequest).toHaveBeenCalledWith(
+    expect.objectContaining({
+      itemId: "item-1",
+      playbackPositionTicks: 600_000_000,
+      bitrateValue: "auto",
+    }),
+  );
+  expect(mockPrepareFromRequest).toHaveBeenCalledWith(
+    expect.objectContaining({
+      itemId: "item-1",
+      playbackPositionTicks: 0,
+      bitrateValue: "auto",
+    }),
+  );
 });
 
 // The item page loads its item without media sources and keeps the chosen one apart: the remote menus come from it.

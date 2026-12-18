@@ -123,10 +123,10 @@ export const usePlayMedia = () => {
       }
 
       const request = ++latestPlayRequest;
-      const showNativeOpening =
-        options?.item?.Type === "Episode" &&
-        req.playbackPositionTicks != null &&
-        !req.offline;
+      const sharesEpisodeLookup =
+        !options?.itemIsComplete &&
+        !req.offline &&
+        options?.item?.Type === "Episode";
       // A tuner takes seconds to open a channel. A viewer who went back
       // meanwhile gave up on it, and the player must not open over wherever
       // they went. Live only: the top shelf route replaces itself with Home
@@ -136,7 +136,7 @@ export const usePlayMedia = () => {
         isNativeChromeActive(settings) &&
         (await presentFromRequest(req, {
           isCurrent,
-          ...(showNativeOpening ? { seriesEpisode: true } : {}),
+          ...(sharesEpisodeLookup ? { seriesEpisode: true } : {}),
           item:
             options?.itemIsComplete && options.item ? options.item : undefined,
         }))

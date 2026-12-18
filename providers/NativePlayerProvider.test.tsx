@@ -4,7 +4,7 @@ import type {
   PlaybackProgressInfo,
 } from "@jellyfin/sdk/lib/generated-client";
 import { getSessionApi } from "@jellyfin/sdk/lib/utils/api";
-import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, render, waitFor } from "@testing-library/react-native";
 import type { NativePlayerEvents } from "@/modules/mpv-player";
 import {
   type CastDoubleState,
@@ -371,7 +371,7 @@ const mockOrientation = {
 };
 
 jest.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: mockT }),
+  useTranslation: () => ({ t: mockT, i18n: { language: "en" } }),
 }));
 jest.mock("react-native-edge-to-edge", () => ({ SystemBars: () => null }));
 jest.mock("@/packages/expo-screen-orientation", () => ({
@@ -673,47 +673,86 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test("an episode opens a cancellable player while playback info is pending", async () => {
-  const view = await mount();
-  holdNegotiations();
-  const { done } = await start(() =>
-    player.presentFromRequest(
-      { itemId: "episode", offline: false },
-      { seriesEpisode: true },
-    ),
-  );
-  expect(view.getByTestId("native-player-opening")).toBeOnTheScreen();
-  await fireEvent.press(view.getByLabelText("common.back"));
-  expect(view.queryByTestId("native-player-opening")).toBeNull();
-  await releaseNegotiations();
-  await expect(done).resolves.toBe(true);
-  expect(mockNative.presented).toEqual([]);
+test("a prepared request opens the player without negotiating again", async () => {
+  await mount();
+  const request = {
+    itemId: "episode-1",
+    offline: false,
+    audioIndex: 1,
+    subtitleIndex: 2,
+    playbackPositionTicks: 30_000_000,
+  };
+  await act(async () => {
+    await player.prepareFromRequest(request);
+  });
+  expect(mockNegotiation.params).toHaveLength(1);
+  await act(async () => {
+    await expect(
+      player.presentFromRequest(request, { seriesEpisode: true }),
+    ).resolves.toBe(true);
+  });
+  expect(mockNegotiation.params).toHaveLength(1);
+  expect(mockNative.presented).toEqual([
+    expect.stringContaining("/episode-1/"),
+  ]);
 });
 
-test("an older opening cannot hide a newer one or replace the active player", async () => {
-  const view = await mount();
-  const episode = (itemId: string) =>
-    player.presentFromRequest(
-      { itemId, offline: false },
-      { seriesEpisode: true },
-    );
+test("a tap while preparation is pending shares the same negotiation", async () => {
+  await mount();
+  const request = { itemId: "episode-1", offline: false };
   holdNegotiations();
-  const first = await start(() => episode("first"));
-  const second = await start(() => episode("second"));
+  const prepared = await start(() => player.prepareFromRequest(request));
+  const opened = await start(() =>
+    player.presentFromRequest(request, { seriesEpisode: true }),
+  );
+  expect(mockNegotiation.params).toHaveLength(1);
+  await releaseNegotiations();
   await act(async () => {
-    mockNegotiation.waiting.shift()?.();
-    await first.done;
+    await Promise.all([prepared.done, opened.done]);
   });
-  expect(view.getByTestId("native-player-opening")).toBeOnTheScreen();
-  await releaseNegotiations();
-  await second.done;
-  expect(view.queryByTestId("native-player-opening")).toBeNull();
-  expect(mockNative.presented).toEqual([expect.stringContaining("/second/")]);
-  holdNegotiations();
-  const swap = await start(() => episode("third"));
-  expect(view.queryByTestId("native-player-opening")).toBeNull();
-  await releaseNegotiations();
-  await swap.done;
+  expect(mockNegotiation.params).toHaveLength(1);
+  expect(mockNative.presented).toEqual([
+    expect.stringContaining("/episode-1/"),
+  ]);
+});
+
+test("a different request does not consume another playback's preparation", async () => {
+  await mount();
+  const prepared = {
+    itemId: "episode-1",
+    offline: false,
+    subtitleIndex: 2,
+  };
+  const next = { ...prepared, subtitleIndex: 3 };
+  await act(async () => {
+    await player.prepareFromRequest(prepared);
+  });
+  await act(async () => {
+    await expect(
+      player.presentFromRequest(next, { seriesEpisode: true }),
+    ).resolves.toBe(true);
+  });
+  expect(mockNegotiation.params).toHaveLength(2);
+  expect(mockNative.presented).toEqual([
+    expect.stringContaining("/episode-1/"),
+  ]);
+});
+
+test("a failed preparation is negotiated again when the user taps Play", async () => {
+  await mount();
+  const request = { itemId: "episode-1", offline: false };
+  mockNegotiation.failing.add("episode-1");
+  await act(async () => {
+    await player.prepareFromRequest(request);
+  });
+  mockNegotiation.failing.delete("episode-1");
+  await act(async () => {
+    await expect(
+      player.presentFromRequest(request, { seriesEpisode: true }),
+    ).resolves.toBe(true);
+  });
+  expect(mockNegotiation.params).toHaveLength(2);
+  expect(mockNative.presented).toHaveLength(1);
 });
 
 // Sentry REACT-NATIVE-BR: every event carried replace: true, so each was a
