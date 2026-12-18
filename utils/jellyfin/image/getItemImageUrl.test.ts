@@ -607,4 +607,10 @@ describe("getItemImageUrl without a size", () => {
       `${base}/Items/movie-1/Images/Primary?quality=90&tag=p`,
     );
   });
+
+  test("returns null when api has no basePath", () => {
+    const brokenApi = {} as typeof api;
+
+    expect(getItemImageUrl(brokenApi, movie, "primary")).toBeNull();
+  });
 });

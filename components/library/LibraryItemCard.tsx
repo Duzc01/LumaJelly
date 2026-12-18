@@ -66,7 +66,11 @@ export const LibraryItemCard: React.FC<Props> = ({
   const { settings } = useSettings();
   const { width: windowWidth } = useWindowDimensions();
   const isCover = settings?.libraryOptions?.imageStyle === "cover";
-  const effectiveApi = server?.api ?? api;
+  const effectiveApi = server?.api?.basePath
+    ? server.api
+    : api?.basePath
+      ? api
+      : null;
   const effectiveUserId = server?.userId ?? user?.Id;
   const serverName = showServerLabel ? server?.serverName : undefined;
 

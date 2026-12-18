@@ -9,6 +9,7 @@ import { createStore, Provider as JotaiProvider } from "jotai";
 import { apiAtom } from "@/providers/JellyfinProvider";
 import { makeApi } from "@/test-utils/jellyfinApi";
 import { useSettings } from "@/utils/atoms/settings";
+import type { ServerSession } from "@/utils/multiServer";
 import { LibraryItemCard } from "./LibraryItemCard";
 
 jest.mock("@/providers/JellyfinProvider", () =>
@@ -153,6 +154,47 @@ describe("LibraryItemCard", () => {
     });
     try {
       await renderCard({ ...LIBRARY, ImageTags: {} });
+
+      expect(screen.getByText("Movies")).toBeTruthy();
+    } finally {
+      Object.assign(options, before);
+    }
+  });
+
+  test("does not crash when server.api was deserialized without basePath", async () => {
+    const options = useSettings().settings.libraryOptions;
+    const before = { ...options };
+    Object.assign(options, {
+      display: "list",
+      imageStyle: "cover",
+      showTitles: true,
+      showStats: false,
+    });
+    try {
+      const client = new QueryClient({
+        defaultOptions: {
+          queries: { gcTime: Number.POSITIVE_INFINITY, retry: false },
+        },
+      });
+      const store = createStore();
+      const dehydratedServer = {
+        key: "https://jellyfin.example.com::user-1",
+        serverUrl: "https://jellyfin.example.com",
+        serverName: "Home",
+        userId: "user-1",
+        username: "alice",
+        api: {} as ServerSession["api"],
+        isCurrent: true,
+      } satisfies ServerSession;
+
+      await render(
+        <QueryClientProvider client={client}>
+          <JotaiProvider store={store}>
+            <LibraryItemCard library={LIBRARY} server={dehydratedServer} />
+          </JotaiProvider>
+        </QueryClientProvider>,
+      );
+      await act(async () => {});
 
       expect(screen.getByText("Movies")).toBeTruthy();
     } finally {

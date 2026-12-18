@@ -16,9 +16,19 @@ import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import { useSettings } from "@/utils/atoms/settings";
 import {
   ALL_SERVERS_FILTER,
+  type FederatedItem,
   fetchAcrossServers,
   filterFederatedItemsByServer,
 } from "@/utils/multiServer";
+
+interface PersistedLibraryEntry {
+  item: FederatedItem["item"];
+  serverKey: string;
+  compositeId: string;
+  // Legacy persisted cache entries stored a JSON-serialized `server` object
+  // whose `api` lost its prototype (`basePath` getter and `axiosInstance`).
+  server?: { key?: string };
+}
 
 export const Libraries: React.FC = () => {
   const [api] = useAtom(apiAtom);
@@ -43,6 +53,11 @@ export const Libraries: React.FC = () => {
     [activeServers],
   );
 
+  const activeServerByKey = useMemo(
+    () => new Map(activeServers.map((server) => [server.key, server])),
+    [activeServers],
+  );
+
   useEffect(() => {
     if (
       serverFilter !== ALL_SERVERS_FILTER &&
@@ -54,14 +69,22 @@ export const Libraries: React.FC = () => {
 
   const { data, isLoading } = useQuery({
     queryKey: ["user-views", user?.Id, serverKeysSignature],
-    queryFn: async () => {
+    queryFn: async (): Promise<PersistedLibraryEntry[]> => {
       if (activeServers.length === 0) return [];
-      return fetchAcrossServers(activeServers, async (server) => {
-        const response = await getUserViewApi(server.api).getUserViews({
-          userId: server.userId,
-        });
-        return response.data.Items ?? [];
-      });
+      const federated = await fetchAcrossServers(
+        activeServers,
+        async (server) => {
+          const response = await getUserViewApi(server.api).getUserViews({
+            userId: server.userId,
+          });
+          return response.data.Items ?? [];
+        },
+      );
+      return federated.map(({ item, server, compositeId }) => ({
+        item,
+        serverKey: server.key,
+        compositeId,
+      }));
     },
     staleTime: 60,
     // On logout the cached query refetches with api null and crashes inside
@@ -69,9 +92,28 @@ export const Libraries: React.FC = () => {
     enabled: activeServers.length > 0,
   });
 
+  const hydratedEntries = useMemo<FederatedItem[]>(() => {
+    const resolved: FederatedItem[] = [];
+    for (const entry of data ?? []) {
+      const serverKey = entry.serverKey ?? entry.server?.key;
+      if (!serverKey) continue;
+      const liveServer = activeServerByKey.get(serverKey);
+      if (!liveServer) continue;
+      resolved.push({
+        item: entry.item,
+        server: liveServer,
+        compositeId: entry.compositeId,
+      });
+    }
+    return resolved;
+  }, [activeServerByKey, data]);
+
   // A books library opens the audiobook screens, which TV does not have.
   const libraryEntries = useMemo(() => {
-    const filtered = filterFederatedItemsByServer(data ?? [], serverFilter);
+    const filtered = filterFederatedItemsByServer(
+      hydratedEntries,
+      serverFilter,
+    );
     return filtered
       .filter(
         (entry) =>
@@ -81,10 +123,10 @@ export const Libraries: React.FC = () => {
       .filter(
         (entry) => !Platform.isTV || entry.item.CollectionType !== "books",
       );
-  }, [data, serverFilter, settings?.hiddenLibraries]);
+  }, [hydratedEntries, serverFilter, settings?.hiddenLibraries]);
 
   useEffect(() => {
-    for (const entry of data || []) {
+    for (const entry of hydratedEntries) {
       if (!entry.server.isCurrent) continue;
       const item = entry.item;
       queryClient.prefetchQuery({
@@ -100,7 +142,7 @@ export const Libraries: React.FC = () => {
         staleTime: 60 * 1000,
       });
     }
-  }, [data, api, queryClient, user?.Id]);
+  }, [hydratedEntries, api, queryClient, user?.Id]);
 
   const insets = useSafeAreaInsets();
   const androidHeaderPadding = useAndroidHeaderPadding(17);

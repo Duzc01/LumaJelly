@@ -91,7 +91,7 @@ export const resolveItemImageUrl = (
   kind: ImageKind,
   options: ItemImageOptions = {},
 ): { url: string; ref: ImageRef } | null => {
-  if (!api) return null;
+  if (!api?.basePath) return null;
   const ref = resolveItemImage(item, kind, options);
   if (!ref) return null;
 
