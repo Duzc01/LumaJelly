@@ -1,5 +1,5 @@
 import type { FC } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, {
@@ -97,6 +97,15 @@ export const SkipSegmentOverlay: FC<Props> = ({
   const renderSkip = useDelayedHide(showSkipButton, ANIM_DURATION);
   const renderCredit = useDelayedHide(showCredit, ANIM_DURATION);
 
+  // The skip action clears the active segment, so the control falls back to
+  // the Intro label on the very render the pill starts fading out. Hold the
+  // last label so a recap/commercial/preview pill does not change text mid-fade.
+  const skipLabel = skipButtonText ?? t("player.skip_intro");
+  const lastSkipLabel = useRef(skipLabel);
+  useEffect(() => {
+    if (showSkipButton) lastSkipLabel.current = skipLabel;
+  }, [showSkipButton, skipLabel]);
+
   const visibleOffset = isLandscape
     ? SKIP_OVERLAY_OFFSET.VISIBLE_LANDSCAPE
     : SKIP_OVERLAY_OFFSET.VISIBLE_PORTRAIT;
@@ -140,7 +149,7 @@ export const SkipSegmentOverlay: FC<Props> = ({
         <SkipButton
           showButton={renderSkip}
           onPress={skipIntro}
-          buttonText={skipButtonText ?? t("player.skip_intro")}
+          buttonText={showSkipButton ? skipLabel : lastSkipLabel.current}
         />
         <SkipButton
           showButton={renderCredit}

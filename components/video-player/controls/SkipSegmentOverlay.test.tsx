@@ -59,4 +59,24 @@ describe("SkipSegmentOverlay", () => {
     expect(skipIndex).toBeLessThan(tree.indexOf("player.next_episode"));
     expect(screen.getByText("Skip intro")).toBeTruthy();
   });
+
+  test("keeps the segment label while the pill fades out", async () => {
+    const { rerender } = await render(
+      <SkipSegmentOverlay {...props} skipButtonText='Skip recap' />,
+    );
+    expect(screen.getByText("Skip recap")).toBeTruthy();
+
+    // The active segment clears on tap, so the fallback label is already the
+    // Intro one on the render that starts the fade.
+    await rerender(
+      <SkipSegmentOverlay
+        {...props}
+        showSkipButton={false}
+        skipButtonText='Skip intro'
+      />,
+    );
+
+    expect(screen.getByText("Skip recap")).toBeTruthy();
+    expect(screen.queryByText("Skip intro")).toBeNull();
+  });
 });
