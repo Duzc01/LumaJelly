@@ -119,13 +119,10 @@
             "minSdkVersion": 26,
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
+            "enableBundleCompression": true,
+            "useLegacyPackaging": true,
             "extraProguardRules": "# Room calls a database's generated constructor by reflection. Room 2.5's own rule, which WorkManager pulls in, keeps the class but not its constructor, and R8 full mode removes it: WorkManager then fails at startup.\n-keep class * extends androidx.room.RoomDatabase { <init>(); }\n# WorkManager creates the input merger of each one-time request by reflection. Its own rule keeps the class but not its constructor, and R8 full mode removes it: every background task run then fails.\n-keep class * extends androidx.work.InputMerger { <init>(); }\n# The players put the class name of the exception behind a playback error in its message (describePlaybackError). That text reaches the logs and Sentry as is, where no R8 mapping restores a renamed class.\n-keepnames class * extends java.lang.Throwable",
-            "usesCleartextTraffic": true,
-            "packagingOptions": {
-              "jniLibs": {
-                "useLegacyPackaging": true
-              }
-            }
+            "usesCleartextTraffic": true
           }
         }
       ],

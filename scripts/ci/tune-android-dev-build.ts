@@ -155,7 +155,7 @@ export const tuneAppBuildGradle = (
 export const optionsFromEnv = (
   env: Record<string, string | undefined> = process.env,
 ): TuneOptions => {
-  const enableMinify = env.ENABLE_MINIFY === "true";
+  const enableMinify = env.ENABLE_MINIFY !== "false";
   const hasSentryToken = Boolean(env.SENTRY_AUTH_TOKEN?.trim());
   const disableSentry = !hasSentryToken && env.KEEP_SENTRY_GRADLE !== "true";
   const skipHermesSourceMap =

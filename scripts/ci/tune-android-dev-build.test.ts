@@ -103,14 +103,14 @@ describe("tune-android-dev-build", () => {
 
   it("derives safe defaults from environment variables", () => {
     expect(optionsFromEnv({})).toEqual({
-      enableMinify: false,
+      enableMinify: true,
       disableSentry: true,
       skipHermesSourceMap: true,
     });
     expect(
-      optionsFromEnv({ ENABLE_MINIFY: "true", SENTRY_AUTH_TOKEN: "tok" }),
+      optionsFromEnv({ ENABLE_MINIFY: "false", SENTRY_AUTH_TOKEN: "tok" }),
     ).toEqual({
-      enableMinify: true,
+      enableMinify: false,
       disableSentry: false,
       skipHermesSourceMap: false,
     });

@@ -24,9 +24,9 @@ on:
         type: boolean
         default: false
       minify:
-        description: Enable R8 minification and resource shrinking on full builds (+~5 min)
+        description: Enable R8 minification and resource shrinking on full builds
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
@@ -223,7 +223,7 @@ jobs:
       - name: 🛠️ Setup ccache, prebuild, and tune Gradle
         if: ${{ steps.repack.outcome != 'success' }}
         env:
-          ENABLE_MINIFY: ${{ inputs.minify || false }}
+          ENABLE_MINIFY: ${{ inputs.minify }}
           EXPO_TV: "0"
         run: |
           if ! command -v ccache >/dev/null 2>&1; then
@@ -238,8 +238,9 @@ jobs:
           fi
 
           # Strip Sentry Gradle instrumentation & Hermes sourcemap composition
-          # when SENTRY_AUTH_TOKEN is absent, disable R8/PNG crunch unless
-          # `minify` is requested, and tune Gradle/Kotlin caches for CI.
+          # when SENTRY_AUTH_TOKEN is absent, keep R8/resource shrinking
+          # enabled by default (opt out via `minify: false`), and tune
+          # Gradle/Kotlin caches for CI.
           bun scripts/ci/tune-android-dev-build.ts
 
       - name: 💾 Cache project Gradle (.gradle)
