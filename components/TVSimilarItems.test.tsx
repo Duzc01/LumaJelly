@@ -9,6 +9,9 @@ const mockShowItemActions = jest.fn();
 jest.mock("@/hooks/useSimilarItems", () => ({
   useSimilarItems: () => ({ data: mockSimilarItems }),
 }));
+jest.mock("@/hooks/usePrefetchSeriesEpisodes", () => ({
+  usePrefetchSeriesEpisodes: () => jest.fn(),
+}));
 jest.mock("@/hooks/useAppRouter", () => ({
   __esModule: true,
   default: () => ({ push: mockPush }),
