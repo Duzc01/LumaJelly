@@ -148,4 +148,28 @@ describe("evaluateRemoteAutoSubtitle", () => {
     });
     expect(action).toEqual({ kind: "revert" });
   });
+
+  test("stays silent when the play carries no subtitle", () => {
+    const noSubtitlePlay: ReceiverPlay = {
+      ...play("no-subs"),
+      item: {
+        ...item("no-subs"),
+        MediaSources: [
+          {
+            Id: "source-no-subs",
+            MediaStreams: [{ Type: "Audio", Index: 1, Language: "eng" }],
+          },
+        ],
+      },
+    };
+    const { action } = evaluateRemoteAutoSubtitle(
+      INITIAL_REMOTE_AUTO_SUBTITLE,
+      {
+        muted: true,
+        play: noSubtitlePlay,
+        settings,
+      },
+    );
+    expect(action).toEqual({ kind: "none" });
+  });
 });

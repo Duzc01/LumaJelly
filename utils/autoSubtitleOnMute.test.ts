@@ -99,14 +99,15 @@ describe("resolveAutoSubtitleAction — muting", () => {
     expect(result.state).toEqual(INITIAL_AUTO_SUBTITLE_STATE);
   });
 
-  test("emits a notice when the item carries no subtitle at all", () => {
+  test("stays silent when the item carries no subtitle at all", () => {
     const result = run({
       isMuted: true,
       wasMuted: false,
       currentSubtitleIndex: SUBTITLES_OFF,
       pick: pickNothing("none"),
     });
-    expect(result.action).toEqual({ kind: "notice", reason: "none" });
+    expect(result.action).toEqual({ kind: "none" });
+    expect(result.state).toEqual(INITIAL_AUTO_SUBTITLE_STATE);
   });
 });
 

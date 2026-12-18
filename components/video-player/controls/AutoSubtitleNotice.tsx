@@ -6,14 +6,13 @@ import { Platform, View } from "react-native";
 import { Text } from "@/components/common/Text";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 
-export type AutoSubtitleNoticeKind = "enabled" | "restart-required" | "none";
+export type AutoSubtitleNoticeKind = "enabled" | "restart-required";
 
 const VISIBLE_MS = 2500;
 
 const MESSAGE_KEY: Record<AutoSubtitleNoticeKind, string> = {
   enabled: "player.auto_subtitles_enabled",
   "restart-required": "player.auto_subtitles_restart_required",
-  none: "player.auto_subtitles_none",
 };
 
 /**

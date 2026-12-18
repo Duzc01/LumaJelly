@@ -42,7 +42,7 @@ export type AutoSubtitleAction =
   | { kind: "none" }
   | { kind: "apply"; index: number }
   | { kind: "revert" }
-  | { kind: "notice"; reason: "restart-required" | "none" };
+  | { kind: "notice"; reason: "restart-required" };
 
 export const INITIAL_AUTO_SUBTITLE_STATE: AutoSubtitleState = {
   appliedIndex: null,
@@ -146,7 +146,9 @@ const resolveOnMute = (
 
   const picked = pick();
   if (picked.index === null) {
-    return { action: { kind: "notice", reason: picked.reason }, state };
+    return picked.reason === "restart-required"
+      ? { action: { kind: "notice", reason: "restart-required" }, state }
+      : nothing(state);
   }
   return {
     action: { kind: "apply", index: picked.index },

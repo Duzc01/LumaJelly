@@ -239,9 +239,7 @@ export const followRemoteMute = async (
     await setRemoteSubtitleTrack(SUBTITLES_OFF);
   } else if (action.kind === "notice") {
     await nativePlayerShowNotice(
-      action.reason === "restart-required"
-        ? deps.t("player.auto_subtitles_restart_required")
-        : deps.t("player.auto_subtitles_none"),
+      deps.t("player.auto_subtitles_restart_required"),
     );
   }
 };

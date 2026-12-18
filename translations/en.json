@@ -953,7 +953,6 @@
     "live": "LIVE",
     "auto_subtitles_enabled": "Subtitles on while muted",
     "auto_subtitles_restart_required": "These subtitles need playback to restart. Enable it in Settings, Audio and subtitles.",
-    "auto_subtitles_none": "No subtitles available for this item",
     "shuffle": "Shuffle",
     "entire_series": "Entire series",
     "episode_count": "{{count}} episodes",

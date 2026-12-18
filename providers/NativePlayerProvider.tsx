@@ -2225,9 +2225,7 @@ const NativePlayerProviderInner: React.FC<{
         void handleSubtitleSelection(session, SUBTITLES_OFF, positionSec);
       } else if (action.kind === "notice") {
         void nativePlayerShowNotice(
-          action.reason === "restart-required"
-            ? t("player.auto_subtitles_restart_required")
-            : t("player.auto_subtitles_none"),
+          t("player.auto_subtitles_restart_required"),
         );
       }
     },
