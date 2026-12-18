@@ -6,7 +6,11 @@ import {
   type AutoBitrateOptions,
   autoBitrateOptions,
 } from "./autoBitrateOptions";
-import { type DetectionContext, detectBitrate } from "./bitrateTest";
+import {
+  type DetectionContext,
+  detectBitrate,
+  lastDetection,
+} from "./bitrateTest";
 
 /**
  * The max streaming bitrate to ask the server for a quality: its own, none
@@ -34,4 +38,20 @@ export const resolveMaxStreamingBitrate = async (
     });
     return undefined;
   }
+};
+
+export const resolveInitialMaxStreamingBitrate = (
+  api: Api | null | undefined,
+  request: BitrateRequest,
+  options: AutoBitrateOptions = autoBitrateOptions(undefined),
+): number | undefined => {
+  if (request === MAX_BITRATE_VALUE) return undefined;
+  if (request !== AUTO_BITRATE_VALUE) return request;
+  if (!api) return undefined;
+  const measured = lastDetection(api, options);
+  return measured.bitrate !== undefined &&
+    measured.at !== undefined &&
+    Date.now() - measured.at <= options.ttlMs
+    ? measured.bitrate
+    : undefined;
 };

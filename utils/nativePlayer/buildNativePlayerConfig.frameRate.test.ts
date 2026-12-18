@@ -32,6 +32,7 @@ jest.mock("@/utils/log", () => ({
 // measure finds nothing and the stream is asked for as under Max.
 jest.mock("@/utils/jellyfin/bitrateTest", () => ({
   detectBitrate: async () => undefined,
+  lastDetection: () => ({}),
 }));
 jest.mock("@/utils/customHeaders", () =>
   jest.requireActual("@/test-utils/customHeaders").customHeadersModule(),

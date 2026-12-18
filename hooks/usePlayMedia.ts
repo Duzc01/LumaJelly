@@ -1,16 +1,18 @@
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client";
-import { useSetAtom } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 import { useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert } from "react-native";
 import useRouter from "@/hooks/useAppRouter";
 import { isNativePlayerPresented } from "@/modules/mpv-player";
+import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import { useNativePlayer } from "@/providers/NativePlayerProvider";
 import { useSyncPlay } from "@/providers/SyncPlayProvider";
 import { isNativeChromeActive, useSettings } from "@/utils/atoms/settings";
 import { shuffleQueueAtom } from "@/utils/atoms/shuffleQueue";
 import { liveTvBitrateRequest } from "@/utils/bitrate";
 import { choosePlay } from "@/utils/cast/playTarget";
+import { stashDirectPlayerItem } from "@/utils/directPlayer/pendingInitialItem";
 import { isLiveTvItem } from "@/utils/jellyfin/media/isLiveTvItem";
 import { isPlayableItem } from "@/utils/jellyfin/media/isPlayableItem";
 import { writeErrorLog } from "@/utils/log";
@@ -18,6 +20,7 @@ import {
   type PlayRequest,
   toDirectPlayerQuery,
 } from "@/utils/nativePlayer/playRequest";
+import { hasInitialPlaybackData } from "@/utils/playback/initialPlaybackItem";
 import { resetStillWatchingSession } from "@/utils/stillWatching";
 
 interface PlayMediaOptions {
@@ -60,6 +63,8 @@ export const usePlayMedia = () => {
   const { presentFromRequest } = useNativePlayer();
   const syncPlay = useSyncPlay();
   const { t } = useTranslation();
+  const api = useAtomValue(apiAtom);
+  const user = useAtomValue(userAtom);
 
   // False once the screen that asked for the play is gone.
   const mountedRef = useRef(true);
@@ -127,6 +132,10 @@ export const usePlayMedia = () => {
         !options?.itemIsComplete &&
         !req.offline &&
         options?.item?.Type === "Episode";
+      const partialItem =
+        !options?.itemIsComplete && hasInitialPlaybackData(options?.item)
+          ? options?.item
+          : undefined;
       // A tuner takes seconds to open a channel. A viewer who went back
       // meanwhile gave up on it, and the player must not open over wherever
       // they went. Live only: the top shelf route replaces itself with Home
@@ -137,8 +146,11 @@ export const usePlayMedia = () => {
         (await presentFromRequest(req, {
           isCurrent,
           ...(sharesEpisodeLookup ? { seriesEpisode: true } : {}),
-          item:
-            options?.itemIsComplete && options.item ? options.item : undefined,
+          ...(options?.itemIsComplete && options.item
+            ? { item: options.item }
+            : partialItem
+              ? { partialItem }
+              : {}),
         }))
       ) {
         return true;
@@ -165,9 +177,21 @@ export const usePlayMedia = () => {
         ...req,
         bitrateValue: liveTvBitrateRequest(options?.item, req.bitrateValue),
       };
+      if (!req.offline && options?.item) {
+        stashDirectPlayerItem(api, user?.Id, options.item);
+      }
       router.push(`/player/direct-player?${toDirectPlayerQuery(routeReq)}`);
       return true;
     },
-    [router, settings, setShuffleQueue, presentFromRequest, syncPlay, t],
+    [
+      router,
+      settings,
+      setShuffleQueue,
+      presentFromRequest,
+      syncPlay,
+      t,
+      api,
+      user?.Id,
+    ],
   );
 };

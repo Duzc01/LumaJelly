@@ -47,6 +47,7 @@ import {
 import { remotePlayerRouted } from "@/utils/cast/remotePlayerGate";
 import { sendToReceiver } from "@/utils/cast/sendToReceiver";
 import type { PlayRequest } from "@/utils/nativePlayer/playRequest";
+import { hasInitialPlaybackData } from "@/utils/playback/initialPlaybackItem";
 import { playOnRemote } from "@/utils/remotePlayer/playOnRemote";
 import { formatDuration, runtimeTicksToMinutes } from "@/utils/time";
 import { Button } from "./Button";
@@ -136,9 +137,16 @@ export const PlayButton: React.FC<Props> = ({
 
   useEffect(() => {
     if (!prefetchNativePlayback || isOffline || !item?.Id) return;
-    void prepareFromRequest(playRequestFor(playbackPositionTicks));
+    const partialItem = hasInitialPlaybackData(item) ? item : undefined;
+    const prepare = (positionTicks: number) => {
+      const request = playRequestFor(positionTicks);
+      return partialItem
+        ? prepareFromRequest(request, { partialItem })
+        : prepareFromRequest(request);
+    };
+    void prepare(playbackPositionTicks);
     if (playbackPositionTicks > 0 && settings?.showResumeDialog) {
-      void prepareFromRequest(playRequestFor(0));
+      void prepare(0);
     }
   }, [
     isOffline,

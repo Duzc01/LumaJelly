@@ -263,6 +263,27 @@ test("prepares the native player for the resume position and the from-start choi
   );
 });
 
+test("prepares from the episode list's media sources without another lookup", async () => {
+  const episode = {
+    ...(item as object),
+    Type: "Episode",
+    MediaSources: [{ Id: "source-1" }],
+  } as never;
+
+  await render(
+    <PlayButton
+      item={episode}
+      selectedOptions={selectedOptions}
+      prefetchNativePlayback
+    />,
+  );
+
+  expect(mockPrepareFromRequest).toHaveBeenCalledWith(
+    expect.objectContaining({ itemId: "item-1" }),
+    { partialItem: episode },
+  );
+});
+
 // The item page loads its item without media sources and keeps the chosen one apart: the remote menus come from it.
 test("the remote player offers the tracks of the chosen source", async () => {
   mockRouted = true;

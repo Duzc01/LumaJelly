@@ -1,7 +1,10 @@
 // Spec for app/(auth)/player/direct-player.tsx. It lives here rather than next
 // to the page because Expo Router turns every file under app/ into a route.
 
-import type { MediaStream } from "@jellyfin/sdk/lib/generated-client";
+import type {
+  BaseItemDto,
+  MediaStream,
+} from "@jellyfin/sdk/lib/generated-client";
 import {
   act,
   fireEvent,
@@ -23,6 +26,7 @@ import {
   releaseSharedValueWrites,
 } from "@/test-utils/reanimated";
 import { VideoPlayer } from "@/utils/atoms/settings";
+import { stashDirectPlayerItem } from "@/utils/directPlayer/pendingInitialItem";
 import { localSubtitleIndex } from "@/utils/subtitles/subtitleIndex";
 
 jest.mock(
@@ -126,6 +130,10 @@ const mockStreamHold: {
 } = { held: false };
 /** The max streaming bitrate of each stream the page asked the server for. */
 const mockAskedBitrates: (number | undefined)[] = [];
+const mockAskedStartTicks: number[] = [];
+let mockMediaBitrate: number | undefined;
+const mockDetectBitrate = jest.fn(async (..._args: unknown[]) => 12_000_000);
+const mockLastDetection = jest.fn((..._args: unknown[]) => ({}));
 const mockSettings: {
   defaultBitrate?: { key: string; value?: number };
   videoPlayer?: VideoPlayer;
@@ -316,13 +324,16 @@ jest.mock("@/utils/jellyfin/media/getStreamUrl", () => ({
   getStreamUrl: async ({
     item,
     maxStreamingBitrate,
+    startTimeTicks,
     subtitleStreamIndex,
   }: {
     item: { Id: string };
     maxStreamingBitrate?: number;
+    startTimeTicks?: number;
     subtitleStreamIndex?: number;
   }) => {
     mockAskedBitrates.push(maxStreamingBitrate);
+    mockAskedStartTicks.push(startTimeTicks ?? 0);
     mockAskedSubtitles.push(subtitleStreamIndex);
     if (mockStreamHold.held) {
       await new Promise<void>((resolve) => (mockStreamHold.release = resolve));
@@ -331,6 +342,9 @@ jest.mock("@/utils/jellyfin/media/getStreamUrl", () => ({
       mediaSource: {
         Id: "source-1",
         MediaStreams: mockMediaStreams,
+        ...(mockMediaBitrate !== undefined
+          ? { Bitrate: mockMediaBitrate }
+          : {}),
         TranscodingUrl: mockTranscodingUrl,
         LiveStreamId: mockStreamHold.liveStreamId,
         ...(mockStreamHold.remote ? { IsRemote: true, Protocol: "Http" } : {}),
@@ -342,7 +356,8 @@ jest.mock("@/utils/jellyfin/media/getStreamUrl", () => ({
   },
 }));
 jest.mock("@/utils/jellyfin/bitrateTest", () => ({
-  detectBitrate: async () => 12_000_000,
+  detectBitrate: (...args: unknown[]) => mockDetectBitrate(...args),
+  lastDetection: (...args: unknown[]) => mockLastDetection(...args),
 }));
 jest.mock("@/utils/subtitles/subtitleStyle", () => ({
   applySubtitleStyle: async () => {},
@@ -1507,6 +1522,10 @@ describe("direct player quality", () => {
   beforeEach(() => {
     jest.spyOn(console, "log").mockImplementation(() => {});
     mockAskedBitrates.length = 0;
+    mockAskedStartTicks.length = 0;
+    mockMediaBitrate = undefined;
+    mockDetectBitrate.mockReset().mockResolvedValue(12_000_000);
+    mockLastDetection.mockReset().mockReturnValue({});
     api.mock.reset();
     api.mock.onGet(/\/Items\/item-1/).reply(200, {
       Id: "item-1",
@@ -1524,12 +1543,81 @@ describe("direct player quality", () => {
     jest.restoreAllMocks();
   });
 
-  test("asks the server for what Auto measures", async () => {
+  test("opens Auto uncapped and measures the link after the player is up", async () => {
     mockParams.bitrateValue = "auto";
 
     await openPlayer();
 
-    expect(mockAskedBitrates).toEqual([12_000_000]);
+    expect(mockAskedBitrates).toEqual([undefined]);
+    await waitFor(() =>
+      expect(mockDetectBitrate).toHaveBeenCalledWith(
+        api,
+        false,
+        expect.objectContaining({ ratio: 0.7 }),
+      ),
+    );
+  });
+
+  test("starts Auto at a fresh cached measure without another speed test", async () => {
+    mockParams.bitrateValue = "auto";
+    mockLastDetection.mockReturnValue({
+      bitrate: 8_000_000,
+      at: Date.now(),
+    });
+
+    await openPlayer();
+
+    expect(mockAskedBitrates).toEqual([8_000_000]);
+    expect(mockDetectBitrate).not.toHaveBeenCalled();
+  });
+
+  test("re-negotiates a lower Auto stream from the live position after the player is up", async () => {
+    mockParams.bitrateValue = "auto";
+    mockMediaBitrate = 20_000_000;
+    let finishMeasure: (bitrate: number) => void = () => {};
+    mockDetectBitrate.mockReturnValueOnce(
+      new Promise<number>((resolve) => {
+        finishMeasure = resolve;
+      }),
+    );
+
+    await openPlayer();
+    expect(mockAskedBitrates).toEqual([undefined]);
+    expect(screen.getByTestId("mpv-view")).toBeTruthy();
+
+    await tick(90);
+    await act(async () => finishMeasure(8_000_000));
+
+    await waitFor(() =>
+      expect(mockAskedBitrates).toEqual([undefined, 8_000_000]),
+    );
+    expect(mockAskedStartTicks.at(-1)).toBeGreaterThanOrEqual(90 * 10_000_000);
+  });
+
+  test("opens from a cached list item while the full item lookup is still pending", async () => {
+    const cached: BaseItemDto = {
+      Id: "item-1",
+      Type: "Movie",
+      Name: "Cached film",
+      RunTimeTicks: RUNTIME_TICKS,
+      UserData: {
+        Key: "cached-item",
+        PlaybackPositionTicks: RESUME_TICKS,
+      },
+    };
+    stashDirectPlayerItem(api, "user-1", cached);
+    let releaseLookup: () => void = () => {};
+    const pendingLookup = new Promise<[number, unknown]>((resolve) => {
+      releaseLookup = () => resolve([200, { ...cached, Overview: "Full" }]);
+    });
+    api.mock.onGet(/\/Items\/item-1/).reply(() => pendingLookup);
+    mockParams.bitrateValue = "auto";
+
+    await openPlayer();
+
+    expect(screen.getByTestId("mpv-view")).toBeTruthy();
+    expect(mockAskedBitrates).toEqual([undefined]);
+    await act(async () => releaseLookup());
   });
 
   // What Live TV asks for, whatever the default quality.
@@ -1552,12 +1640,19 @@ describe("direct player quality", () => {
     expect(mockAskedBitrates).toEqual([8_000_000]);
   });
 
-  test("measures the default quality when it is Auto", async () => {
+  test("opens the default Auto quality without waiting for a speed test", async () => {
     mockSettings.defaultBitrate = { key: "Auto", value: undefined };
 
     await openPlayer();
 
-    expect(mockAskedBitrates).toEqual([12_000_000]);
+    expect(mockAskedBitrates).toEqual([undefined]);
+    await waitFor(() =>
+      expect(mockDetectBitrate).toHaveBeenCalledWith(
+        api,
+        false,
+        expect.objectContaining({ ratio: 0.7 }),
+      ),
+    );
   });
 
   test("asks for a fixed quality as it is", async () => {

@@ -8,8 +8,10 @@ import { getLibraryApi } from "@jellyfin/sdk/lib/utils/api";
 import type { QueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { Platform } from "react-native";
+import { AUTO_BITRATE_VALUE } from "@/constants/Bitrate";
 import type { Bitrate } from "@/constants/Playback";
 import type {
+  NativePlayerChapter,
   NativePlayerConfig,
   NativePlayerStrings,
   NativePlayerTrackMenuItem,
@@ -40,7 +42,7 @@ import { resolveStartTicks } from "@/utils/directPlayer/sessionPosition";
 import { withAcceptLanguageForUrl } from "@/utils/jellyfin/acceptLanguage";
 import { autoBitrateOptions } from "@/utils/jellyfin/autoBitrateOptions";
 import { getItemImageUrl } from "@/utils/jellyfin/image/getItemImageUrl";
-import { resolveMaxStreamingBitrate } from "@/utils/jellyfin/maxStreamingBitrate";
+import { resolveInitialMaxStreamingBitrate } from "@/utils/jellyfin/maxStreamingBitrate";
 import { getStreamUrl } from "@/utils/jellyfin/media/getStreamUrl";
 import { isLiveTvItem } from "@/utils/jellyfin/media/isLiveTvItem";
 import {
@@ -105,6 +107,10 @@ export interface NativePlayerSessionSeed {
    * old enough.
    */
   bitrateValue: BitrateRequest;
+  /** Auto starts uncapped and measures after the player is up. */
+  autoBitratePending?: boolean;
+  /** Auto deferred its measure because the stream it replaced still downloads. */
+  autoBitrateLinkInUse?: boolean;
   /**
    * The cap the stream was asked at, Auto's measure included; none for Max
    * or offline. A re-negotiation of the same item at the same quality reuses
@@ -464,6 +470,12 @@ export const buildMetadata = (item: BaseItemDto, api: Api | null) => {
   };
 };
 
+export const buildNativeChapters = (item: BaseItemDto): NativePlayerChapter[] =>
+  item.Chapters?.map((chapter) => ({
+    name: chapter.Name ?? undefined,
+    startSec: ticksToSeconds(chapter.StartPositionTicks ?? 0),
+  })) ?? [];
+
 /**
  * Replicates direct-player.tsx's fetchItemData + fetchStreamData + videoSource
  * as one async function for the presented native player. Segments, the
@@ -568,6 +580,7 @@ export async function buildNativePlayerConfig(params: {
   // remote URL. Empty for mpv, which fetches its own sidecars, and offline.
   let subtitleRemoteUrls: Record<number, string> = {};
   let maxStreamingBitrate: number | undefined;
+  let autoBitratePending = false;
   if (offline && downloadedItem) {
     stream = {
       url: downloadedItem.videoFilePath,
@@ -578,12 +591,15 @@ export async function buildNativePlayerConfig(params: {
     if (!api || !userId) return null;
     maxStreamingBitrate = params.maxStreamingBitrate
       ? params.maxStreamingBitrate.value
-      : await resolveMaxStreamingBitrate(
+      : resolveInitialMaxStreamingBitrate(
           api,
           bitrateValue,
           autoBitrateOptions(settings),
-          { linkInUse: params.linkInUse === true },
         );
+    autoBitratePending =
+      bitrateValue === AUTO_BITRATE_VALUE &&
+      !params.maxStreamingBitrate &&
+      maxStreamingBitrate === undefined;
     const res = await getStreamUrl({
       api,
       item,
@@ -746,11 +762,7 @@ export async function buildNativePlayerConfig(params: {
           const headers = getJellyfinHeaders(api?.basePath);
           return hasHeaders(headers) ? headers : undefined;
         })(),
-    chapters:
-      item.Chapters?.map((c) => ({
-        name: c.Name ?? undefined,
-        startSec: ticksToSeconds(c.StartPositionTicks ?? 0),
-      })) ?? [],
+    chapters: buildNativeChapters(item),
     skipIntroOutro: Platform.isTV
       ? undefined
       : sanitizeSkipIntroOutro(getSkipIntroOutroConfig(item)),
@@ -839,6 +851,8 @@ export async function buildNativePlayerConfig(params: {
       stream,
       mediaSourceId: req.mediaSourceId ?? mediaSource.Id ?? undefined,
       bitrateValue,
+      autoBitratePending,
+      autoBitrateLinkInUse: params.linkInUse === true,
       maxStreamingBitrate,
       audioIndex,
       subtitleIndex,

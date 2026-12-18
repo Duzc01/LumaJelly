@@ -78,12 +78,15 @@ import {
   nativePlayerShowNotice,
   nativePlayerToggleMute,
   presentNativePlayer,
+  updateNativePlayerChapters,
   updateNativePlayerEpisodeList,
+  updateNativePlayerMetadata,
   updateNativePlayerNextEpisode,
   updateNativePlayerSegments,
   updateNativePlayerSubtitleSearch,
   updateNativePlayerSyncPlay,
   updateNativePlayerTrackMenus,
+  updateNativePlayerTrickplay,
 } from "@/modules/mpv-player";
 import {
   castClientFor,
@@ -152,13 +155,17 @@ import {
   resolveAudioSwitch,
   type SubtitleSelectablePlayer,
 } from "@/utils/jellyfin/subtitleUtils";
+import { getUserItemData } from "@/utils/jellyfin/user-library/getUserItemData";
 import { logAndCaptureError, writeErrorLog, writeToLog } from "@/utils/log";
 import { applyLoadEvent } from "@/utils/nativePlayer/applyLoadEvent";
 import { applyProgressTick } from "@/utils/nativePlayer/applyProgressTick";
 import {
+  buildMetadata,
+  buildNativeChapters,
   buildNativePlayerConfig,
   buildNativePlayerStrings,
   buildTrackMenus,
+  buildTrickplayDescriptor,
   type NativePlayerSessionSeed,
   trackTagLabels,
 } from "@/utils/nativePlayer/buildNativePlayerConfig";
@@ -238,6 +245,10 @@ const NEXT_EPISODE_COUNTDOWN_SECONDS = NEXT_EPISODE_COUNTDOWN_MS / 1000;
 interface NativeSession extends NativePlayerSessionSeed {
   isReady: boolean;
   isBuffering: boolean;
+  /** Set when the initial item was a list's partial item; its full answer is fetched after presenting. */
+  needsFullItem?: boolean;
+  /** Set once the post-open Auto measurement has been started for this session. */
+  autoBitrateMeasureStarted?: boolean;
   /** Auto adapting the stream it asked for; none for a quality the user picked. */
   adaptive?: AdaptiveAuto;
   /** Looks at a stall while it lasts: the player sends nothing meanwhile. */
@@ -351,6 +362,8 @@ interface NativePlayerContextValue {
     options?: {
       isCurrent?: () => boolean;
       item?: BaseItemDto;
+      /** A list item with media sources, enough to negotiate the first stream. */
+      partialItem?: BaseItemDto;
       /** Share the full-episode lookup cache with the detail page's preparation. */
       seriesEpisode?: boolean;
     },
@@ -360,7 +373,13 @@ interface NativePlayerContextValue {
    * `presentFromRequest` consumes that result and opens the native player
    * without another item lookup, bitrate test or PlaybackInfo request.
    */
-  prepareFromRequest: (req: PlayRequest) => Promise<void>;
+  prepareFromRequest: (
+    req: PlayRequest,
+    options?: {
+      item?: BaseItemDto;
+      partialItem?: BaseItemDto;
+    },
+  ) => Promise<void>;
   isActive: boolean;
 }
 
@@ -384,6 +403,7 @@ interface PreparedNativePlayback {
   settings: Settings;
   language: string;
   subtitleSizeLocked: boolean;
+  needsFullItem: boolean;
   createdAt: number;
   result: Promise<NativePlaybackBuild | null>;
 }
@@ -665,6 +685,7 @@ const NativePlayerProviderInner: React.FC<{
     offline: false,
   });
   const [isActive, setIsActive] = useState(false);
+  const [sessionVersion, setSessionVersion] = useState(0);
   const outputSheetOpenRef = useRef(false);
   const dlnaPositionOverrideTicksRef = useRef<number | null>(null);
   const dlnaCast = useDlnaCast({
@@ -1420,6 +1441,7 @@ const NativePlayerProviderInner: React.FC<{
       req: PlayRequest,
       options: {
         item?: BaseItemDto;
+        partialItem?: BaseItemDto;
         seriesEpisode?: boolean;
         maxStreamingBitrate?: { value: number | undefined };
         linkInUse?: boolean;
@@ -1449,8 +1471,11 @@ const NativePlayerProviderInner: React.FC<{
         originalLabel: t("common.original_audio"),
         qualityLabel: (bitrate) => bitrateLabel(t, bitrate),
         trackTags: trackTagLabels(t),
-        item: options.item,
-        episodeQueryClient: options.seriesEpisode ? queryClient : undefined,
+        item: options.item ?? options.partialItem,
+        episodeQueryClient:
+          options.seriesEpisode && !options.item && !options.partialItem
+            ? queryClient
+            : undefined,
         maxStreamingBitrate: options.maxStreamingBitrate,
         linkInUse: options.linkInUse,
         outputPickerStrings: buildOutputPickerStrings(t),
@@ -1459,10 +1484,60 @@ const NativePlayerProviderInner: React.FC<{
     [downloadUtils.getDownloadedItemById, queryClient, t],
   );
 
+  const hydrateSessionItem = useCallback(
+    async (
+      session: NativeSession,
+      sourceApi: Api | null,
+      sourceUserId: string | undefined,
+    ) => {
+      const itemId = session.item.Id;
+      if (!sourceApi || !sourceUserId || !itemId || session.offline) return;
+      try {
+        const fullItem = await getUserItemData({
+          api: sourceApi,
+          userId: sourceUserId,
+          itemId,
+        });
+        if (!fullItem || fullItem.Id !== itemId) return;
+        if (!aliveRef.current || sessionRef.current !== session) return;
+        const definedFullItem = Object.fromEntries(
+          Object.entries(fullItem).filter(([, value]) => value !== undefined),
+        ) as BaseItemDto;
+        const hydrated: BaseItemDto = {
+          ...session.item,
+          ...definedFullItem,
+          Id: itemId,
+        };
+        session.item = hydrated;
+        session.needsFullItem = false;
+        setActiveItem(hydrated);
+        void updateNativePlayerMetadata(buildMetadata(hydrated, sourceApi));
+        void updateNativePlayerChapters(buildNativeChapters(hydrated));
+        void updateNativePlayerTrickplay(
+          buildTrickplayDescriptor(hydrated, {
+            api: sourceApi,
+            offline: false,
+            downloadedItem: null,
+            mediaSourceId: session.stream.mediaSource.Id,
+          }) ?? null,
+        );
+      } catch (error) {
+        writeToLog("WARN", "NativePlayer item refresh failed", {
+          itemId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    },
+    [],
+  );
+
   const subtitleSizeLocked = pluginSettings?.subtitleSize?.locked === true;
 
   const prepareFromRequest = useCallback(
-    (req: PlayRequest): Promise<void> => {
+    (
+      req: PlayRequest,
+      options?: { item?: BaseItemDto; partialItem?: BaseItemDto },
+    ): Promise<void> => {
       const currentUserId = user?.Id;
       if (
         !settings ||
@@ -1498,10 +1573,13 @@ const NativePlayerProviderInner: React.FC<{
         settings,
         language: i18n.language,
         subtitleSizeLocked,
+        needsFullItem: !options?.item && !!options?.partialItem,
         createdAt: now,
         result: Promise.resolve(null),
       };
       entry.result = buildNativePlayback(streamRequestFor(req), {
+        item: options?.item,
+        partialItem: options?.partialItem,
         seriesEpisode: true,
         snapshot: {
           api,
@@ -1539,6 +1617,7 @@ const NativePlayerProviderInner: React.FC<{
       req: PlayRequest,
       options: {
         item?: BaseItemDto;
+        partialItem?: BaseItemDto;
         replace: boolean;
         seriesEpisode?: boolean;
         /** The session a swap is for, when the caller holds it. */
@@ -1570,6 +1649,8 @@ const NativePlayerProviderInner: React.FC<{
       // The session a swap is meant for: the caller's, or the one on screen
       // when it was asked for.
       const requestedOver = options.over ?? sessionRef.current;
+      const linkInUse =
+        !!requestedOver && !requestedOver.offline && !requestedOver.cachedToEnd;
 
       // A sidecar row of the item page is a subtitle saved on this device
       // (an OpenSubtitles download on TV), not a server stream: the server is
@@ -1602,6 +1683,11 @@ const NativePlayerProviderInner: React.FC<{
           ? prepared
           : null;
       if (preparedForFreshPlay) preparedEntries.delete(preparationKey);
+      const buildApi = preparedForFreshPlay?.api ?? apiRef.current;
+      const buildUserId = preparedForFreshPlay?.userId ?? userRef.current?.Id;
+      const needsFullItem = preparedForFreshPlay
+        ? preparedForFreshPlay.needsFullItem && !options.item
+        : !options.item && !!options.partialItem;
 
       let built = preparedForFreshPlay
         ? await preparedForFreshPlay.result.catch(() => null)
@@ -1609,14 +1695,12 @@ const NativePlayerProviderInner: React.FC<{
       if (!built) {
         built = await buildNativePlayback(serverReq, {
           item: options.item,
+          partialItem: options.partialItem,
           seriesEpisode: options.seriesEpisode,
           maxStreamingBitrate: options.maxStreamingBitrate,
           // The stream on screen goes on downloading while this one is asked,
           // unless its cache already holds it to the end.
-          linkInUse:
-            !!requestedOver &&
-            !requestedOver.offline &&
-            !requestedOver.cachedToEnd,
+          linkInUse,
         }).catch((error) => {
           logAndCaptureError("NativePlayer config build failed", error, {
             offline: req.offline,
@@ -1664,6 +1748,8 @@ const NativePlayerProviderInner: React.FC<{
         ...built.seed,
         isReady: false,
         isBuffering: true,
+        needsFullItem,
+        autoBitrateLinkInUse: built.seed.autoBitrateLinkInUse ?? linkInUse,
         syncPlaylistItemId: built.config.syncPlay?.currentPlaylistItemId,
         currentAudioIndex: built.seed.audioIndex,
         currentSubtitleIndex: built.seed.subtitleIndex,
@@ -1961,6 +2047,7 @@ const NativePlayerProviderInner: React.FC<{
         offline: session.offline,
       });
       setIsActive(true);
+      setSessionVersion((version) => version + 1);
       // Empty the legacy single-slot state before playback starts: it is
       // still read by hooks/useWebsockets, and a stale coalesced "Stop" or
       // "Seek" left over from browsing must not fire at the player.
@@ -1968,6 +2055,9 @@ const NativePlayerProviderInner: React.FC<{
       reportPlaybackStart(session);
       void pushSegments(session);
       void pushEpisodeList(session);
+      if (session.needsFullItem) {
+        void hydrateSessionItem(session, buildApi, buildUserId);
+      }
       // If the session's selected subtitle was not cached at config time, fetch
       // it here after the player is up so playback never blocks on extraction;
       // mpv sessions carry no plan.
@@ -2004,6 +2094,7 @@ const NativePlayerProviderInner: React.FC<{
       buildNextEpisodePayload,
       syncBufferingReporter,
       deliverPendingSubtitles,
+      hydrateSessionItem,
       queryClient,
       buildNativePlayback,
       i18n.language,
@@ -2016,6 +2107,7 @@ const NativePlayerProviderInner: React.FC<{
       options?: {
         isCurrent?: () => boolean;
         item?: BaseItemDto;
+        partialItem?: BaseItemDto;
         seriesEpisode?: boolean;
       },
     ): Promise<boolean> => {
@@ -2029,6 +2121,7 @@ const NativePlayerProviderInner: React.FC<{
       }
       return beginSession(req, {
         item: options?.item,
+        partialItem: options?.partialItem,
         replace: sessionRef.current !== null,
         isCurrent: options?.isCurrent,
         seriesEpisode: options?.seriesEpisode,
@@ -2068,16 +2161,21 @@ const NativePlayerProviderInner: React.FC<{
         playbackPositionTicks:
           overrides.positionTicks ?? msToTicks(session.positionMs),
       };
+      const cap =
+        overrides.cap ??
+        (session.maxStreamingBitrate !== undefined
+          ? { value: session.maxStreamingBitrate }
+          : undefined);
       return beginSession(req, {
-        item: session.item,
+        ...(session.needsFullItem && !session.offline
+          ? { partialItem: session.item }
+          : { item: session.item }),
         replace: true,
         over: session,
         // The same quality: the cap the stream plays at, or the one Auto
         // stepped to, not a new measure.
         ...(overrides.bitrateValue === undefined && {
-          maxStreamingBitrate: overrides.cap ?? {
-            value: session.maxStreamingBitrate,
-          },
+          ...(cap ? { maxStreamingBitrate: cap } : {}),
           adaptive: session.adaptive,
         }),
         byAuto: overrides.cap !== undefined,
@@ -2085,6 +2183,45 @@ const NativePlayerProviderInner: React.FC<{
     },
     [beginSession],
   );
+
+  useEffect(() => {
+    const session = sessionRef.current;
+    if (
+      !isActive ||
+      !session?.autoBitratePending ||
+      session.autoBitrateMeasureStarted ||
+      session.offline ||
+      session.bitrateValue !== AUTO_BITRATE_VALUE
+    ) {
+      return;
+    }
+    const currentApi = apiRef.current;
+    if (!currentApi) return;
+    session.autoBitrateMeasureStarted = true;
+    const options = autoBitrateOptions(settingsRef.current);
+    void detectBitrate(currentApi, false, options, {
+      linkInUse: session.autoBitrateLinkInUse === true,
+    }).then(
+      (bitrate) => {
+        if (!aliveRef.current || sessionRef.current !== session) return;
+        if (session.bitrateValue !== AUTO_BITRATE_VALUE) return;
+        session.maxStreamingBitrate = bitrate;
+        if (syncRef.current.enabled) return;
+        const currentBitrate = streamBitrateOf(
+          session.playMethod,
+          session.stream.mediaSource,
+        );
+        if (currentBitrate === undefined || currentBitrate <= bitrate) return;
+        void replaceStream(session, { cap: { value: bitrate } });
+      },
+      (error) => {
+        if (!aliveRef.current) return;
+        writeToLog("WARN", "Auto quality could not measure the server", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      },
+    );
+  }, [isActive, replaceStream, sessionVersion]);
 
   /** Switch to another episode in place, carrying over live selections. */
   const playAdjacentItem = useCallback(

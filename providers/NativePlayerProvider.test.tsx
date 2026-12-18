@@ -149,12 +149,15 @@ jest.mock("@/modules/mpv-player", () => {
     nativePlayerSetSubtitleTrack: done,
     nativePlayerShowNotice: done,
     nativePlayerToggleMute: done,
+    updateNativePlayerChapters: jest.fn(async () => undefined),
     updateNativePlayerEpisodeList: done,
+    updateNativePlayerMetadata: jest.fn(async () => undefined),
     updateNativePlayerNextEpisode: done,
     updateNativePlayerSegments: done,
     updateNativePlayerSubtitleSearch: done,
     updateNativePlayerSyncPlay: done,
     updateNativePlayerTrackMenus: jest.fn(async () => undefined),
+    updateNativePlayerTrickplay: jest.fn(async () => undefined),
   };
 });
 
@@ -166,6 +169,7 @@ const mockNegotiation = {
   /** What each build was asked for, in order. */
   params: [] as Array<{
     req: { subtitleIndex?: number };
+    item?: object;
     maxStreamingBitrate?: { value?: number };
     linkInUse?: boolean;
   }>,
@@ -181,6 +185,8 @@ const mockNegotiation = {
   sharedLiveStreamId: null as string | null,
   /** The file's bitrate the negotiated streams carry, when a spec sets one. */
   bitrate: undefined as number | undefined,
+  /** Simulates the real builder leaving Auto uncapped for a post-open measure. */
+  deferAuto: false,
   /** Items whose stream negotiation fails. */
   failing: new Set<string>(),
   /**
@@ -210,6 +216,12 @@ jest.mock("@/utils/nativePlayer/warmUpcomingSubtitles", () => ({
 }));
 jest.mock("@/utils/nativePlayer/buildNativePlayerConfig", () => ({
   buildNativePlayerStrings: () => ({}),
+  buildMetadata: (item: { Id?: string; Name?: string }) => ({
+    itemId: item.Id,
+    title: item.Name,
+  }),
+  buildNativeChapters: (item: { Chapters?: unknown[] }) => item.Chapters ?? [],
+  buildTrickplayDescriptor: () => undefined,
   buildTrackMenus: (params: { subtitleIndex?: number }) => ({
     subtitleIndex: params.subtitleIndex,
   }),
@@ -217,12 +229,13 @@ jest.mock("@/utils/nativePlayer/buildNativePlayerConfig", () => ({
   buildNativePlayerConfig: async (params: {
     req: {
       itemId: string;
-      bitrateValue?: number;
+      bitrateValue?: number | string;
       mediaSourceId?: string;
       subtitleIndex?: number;
     };
     item?: object;
     maxStreamingBitrate?: { value?: number };
+    linkInUse?: boolean;
   }) => {
     const { req, item } = params;
     mockNegotiation.params.push(params);
@@ -237,6 +250,10 @@ jest.mock("@/utils/nativePlayer/buildNativePlayerConfig", () => ({
     mockNegotiation.count += 1;
     const playSessionId = `play-session-${mockNegotiation.count}`;
     const url = `https://jellyfin.example.com/Videos/${req.itemId}/stream?PlaySessionId=${playSessionId}`;
+    const autoDeferred =
+      mockNegotiation.deferAuto &&
+      req.bitrateValue === "auto" &&
+      !params.maxStreamingBitrate;
     return {
       config: { stream: { url, autoplay: true } },
       seed: {
@@ -278,14 +295,18 @@ jest.mock("@/utils/nativePlayer/buildNativePlayerConfig", () => ({
         },
         mediaSourceId: `source-${req.itemId}`,
         bitrateValue: req.bitrateValue,
+        autoBitratePending: autoDeferred,
+        autoBitrateLinkInUse: params.linkInUse === true,
         // The cap a swap asked for; otherwise a fixed quality caps the
         // stream at itself, and 12 Mb/s stands for what Auto, the default,
         // measures.
-        maxStreamingBitrate: params.maxStreamingBitrate
-          ? params.maxStreamingBitrate.value
-          : typeof req.bitrateValue === "number"
-            ? req.bitrateValue
-            : 12_000_000,
+        maxStreamingBitrate: autoDeferred
+          ? undefined
+          : params.maxStreamingBitrate
+            ? params.maxStreamingBitrate.value
+            : typeof req.bitrateValue === "number"
+              ? req.bitrateValue
+              : 12_000_000,
         subtitleIndex: mockSeed.subtitleIndex,
         startTicks: 0,
         playMethod: "DirectPlay",
@@ -508,6 +529,9 @@ const nativePlayerMock = jest.requireMock("@/modules/mpv-player") as {
   nativePlayerDisableSubtitles: jest.Mock;
   nativePlayerGetSubtitleTracks: jest.Mock;
   nativePlayerSeekTo: jest.Mock;
+  updateNativePlayerChapters: jest.Mock;
+  updateNativePlayerMetadata: jest.Mock;
+  updateNativePlayerTrickplay: jest.Mock;
   updateNativePlayerTrackMenus: jest.Mock;
 };
 
@@ -645,6 +669,7 @@ beforeEach(() => {
   mockNegotiation.sharedLiveStreamId = null;
   mockRemoteProgress.held = null;
   mockNegotiation.bitrate = undefined;
+  mockNegotiation.deferAuto = false;
   mockNegotiation.failing.clear();
   mockNegotiation.tunerSourceId = undefined;
   mockSeed.subtitleIndex = -1;
@@ -656,7 +681,10 @@ beforeEach(() => {
   nativePlayerMock.nativePlayerDisableSubtitles.mockClear();
   nativePlayerMock.nativePlayerGetSubtitleTracks.mockReset();
   nativePlayerMock.nativePlayerGetSubtitleTracks.mockResolvedValue([]);
+  nativePlayerMock.updateNativePlayerChapters.mockClear();
+  nativePlayerMock.updateNativePlayerMetadata.mockClear();
   nativePlayerMock.updateNativePlayerTrackMenus.mockClear();
+  nativePlayerMock.updateNativePlayerTrickplay.mockClear();
   api.mock.reset();
   api.mock.onAny().reply(200, {});
   log.logAndCaptureError.mockClear();
@@ -753,6 +781,222 @@ test("a failed preparation is negotiated again when the user taps Play", async (
   });
   expect(mockNegotiation.params).toHaveLength(2);
   expect(mockNative.presented).toHaveLength(1);
+});
+
+describe("opening an episode from a list item", () => {
+  const partialItem: BaseItemDto = {
+    Id: "episode-1",
+    Name: "Episode 1",
+    Type: "Episode",
+    SeriesId: "series-1",
+    SeriesName: "Show",
+    ParentIndexNumber: 1,
+    IndexNumber: 1,
+    MediaSources: [{ Id: "source-1" }],
+  };
+  const fullItem = {
+    ...partialItem,
+    Overview: "Full overview",
+    Chapters: [{ Name: "Intro", StartPositionTicks: 0 }],
+  };
+
+  test("opens before the full item lookup returns, then hydrates the player", async () => {
+    let releaseLookup: () => void = () => {};
+    const heldLookup = new Promise<void>((resolve) => {
+      releaseLookup = resolve;
+    });
+    api.mock.resetHandlers();
+    api.mock.onGet(/\/Items\/episode-1/).reply(async () => {
+      await heldLookup;
+      return [200, fullItem];
+    });
+    api.mock.onAny().reply(200, {});
+    await mount();
+
+    const opened = player.presentFromRequest(
+      { itemId: "episode-1", offline: false },
+      { partialItem },
+    );
+    await act(async () => {
+      await expect(opened).resolves.toBe(true);
+    });
+
+    expect(mockNegotiation.params).toHaveLength(1);
+    expect(mockNegotiation.params[0].item).toBe(partialItem);
+    expect(mockNative.presented).toHaveLength(1);
+    expect(nativePlayerMock.updateNativePlayerMetadata).not.toHaveBeenCalled();
+
+    await act(async () => releaseLookup());
+    await settle();
+
+    expect(nativePlayerMock.updateNativePlayerMetadata).toHaveBeenCalledWith({
+      itemId: "episode-1",
+      title: "Episode 1",
+    });
+    expect(nativePlayerMock.updateNativePlayerChapters).toHaveBeenCalledWith([
+      { Name: "Intro", StartPositionTicks: 0 },
+    ]);
+    expect(nativePlayerMock.updateNativePlayerTrickplay).toHaveBeenCalledTimes(
+      1,
+    );
+  });
+
+  test("reuses a prepared partial-item negotiation without fetching it again", async () => {
+    await mount();
+    const request = {
+      itemId: "episode-1",
+      offline: false,
+      bitrateValue: "auto" as const,
+    };
+    await act(async () => {
+      await player.prepareFromRequest(request, { partialItem });
+    });
+    await act(async () => {
+      await expect(
+        player.presentFromRequest(request, { partialItem }),
+      ).resolves.toBe(true);
+    });
+
+    expect(mockNegotiation.params).toHaveLength(1);
+    expect(mockNegotiation.params[0].item).toBe(partialItem);
+    expect(mockNative.presented).toHaveLength(1);
+  });
+});
+
+describe("Auto after the native player opens", () => {
+  beforeEach(() => {
+    mockDetectBitrate.mockReset();
+  });
+
+  test("measures after presenting and steps the stream down when it is above the measured rate", async () => {
+    mockNegotiation.deferAuto = true;
+    mockNegotiation.bitrate = 20_000_000;
+    let finishMeasure: (bitrate: number) => void = () => {};
+    mockDetectBitrate.mockReturnValueOnce(
+      new Promise<number>((resolve) => {
+        finishMeasure = resolve;
+      }),
+    );
+    await mount();
+
+    await act(async () => {
+      await expect(
+        player.presentFromRequest({
+          itemId: "item-1",
+          offline: false,
+          bitrateValue: "auto",
+        }),
+      ).resolves.toBe(true);
+    });
+    await settle();
+
+    expect(mockNative.presented).toHaveLength(1);
+    expect(mockNegotiation.params).toHaveLength(1);
+    expect(mockNegotiation.params[0].maxStreamingBitrate).toBeUndefined();
+    expect(mockDetectBitrate).toHaveBeenCalledWith(
+      api,
+      false,
+      expect.objectContaining({ ratio: 0.7 }),
+      { linkInUse: false },
+    );
+
+    await act(async () => finishMeasure(8_000_000));
+    await settle();
+
+    expect(mockNegotiation.params).toHaveLength(2);
+    expect(mockNegotiation.params[1].maxStreamingBitrate).toEqual({
+      value: 8_000_000,
+    });
+  });
+
+  test("leaves the stream alone when the measured rate covers it", async () => {
+    mockNegotiation.deferAuto = true;
+    mockNegotiation.bitrate = 4_000_000;
+    mockDetectBitrate.mockResolvedValueOnce(8_000_000);
+    await mount();
+
+    await act(async () => {
+      await expect(
+        player.presentFromRequest({
+          itemId: "item-1",
+          offline: false,
+          bitrateValue: "auto",
+        }),
+      ).resolves.toBe(true);
+    });
+    await settle();
+
+    expect(mockDetectBitrate).toHaveBeenCalledTimes(1);
+    expect(mockNegotiation.params).toHaveLength(1);
+  });
+
+  test("keeps measuring after a track change made before the measure returns", async () => {
+    mockNegotiation.deferAuto = true;
+    mockNegotiation.bitrate = 20_000_000;
+    let finishMeasure: (bitrate: number) => void = () => {};
+    const measure = new Promise<number>((resolve) => {
+      finishMeasure = resolve;
+    });
+    mockDetectBitrate.mockReturnValue(measure);
+    await mount();
+    await act(async () => {
+      await player.presentFromRequest({
+        itemId: "item-1",
+        offline: false,
+        bitrateValue: "auto",
+      });
+    });
+    await settle();
+    await act(async () =>
+      mockNative.emit("onLoad", {
+        url: mockNative.presented.at(-1) ?? "",
+      }),
+    );
+
+    await act(async () =>
+      mockNative.emit("onTrackSelectionRequested", {
+        kind: "audio",
+        jellyfinIndex: 2,
+        positionSec: 30,
+      }),
+    );
+    await settle();
+    expect(mockNegotiation.params[1].maxStreamingBitrate).toBeUndefined();
+
+    await act(async () => finishMeasure(8_000_000));
+    await settle();
+
+    expect(mockNegotiation.params).toHaveLength(3);
+    expect(mockNegotiation.params[2].maxStreamingBitrate).toEqual({
+      value: 8_000_000,
+    });
+  });
+
+  test("drops a measure that lands after the player closed", async () => {
+    mockNegotiation.deferAuto = true;
+    let finishMeasure: (bitrate: number) => void = () => {};
+    mockDetectBitrate.mockReturnValueOnce(
+      new Promise<number>((resolve) => {
+        finishMeasure = resolve;
+      }),
+    );
+    await mount();
+    await act(async () => {
+      await player.presentFromRequest({
+        itemId: "item-1",
+        offline: false,
+        bitrateValue: "auto",
+      });
+    });
+    await settle();
+
+    await startClosing();
+    finishClosing();
+    await act(async () => finishMeasure(4_000_000));
+    await settle();
+
+    expect(mockNegotiation.params).toHaveLength(1);
+  });
 });
 
 // Sentry REACT-NATIVE-BR: every event carried replace: true, so each was a

@@ -1,17 +1,23 @@
 import { makeApi } from "@/test-utils/jellyfinApi";
 import { writeToLog } from "@/utils/log";
 import { autoBitrateOptions } from "./autoBitrateOptions";
-import { resolveMaxStreamingBitrate } from "./maxStreamingBitrate";
+import {
+  resolveInitialMaxStreamingBitrate,
+  resolveMaxStreamingBitrate,
+} from "./maxStreamingBitrate";
 
 const mockDetectBitrate = jest.fn();
+const mockLastDetection = jest.fn();
 
 jest.mock("./bitrateTest", () => ({
   detectBitrate: (...args: unknown[]) => mockDetectBitrate(...args),
+  lastDetection: (...args: unknown[]) => mockLastDetection(...args),
 }));
 const api = makeApi();
 
 beforeEach(() => {
   mockDetectBitrate.mockReset();
+  mockLastDetection.mockReset();
   jest.mocked(writeToLog).mockClear();
 });
 
@@ -87,5 +93,40 @@ describe("resolveMaxStreamingBitrate", () => {
       resolveMaxStreamingBitrate(null, "auto"),
     ).resolves.toBeUndefined();
     expect(mockDetectBitrate).not.toHaveBeenCalled();
+  });
+});
+
+describe("resolveInitialMaxStreamingBitrate", () => {
+  test("uses a fresh Auto measure without waiting on the speed test", () => {
+    const at = Date.now();
+    mockLastDetection.mockReturnValue({ bitrate: 12_000_000, at });
+
+    expect(resolveInitialMaxStreamingBitrate(api, "auto")).toBe(12_000_000);
+    expect(mockDetectBitrate).not.toHaveBeenCalled();
+  });
+
+  test("leaves Auto uncapped when no fresh measure exists", () => {
+    mockLastDetection.mockReturnValue({});
+
+    expect(resolveInitialMaxStreamingBitrate(api, "auto")).toBeUndefined();
+    expect(mockDetectBitrate).not.toHaveBeenCalled();
+  });
+
+  test("ignores an Auto measure past its time to live", () => {
+    const options = { ratio: 0.7, ttlMs: 1_000, inNetworkMinBitrate: 0 };
+    mockLastDetection.mockReturnValue({
+      bitrate: 12_000_000,
+      at: Date.now() - 5_000,
+    });
+
+    expect(
+      resolveInitialMaxStreamingBitrate(api, "auto", options),
+    ).toBeUndefined();
+  });
+
+  test("keeps fixed qualities and Max as they are", () => {
+    expect(resolveInitialMaxStreamingBitrate(api, 8_000_000)).toBe(8_000_000);
+    expect(resolveInitialMaxStreamingBitrate(api, "max")).toBeUndefined();
+    expect(mockLastDetection).not.toHaveBeenCalled();
   });
 });

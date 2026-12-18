@@ -59,6 +59,7 @@ import {
   updatePlaybackSpeedSettings,
 } from "@/components/video-player/controls/utils/playback-speed-settings";
 import { VideoPlayerView } from "@/components/video-player/VideoPlayerView";
+import { AUTO_BITRATE_VALUE } from "@/constants/Bitrate";
 import { PROGRESS_REPORT_INTERVAL } from "@/constants/Playback";
 import useRouter from "@/hooks/useAppRouter";
 import { useDirectPlayerCast } from "@/hooks/useDirectPlayerCast";
@@ -86,6 +87,7 @@ import { DownloadedItem } from "@/providers/Downloads/types";
 import { useInactivity } from "@/providers/InactivityProvider";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import { OfflineModeProvider } from "@/providers/OfflineModeProvider";
+import { streamBitrateOf } from "@/utils/adaptiveAuto";
 import { getActivePlayerType, useSettings } from "@/utils/atoms/settings";
 import {
   type BitrateRequest,
@@ -95,6 +97,10 @@ import {
 } from "@/utils/bitrate";
 import { getJellyfinHeadersForUrl } from "@/utils/customHeaders";
 import { setAndroidImmersiveMode } from "@/utils/directPlayer/immersiveMode";
+import {
+  stashDirectPlayerItem,
+  takeDirectPlayerItem,
+} from "@/utils/directPlayer/pendingInitialItem";
 import { resolveRouteTrackIndexes } from "@/utils/directPlayer/routeTrackIndexes";
 import {
   isPlaceholderTick,
@@ -110,12 +116,13 @@ import { createVolumeStepper } from "@/utils/directPlayer/volumeStepper";
 import { isExpectedError } from "@/utils/errors";
 import { withAcceptLanguageForUrl } from "@/utils/jellyfin/acceptLanguage";
 import { autoBitrateOptions } from "@/utils/jellyfin/autoBitrateOptions";
+import { detectBitrate } from "@/utils/jellyfin/bitrateTest";
 import {
   getAdjacentStartTicks,
   getDefaultPlaySettings,
 } from "@/utils/jellyfin/getDefaultPlaySettings";
 import { getItemImageUrl } from "@/utils/jellyfin/image/getItemImageUrl";
-import { resolveMaxStreamingBitrate } from "@/utils/jellyfin/maxStreamingBitrate";
+import { resolveInitialMaxStreamingBitrate } from "@/utils/jellyfin/maxStreamingBitrate";
 import { closeLiveStream } from "@/utils/jellyfin/media/closeLiveStream";
 import { getStreamUrl } from "@/utils/jellyfin/media/getStreamUrl";
 import { isLiveTvItem } from "@/utils/jellyfin/media/isLiveTvItem";
@@ -314,6 +321,20 @@ export default function DirectPlayerPage() {
       ),
     [playbackPositionFromUrl, item],
   );
+  const [autoStreamAdjustment, setAutoStreamAdjustment] = useState<{
+    itemId: string;
+    bitrateValue: BitrateRequest;
+    cap: number;
+    startTicks: number;
+  } | null>(null);
+  const activeAutoAdjustment =
+    autoStreamAdjustment &&
+    autoStreamAdjustment.itemId === itemId &&
+    autoStreamAdjustment.bitrateValue === effectiveBitrateValue
+      ? autoStreamAdjustment
+      : null;
+  const streamStartTicks = activeAutoAdjustment?.startTicks ?? startTicks;
+  const autoMeasurePendingRef = useRef(false);
 
   // Pinned on mount: the initial seek must not follow the position the player
   // writes back into the URL every 30s. Zero here is not a missed resume:
@@ -327,8 +348,8 @@ export default function DirectPlayerPage() {
   // changed identity each time would fire the progress effect below with it.
   const startTicksRef = useRef(startTicks);
   useEffect(() => {
-    startTicksRef.current = startTicks;
-  }, [startTicks]);
+    startTicksRef.current = streamStartTicks;
+  }, [streamStartTicks]);
 
   const [downloadedItem, setDownloadedItem] = useState<DownloadedItem | null>(
     null,
@@ -554,8 +575,12 @@ export default function DirectPlayerPage() {
   }, [tracksReady]);
 
   useEffect(() => {
+    if (!itemId) return;
+    let current = true;
+    const cachedItem = offline
+      ? null
+      : takeDirectPlayerItem(api, user?.Id, itemId);
     const fetchItemData = async () => {
-      setItemStatus({ isLoading: true, isError: false });
       try {
         let fetchedItem: BaseItemDto | null = null;
         if (offline && !Platform.isTV) {
@@ -576,32 +601,40 @@ export default function DirectPlayerPage() {
           });
           fetchedItem = res.data;
         }
+        if (!current) return;
         setItem(fetchedItem);
         setItemStatus({ isLoading: false, isError: false });
       } catch (error) {
+        if (!current) return;
         logAndCaptureError("Failed to fetch item for player", error, {
           offline,
         });
-        setItemStatus({ isLoading: false, isError: true });
+        if (!cachedItem) {
+          setItemStatus({ isLoading: false, isError: true });
+        }
       }
     };
 
-    if (itemId) {
-      setItem(null);
-      setDownloadedItem(null);
-      // Clear the previous episode's stream so the loader gate stays closed
-      // until the new item's stream resolves (avoids a stale MPV source frame).
-      setTracksReady(false);
-      setStream(null);
-      // Scope the started flag and the position to the item being played. The
-      // component is reused across an in-place item switch, and both are read
-      // by the progress report below: left as-is, the new item is reported at
-      // the previous one's position before its own playback has even started.
-      setHasPlaybackStarted(false);
-      progress.set(0);
-      livePositionStreamRef.current = null;
-      fetchItemData();
-    }
+    setItem(cachedItem);
+    setItemStatus({ isLoading: !cachedItem, isError: false });
+    setDownloadedItem(null);
+    autoMeasurePendingRef.current = false;
+    setAutoStreamAdjustment(null);
+    // Clear the previous episode's stream so the loader gate stays closed
+    // until the new item's stream resolves (avoids a stale MPV source frame).
+    setTracksReady(false);
+    setStream(null);
+    // Scope the started flag and the position to the item being played. The
+    // component is reused across an in-place item switch, and both are read
+    // by the progress report below: left as-is, the new item is reported at
+    // the previous one's position before its own playback has even started.
+    setHasPlaybackStarted(false);
+    progress.set(0);
+    livePositionStreamRef.current = null;
+    void fetchItemData();
+    return () => {
+      current = false;
+    };
   }, [itemId, offline, api, user?.Id, progress]);
 
   // Lock orientation based on user settings
@@ -844,6 +877,7 @@ export default function DirectPlayerPage() {
     // Wi-Fi change, a new quality): this run's answer, which Auto's measure
     // can hold up for seconds, then neither plays nor fails anything.
     let current = true;
+    autoMeasurePendingRef.current = false;
     const fetchStreamData = async (): Promise<Stream | null> => {
       // A remote Stop can end playback with the page still up, when there is
       // no screen to go back to: a stopped page negotiates nothing more.
@@ -864,6 +898,7 @@ export default function DirectPlayerPage() {
         }
 
         let result: Stream | null = null;
+        let pendingAutoMeasure = false;
         if (offline && downloadedItem?.mediaSource) {
           const url = downloadedItem.videoFilePath;
           if (item) {
@@ -886,16 +921,23 @@ export default function DirectPlayerPage() {
             return null;
           }
 
-          const maxStreamingBitrate = await resolveMaxStreamingBitrate(
+          const cachedAutoCap = resolveInitialMaxStreamingBitrate(
             api,
             effectiveBitrateValue,
             autoBitrateOptions(settings),
           );
-          if (!current || isPlaybackStoppedRef.current) return null;
+          const maxStreamingBitrate =
+            activeAutoAdjustment?.cap ?? cachedAutoCap;
+          pendingAutoMeasure =
+            !activeAutoAdjustment &&
+            effectiveBitrateValue === AUTO_BITRATE_VALUE &&
+            cachedAutoCap === undefined;
+          const requestedStartTicks =
+            activeAutoAdjustment?.startTicks ?? startTicks;
           const res = await getStreamUrl({
             api,
             item,
-            startTimeTicks: startTicks,
+            startTimeTicks: requestedStartTicks,
             userId: user.Id,
             audioStreamIndex: audioIndex,
             maxStreamingBitrate,
@@ -950,6 +992,7 @@ export default function DirectPlayerPage() {
         }
         setTracksReady(false);
         setStream(result);
+        autoMeasurePendingRef.current = pendingAutoMeasure;
         setStreamStatus({ isLoading: false, isError: false });
         return result;
       } catch (error) {
@@ -987,10 +1030,77 @@ export default function DirectPlayerPage() {
     mediaSourceId,
     effectiveBitrateValue,
     api,
-    item,
+    item?.Id,
+    item?.Type,
     user?.Id,
     downloadedItem,
     offline,
+    activeAutoAdjustment,
+  ]);
+
+  useEffect(() => {
+    if (
+      !stream ||
+      offline ||
+      !autoMeasurePendingRef.current ||
+      effectiveBitrateValue !== AUTO_BITRATE_VALUE ||
+      !api ||
+      !user?.Id ||
+      isPlaybackStoppedRef.current
+    ) {
+      return;
+    }
+    autoMeasurePendingRef.current = false;
+    let current = true;
+    void detectBitrate(api, false, autoBitrateOptions(settings)).then(
+      (bitrate) => {
+        if (
+          !current ||
+          isPlaybackStoppedRef.current ||
+          apiRef.current !== api ||
+          currentItemIdRef.current !== itemId
+        ) {
+          return;
+        }
+        const currentBitrate = streamBitrateOf(
+          getPlayMethod(stream, offline),
+          stream.mediaSource,
+        );
+        if (currentBitrate === undefined || currentBitrate <= bitrate) return;
+        const liveTicks = getSessionPositionTicks();
+        initialPlaybackTicksRef.current = liveTicks;
+        initialSeekDoneRef.current = false;
+        livePositionStreamRef.current = null;
+        setTracksReady(false);
+        setHasPlaybackStarted(false);
+        setStream(null);
+        setStreamStatus({ isLoading: true, isError: false });
+        videoRef.current?.destroy().catch(() => {});
+        setAutoStreamAdjustment({
+          itemId,
+          bitrateValue: effectiveBitrateValue,
+          cap: bitrate,
+          startTicks: liveTicks,
+        });
+      },
+      (error) => {
+        if (!current) return;
+        writeToLog("WARN", "Auto quality could not measure the server", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [
+    stream,
+    offline,
+    effectiveBitrateValue,
+    api,
+    user?.Id,
+    itemId,
+    getSessionPositionTicks,
   ]);
 
   useEffect(() => {
@@ -1393,7 +1503,7 @@ export default function DirectPlayerPage() {
       isTranscoding,
     );
 
-    const startPos = ticksToSeconds(startTicks);
+    const startPos = ticksToSeconds(streamStartTicks);
 
     // Build source config - headers only needed for online streaming
     const source: MpvVideoSource = {
@@ -1463,7 +1573,7 @@ export default function DirectPlayerPage() {
     stream?.url,
     stream?.mediaSource,
     stream?.requiredHttpHeaders,
-    startTicks,
+    streamStartTicks,
     item?.Type,
     api?.basePath,
     api?.accessToken,
@@ -1775,11 +1885,14 @@ export default function DirectPlayerPage() {
       // Destroy the current mpv instance before re-navigating, same rationale as
       // goToNextItem: Expo Router briefly holds two players during the
       // transition and two decoders/surfaces OOM-kill low-RAM devices.
+      if (!offline && item) {
+        stashDirectPlayerItem(api, user?.Id, item);
+      }
       videoRef.current?.destroy().catch(() => {});
       router.replace(`player/direct-player?${queryParams}` as any);
     },
     [
-      item?.Id,
+      item,
       currentAudioIndex,
       currentSubtitleIndex,
       stream?.mediaSource?.Id,
@@ -1787,6 +1900,9 @@ export default function DirectPlayerPage() {
       router,
       getSessionPositionTicks,
       getSubtitleDelay,
+      offline,
+      api,
+      user?.Id,
     ],
   );
 
@@ -1824,6 +1940,8 @@ export default function DirectPlayerPage() {
       initialPlaybackTicksRef.current = liveTicks;
       initialSeekDoneRef.current = false;
       livePositionStreamRef.current = null;
+      autoMeasurePendingRef.current = false;
+      setAutoStreamAdjustment(null);
       setTracksReady(false);
       setHasPlaybackStarted(false);
       setStream(null);
@@ -2030,6 +2148,9 @@ export default function DirectPlayerPage() {
     // Free the current mpv instance before navigating, matching goToNextItem —
     // otherwise two decoders/surfaces overlap during the transition and can
     // OOM-kill low-RAM devices.
+    if (!offline) {
+      stashDirectPlayerItem(api, user?.Id, previousItem);
+    }
     videoRef.current?.destroy().catch(() => {});
     router.replace(`player/direct-player?${queryParams}` as any);
   }, [
@@ -2042,6 +2163,8 @@ export default function DirectPlayerPage() {
     router,
     offline,
     serverVersion,
+    api,
+    user?.Id,
   ]);
 
   // TV: Add subtitle file to player (for client-side downloaded subtitles)
@@ -2139,6 +2262,9 @@ export default function DirectPlayerPage() {
     // for two 4K HDR10+ decoders) and OOM-kills the app on low-RAM
     // devices. Native stop() is idempotent so the subsequent React
     // unmount cleanup is still safe.
+    if (!offline) {
+      stashDirectPlayerItem(api, user?.Id, nextItem);
+    }
     videoRef.current?.destroy().catch(() => {});
 
     router.replace(`player/direct-player?${queryParams}` as any);
@@ -2154,6 +2280,8 @@ export default function DirectPlayerPage() {
     videoRef,
     offline,
     serverVersion,
+    api,
+    user?.Id,
   ]);
 
   // Apply subtitle settings after MPV has enumerated tracks; applying them on

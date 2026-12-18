@@ -4,6 +4,7 @@ import { Alert } from "react-native";
 import { AUTO_BITRATE_VALUE } from "@/constants/Bitrate";
 import type { BitrateRequest } from "@/utils/bitrate";
 import { choosePlay, isLatestPlayChoice } from "@/utils/cast/playTarget";
+import { takeDirectPlayerItem } from "@/utils/directPlayer/pendingInitialItem";
 import { usePlayMedia } from "./usePlayMedia";
 
 const mockPush = jest.fn();
@@ -16,6 +17,18 @@ const mockSyncPlaylistItem = jest.fn();
 let mockSyncPlaylist: { ItemId: string; PlaylistItemId: string }[] = [];
 let mockNativePlayerPresented = false;
 const mockLockAsync = jest.fn(async (_lock?: unknown) => {});
+jest.mock("@/providers/JellyfinProvider", () => {
+  const { atom } = jest.requireActual("jotai");
+  const { makeApi } = jest.requireActual("@/test-utils/jellyfinApi");
+  const api = makeApi();
+  return {
+    apiAtom: atom(api),
+    userAtom: atom({ Id: "user-1" }),
+    mockApi: api,
+  };
+});
+const mockApi = jest.requireMock("@/providers/JellyfinProvider")
+  .mockApi as ReturnType<typeof import("@/test-utils/jellyfinApi").makeApi>;
 
 jest.mock("@/packages/expo-screen-orientation", () => ({
   ...jest.requireActual("@/packages/expo-screen-orientation"),
@@ -388,13 +401,44 @@ describe("usePlayMedia", () => {
         item: { Id: request.itemId, Type: "Episode" },
       });
     });
+    const options = mockPresentFromRequest.mock.calls[0][1];
+    expect(options).toMatchObject({ seriesEpisode: true });
+    expect(options.item).toBeUndefined();
+    expect(options.partialItem).toBeUndefined();
+  });
+
+  test("hands the native player an episode with media sources without a lookup", async () => {
+    mockNativeChromeActive = true;
+    mockPresentFromRequest.mockResolvedValue(true);
+    const episode = {
+      Id: "episode-1",
+      Type: "Episode",
+      MediaSources: [{ Id: "source-1" }],
+    } as BaseItemDto;
+
+    await play(episode);
+
     expect(mockPresentFromRequest).toHaveBeenCalledWith(
-      request,
+      expect.objectContaining({ itemId: "episode-1", offline: false }),
       expect.objectContaining({
         seriesEpisode: true,
-        item: undefined,
+        partialItem: episode,
       }),
     );
+    expect(mockPresentFromRequest.mock.calls[0][1].item).toBeUndefined();
+  });
+
+  test("hands the JS player the list's episode so it opens without a lookup", async () => {
+    const item = {
+      Id: "js-episode-1",
+      Type: "Episode",
+      MediaSources: [{ Id: "source-1" }],
+    } as BaseItemDto;
+
+    await play(item);
+
+    expect(mockPush).toHaveBeenCalled();
+    expect(takeDirectPlayerItem(mockApi, "user-1", item.Id!)).toBe(item);
   });
 
   // A list's item carries only some fields: the player looks the item up itself,
@@ -407,7 +451,7 @@ describe("usePlayMedia", () => {
 
     expect(mockPresentFromRequest).toHaveBeenCalledWith(
       { itemId: "episode-1", offline: false },
-      { isCurrent: undefined, item: undefined, seriesEpisode: true },
+      { isCurrent: undefined, seriesEpisode: true },
     );
   });
 

@@ -35,6 +35,7 @@ jest.mock(
 );
 jest.mock("@/utils/jellyfin/bitrateTest", () => ({
   detectBitrate: (...args: unknown[]) => mockDetectBitrate(...args),
+  lastDetection: (...args: unknown[]) => mockLastDetection(...args),
 }));
 jest.mock("@/utils/profiles/native", () => ({
   generateDeviceProfile: () => ({}),
@@ -48,6 +49,7 @@ jest.mock("@/modules/mpv-player/src/cast", () => ({
 }));
 
 const mockDetectBitrate = jest.fn(async (..._args: unknown[]) => 12_000_000);
+const mockLastDetection = jest.fn((..._args: unknown[]) => ({}));
 
 const SERVER = "https://jellyfin.example";
 const api = { basePath: SERVER, accessToken: "token" } as Api;
@@ -298,6 +300,7 @@ describe("the native player's quality", () => {
   beforeEach(() => {
     jest.mocked(getStreamUrl).mockClear();
     mockDetectBitrate.mockClear();
+    mockLastDetection.mockReset().mockReturnValue({});
   });
 
   // A Play command from another client names no quality: Live TV played at
@@ -321,44 +324,54 @@ describe("the native player's quality", () => {
     expect(askedBitrate()).toBe(8_000_000);
   });
 
-  test("asks the server for what Auto measures", async () => {
-    await build("auto");
+  test("opens Auto uncapped and leaves the measure for after the player is up", async () => {
+    const built = await build("auto");
 
-    expect(mockDetectBitrate).toHaveBeenCalledWith(
-      api,
-      false,
-      expect.objectContaining({ ratio: 0.7 }),
-      { linkInUse: false },
-    );
-    expect(askedBitrate()).toBe(12_000_000);
+    expect(mockDetectBitrate).not.toHaveBeenCalled();
+    expect(askedBitrate()).toBeUndefined();
+    expect(built?.seed.autoBitratePending).toBe(true);
   });
 
-  // A swap: the stream it replaces still downloads over the link.
-  test("measures Auto as the link in use when a stream plays over it", async () => {
-    await build("auto", AUTO, item, undefined, true);
+  test("starts Auto at a fresh measurement without waiting for another", async () => {
+    mockLastDetection.mockReturnValue({ bitrate: 12_000_000, at: Date.now() });
 
-    expect(mockDetectBitrate).toHaveBeenCalledWith(
-      api,
-      false,
-      expect.objectContaining({ ratio: 0.7 }),
-      { linkInUse: true },
-    );
+    const built = await build("auto");
+
+    expect(mockDetectBitrate).not.toHaveBeenCalled();
+    expect(askedBitrate()).toBe(12_000_000);
+    expect(built?.seed.autoBitratePending).toBe(false);
+    expect(built?.seed.maxStreamingBitrate).toBe(12_000_000);
+  });
+
+  // A swap: the stream it replaces still downloads over the link, so the
+  // measure deferred until after the player opens must not be kept.
+  test("carries the link-in-use flag to the deferred Auto measure", async () => {
+    const built = await build("auto", AUTO, item, undefined, true);
+
+    expect(mockDetectBitrate).not.toHaveBeenCalled();
+    expect(askedBitrate()).toBeUndefined();
+    expect(built?.seed.autoBitratePending).toBe(true);
+    expect(built?.seed.autoBitrateLinkInUse).toBe(true);
   });
 
   // A track change re-negotiates the same item: measured again an hour on,
   // Auto measured the old stream's leftovers and could turn a direct play
   // into a transcode.
   test("re-negotiates at the cap it is handed, without measuring", async () => {
-    await build("auto", AUTO, item, { value: 9_000_000 });
+    const built = await build("auto", AUTO, item, { value: 9_000_000 });
 
     expect(mockDetectBitrate).not.toHaveBeenCalled();
     expect(askedBitrate()).toBe(9_000_000);
+    expect(built?.seed.autoBitratePending).toBe(false);
   });
 
   test("keeps the cap Auto measured with the session", async () => {
+    mockLastDetection.mockReturnValue({ bitrate: 12_000_000, at: Date.now() });
+
     const built = await build("auto");
 
     expect(built?.seed.maxStreamingBitrate).toBe(12_000_000);
+    expect(built?.seed.autoBitratePending).toBe(false);
   });
 
   // Carried to the next episode and to every re-negotiation, where the
@@ -414,12 +427,11 @@ describe("the native player's quality", () => {
   });
 
   // Auto then behaves as Max does.
-  test("asks for no cap when Auto measures nothing", async () => {
-    mockDetectBitrate.mockRejectedValueOnce(new Error("nothing measured"));
-
-    await build("auto");
+  test("asks for no cap when no fresh Auto measure is cached", async () => {
+    const built = await build("auto");
 
     expect(askedBitrate()).toBeUndefined();
+    expect(built?.seed.autoBitratePending).toBe(true);
   });
 });
 
@@ -458,19 +470,16 @@ describe("the native player's quality, when the request names none", () => {
   beforeEach(() => {
     jest.mocked(getStreamUrl).mockClear();
     mockDetectBitrate.mockClear();
+    mockLastDetection.mockReset().mockReturnValue({});
   });
 
-  test("is the default one, measured when it is Auto", async () => {
+  test("is the default one, left to measure after opening when it is Auto", async () => {
     const built = await build({ key: "Auto", value: undefined });
 
-    expect(mockDetectBitrate).toHaveBeenCalledWith(
-      api,
-      false,
-      expect.objectContaining({ ratio: 0.7 }),
-      { linkInUse: false },
-    );
-    expect(askedBitrate()).toBe(12_000_000);
+    expect(mockDetectBitrate).not.toHaveBeenCalled();
+    expect(askedBitrate()).toBeUndefined();
     expect(built?.seed.bitrateValue).toBe("auto");
+    expect(built?.seed.autoBitratePending).toBe(true);
   });
 
   test("is the default one when it is a fixed quality", async () => {
