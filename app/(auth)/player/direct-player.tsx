@@ -554,20 +554,55 @@ export default function DirectPlayerPage() {
     isError: false,
   });
 
-  // Wait for the root stack's slide_from_right push transition to cover the
-  // detail screen before rotating the window to landscape, so the previous
-  // screen's top hero image never rotates into view first.
+  // Wait for the root stack's slide_from_right push transition to fully finish
+  // before rotating the window to landscape, so Android's rotation snapshot
+  // never captures a strip of the outgoing detail screen.
+  // Android react-native-screens slide_from_right uses config_mediumAnimTime
+  // (400ms), so keep the fallback well above that so real transitionEnd wins.
   const [orientationReady, setOrientationReady] = useState(Platform.isTV);
   const orientationReadyRef = useRef(Platform.isTV);
 
   useEffect(() => {
     if (Platform.isTV) return;
     let settled = false;
+    let frame1: number | null = null;
+    let frame2: number | null = null;
+
+    const clearFrames = () => {
+      if (frame1 !== null && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(frame1);
+      }
+      if (frame2 !== null && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(frame2);
+      }
+      frame1 = null;
+      frame2 = null;
+    };
+
     const markReady = () => {
       if (settled) return;
       settled = true;
+      clearFrames();
       orientationReadyRef.current = true;
       setOrientationReady(true);
+    };
+
+    // Give Android's FragmentManager two frames after onAppear/transitionEnd
+    // to finish hiding the outgoing detail fragment before requesting rotation.
+    const markReadyAfterPaint = () => {
+      if (settled) return;
+      if (typeof requestAnimationFrame !== "function") {
+        markReady();
+        return;
+      }
+      clearFrames();
+      frame1 = requestAnimationFrame(() => {
+        frame1 = null;
+        frame2 = requestAnimationFrame(() => {
+          frame2 = null;
+          markReady();
+        });
+      });
     };
 
     const parentNav =
@@ -585,17 +620,18 @@ export default function DirectPlayerPage() {
 
     const unsubscribe = transitionNav?.addListener?.("transitionEnd", (e) => {
       if (e?.data?.closing) return;
-      markReady();
+      markReadyAfterPaint();
     });
 
     // Fallback when opened without a push animation (deep links, replace, or
     // environments where native-stack does not emit transitionEnd).
-    const fallbackTimer = setTimeout(markReady, 300);
+    const fallbackTimer = setTimeout(markReady, 650);
 
     return () => {
       settled = true;
       unsubscribe?.();
       clearTimeout(fallbackTimer);
+      clearFrames();
     };
   }, [navigation]);
 
@@ -2118,24 +2154,26 @@ export default function DirectPlayerPage() {
     !item ||
     !stream
   ) {
-    // iOS keeps the back swipe off for the player (playerRouteOptions), so the
-    // screens shown before it has a stream carry their own way out. TV leaves
-    // through the remote's back key.
-    const closeBeforePlayback = Platform.isTV ? null : (
-      <TouchableOpacity
-        onPress={() => router.back()}
-        accessibilityRole='button'
-        accessibilityLabel={t("common.close")}
-        className='absolute aspect-square items-center justify-center rounded-xl'
-        style={{
-          top: safeAreaInsets.top + HEADER_LAYOUT.CONTAINER_PADDING,
-          right: safeAreaInsets.right + HEADER_LAYOUT.CONTAINER_PADDING,
-          padding: HEADER_LAYOUT.CONTAINER_PADDING,
-        }}
-      >
-        <Ionicons name='close' size={ICON_SIZES.HEADER} color='white' />
-      </TouchableOpacity>
-    );
+    // Only render the corner close button if loading actually errored (so iOS
+    // users, where back-swipe is disabled, can still leave a failed load).
+    // During normal loading and enter rotation, keep the screen purely black
+    // with the loader — no floating X icon.
+    const closeOnError =
+      !hasError || Platform.isTV ? null : (
+        <TouchableOpacity
+          onPress={() => router.back()}
+          accessibilityRole='button'
+          accessibilityLabel={t("common.close")}
+          className='absolute aspect-square items-center justify-center rounded-xl'
+          style={{
+            top: safeAreaInsets.top + HEADER_LAYOUT.CONTAINER_PADDING,
+            right: safeAreaInsets.right + HEADER_LAYOUT.CONTAINER_PADDING,
+            padding: HEADER_LAYOUT.CONTAINER_PADDING,
+          }}
+        >
+          <Ionicons name='close' size={ICON_SIZES.HEADER} color='white' />
+        </TouchableOpacity>
+      );
 
     return (
       <View
@@ -2147,7 +2185,7 @@ export default function DirectPlayerPage() {
         ) : (
           <Loader />
         )}
-        {closeBeforePlayback}
+        {closeOnError}
       </View>
     );
   }

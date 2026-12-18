@@ -1887,16 +1887,23 @@ describe("direct player before it has a stream", () => {
     });
   });
 
-  test.each([
-    ["the item request failed", itemRequestFails],
-    ["the stream is still on its way", streamOnItsWay],
-  ])("offers a close button when %s", async (_state, arrange) => {
-    arrange();
+  test("offers a close button when the item request failed", async () => {
+    itemRequestFails();
     await render(<DirectPlayerPage />);
 
     fireEvent.press(await screen.findByLabelText("common.close"));
 
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  // During initial loading and enter rotation, keep the loading screen free of
+  // a floating corner X icon.
+  test("does not show a close button while the stream is still loading", async () => {
+    streamOnItsWay();
+    await render(<DirectPlayerPage />);
+
+    await waitFor(() => expect(api.mock.history.get.length).toBeGreaterThan(0));
+    expect(screen.queryByLabelText("common.close")).toBeNull();
   });
 
   // The remote's back key leaves it, and a button would take the focus.
@@ -1977,17 +1984,25 @@ describe("player entry orientation timing", () => {
     jest.restoreAllMocks();
   });
 
-  // Locking orientation synchronously on mount rotates the detail page while
-  // the player is still sliding in from the right.
-  test("waits for the push transition to end before locking orientation", async () => {
+  // Locking orientation synchronously on mount or before Android's 400ms
+  // slide_from_right transition finishes rotates the detail page while it is
+  // still sliding off-screen.
+  test("waits for transitionEnd and two frames before locking orientation", async () => {
     await render(<DirectPlayerPage />);
 
+    expect(mockLockOrientation).not.toHaveBeenCalled();
+
+    // Must not fire prematurely at 300ms while Android's 400ms slide is still running.
+    await act(async () => {
+      jest.advanceTimersByTime(350);
+    });
     expect(mockLockOrientation).not.toHaveBeenCalled();
 
     await act(async () => {
       for (const listener of [...mockTransitionEndListeners]) {
         listener({ data: { closing: false } });
       }
+      jest.advanceTimersByTime(40);
     });
 
     expect(mockLockOrientation).toHaveBeenCalledTimes(1);
@@ -1999,7 +2014,12 @@ describe("player entry orientation timing", () => {
     expect(mockLockOrientation).not.toHaveBeenCalled();
 
     await act(async () => {
-      jest.advanceTimersByTime(300);
+      jest.advanceTimersByTime(649);
+    });
+    expect(mockLockOrientation).not.toHaveBeenCalled();
+
+    await act(async () => {
+      jest.advanceTimersByTime(1);
     });
 
     expect(mockLockOrientation).toHaveBeenCalledTimes(1);

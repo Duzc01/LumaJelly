@@ -451,7 +451,9 @@ const adaptiveAutoFor = (
   return adaptive;
 };
 
-const ANDROID_PRESENT_SLIDE_MS = 240;
+// NativePlayerSession slides the overlay in over 240ms; add a small frame
+// buffer so the detail screen is completely covered before rotating.
+const ANDROID_PRESENT_SLIDE_MS = 280;
 
 export const NativePlayerProvider: React.FC<{
   children: React.ReactNode;
