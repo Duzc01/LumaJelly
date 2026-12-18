@@ -38,6 +38,7 @@ Video playback spans **3 UI chrome stacks** across **2 playback engines (`mpv` /
   1. **Android Native Player** (Compose UI + `NativePlayerSession.kt` / `PlayerViewModel.kt` + `NativePlayerProvider.tsx`)
   2. **iOS Native Player** (SwiftUI + `PlayerViewModel.swift` + `NativePlayerProvider.tsx`)
   3. **JS Player** (`app/(auth)/player/direct-player.tsx` + `components/video-player/controls/*`)
+  4. **Remote / Cast Player** (`utils/remotePlayer/*`, when touching tracks, subtitles, auto-subtitle on mute, episodes, or technical info)
   - Also check both engines (`mpv` and `exoplayer`, including lockstep constants like `ExoPlayerView.kt` / `ExoPlayerEngine.kt`) when touching engine/playback behavior.
   - Never patch only the JS player or only one native platform and leave the others drifted. Only skip a stack if the feature/bug strictly cannot exist there (e.g., an Android-only Activity theme or Fabric hit-test bug) or the user explicitly narrows scope—and call out the exception explicitly in the final reply.
 
@@ -112,7 +113,21 @@ These rules come directly from regressions and hard-won debugging across prior s
 19. **i18n checks**: Add/remove source keys in `translations/en.json` (and update `translations/zh-CN.json` when shipping localized Lumafin UI text so Chinese users never see raw keys). Verify no **new** missing keys with `bun scripts/check-i18n-keys.ts`—baseline `develop` has pre-existing unrelated missing/unused keys that should not be churned unless asked.
 20. **`CLAUDE.test.ts` invariants**: Any change to tab groups, native modules, providers in `app/_layout.tsx`, or relative Markdown links/anchors in `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, or `GEMINI.md` is enforced by [CLAUDE.test.ts](CLAUDE.test.ts). Keep `CLAUDE.md` and `AGENTS.md` in sync.
 
-## 4. Development & Delivery Workflow
+## 4. Mandatory Multi-Place Sync Matrix (必须同步修改清单)
+
+Before finishing a change in any area below, verify every coupled surface is updated together rather than patching only one screen or platform:
+
+| Change area | Surfaces that must be updated together |
+| --- | --- |
+| **Player UI, gestures, menus, notices, playback logic** | Android Native (`NativePlayerActivity` / Compose / `PlayerViewModel.kt`), iOS Native (`NativePlayerViewController` / SwiftUI / `PlayerViewModel.swift`), JS Player (`direct-player.tsx` / `components/video-player/controls/*`), Remote/Cast (`utils/remotePlayer/*`), and both engines (`mpv` + `exoplayer`, incl. lockstep constants in `ExoPlayerView.kt` & `ExoPlayerEngine.kt`). |
+| **Native player strings & config fields** | `translations/en.json` + `translations/zh-CN.json` → [utils/nativePlayer/buildNativePlayerConfig.ts](utils/nativePlayer/buildNativePlayerConfig.ts) → Android `PlayerStrings.kt` / `PlayerConfig.kt` → iOS `PlayerConfig.swift` (and native views reading them). |
+| **Media item routing & context menus** | [components/common/TouchableItemRouter.tsx](components/common/TouchableItemRouter.tsx) (`itemRouter`), [components/cards/useItemCardBehavior.tsx](components/cards/useItemCardBehavior.tsx) (`getItemNavigation`), and [hooks/useItemActionSheet.ts](hooks/useItemActionSheet.ts) (long-press actions). |
+| **Global card styling, favorites & played-state sync** | All entry surfaces (**Home**, **Watching**, **Library**, **More**, and **TV**), including invalidating every corresponding account-scoped React Query key on mutations. |
+| **Multi-server identity & private accounts** | [utils/secureCredentials.ts](utils/secureCredentials.ts), [utils/multiServer.ts](utils/multiServer.ts), [hooks/useMultiServerSessions.ts](hooks/useMultiServerSessions.ts), [components/servers/ServersManager.tsx](components/servers/ServersManager.tsx), [components/home/HomeServerSwitcher.tsx](components/home/HomeServerSwitcher.tsx), [components/PreviousServersList.tsx](components/PreviousServersList.tsx), and all per-account `(serverUrl, userId)` query keys. |
+| **UI copy & localization (i18n)** | Always update `translations/en.json` (source of truth checked by `scripts/check-i18n-keys.ts`) **and** `translations/zh-CN.json` (since Lumafin does not pull upstream Crowdin) in the same commit; verify no new missing keys are introduced. |
+| **App settings, architecture & native config** | New [utils/atoms/settings.ts](utils/atoms/settings.ts) keys must be exposed in mobile/TV settings UI; new tabs/providers/native modules must update [CLAUDE.md](CLAUDE.md); new native reflection/serialization classes must update R8 keep rules (`app.json` `extraProguardRules` or module `consumer-rules.pro`). |
+
+## 5. Development & Delivery Workflow
 
 1. **Tooling**: Always use `bun` (pinned `1.4.5` in CI; older Bun versions fail on `bun.lock`). Never use `npm`, `yarn`, or `npx`.
 2. **Minimum validation before committing**:
