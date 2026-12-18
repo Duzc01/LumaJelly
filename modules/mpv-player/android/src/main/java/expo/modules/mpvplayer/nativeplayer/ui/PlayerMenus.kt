@@ -3,20 +3,20 @@ package expo.modules.mpvplayer.nativeplayer.ui
 import android.graphics.Rect
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.Bookmarks
-import androidx.compose.material.icons.filled.FormatListBulleted
-import androidx.compose.material.icons.filled.FormatSize
-import androidx.compose.material.icons.filled.Hearing
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.PictureInPicture
-import androidx.compose.material.icons.filled.RecordVoiceOver
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Tv
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.Bookmarks
+import androidx.compose.material.icons.outlined.FormatSize
+import androidx.compose.material.icons.outlined.Hearing
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.PictureInPicture
+import androidx.compose.material.icons.outlined.RecordVoiceOver
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SkipNext
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -164,7 +164,7 @@ fun AudioMenu(
                         PopoverSubmenuTrigger(
                             label = viewModel.strings.get("audioSync", "Audio Sync"),
                             value = syncOffsetLabel(viewModel.audioDelay),
-                            icon = Icons.Default.Schedule,
+                            icon = Icons.Outlined.Schedule,
                             onClick = { page = AudioMenuPage.Sync }
                         )
                         PopoverSubmenuTrigger(
@@ -174,12 +174,12 @@ fun AudioMenu(
                             } else {
                                 "${viewModel.volumeBoostPercent}%"
                             },
-                            icon = Icons.Default.VolumeUp,
+                            icon = Icons.AutoMirrored.Outlined.VolumeUp,
                             onClick = { page = AudioMenuPage.VolumeBoost }
                         )
                         PopoverActionRow(
                             label = viewModel.strings.get("dialogueBoost", "Dialogue Boost"),
-                            icon = Icons.Default.RecordVoiceOver,
+                            icon = Icons.Outlined.RecordVoiceOver,
                             selected = viewModel.dialogueBoostEnabled,
                             onClick = {
                                 viewModel.toggleDialogueBoost()
@@ -188,7 +188,7 @@ fun AudioMenu(
                         )
                         PopoverActionRow(
                             label = viewModel.strings.get("monoAudio", "Mono Audio"),
-                            icon = Icons.Default.Hearing,
+                            icon = Icons.Outlined.Hearing,
                             selected = viewModel.monoAudioEnabled,
                             onClick = {
                                 viewModel.toggleMonoAudio()
@@ -291,7 +291,7 @@ fun SubtitleMenu(
                         PopoverActionRow(
                             label = viewModel.strings.get("subtitleSize", "Subtitle Size"),
                             value = String.format(java.util.Locale.US, "%.1f×", viewModel.subtitleScale),
-                            icon = Icons.Default.FormatSize,
+                            icon = Icons.Outlined.FormatSize,
                             enabled = !viewModel.subtitleScaleLocked,
                             onClick = {
                                 expanded = false
@@ -304,14 +304,14 @@ fun SubtitleMenu(
                         PopoverSubmenuTrigger(
                             label = viewModel.strings.get("subtitleSync", "Subtitle Sync"),
                             value = syncOffsetLabel(viewModel.subtitleDelay),
-                            icon = Icons.Default.Schedule,
+                            icon = Icons.Outlined.Schedule,
                             onClick = { page = SubtitleMenuPage.Sync }
                         )
                     }
                     if (viewModel.uiOptions.subtitleSearchEnabled) {
                         PopoverActionRow(
                             label = viewModel.strings.get("searchSubtitles", "Search Subtitles"),
-                            icon = Icons.Default.Search,
+                            icon = Icons.Outlined.Search,
                             onClick = {
                                 expanded = false
                                 viewModel.openSubtitleSearch()
@@ -389,7 +389,7 @@ fun MoreMenu(
                         PopoverSubmenuTrigger(
                             label = viewModel.strings.get("quality", "Quality"),
                             value = viewModel.qualityMenu.firstOrNull { it.selected }?.label,
-                            icon = Icons.Default.Tune,
+                            icon = Icons.Outlined.Tune,
                             onClick = { page = MoreMenuPage.Quality }
                         )
                         hasPreviousSection = true
@@ -398,7 +398,7 @@ fun MoreMenu(
                         PopoverSubmenuTrigger(
                             label = viewModel.strings.get("chapters", "Chapters"),
                             value = "${viewModel.chapters.size}",
-                            icon = Icons.Default.Bookmarks,
+                            icon = Icons.Outlined.Bookmarks,
                             onClick = { page = MoreMenuPage.Chapters }
                         )
                         hasPreviousSection = true
@@ -407,7 +407,7 @@ fun MoreMenu(
                         PopoverSubmenuTrigger(
                             label = viewModel.strings.get("sleepTimer", "Sleep Timer"),
                             value = viewModel.sleepTimerMinutes?.let { "$it min" },
-                            icon = Icons.Default.Bedtime,
+                            icon = Icons.Outlined.Bedtime,
                             onClick = { page = MoreMenuPage.SleepTimer }
                         )
                         hasPreviousSection = true
@@ -426,7 +426,7 @@ fun MoreMenu(
                         PopoverActionRow(
                             label = viewModel.str("skipIntroOutro", "Skip Intro/Outro"),
                             value = skipBadge,
-                            icon = Icons.Default.SkipNext,
+                            icon = Icons.Outlined.SkipNext,
                             onClick = {
                                 closeMenu()
                                 viewModel.controlsVisible = false
@@ -469,7 +469,7 @@ fun MoreMenu(
                     if (hasQueue) {
                         PopoverActionRow(
                             label = viewModel.syncStr("queue", "Queue"),
-                            icon = Icons.Default.FormatListBulleted,
+                            icon = Icons.AutoMirrored.Outlined.FormatListBulleted,
                             onClick = {
                                 closeMenu()
                                 viewModel.openSyncPlayQueue()
@@ -482,7 +482,7 @@ fun MoreMenu(
                         if (hasPreviousSection) PopoverDivider()
                         PopoverActionRow(
                             label = viewModel.str("pictureInPicture", "Picture in picture"),
-                            icon = Icons.Default.PictureInPicture,
+                            icon = Icons.Outlined.PictureInPicture,
                             onClick = {
                                 closeMenu()
                                 onPipClick()
@@ -498,7 +498,7 @@ fun MoreMenu(
                             } else {
                                 viewModel.strings.get("technicalInfo", "Technical Info")
                             },
-                            icon = Icons.Default.Info,
+                            icon = Icons.Outlined.Info,
                             selected = viewModel.showTechnicalInfo,
                             onClick = {
                                 viewModel.showTechnicalInfo = !viewModel.showTechnicalInfo

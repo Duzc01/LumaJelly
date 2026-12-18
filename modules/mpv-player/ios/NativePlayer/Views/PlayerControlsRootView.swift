@@ -857,7 +857,7 @@ private struct SubtitleScaleOverlay: View {
 				}
 				Button(action: onClose) {
 					Image(systemName: "xmark.circle.fill")
-						.font(.system(size: 24))
+						.playerGlyph(inkSize: 20, weight: .regular)
 						.foregroundStyle(Color(red: 212 / 255, green: 212 / 255, blue: 212 / 255))
 						.frame(width: 32, height: 32)
 						.contentShape(Circle())

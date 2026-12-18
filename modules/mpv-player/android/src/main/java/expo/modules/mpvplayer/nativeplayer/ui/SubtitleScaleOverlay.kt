@@ -21,8 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -150,7 +148,7 @@ fun SubtitleScaleOverlay(viewModel: PlayerViewModel) {
                                 imageVector = Icons.Default.Cancel,
                                 contentDescription = viewModel.str("close", "Close"),
                                 tint = Color(0xFFD4D4D8),
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
@@ -170,7 +168,7 @@ fun SubtitleScaleOverlay(viewModel: PlayerViewModel) {
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium
                     )
-                    Slider(
+                    HillsSlimSlider(
                         value = viewModel.subtitleScale.toFloat(),
                         enabled = !locked,
                         onValueChange = { value ->
@@ -178,12 +176,9 @@ fun SubtitleScaleOverlay(viewModel: PlayerViewModel) {
                             viewModel.subtitleScaleOverlayActivity++
                         },
                         valueRange = 0.1f..3.0f,
-                        steps = 28,
-                        colors = SliderDefaults.colors(
-                            thumbColor = Color.White,
-                            activeTrackColor = Color.White,
-                            inactiveTrackColor = Color.White.copy(alpha = 0.22f)
-                        ),
+                        trackHeight = 6.dp,
+                        thumbSize = 24.dp,
+                        inactiveTrackColor = Color.White.copy(alpha = 0.20f),
                         modifier = Modifier.weight(1f).padding(horizontal = 16.dp)
                     )
                     Text(

@@ -23,7 +23,7 @@ struct SubtitleSearchView: View {
 						Spacer(minLength: 8)
 						HillsCloseCircleButton(
 							accessibilityLabel: viewModel.str("close", "Close"),
-							iconSize: 20,
+							iconSize: 11.5,
 							action: dismiss
 						)
 					}
@@ -173,7 +173,7 @@ struct SubtitleSearchView: View {
 					.tint(HillsPlayerChrome.textPrimary)
 			} else {
 				Image(systemName: "arrow.down.circle")
-					.font(.system(size: 18, weight: .medium))
+					.playerGlyph(inkSize: 16, weight: .medium)
 					.foregroundStyle(HillsPlayerChrome.textPrimary)
 			}
 		}

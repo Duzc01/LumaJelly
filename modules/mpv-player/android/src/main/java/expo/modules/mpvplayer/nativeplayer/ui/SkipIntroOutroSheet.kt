@@ -19,13 +19,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -130,7 +126,11 @@ private fun SkipIntroOutroContent(viewModel: PlayerViewModel, modifier: Modifier
             }
         }
 
-        HorizontalDivider(thickness = 0.5.dp, color = PlayerPopoverDivider)
+        HorizontalDivider(
+            thickness = 0.5.dp,
+            color = PlayerPopoverDivider,
+            modifier = Modifier.padding(vertical = 2.dp)
+        )
 
         SkipToggleRow(
             label = viewModel.str("skipOutro", "Skip Outro"),
@@ -150,7 +150,11 @@ private fun SkipIntroOutroContent(viewModel: PlayerViewModel, modifier: Modifier
             )
         }
 
-        HorizontalDivider(thickness = 0.5.dp, color = PlayerPopoverDivider)
+        HorizontalDivider(
+            thickness = 0.5.dp,
+            color = PlayerPopoverDivider,
+            modifier = Modifier.padding(vertical = 2.dp)
+        )
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
@@ -215,16 +219,9 @@ private fun SkipToggleRow(label: String, checked: Boolean, onCheckedChange: (Boo
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold
         )
-        Switch(
+        HillsCompactSwitch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color(0xFF101114),
-                checkedTrackColor = Color.White.copy(alpha = 0.85f),
-                uncheckedThumbColor = Color(0xFFE5E7EB),
-                uncheckedTrackColor = Color.White.copy(alpha = 0.20f),
-                uncheckedBorderColor = Color.Transparent
-            )
+            onCheckedChange = onCheckedChange
         )
     }
 }
@@ -275,18 +272,16 @@ private fun SkipTimeCard(
         ) {
             SkipStepButton("-5") { onChange((valueSec - 5).coerceIn(0, maxSec)) }
             SkipStepButton("-1") { onChange((valueSec - 1).coerceIn(0, maxSec)) }
-            Slider(
+            HillsSlimSlider(
                 value = valueSec.toFloat(),
                 onValueChange = { onChange(it.roundToInt().coerceIn(0, maxSec)) },
                 valueRange = 0f..maxSec.toFloat(),
-                colors = SliderDefaults.colors(
-                    thumbColor = Color.White,
-                    activeTrackColor = Color.White,
-                    inactiveTrackColor = Color.White.copy(alpha = 0.22f)
-                ),
+                trackHeight = 4.dp,
+                thumbSize = 16.dp,
                 modifier = Modifier
                     .weight(1f)
                     .height(24.dp)
+                    .padding(horizontal = 4.dp)
             )
             SkipStepButton("+1") { onChange((valueSec + 1).coerceIn(0, maxSec)) }
             SkipStepButton("+5") { onChange((valueSec + 5).coerceIn(0, maxSec)) }
@@ -305,10 +300,10 @@ private fun SkipTimeCard(
             horizontalArrangement = Arrangement.Center
         ) {
             Icon(
-                imageVector = Icons.Default.MyLocation,
+                imageVector = Icons.Outlined.MyLocation,
                 contentDescription = null,
                 tint = PlayerTextPrimary,
-                modifier = Modifier.size(14.dp)
+                modifier = Modifier.size(13.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
@@ -331,8 +326,7 @@ private fun SkipStepButton(text: String, onClick: () -> Unit) {
             .height(26.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(Color.White.copy(alpha = 0.10f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp),
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -358,7 +352,7 @@ private fun SkipModeOption(label: String, selected: Boolean, onClick: () -> Unit
                 RoundedCornerShape(10.dp)
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(

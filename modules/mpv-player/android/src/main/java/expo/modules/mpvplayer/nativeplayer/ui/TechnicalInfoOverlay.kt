@@ -252,7 +252,7 @@ fun TechnicalInfoOverlay(
                     onClick = onDismiss,
                     modifier = Modifier.size(if (compact) 24.dp else 28.dp)
                 ) {
-                    Icon(Icons.Default.Close, contentDescription = viewModel.strings.get("close", "Close"), tint = Color.White, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Close, contentDescription = viewModel.strings.get("close", "Close"), tint = Color.White, modifier = Modifier.size(if (compact) 14.dp else 16.dp))
                 }
             }
 

@@ -202,14 +202,14 @@ struct SkipIntroOutroSheet: View {
 			HStack(spacing: 6) {
 				stepButton("-5") { onChange(min(maxSec, max(0, valueSec - 5))) }
 				stepButton("-1") { onChange(min(maxSec, max(0, valueSec - 1))) }
-				Slider(
-					value: Binding(
-						get: { Double(valueSec) },
-						set: { onChange(min(maxSec, max(0, Int($0.rounded())))) }
-					),
-					in: 0...Double(maxSec)
+				SkipSlimSlider(
+					value: Double(valueSec),
+					maxValue: Double(maxSec),
+					label: label,
+					onChange: { onChange(min(maxSec, max(0, Int($0.rounded())))) }
 				)
-				.tint(.white)
+				.frame(height: 24)
+				.padding(.horizontal, 4)
 				stepButton("+1") { onChange(min(maxSec, max(0, valueSec + 1))) }
 				stepButton("+5") { onChange(min(maxSec, max(0, valueSec + 5))) }
 			}
@@ -217,7 +217,7 @@ struct SkipIntroOutroSheet: View {
 			Button(action: onSetFrom) {
 				HStack(spacing: 6) {
 					Image(systemName: "scope")
-						.font(.system(size: 12, weight: .medium))
+						.playerGlyph(inkSize: 12.5, weight: .medium)
 					Text(setFromLabel)
 						.font(.system(size: 12, weight: .medium))
 						.lineLimit(1)
@@ -247,7 +247,6 @@ struct SkipIntroOutroSheet: View {
 				.font(.system(size: 11, weight: .semibold).monospacedDigit())
 				.foregroundStyle(HillsPlayerChrome.textPrimary)
 				.frame(minWidth: 30, minHeight: 26)
-				.padding(.horizontal, 4)
 				.background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
 		}
 		.buttonStyle(.plain)
@@ -277,6 +276,67 @@ struct SkipIntroOutroSheet: View {
 	private func formatClock(_ totalSeconds: Int) -> String {
 		let clamped = max(0, totalSeconds)
 		return String(format: "%02d:%02d", clamped / 60, clamped % 60)
+	}
+}
+
+/// Slim 4pt track + 16pt circular thumb slider mirroring JS `SkipIntroOutroPanel.tsx`.
+private struct SkipSlimSlider: View {
+	let value: Double
+	let maxValue: Double
+	let label: String
+	let onChange: (Double) -> Void
+
+	private let trackHeight: CGFloat = 4
+	private let thumbSize: CGFloat = 16
+
+	var body: some View {
+		GeometryReader { geometry in
+			let width = geometry.size.width
+			let radius = thumbSize / 2
+			let usableWidth = max(1, width - thumbSize)
+			let safeMax = max(1, maxValue)
+			let fraction = min(1, max(0, value / safeMax))
+			let thumbCenterX = radius + CGFloat(fraction) * usableWidth
+
+			ZStack(alignment: .leading) {
+				Capsule()
+					.fill(Color.white.opacity(0.22))
+					.frame(width: usableWidth, height: trackHeight)
+					.offset(x: radius)
+
+				Capsule()
+					.fill(Color.white)
+					.frame(width: max(0, thumbCenterX - radius), height: trackHeight)
+					.offset(x: radius)
+
+				Circle()
+					.fill(Color.white)
+					.frame(width: thumbSize, height: thumbSize)
+					.offset(x: thumbCenterX - radius)
+			}
+			.frame(width: width, height: geometry.size.height, alignment: .leading)
+			.contentShape(Rectangle())
+			.gesture(
+				DragGesture(minimumDistance: 0)
+					.onChanged { gesture in
+						let nextFraction = min(1, max(0, (gesture.location.x - radius) / usableWidth))
+						onChange(Double(nextFraction) * safeMax)
+					}
+			)
+		}
+		.accessibilityElement(children: .ignore)
+		.accessibilityLabel(label)
+		.accessibilityValue(String(format: "%02d:%02d", max(0, Int(value)) / 60, max(0, Int(value)) % 60))
+		.accessibilityAdjustableAction { direction in
+			switch direction {
+			case .increment:
+				onChange(min(maxValue, value + 5))
+			case .decrement:
+				onChange(max(0, value - 5))
+			@unknown default:
+				break
+			}
+		}
 	}
 }
 #endif

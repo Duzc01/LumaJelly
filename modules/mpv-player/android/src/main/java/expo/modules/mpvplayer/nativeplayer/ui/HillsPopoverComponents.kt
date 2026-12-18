@@ -1,8 +1,11 @@
 package expo.modules.mpvplayer.nativeplayer.ui
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -21,12 +24,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -41,18 +46,29 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -325,7 +341,7 @@ fun HillsSideDrawer(
                         imageVector = Icons.Default.Close,
                         contentDescription = closeContentDescription,
                         tint = PlayerTextPrimary,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(15.dp)
                     )
                 }
             }
@@ -402,7 +418,7 @@ fun PopoverActionRow(
                     imageVector = icon,
                     contentDescription = null,
                     tint = labelColor.copy(alpha = contentAlpha),
-                    modifier = Modifier.size(17.dp)
+                    modifier = Modifier.size(16.dp)
                 )
             }
         }
@@ -452,7 +468,7 @@ fun PopoverActionRow(
                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(15.dp),
                             tint = LocalPlayerActiveColor.current ?: PlayerAccentColor
                         )
                     }
@@ -495,7 +511,7 @@ fun PopoverSubmenuTrigger(
                     imageVector = icon,
                     contentDescription = null,
                     tint = PlayerTextPrimary,
-                    modifier = Modifier.size(17.dp)
+                    modifier = Modifier.size(16.dp)
                 )
             }
         }
@@ -535,6 +551,157 @@ fun PopoverSubmenuTrigger(
                     modifier = Modifier.size(15.dp)
                 )
             }
+        }
+    }
+}
+
+/**
+ * Compact capsule switch matching JS React Native `Switch` proportions inside dark-glass player drawers,
+ * avoiding Material 3's oversized 52x32dp switch and 48dp minimum touch inflation.
+ */
+@Composable
+fun HillsCompactSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val thumbOffset by animateDpAsState(targetValue = if (checked) 20.dp else 0.dp, label = "hillsSwitchThumb")
+    val interactionSource = remember { MutableInteractionSource() }
+    Box(
+        modifier = modifier
+            .width(44.dp)
+            .height(24.dp)
+            .clip(CircleShape)
+            .background(if (checked) Color.White.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.20f))
+            .toggleable(
+                value = checked,
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Switch,
+                onValueChange = onCheckedChange
+            )
+            .padding(3.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = thumbOffset)
+                .size(18.dp)
+                .clip(CircleShape)
+                .background(if (checked) Color(0xFF101114) else Color(0xFFE5E7EB))
+        )
+    }
+}
+
+/**
+ * Slim rounded-track slider with circular white thumb mirroring JS `react-native-awesome-slider`,
+ * avoiding Material 3 1.5's tall 16dp track and 44dp vertical bar thumb.
+ */
+@Composable
+fun HillsSlimSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    enabled: Boolean = true,
+    trackHeight: Dp = 4.dp,
+    thumbSize: Dp = 16.dp,
+    activeTrackColor: Color = Color.White,
+    inactiveTrackColor: Color = Color.White.copy(alpha = 0.22f),
+    thumbColor: Color = Color.White,
+    onValueChangeFinished: (() -> Unit)? = null,
+) {
+    val span = (valueRange.endInclusive - valueRange.start).takeIf { it > 0f } ?: 1f
+    val clamped = value.coerceIn(valueRange.start, valueRange.endInclusive)
+    val fraction = ((clamped - valueRange.start) / span).coerceIn(0f, 1f)
+    val currentEnabled by rememberUpdatedState(enabled)
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    val currentOnValueChangeFinished by rememberUpdatedState(onValueChangeFinished)
+
+    BoxWithConstraints(
+        modifier = modifier
+            .heightIn(min = max(24.dp, thumbSize))
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(clamped, valueRange)
+                if (enabled) {
+                    setProgress { target ->
+                        currentOnValueChange(target.coerceIn(valueRange.start, valueRange.endInclusive))
+                        currentOnValueChangeFinished?.invoke()
+                        true
+                    }
+                } else {
+                    disabled()
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        val widthPx = constraints.maxWidth.toFloat()
+        val thumbRadiusPx = with(LocalDensity.current) { (thumbSize / 2f).toPx() }
+        val usableWidthPx = (widthPx - thumbRadiusPx * 2f).coerceAtLeast(1f)
+
+        fun valueForX(x: Float): Float {
+            val nextFraction = ((x - thumbRadiusPx) / usableWidthPx).coerceIn(0f, 1f)
+            return valueRange.start + nextFraction * span
+        }
+
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(max(24.dp, thumbSize))
+                .pointerInput(valueRange, widthPx, thumbRadiusPx) {
+                    detectTapGestures { offset ->
+                        if (!currentEnabled) return@detectTapGestures
+                        currentOnValueChange(valueForX(offset.x))
+                        currentOnValueChangeFinished?.invoke()
+                    }
+                }
+                .pointerInput(valueRange, widthPx, thumbRadiusPx) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { offset ->
+                            if (!currentEnabled) return@detectHorizontalDragGestures
+                            currentOnValueChange(valueForX(offset.x))
+                        },
+                        onHorizontalDrag = { change, _ ->
+                            if (!currentEnabled) return@detectHorizontalDragGestures
+                            change.consume()
+                            currentOnValueChange(valueForX(change.position.x))
+                        },
+                        onDragEnd = {
+                            if (currentEnabled) currentOnValueChangeFinished?.invoke()
+                        },
+                        onDragCancel = {
+                            if (currentEnabled) currentOnValueChangeFinished?.invoke()
+                        }
+                    )
+                }
+        ) {
+            val centerY = size.height / 2f
+            val trackHeightPx = trackHeight.toPx()
+            val trackRadius = trackHeightPx / 2f
+            val thumbCenterX = thumbRadiusPx + fraction * usableWidthPx
+
+            drawRoundRect(
+                color = inactiveTrackColor,
+                topLeft = Offset(thumbRadiusPx, centerY - trackRadius),
+                size = Size(usableWidthPx, trackHeightPx),
+                cornerRadius = CornerRadius(trackRadius, trackRadius)
+            )
+
+            val activeWidth = (thumbCenterX - thumbRadiusPx).coerceAtLeast(0f)
+            if (activeWidth > 0f) {
+                drawRoundRect(
+                    color = activeTrackColor,
+                    topLeft = Offset(thumbRadiusPx, centerY - trackRadius),
+                    size = Size(activeWidth, trackHeightPx),
+                    cornerRadius = CornerRadius(trackRadius, trackRadius)
+                )
+            }
+
+            drawCircle(
+                color = thumbColor,
+                radius = thumbRadiusPx,
+                center = Offset(thumbCenterX, centerY)
+            )
         }
     }
 }

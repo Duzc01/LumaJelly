@@ -71,7 +71,7 @@ struct OutputSheetView: View {
       if case .list = store.state {
         HStack(spacing: 8) {
           Image(systemName: "tv")
-            .font(.system(size: 19, weight: .semibold))
+            .outputGlyph(inkSize: 17.5, weight: .medium)
             .foregroundStyle(.white)
           Text(strings.get("title"))
             .font(.system(size: 15, weight: .semibold))
@@ -82,7 +82,7 @@ struct OutputSheetView: View {
           if let onDismiss {
             Button(action: onDismiss) {
               Image(systemName: "xmark")
-                .font(.system(size: 20, weight: .semibold))
+                .outputGlyph(inkSize: 11.5, weight: .semibold)
                 .foregroundStyle(.white)
                 .frame(width: 32, height: 32)
                 .background(Color.white.opacity(0.08), in: Circle())
@@ -205,7 +205,13 @@ private struct OutputListView: View {
           action: { controller.tap(row) }
         ) {
           if connected {
-            Image(systemName: "checkmark").foregroundStyle(accent)
+            Image(systemName: "checkmark.circle.fill")
+              .outputGlyph(inkSize: 16.5, weight: .regular)
+              .foregroundStyle(accent)
+          } else {
+            Image(systemName: "chevron.right")
+              .outputGlyph(inkSize: 10.5, weight: .semibold)
+              .foregroundStyle(Color.white.opacity(0.4))
           }
         }
       case let .status(status):
@@ -238,9 +244,13 @@ private struct DeviceRowView: View {
         Button(strings.get("cancel")) { controller.cancel() }
           .foregroundStyle(accent)
       case .connected:
-        Image(systemName: "checkmark").foregroundStyle(accent)
+        Image(systemName: "checkmark.circle.fill")
+          .outputGlyph(inkSize: 16.5, weight: .regular)
+          .foregroundStyle(accent)
       default:
-        EmptyView()
+        Image(systemName: "chevron.right")
+          .outputGlyph(inkSize: 10.5, weight: .semibold)
+          .foregroundStyle(Color.white.opacity(0.4))
       }
     }
     // Cancel is a button inside the row's own, which VoiceOver reads as one element: the row offers it as an action.
@@ -307,7 +317,7 @@ private struct ConnectedPanelView: View {
     let header = rowLayout(typeSize, spacing: 10)
     header {
       Image(systemName: panel.videoOut ? "tv" : "hifispeaker")
-        .font(.system(size: 19, weight: .semibold))
+        .outputGlyph(inkSize: 17.5, weight: .medium)
         .foregroundStyle(accent)
         .frame(width: 36, height: 36)
         .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -336,7 +346,7 @@ private struct ConnectedPanelView: View {
       if let onDismiss {
         Button(action: onDismiss) {
           Image(systemName: "xmark")
-            .font(.system(size: 20, weight: .semibold))
+            .outputGlyph(inkSize: 11.5, weight: .semibold)
             .foregroundStyle(.white)
             .frame(width: 32, height: 32)
             .background(Color.white.opacity(0.08), in: Circle())
@@ -364,7 +374,7 @@ private struct ConnectedPanelView: View {
       )
     }
     SheetRow(
-      icon: panel.canStop ? "stop.fill" : "xmark",
+      icon: panel.canStop ? "stop.circle" : "xmark",
       title: strings.get(panel.canStop ? "stopPlayback" : "disconnect"),
       caption: nil,
       action: { controller.stop() }
@@ -385,28 +395,28 @@ private struct VolumeRowView: View {
         controller.toggleMute()
       } label: {
         Image(systemName: panel.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+          .outputGlyph(inkSize: 16, weight: .medium)
           .frame(width: 28, height: 28)
       }
       .disabled(!panel.canMute)
       .accessibilityLabel(strings.get(panel.muted ? "unmute" : "mute"))
-      Slider(
-        value: Binding(
-          get: { level },
-          set: { value in
-            dragged = value
-            controller.dragVolume(value)
+      OutputVolumeSlider(
+        value: level,
+        enabled: panel.canSetVolume,
+        accent: accent,
+        label: strings.get("volume"),
+        onDrag: { value in
+          dragged = value
+          controller.dragVolume(value)
+        },
+        onRelease: {
+          if let value = dragged {
+            controller.releaseVolume(value)
+            dragged = nil
           }
-        ),
-        in: 0...1
-      ) { editing in
-        if !editing, let value = dragged {
-          controller.releaseVolume(value)
-          dragged = nil
         }
-      }
-      .tint(accent)
-      .disabled(!panel.canSetVolume)
-      .accessibilityLabel(strings.get("volume"))
+      )
+      .frame(height: 24)
       // Wide enough for "100" at the default size, so the slider holds still while it moves.
       Text("\(Int((level * 100).rounded()))")
         .font(.subheadline.monospacedDigit())
@@ -441,7 +451,7 @@ private struct SheetRow<Trailing: View>: View {
     let layout = rowLayout(typeSize, spacing: 12)
     return layout {
       Image(systemName: icon)
-        .font(.system(size: 19, weight: .medium))
+        .outputGlyph(inkSize: 17.5, weight: .medium)
         .frame(width: 36, height: 36)
         .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
       VStack(alignment: .leading, spacing: 2) {
@@ -514,5 +524,78 @@ private struct AirPlayPickerButton: UIViewRepresentable {
   }
 
   func updateUIView(_ uiView: AVRoutePickerView, context: Context) {}
+}
+
+private extension Image {
+  func outputGlyph(inkSize: CGFloat, weight: Font.Weight = .semibold) -> some View {
+    resizable()
+      .scaledToFit()
+      .font(.body.weight(weight))
+      .frame(width: inkSize, height: inkSize)
+  }
+}
+
+private struct OutputVolumeSlider: View {
+  let value: Double
+  let enabled: Bool
+  let accent: Color
+  let label: String
+  let onDrag: (Double) -> Void
+  let onRelease: () -> Void
+
+  private let trackHeight: CGFloat = 4
+  private let thumbSize: CGFloat = 16
+
+  var body: some View {
+    GeometryReader { geometry in
+      let width = geometry.size.width
+      let radius = thumbSize / 2
+      let usableWidth = max(1, width - thumbSize)
+      let fraction = min(1, max(0, value))
+      let thumbCenterX = radius + CGFloat(fraction) * usableWidth
+
+      ZStack(alignment: .leading) {
+        Capsule()
+          .fill(Color.white.opacity(0.22))
+          .frame(width: usableWidth, height: trackHeight)
+          .offset(x: radius)
+
+        Capsule()
+          .fill(accent)
+          .frame(width: max(0, thumbCenterX - radius), height: trackHeight)
+          .offset(x: radius)
+
+        Circle()
+          .fill(Color.white)
+          .frame(width: thumbSize, height: thumbSize)
+          .offset(x: thumbCenterX - radius)
+      }
+      .frame(width: width, height: geometry.size.height, alignment: .leading)
+      .opacity(enabled ? 1 : 0.45)
+      .contentShape(Rectangle())
+      .gesture(
+        DragGesture(minimumDistance: 0)
+          .onChanged { gesture in
+            guard enabled else { return }
+            let next = min(1, max(0, Double((gesture.location.x - radius) / usableWidth)))
+            onDrag(next)
+          }
+          .onEnded { _ in
+            guard enabled else { return }
+            onRelease()
+          }
+      )
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(label)
+    .accessibilityValue("\(Int((min(1, max(0, value)) * 100).rounded()))%")
+    .accessibilityAdjustableAction { direction in
+      guard enabled else { return }
+      let delta = direction == .increment ? 0.1 : -0.1
+      let next = min(1, max(0, value + delta))
+      onDrag(next)
+      onRelease()
+    }
+  }
 }
 #endif

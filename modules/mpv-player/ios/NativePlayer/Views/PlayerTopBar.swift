@@ -22,13 +22,13 @@ enum HillsPlayerChrome {
 /// Circular 32x32 Hills close button shared by player drawers and modal cards.
 struct HillsCloseCircleButton: View {
 	let accessibilityLabel: String
-	var iconSize: CGFloat = 18
+	var iconSize: CGFloat = 10.5
 	let action: () -> Void
 
 	var body: some View {
 		Button(action: action) {
 			Image(systemName: "xmark")
-				.font(.system(size: iconSize, weight: .semibold))
+				.playerGlyph(inkSize: iconSize, weight: .semibold)
 				.foregroundStyle(HillsPlayerChrome.textPrimary)
 				.frame(width: 32, height: 32)
 				.background(Color.white.opacity(0.08), in: Circle())

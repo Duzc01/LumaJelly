@@ -27,24 +27,24 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.SettingsRemote
-import androidx.compose.material.icons.filled.Speaker
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.TabletAndroid
 import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.SettingsRemote
+import androidx.compose.material.icons.outlined.Speaker
+import androidx.compose.material.icons.outlined.StopCircle
+import androidx.compose.material.icons.outlined.TabletAndroid
+import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -80,6 +80,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import expo.modules.mpvplayer.cast.target.RemoteTargetConstants
+import expo.modules.mpvplayer.nativeplayer.ui.HillsSlimSlider
 import expo.modules.mpvplayer.nativeplayer.ui.PlayerAccentColor
 import expo.modules.mpvplayer.nativeplayer.ui.PlayerPillBorder
 import expo.modules.mpvplayer.nativeplayer.ui.PlayerPillBorderWidth
@@ -307,10 +308,10 @@ private fun OutputSheetHeader(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
-                imageVector = Icons.Filled.Tv,
+                imageVector = Icons.Outlined.Tv,
                 contentDescription = null,
                 tint = PlayerTextPrimary,
-                modifier = Modifier.size(19.dp),
+                modifier = Modifier.size(18.dp),
             )
             Text(
                 text = title,
@@ -333,7 +334,7 @@ private fun OutputSheetHeader(
                 imageVector = Icons.Filled.Close,
                 contentDescription = closeLabel,
                 tint = PlayerTextPrimary,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(16.dp),
             )
         }
     }
@@ -348,7 +349,7 @@ private fun OutputList(rows: List<OutputRow>, strings: OutputPickerStrings, cont
             when (row) {
                 is OutputRow.ThisDevice ->
                     SheetRow(
-                        icon = if (row.kind == ThisDeviceKind.TABLET) Icons.Filled.TabletAndroid else Icons.Filled.PhoneAndroid,
+                        icon = if (row.kind == ThisDeviceKind.TABLET) Icons.Outlined.TabletAndroid else Icons.Outlined.PhoneAndroid,
                         title = strings.get(if (row.kind == ThisDeviceKind.TABLET) "thisTablet" else "thisPhone"),
                         caption = if (row.continueHere) strings.get("continueHere") else row.playing?.let { strings.get("playing") },
                         onClick = { controller.tap(row) },
@@ -356,7 +357,7 @@ private fun OutputList(rows: List<OutputRow>, strings: OutputPickerStrings, cont
                 is OutputRow.Device -> DeviceRow(row, strings, controller)
                 is OutputRow.AirPlay ->
                     SheetRow(
-                        icon = Icons.Filled.Tv,
+                        icon = Icons.Outlined.Tv,
                         title = strings.get("airPlay"),
                         caption = row.activeRoute ?: strings.get("airPlayCaption"),
                         onClick = { controller.tap(row) },
@@ -371,15 +372,15 @@ private fun OutputList(rows: List<OutputRow>, strings: OutputPickerStrings, cont
                     )
                 is OutputRow.Dlna ->
                     SheetRow(
-                        icon = Icons.Filled.Tv,
+                        icon = if (row.connected) Icons.Filled.Tv else Icons.Outlined.Tv,
                         title = row.name,
                         caption = if (row.connected) strings.get("dlnaConnected") else null,
                         selected = row.connected,
                         onClick = { controller.tap(row) },
                         trailing = {
                             when {
-                                row.connected -> Icon(Icons.Filled.Check, contentDescription = null, tint = PlayerAccentColor, modifier = Modifier.size(18.dp))
-                                else -> Unit
+                                row.connected -> Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = PlayerAccentColor, modifier = Modifier.size(19.dp))
+                                else -> Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color.White.copy(alpha = 0.40f), modifier = Modifier.size(16.dp))
                             }
                         },
                     )
@@ -393,7 +394,11 @@ private fun OutputList(rows: List<OutputRow>, strings: OutputPickerStrings, cont
 private fun DeviceRow(row: OutputRow.Device, strings: OutputPickerStrings, controller: OutputSheetController) {
     val status = row.status
     SheetRow(
-        icon = if (row.videoOut) Icons.Filled.Tv else Icons.Filled.Speaker,
+        icon = when {
+            row.videoOut && status == DeviceStatus.Connected -> Icons.Filled.Tv
+            row.videoOut -> Icons.Outlined.Tv
+            else -> Icons.Outlined.Speaker
+        },
         title = row.name,
         caption = when (status) {
             DeviceStatus.Idle -> strings.get("castCaption")
@@ -410,8 +415,8 @@ private fun DeviceRow(row: OutputRow.Device, strings: OutputPickerStrings, contr
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
                     TextButton(onClick = { controller.cancel() }) { Text(strings.get("cancel"), color = PlayerAccentColor) }
                 }
-                DeviceStatus.Connected -> Icon(Icons.Filled.Check, contentDescription = null, tint = PlayerAccentColor, modifier = Modifier.size(18.dp))
-                else -> Unit
+                DeviceStatus.Connected -> Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = PlayerAccentColor, modifier = Modifier.size(19.dp))
+                else -> Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color.White.copy(alpha = 0.40f), modifier = Modifier.size(16.dp))
             }
         },
     )
@@ -468,17 +473,17 @@ private fun ConnectedPanelContent(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                if (panel.videoOut) Icons.Filled.Tv else Icons.Filled.Speaker,
+                if (panel.videoOut) Icons.Filled.Tv else Icons.Outlined.Speaker,
                 contentDescription = null,
                 tint = PlayerAccentColor,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(18.dp),
             )
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 panel.target.name,
                 color = PlayerTextPrimary,
-                fontSize = 16.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -516,14 +521,15 @@ private fun ConnectedPanelContent(
                 imageVector = Icons.Filled.Close,
                 contentDescription = strings.get("close"),
                 tint = PlayerTextPrimary,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(16.dp),
             )
         }
     }
+    HorizontalDivider(thickness = 0.5.dp, color = PlayerPopoverDivider)
     if (panel.showsVolume) VolumeRow(panel, strings, controller)
     if (panel.canHandOff) {
         SheetRow(
-            icon = if (panel.videoOut) Icons.Filled.Tv else Icons.Filled.Speaker,
+            icon = if (panel.videoOut) Icons.Outlined.Tv else Icons.Outlined.Speaker,
             title = strings.playOn(panel.target.name),
             caption = null,
             onClick = { controller.handOff() },
@@ -531,14 +537,14 @@ private fun ConnectedPanelContent(
     }
     if (panel.canStop) {
         SheetRow(
-            icon = Icons.Filled.SettingsRemote,
+            icon = Icons.Outlined.SettingsRemote,
             title = strings.get("remote"),
             caption = panel.receiverTitle,
             onClick = { controller.remote() },
         )
     }
     SheetRow(
-        icon = if (panel.canStop) Icons.Filled.Stop else Icons.Filled.Close,
+        icon = if (panel.canStop) Icons.Outlined.StopCircle else Icons.Filled.Close,
         title = strings.get(if (panel.canStop) "stopPlayback" else "disconnect"),
         caption = null,
         onClick = { controller.stop() },
@@ -558,14 +564,19 @@ private fun VolumeRow(panel: OutputSheetState.Connected, strings: OutputPickerSt
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The button's own content color, so a disabled one dims.
-        IconButton(onClick = { controller.toggleMute() }, enabled = panel.canMute) {
+        IconButton(
+            onClick = { controller.toggleMute() },
+            enabled = panel.canMute,
+            modifier = Modifier.size(36.dp),
+        ) {
             Icon(
                 if (panel.muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
                 contentDescription = strings.get(if (panel.muted) "unmute" else "mute"),
+                modifier = Modifier.size(18.dp),
             )
         }
         val volumeLabel = strings.get("volume")
-        Slider(
+        HillsSlimSlider(
             value = level,
             onValueChange = {
                 dragged = it
@@ -576,13 +587,12 @@ private fun VolumeRow(panel: OutputSheetState.Connected, strings: OutputPickerSt
                 dragged = null
             },
             enabled = panel.canSetVolume,
-            colors = SliderDefaults.colors(
-                thumbColor = Color.White,
-                activeTrackColor = PlayerAccentColor,
-                inactiveTrackColor = Color.White.copy(alpha = 0.22f),
-            ),
+            trackHeight = 4.dp,
+            thumbSize = 16.dp,
+            activeTrackColor = PlayerAccentColor,
             modifier = Modifier
                 .weight(1f)
+                .padding(horizontal = 4.dp)
                 .semantics { contentDescription = volumeLabel },
         )
         Text(
@@ -627,7 +637,7 @@ private fun SheetRow(
                 .background(Color.White.copy(alpha = 0.08f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = PlayerTextPrimary, modifier = Modifier.size(19.dp))
+            Icon(icon, contentDescription = null, tint = PlayerTextPrimary, modifier = Modifier.size(18.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

@@ -28,7 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -119,7 +119,7 @@ fun SubtitleSearchSheet(
                             imageVector = Icons.Default.Close,
                             contentDescription = viewModel.str("close", "Close"),
                             tint = PlayerTextPrimary,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }
@@ -296,10 +296,10 @@ private fun SubtitleResultRow(
             )
         } else {
             Icon(
-                imageVector = Icons.Default.Download,
+                imageVector = Icons.Outlined.Download,
                 contentDescription = "Download Subtitle",
                 tint = PlayerTextPrimary,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(17.dp)
             )
         }
     }

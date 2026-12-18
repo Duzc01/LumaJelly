@@ -15,7 +15,7 @@ struct SpeedMenu<MenuLabel: View>: View {
 			viewModel: viewModel,
 			title: viewModel.str("speed", "Speed"),
 			placement: placement,
-			size: .standard,
+			size: .compact,
 			accessibilityLabel: viewModel.str("speed", "Speed"),
 			items: {
 				[3.0, 2.0, 1.5, 1.25, 1.0, 0.75, 0.5].map { option in

@@ -171,7 +171,7 @@ private struct PlayerPopoverCard: View {
 				Button(action: onBack) {
 					HStack(spacing: 6) {
 						Image(systemName: "chevron.left")
-							.font(.system(size: 15, weight: .semibold))
+							.playerGlyph(inkSize: 11, weight: .semibold)
 						Text(page.title ?? "")
 							.font(.system(size: 13, weight: .semibold))
 							.lineLimit(1)
@@ -272,7 +272,7 @@ private struct PlayerPopoverRow: View {
 			HStack(spacing: 8) {
 				if let icon = item.icon {
 					Image(systemName: icon)
-						.font(.system(size: 17, weight: .medium))
+						.playerGlyph(inkSize: 15, weight: .medium)
 						.foregroundStyle(HillsPlayerChrome.textPrimary)
 						.frame(width: 20, height: 20)
 				}
@@ -301,12 +301,12 @@ private struct PlayerPopoverRow: View {
 						}
 						if isSubmenu {
 							Image(systemName: "chevron.right")
-								.font(.system(size: 14, weight: .semibold))
+								.playerGlyph(inkSize: 10.5, weight: .semibold)
 								.foregroundStyle(HillsPlayerChrome.textSecondary)
 								.frame(width: 18, height: 18)
 						} else if item.selected {
 							Image(systemName: "checkmark")
-								.font(.system(size: 16, weight: .semibold))
+								.playerGlyph(inkSize: 11.5, weight: .semibold)
 								.foregroundStyle(accent)
 								.frame(width: 18, height: 18)
 						}

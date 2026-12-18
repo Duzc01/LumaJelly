@@ -48,7 +48,7 @@ struct EpisodeListView: View {
 
 				if episode.isCurrent {
 					Image(systemName: "play.fill")
-						.font(.system(size: 8, weight: .bold))
+						.playerGlyph(inkSize: 7.5, weight: .bold)
 						.foregroundStyle(Color(red: 16 / 255, green: 17 / 255, blue: 20 / 255))
 						.frame(width: 18, height: 18)
 						.background(Color.white, in: Circle())
@@ -56,7 +56,7 @@ struct EpisodeListView: View {
 						.padding(4)
 				} else if episode.played {
 					Image(systemName: "checkmark")
-						.font(.system(size: 9, weight: .bold))
+						.playerGlyph(inkSize: 8, weight: .bold)
 						.foregroundStyle(.white)
 						.frame(width: 18, height: 18)
 						.background(Color(red: 18 / 255, green: 22 / 255, blue: 29 / 255, opacity: 0.8), in: Circle())
@@ -131,7 +131,7 @@ struct EpisodeListView: View {
 		ZStack {
 			Color.white.opacity(0.06)
 			Image(systemName: "film")
-				.font(.system(size: 16))
+				.playerGlyph(inkSize: 16.5, weight: .regular)
 				.foregroundStyle(HillsPlayerChrome.textSecondary)
 		}
 	}
