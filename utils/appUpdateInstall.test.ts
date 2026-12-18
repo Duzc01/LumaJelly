@@ -29,7 +29,7 @@ const update: AppUpdateInfo = {
   version: "dev #7",
   tag: "dev-snapshot",
   channel: "developer",
-  assetName: "LumaJelly-0.56.0-dev-7-3c77653.apk",
+  assetName: "Lumafin-0.56.0-dev-7-3c77653.apk",
   downloadUrl: "https://example.com/app.apk",
   size: 100,
   runNumber: 7,

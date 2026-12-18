@@ -3,9 +3,9 @@ import {
   DEVELOPER_RELEASE_TAG,
   GITHUB_API_BASE,
   GITHUB_API_VERSION,
+  LUMAFIN_REPOSITORY,
   UPDATE_CHANNEL,
   UPDATE_CHECK_TIMEOUT_MS,
-  UPDATE_REPO_FALLBACK,
   type UpdateChannel,
 } from "@/constants/AppUpdates";
 import { getVersionInfo, type VersionInfo } from "./version";
@@ -67,7 +67,7 @@ export function resolveUpdateSource(
       info.updateChannel === UPDATE_CHANNEL.Developer
         ? UPDATE_CHANNEL.Developer
         : UPDATE_CHANNEL.Stable,
-    repo: info.updateRepo ?? UPDATE_REPO_FALLBACK,
+    repo: info.updateRepo ?? LUMAFIN_REPOSITORY,
   };
 }
 
@@ -102,7 +102,7 @@ export function isStableVersionNewer(
 
 /**
  * Reads the Actions run number the workflow stamps into snapshot asset names,
- * e.g. "LumaJelly-0.56.0-dev-7-3c77653.apk" -> 7.
+ * e.g. "Lumafin-0.56.0-dev-7-3c77653.apk" -> 7.
  */
 export function parseDeveloperRunNumber(assetName: string): number | null {
   const match = assetName.match(/-dev-(\d+)(?:-|\.apk$)/i);

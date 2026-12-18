@@ -9,7 +9,7 @@ jest.mock("@/utils/appUpdates", () => ({
   checkForUpdate: () => mockCheckForUpdate(),
   resolveUpdateSource: () => ({
     channel: "developer",
-    repo: "Duzc01/LumaJelly",
+    repo: "Duzc01/Lumafin",
   }),
 }));
 jest.mock("@/utils/appUpdateInstall", () => ({
@@ -22,7 +22,7 @@ jest.mock("@/utils/version", () => ({
     runNumber: "6",
     builtAt: "2026-12-17T04:00:00.000Z",
     updateChannel: "developer",
-    updateRepo: "Duzc01/LumaJelly",
+    updateRepo: "Duzc01/Lumafin",
   }),
 }));
 
@@ -30,7 +30,7 @@ const update: AppUpdateInfo = {
   version: "dev #7",
   tag: "dev-snapshot",
   channel: "developer",
-  assetName: "LumaJelly-0.56.0-dev-7-3c77653.apk",
+  assetName: "Lumafin-0.56.0-dev-7-3c77653.apk",
   downloadUrl: "https://example.com/app.apk",
   size: 100,
   runNumber: 7,

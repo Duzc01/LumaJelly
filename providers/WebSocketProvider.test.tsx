@@ -121,6 +121,16 @@ const exhaustFastRetries = async () => {
   await failLatest();
 };
 
+test("advertises the client badge from the Lumafin repository", async () => {
+  await renderHook(useWebSocketContext, { wrapper });
+  expect(mockCapabilities).toHaveBeenCalledWith({
+    clientCapabilitiesDto: expect.objectContaining({
+      IconUrl:
+        "https://raw.githubusercontent.com/Duzc01/Lumafin/refs/heads/develop/assets/images/streamyfin-client-badge.png",
+    }),
+  });
+});
+
 test("a twenty-minute outage keeps capped slow retries and recovers without relaunch", async () => {
   const view = await renderHook(useWebSocketContext, { wrapper });
   await exhaustFastRetries();

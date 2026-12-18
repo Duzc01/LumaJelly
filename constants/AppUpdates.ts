@@ -4,10 +4,10 @@
  */
 
 /**
- * Repository the updater reads releases from when the build did not record
- * one (the CI workflow injects EXPO_PUBLIC_UPDATE_REPO = github.repository).
+ * The project links and client badge always use this repository. For updates,
+ * a build can override it with EXPO_PUBLIC_UPDATE_REPO (set by CI).
  */
-export const UPDATE_REPO_FALLBACK = "Duzc01/LumaJelly";
+export const LUMAFIN_REPOSITORY = "Duzc01/Lumafin";
 
 /** Rolling prerelease tag the developer snapshot workflow keeps updated. */
 export const DEVELOPER_RELEASE_TAG = "dev-snapshot";

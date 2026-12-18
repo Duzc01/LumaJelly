@@ -28,15 +28,15 @@ describe("resolveUpdateSource", () => {
     expect(
       resolveUpdateSource({
         updateChannel: "developer",
-        updateRepo: "Duzc01/LumaJelly",
+        updateRepo: "example/Lumafin",
       }),
-    ).toEqual({ channel: "developer", repo: "Duzc01/LumaJelly" });
+    ).toEqual({ channel: "developer", repo: "example/Lumafin" });
   });
 
   test("builds without a channel follow the stable release of the fallback repo", () => {
     expect(
       resolveUpdateSource({ updateChannel: null, updateRepo: null }),
-    ).toEqual({ channel: "stable", repo: "Duzc01/LumaJelly" });
+    ).toEqual({ channel: "stable", repo: "Duzc01/Lumafin" });
   });
 });
 
@@ -51,11 +51,9 @@ describe("isStableVersionNewer", () => {
 
 describe("parseDeveloperRunNumber", () => {
   test("reads the Actions run number from the snapshot asset name", () => {
-    expect(parseDeveloperRunNumber("LumaJelly-0.56.0-dev-7-3c77653.apk")).toBe(
-      7,
-    );
+    expect(parseDeveloperRunNumber("Lumafin-0.56.0-dev-7-3c77653.apk")).toBe(7);
     expect(parseDeveloperRunNumber("LumaJelly-0.56.0-dev-12.apk")).toBe(12);
-    expect(parseDeveloperRunNumber("LumaJelly-0.56.0.apk")).toBeNull();
+    expect(parseDeveloperRunNumber("Lumafin-0.56.0.apk")).toBeNull();
   });
 });
 
@@ -71,9 +69,9 @@ describe("pickAndroidPhoneAsset", () => {
   test("takes the only snapshot APK and skips non-APK assets", () => {
     const picked = pickAndroidPhoneAsset([
       { name: "checksums.txt", browser_download_url: "https://example.com/x" },
-      apk("LumaJelly-0.56.0-dev-7-3c77653.apk"),
+      apk("Lumafin-0.56.0-dev-7-3c77653.apk"),
     ]);
-    expect(picked?.name).toBe("LumaJelly-0.56.0-dev-7-3c77653.apk");
+    expect(picked?.name).toBe("Lumafin-0.56.0-dev-7-3c77653.apk");
   });
 
   test("returns null when the release has no APK", () => {
@@ -117,7 +115,7 @@ describe("selectUpdate", () => {
     const devRelease = {
       tag_name: "dev-snapshot",
       prerelease: true,
-      assets: [apk("LumaJelly-0.56.0-dev-7-3c77653.apk")],
+      assets: [apk("Lumafin-0.56.0-dev-7-3c77653.apk")],
     };
     expect(selectUpdate(devRelease, installed, "developer")).toMatchObject({
       version: "dev #7",
@@ -126,7 +124,7 @@ describe("selectUpdate", () => {
     });
     expect(
       selectUpdate(
-        { ...devRelease, assets: [apk("LumaJelly-0.56.0-dev-6-1111111.apk")] },
+        { ...devRelease, assets: [apk("Lumafin-0.56.0-dev-6-1111111.apk")] },
         installed,
         "developer",
       ),
@@ -163,18 +161,18 @@ describe("checkForUpdate", () => {
       data: {
         tag_name: "dev-snapshot",
         prerelease: true,
-        assets: [apk("LumaJelly-0.56.0-dev-7-3c77653.apk")],
+        assets: [apk("Lumafin-0.56.0-dev-7-3c77653.apk")],
       },
     } as never);
 
     const result = await checkForUpdate({
       ...installed,
       updateChannel: "developer",
-      updateRepo: "Duzc01/LumaJelly",
+      updateRepo: "Duzc01/Lumafin",
     });
 
     expect(mockedGet).toHaveBeenCalledWith(
-      "https://api.github.com/repos/Duzc01/LumaJelly/releases/tags/dev-snapshot",
+      "https://api.github.com/repos/Duzc01/Lumafin/releases/tags/dev-snapshot",
       expect.objectContaining({
         timeout: 15_000,
         headers: expect.objectContaining({
@@ -204,7 +202,7 @@ describe("checkForUpdate", () => {
     });
 
     expect(mockedGet).toHaveBeenCalledWith(
-      "https://api.github.com/repos/Duzc01/LumaJelly/releases/latest",
+      "https://api.github.com/repos/Duzc01/Lumafin/releases/latest",
       expect.anything(),
     );
     expect(result).toMatchObject({

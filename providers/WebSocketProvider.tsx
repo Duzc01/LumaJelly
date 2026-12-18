@@ -13,6 +13,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { AppState, type AppStateStatus, Platform } from "react-native";
+import { LUMAFIN_REPOSITORY } from "@/constants/AppUpdates";
 import { useNetworkAwareQueryClient } from "@/hooks/useNetworkAwareQueryClient";
 import { apiAtom } from "@/providers/JellyfinProvider";
 import { useNetworkStatus } from "@/providers/NetworkStatusProvider";
@@ -446,8 +447,7 @@ export const WebSocketProvider = ({ children }: WebSocketProviderProps) => {
       try {
         await getSessionApi(api).postFullCapabilities({
           clientCapabilitiesDto: {
-            IconUrl:
-              "https://raw.githubusercontent.com/Duzc01/LumaJelly/refs/heads/develop/assets/images/streamyfin-client-badge.png",
+            IconUrl: `https://raw.githubusercontent.com/${LUMAFIN_REPOSITORY}/refs/heads/develop/assets/images/streamyfin-client-badge.png`,
             PlayableMediaTypes: ["Audio", "Video"],
             SupportedCommands: supportedCommands(Platform.isTV),
             SupportsMediaControl: true,

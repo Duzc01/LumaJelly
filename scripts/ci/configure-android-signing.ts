@@ -1,6 +1,6 @@
 /**
  * Points the generated android/app/build.gradle release build type at the
- * LumaJelly keystore, read from environment variables so the keystore and its
+ * Lumafin keystore, read from environment variables so the keystore and its
  * passwords never reach the repository:
  *
  *   ANDROID_KEYSTORE_FILE, ANDROID_KEYSTORE_PASSWORD,
