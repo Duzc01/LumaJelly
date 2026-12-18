@@ -3,11 +3,7 @@ import type {
   BaseItemDto,
   BaseItemDtoQueryResult,
 } from "@jellyfin/sdk/lib/generated-client/models";
-import {
-  getFilterApi,
-  getLibraryApi,
-  getShowApi,
-} from "@jellyfin/sdk/lib/utils/api";
+import { getFilterApi, getLibraryApi } from "@jellyfin/sdk/lib/utils/api";
 import { FlashList } from "@shopify/flash-list";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
@@ -26,6 +22,12 @@ import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import type { SortByOption, SortOrderOption } from "@/utils/atoms/filters";
 import { nextStartIndex } from "@/utils/jellyfin/search";
+import { getContinueWatching } from "@/utils/library/continueWatching";
+import {
+  fetchFolderPage,
+  folderEntries,
+  isDirectory,
+} from "@/utils/library/folderItems";
 import {
   getLibraryItemTypes,
   serverSortBy,
@@ -33,14 +35,6 @@ import {
 
 const CATEGORY_PAGE_SIZE = 36;
 const CONTINUE_WATCHING_LIMIT = 50;
-const FOLDER_NON_DRILL_TYPES = new Set([
-  "Series",
-  "Season",
-  "BoxSet",
-  "Playlist",
-  "MusicAlbum",
-  "MusicArtist",
-]);
 
 interface CategoryGridProps {
   items: BaseItemDto[];
@@ -49,6 +43,7 @@ interface CategoryGridProps {
   isLoading: boolean;
   totalCount?: number;
   headerLeft?: React.ReactNode;
+  fileNamesOnly?: boolean;
   onEndReached?: () => void;
   onPressItem?: (item: BaseItemDto) => void;
 }
@@ -60,6 +55,7 @@ const CategoryPosterGrid: React.FC<CategoryGridProps> = ({
   isLoading,
   totalCount,
   headerLeft,
+  fileNamesOnly,
   onEndReached,
   onPressItem,
 }) => {
@@ -73,6 +69,18 @@ const CategoryPosterGrid: React.FC<CategoryGridProps> = ({
     onPressItem,
   });
 
+  const cards = useMemo(
+    () =>
+      fileNamesOnly
+        ? grid.data.map((card) => ({
+            ...card,
+            subtitle: null,
+            unplayedCount: 0,
+          }))
+        : grid.data,
+    [fileNamesOnly, grid.data],
+  );
+
   if (isLoading && items.length === 0) {
     return (
       <View style={styles.centered}>
@@ -85,7 +93,7 @@ const CategoryPosterGrid: React.FC<CategoryGridProps> = ({
     <>
       <FlashList
         key={`${cardKind}|${columns}`}
-        data={grid.data}
+        data={cards}
         renderItem={grid.renderItem}
         extraData={[cardKind, columns]}
         keyExtractor={grid.keyExtractor}
@@ -132,61 +140,22 @@ interface SharedTabProps {
 /** Continue Watching tab scoped to the current library. */
 export const ContinueWatchingTabPage: React.FC<SharedTabProps> = ({
   libraryId,
-  library,
   columns,
   cardKind = "portrait",
   active,
 }) => {
   const api = useAtomValue(apiAtom);
   const user = useAtomValue(userAtom);
-  const collectionType = library.CollectionType;
-
   const { data: items = [], isLoading } = useQuery({
-    queryKey: ["hills-library-continue", libraryId, collectionType, user?.Id],
+    queryKey: ["resumeItems", "library", libraryId, user?.Id],
     queryFn: async () => {
       if (!api || !user?.Id) return [];
-      const includeShows = !collectionType || collectionType === "tvshows";
-      const includeMovies = collectionType !== "tvshows";
-
-      const [resumableRes, nextUpRes] = await Promise.all([
-        includeMovies
-          ? getLibraryApi(api).getItems({
-              userId: user.Id,
-              parentId: libraryId,
-              filters: ["IsResumable"],
-              sortBy: ["DatePlayed"],
-              sortOrder: ["Descending"],
-              recursive: true,
-              includeItemTypes: getLibraryItemTypes(collectionType),
-              limit: CONTINUE_WATCHING_LIMIT,
-              enableImageTypes: ["Primary", "Backdrop", "Thumb"],
-              imageTypeLimit: 1,
-              fields: ["PrimaryImageAspectRatio", "SortName"],
-            })
-          : Promise.resolve(null),
-        includeShows
-          ? getShowApi(api).getNextUp({
-              userId: user.Id,
-              parentId: libraryId,
-              enableResumable: true,
-              limit: CONTINUE_WATCHING_LIMIT,
-              enableImageTypes: ["Primary", "Backdrop", "Thumb"],
-              imageTypeLimit: 1,
-              fields: ["PrimaryImageAspectRatio", "SortName"],
-            })
-          : Promise.resolve(null),
-      ]);
-
-      const merged = [
-        ...(resumableRes?.data.Items ?? []),
-        ...(nextUpRes?.data.Items ?? []),
-      ];
-      const seen = new Set<string>();
-      return merged.filter((item) => {
-        if (!item.Id || seen.has(item.Id)) return false;
-        seen.add(item.Id);
-        return true;
-      });
+      return getContinueWatching(
+        api,
+        user.Id,
+        CONTINUE_WATCHING_LIMIT,
+        libraryId,
+      );
     },
     enabled: active && !!api && !!user?.Id && !!libraryId,
   });
@@ -559,70 +528,48 @@ export const FoldersTabPage: React.FC<SharedTabProps> = ({
   const api = useAtomValue(apiAtom);
   const user = useAtomValue(userAtom);
 
-  const [folderStack, setFolderStack] = useState<
-    Array<{ id: string; name: string }>
-  >([{ id: libraryId, name: library.Name ?? t("library.folders_root") }]);
-
-  const currentFolder = folderStack[folderStack.length - 1] ?? {
-    id: libraryId,
-    name: library.Name ?? t("library.folders_root"),
-  };
+  const [folderStack, setFolderStack] = useState<BaseItemDto[]>([]);
+  const currentFolder = folderStack.at(-1) ?? library;
+  const folderId = currentFolder.Id ?? libraryId;
 
   const { data, isLoading, hasNextPage, fetchNextPage } = useInfiniteQuery({
-    queryKey: ["hills-library-folders", currentFolder.id, user?.Id],
-    queryFn: async ({
-      pageParam,
-    }: {
-      pageParam: number;
-    }): Promise<BaseItemDtoQueryResult | null> => {
+    queryKey: ["library-items", libraryId, "folders", folderId, user?.Id],
+    queryFn: async ({ pageParam }) => {
       if (!api || !user?.Id) return null;
-      const response = await getLibraryApi(api).getItems({
-        userId: user.Id,
-        parentId: currentFolder.id,
-        recursive: false,
-        sortBy: ["IsFolder", "SortName"],
-        sortOrder: ["Ascending"],
-        limit: CATEGORY_PAGE_SIZE,
-        startIndex: pageParam,
-        enableImageTypes: ["Primary", "Backdrop", "Thumb"],
-        imageTypeLimit: 1,
-        fields: ["PrimaryImageAspectRatio", "SortName"],
-      });
-      return response.data ?? null;
+      return fetchFolderPage(
+        api,
+        user.Id,
+        { ...currentFolder, Id: folderId },
+        pageParam,
+        CATEGORY_PAGE_SIZE,
+      );
     },
-    getNextPageParam: (_lastPage, pages) => nextStartIndex(pages),
+    getNextPageParam: (page) => page?.next,
     initialPageParam: 0,
-    enabled: active && !!api && !!user?.Id && !!currentFolder.id,
+    enabled: active && !!api && !!user?.Id && !!folderId,
   });
 
   const items = useMemo(
     () =>
-      (data?.pages.flatMap((page) => page?.Items).filter(Boolean) as
-        | BaseItemDto[]
-        | undefined) ?? [],
-    [data],
+      folderEntries(
+        data?.pages.flatMap((page) => page?.entries ?? []) ?? [],
+        currentFolder,
+      ),
+    [data, currentFolder],
   );
-  const totalCount = data?.pages[0]?.TotalRecordCount ?? items.length;
 
   const handlePressItem = useCallback(
     (item: BaseItemDto) => {
-      if (
-        item.Id &&
-        item.IsFolder &&
-        (!item.Type || !FOLDER_NON_DRILL_TYPES.has(item.Type))
-      ) {
-        setFolderStack((prev) => [
-          ...prev,
-          { id: item.Id!, name: item.Name ?? t("library.folders_root") },
-        ]);
+      if (item.Id && isDirectory(item)) {
+        setFolderStack((prev) => [...prev, item]);
         return;
       }
       router.push(getItemNavigation(item, "(libraries)") as never);
     },
-    [router, t],
+    [router],
   );
 
-  const canGoUp = folderStack.length > 1;
+  const canGoUp = folderStack.length > 0;
 
   return (
     <CategoryPosterGrid
@@ -630,7 +577,9 @@ export const FoldersTabPage: React.FC<SharedTabProps> = ({
       columns={columns}
       cardKind={cardKind}
       isLoading={isLoading}
-      totalCount={totalCount}
+      key={folderId}
+      fileNamesOnly
+      totalCount={hasNextPage ? undefined : items.length}
       onPressItem={handlePressItem}
       headerLeft={
         canGoUp ? (
@@ -645,7 +594,7 @@ export const FoldersTabPage: React.FC<SharedTabProps> = ({
               color={HillsTheme.textPrimary}
             />
             <Text style={styles.breadcrumbText} numberOfLines={1}>
-              {currentFolder.name}
+              {currentFolder.Name ?? t("library.folders_root")}
             </Text>
           </Pressable>
         ) : undefined

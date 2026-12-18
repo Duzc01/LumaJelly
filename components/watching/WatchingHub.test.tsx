@@ -261,23 +261,37 @@ beforeEach(() => {
           Id: "movie-1",
           Name: "Dune",
           Type: "Movie",
-          UserData: { LastPlayedDate: "2026-12-17T10:00:00Z" },
+          UserData: {
+            PlayedPercentage: 35,
+            LastPlayedDate: "2026-12-17T10:00:00Z",
+          },
+        },
+        {
+          Id: "older",
+          Name: "Old episode",
+          Type: "Episode",
+          SeriesId: "series-1",
+          UserData: {
+            PlayedPercentage: 80,
+            LastPlayedDate: "2026-12-10T10:00:00Z",
+          },
+        },
+        {
+          Id: "ep-1",
+          SeriesId: "series-1",
+          Name: "Pilot",
+          SeriesName: "Severance",
+          Type: "Episode",
+          UserData: {
+            PlayedPercentage: 35,
+            LastPlayedDate: "2026-12-16T10:00:00Z",
+          },
         },
       ],
     },
   });
   mockGetNextUp.mockResolvedValue({
-    data: {
-      Items: [
-        {
-          Id: "ep-1",
-          Name: "Pilot",
-          SeriesName: "Severance",
-          Type: "Episode",
-          UserData: { LastPlayedDate: "2026-12-16T10:00:00Z" },
-        },
-      ],
-    },
+    data: { Items: [{ Id: "next", Name: "Unstarted", Type: "Episode" }] },
   });
   mockGetItems.mockResolvedValue({
     data: {
@@ -319,6 +333,9 @@ describe("WatchingHub", () => {
 
     expect(await screen.findByText("Dune")).toBeTruthy();
     expect(await screen.findByText("Pilot")).toBeTruthy();
+    expect(screen.queryByText("Old episode")).toBeNull();
+    expect(screen.queryByText("Unstarted")).toBeNull();
+    expect(mockGetNextUp).not.toHaveBeenCalled();
     expect(await screen.findByText("Interstellar")).toBeTruthy();
     expect(await screen.findByText("Andor")).toBeTruthy();
 
@@ -427,7 +444,10 @@ describe("WatchingHub", () => {
                   Id: "movie-2",
                   Name: "Blade Runner",
                   Type: "Movie",
-                  UserData: { LastPlayedDate: "2026-12-17T12:00:00Z" },
+                  UserData: {
+                    PlayedPercentage: 35,
+                    LastPlayedDate: "2026-12-17T12:00:00Z",
+                  },
                 },
               ],
             },
@@ -440,7 +460,10 @@ describe("WatchingHub", () => {
                 Id: "movie-1",
                 Name: "Dune",
                 Type: "Movie",
-                UserData: { LastPlayedDate: "2026-12-17T10:00:00Z" },
+                UserData: {
+                  PlayedPercentage: 35,
+                  LastPlayedDate: "2026-12-17T10:00:00Z",
+                },
               },
             ],
           },

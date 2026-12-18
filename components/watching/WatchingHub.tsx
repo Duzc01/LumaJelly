@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
-import { getLibraryApi, getShowApi } from "@jellyfin/sdk/lib/utils/api";
+import { getLibraryApi } from "@jellyfin/sdk/lib/utils/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -32,6 +32,10 @@ import { useInvalidatePlaybackProgressCache } from "@/hooks/useRevalidatePlaybac
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { eventBus } from "@/utils/eventBus";
 import {
+  getContinueWatching,
+  lastPlayedTime,
+} from "@/utils/library/continueWatching";
+import {
   ALL_SERVERS_FILTER,
   type FederatedItem,
   fetchAcrossServers,
@@ -51,24 +55,6 @@ const WATCHING_FAVORITES_LIMIT = 100;
 const WATCHING_HEADER_HEIGHT = 48;
 const CONTENT_GAP_BELOW_CAPSULE = 12;
 const SEGMENT_ORDER: readonly WatchingSegmentKey[] = ["continue", "favorites"];
-
-const sortEntriesByRecentActivity = (
-  entries: FederatedItem[],
-): FederatedItem[] =>
-  [...entries].sort((left, right) => {
-    const leftDate =
-      left.item.UserData?.LastPlayedDate || left.item.DateCreated || "";
-    const rightDate =
-      right.item.UserData?.LastPlayedDate || right.item.DateCreated || "";
-    return new Date(rightDate).getTime() - new Date(leftDate).getTime();
-  });
-
-const sortItemsByRecentActivity = (items: BaseItemDto[]): BaseItemDto[] =>
-  [...items].sort((left, right) => {
-    const leftDate = left.UserData?.LastPlayedDate || left.DateCreated || "";
-    const rightDate = right.UserData?.LastPlayedDate || right.DateCreated || "";
-    return new Date(rightDate).getTime() - new Date(leftDate).getTime();
-  });
 
 const deduplicateById = (items: BaseItemDto[]): BaseItemDto[] => {
   const seen = new Set<string>();
@@ -190,34 +176,14 @@ export const WatchingHub: React.FC = () => {
   }, [hasMultipleServers, mediaFilter, serverFilter, servers, t]);
 
   const continueQuery = useQuery({
-    queryKey: ["watching", "continue", serverKeysSignature],
+    queryKey: ["resumeItems", "watching", serverKeysSignature],
     queryFn: async () => {
-      if (servers.length === 0) return [];
-      const entries = await fetchAcrossServers(servers, async (server) => {
-        const [resumeResponse, nextUpResponse] = await Promise.all([
-          getLibraryApi(server.api).getResumeItems({
-            userId: server.userId,
-            enableImageTypes: ["Primary", "Backdrop", "Thumb"],
-            includeItemTypes: ["Movie", "Episode"],
-            startIndex: 0,
-            limit: WATCHING_LIST_LIMIT,
-          }),
-          getShowApi(server.api).getNextUp({
-            userId: server.userId,
-            fields: ["MediaSourceCount"],
-            limit: WATCHING_LIST_LIMIT,
-            startIndex: 0,
-            enableImageTypes: ["Primary", "Backdrop", "Thumb"],
-            enableResumable: false,
-          }),
-        ]);
-        const combined = [
-          ...(resumeResponse.data.Items ?? []),
-          ...(nextUpResponse.data.Items ?? []),
-        ];
-        return deduplicateById(sortItemsByRecentActivity(combined));
-      });
-      return sortEntriesByRecentActivity(entries);
+      const entries = await fetchAcrossServers(servers, (server) =>
+        getContinueWatching(server.api, server.userId, WATCHING_LIST_LIMIT),
+      );
+      return entries.sort(
+        (a, b) => lastPlayedTime(b.item) - lastPlayedTime(a.item),
+      );
     },
     enabled: hasSession,
     staleTime: 60 * 1000,

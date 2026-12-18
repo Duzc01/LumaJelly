@@ -37,6 +37,7 @@ const mockHideModal = jest.fn();
 const mockShuffle = jest.fn();
 const mockPagerSetPage = jest.fn();
 const mockUseCardGrid = jest.fn();
+const mockPush = jest.fn();
 let capturedOnPageSelected:
   | ((event: { nativeEvent: { position: number } }) => void)
   | undefined;
@@ -119,7 +120,7 @@ jest.mock("expo-router/react-navigation", () => ({
 }));
 jest.mock("@/hooks/useAppRouter", () => ({
   __esModule: true,
-  default: () => ({ push: () => {}, replace: () => {}, back: () => {} }),
+  default: () => ({ push: mockPush, replace: () => {}, back: () => {} }),
 }));
 // The settings read the session from utils/atoms/api and the page from the
 // provider: one pair of atoms serves both, and the real api module would load
@@ -192,7 +193,7 @@ jest.mock("@/components/cards/useCardGrid", () => ({
   },
 }));
 jest.mock("@/components/common/TouchableItemRouter", () => ({
-  getItemNavigation: () => ({}),
+  getItemNavigation: (item: { Id: string }) => ({ params: { id: item.Id } }),
 }));
 jest.mock("@/components/common/HeaderButton", () => ({
   HeaderButton: () => null,
@@ -810,4 +811,183 @@ test("mixed library All tab excludes nested episodes/seasons and collapses seaso
     ).toEqual(["season-1", "movie-1", "ep-solo"]);
     expect(lastGridCall?.showParentTitle).toBe(true);
   });
+});
+
+const lastGrid = () => mockUseCardGrid.mock.calls.at(-1)?.[0];
+
+test.each(["tvshows", undefined])(
+  "continue in %s keeps only the last episode played and independent files",
+  async (collectionType) => {
+    stubReactNative({ OS: "android", isTV: false });
+    const { api } = await renderLibrary(LIBRARY_ID, [], 36, {
+      CollectionType: collectionType,
+    });
+    const episode = {
+      Type: "Episode",
+      SeriesId: "show",
+      SeasonId: "season",
+      SeriesName: "Show",
+      UserData: { PlayedPercentage: 75, LastPlayedDate: "2026-12-01" },
+    };
+    const resumed = {
+      ...episode,
+      Id: "resume",
+      IndexNumber: 1,
+      UserData: { PlaybackPositionTicks: 25, LastPlayedDate: "2026-12-05" },
+      RunTimeTicks: 100,
+    };
+    const items = [
+      { Id: "season", Type: "Season", UserData: { PlayedPercentage: 42 } },
+      { Id: "show", Type: "Series", UserData: { PlayedPercentage: 71 } },
+      { ...episode, Id: "higher-number", IndexNumber: 9 },
+      { ...episode, Id: "previous-season", SeasonId: "other-season" },
+      {
+        Id: "video",
+        Type: "Video",
+        UserData: { PlayedPercentage: 15, LastPlayedDate: "2026-12-03" },
+      },
+      resumed,
+      { ...episode, Id: "next", UserData: { PlaybackPositionTicks: 0 } },
+      {
+        Id: "movie",
+        Type: "Movie",
+        UserData: { PlayedPercentage: 100, Played: true },
+      },
+    ];
+    api.mock.onGet(/\/UserItems\/Resume\?/).reply(200, { Items: items });
+    api.mock.onGet(/\/Shows\/NextUp\?/).reply(200, { Items: items });
+    await fireEvent.press(
+      await screen.findByTestId("hills-library-tab-continue"),
+    );
+    await waitFor(() =>
+      expect(lastGrid()?.items).toEqual([
+        { ...resumed, UserData: { ...resumed.UserData, PlayedPercentage: 25 } },
+        items[4],
+      ]),
+    );
+    const requests = api.mock.history.get.map(({ url }) => new URL(url!));
+    expect(
+      requests
+        .find(({ pathname }) => pathname.endsWith("/Resume"))
+        ?.searchParams.get("parentId"),
+    ).toBe(LIBRARY_ID);
+    expect(requests.some(({ pathname }) => pathname.endsWith("/NextUp"))).toBe(
+      false,
+    );
+  },
+);
+
+test("folders use directory and file names, drilling through series and seasons without opening show details", async () => {
+  stubReactNative({ OS: "android", isTV: false });
+  const { api } = await renderLibrary(LIBRARY_ID, [], 36, {
+    CollectionType: "tvshows",
+  });
+  const tree: Record<string, object[]> = {
+    [LIBRARY_ID]: [
+      {
+        Id: "series",
+        Type: "Series",
+        IsFolder: true,
+        Name: "Scraped title",
+        Path: "/TV/Original Show/",
+      },
+    ],
+    series: [
+      {
+        Id: "season",
+        Type: "Season",
+        SeriesId: "series",
+        Name: "Season 1",
+        Path: "/TV/Original Show/Disc A",
+      },
+    ],
+    season: [
+      {
+        Id: "a",
+        Type: "Episode",
+        SeasonId: "season",
+        SeriesId: "series",
+        Name: "Pilot",
+        Path: "/TV/Original Show/Disc A/01-02.mkv",
+      },
+      {
+        Id: "b",
+        Type: "Episode",
+        SeasonId: "season",
+        SeriesId: "series",
+        Name: "Pilot",
+        Path: "/TV/Original Show/Disc A/03.mkv",
+      },
+    ],
+  };
+  api.mock.onGet(/\/Items\?/).reply(({ url }) => {
+    const params = new URL(url!).searchParams;
+    const children = tree[params.get("parentId")!] ?? [];
+    return [200, { Items: children, TotalRecordCount: children.length }];
+  });
+  await fireEvent.press(await screen.findByTestId("hills-library-tab-folders"));
+  const openFirst = () =>
+    act(async () => {
+      lastGrid().onPressItem(lastGrid().items[0]);
+    });
+  const names = () =>
+    lastGrid()?.items.map((item: { Name: string }) => item.Name);
+  await waitFor(() => expect(names()).toEqual(["Original Show"]));
+  await openFirst();
+  await waitFor(() => expect(names()).toEqual(["Disc A"]));
+  await openFirst();
+  await waitFor(() => expect(names()).toEqual(["01-02.mkv", "03.mkv"]));
+  expect(mockPush).not.toHaveBeenCalled();
+  await openFirst();
+  expect(mockPush).toHaveBeenCalledWith({ params: { id: "a" } });
+  await fireEvent.press(screen.getByTestId("hills-folder-back-btn"));
+  await waitFor(() => expect(names()).toEqual(["Disc A"]));
+  const folderQueries = api.mock.history.get.filter(({ url }) =>
+    url?.includes("recursive=false"),
+  );
+  expect(folderQueries.length).toBeGreaterThanOrEqual(3);
+  for (const { url } of folderQueries) {
+    const params = new URL(url!).searchParams;
+    expect(params.getAll("fields")).toContain("Path");
+    expect(params.get("collapseBoxSetItems")).toBe("false");
+  }
+});
+
+test("folders show a loose file once even if a virtual season lists it as two episodes", async () => {
+  stubReactNative({ OS: "ios", isTV: false });
+  const { api } = await renderLibrary(LIBRARY_ID, [], 36, {
+    CollectionType: undefined,
+  });
+  const tree: Record<string, object[]> = {
+    [LIBRARY_ID]: [{ Id: "show", Type: "Series", Path: "Z:\\TV\\Loose\\" }],
+    show: [
+      {
+        Id: "virtual",
+        Type: "Season",
+        LocationType: "Virtual",
+        Name: "Season 1",
+      },
+    ],
+    virtual: [
+      { Id: "a", Type: "Episode", Path: "Z:\\TV\\Loose\\A+B.mp4" },
+      { Id: "b", Type: "Episode", Path: "Z:\\TV\\Loose\\A+B.mp4" },
+      { Id: "c", Type: "Episode", Path: "Z:\\TV\\Loose\\C.mp4" },
+      { Id: "d", Type: "Episode", LocationType: "Virtual", Name: "Missing" },
+    ],
+  };
+  api.mock.onGet(/\/Items\?/).reply(({ url }) => {
+    const params = new URL(url!).searchParams;
+    const children = tree[params.get("parentId")!] ?? [];
+    return [200, { Items: children, TotalRecordCount: children.length }];
+  });
+  await fireEvent.press(await screen.findByTestId("hills-library-tab-folders"));
+  await waitFor(() => expect(lastGrid()?.items[0]?.Name).toBe("Loose"));
+  await act(async () => {
+    lastGrid().onPressItem(lastGrid().items[0]);
+  });
+  await waitFor(() =>
+    expect(
+      lastGrid()?.items.map((item: { Name: string }) => item.Name),
+    ).toEqual(["A+B.mp4", "C.mp4"]),
+  );
 });
