@@ -22,7 +22,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -299,11 +301,38 @@ fun UnlockControlsPill(viewModel: PlayerViewModel) {
 }
 
 @Composable
-fun ScrubPreviewPill(positionSec: Double, durationSec: Double) {
+fun DoubleTapPlayPausePill(playing: Boolean) {
+    Box(
+        modifier = Modifier
+            .size(60.dp)
+            .clip(CircleShape)
+            .background(PlayerPillBackground)
+            .border(PlayerPillBorderWidth, PlayerPillBorder, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = if (playing) Icons.Default.PlayArrow else Icons.Default.Pause,
+            contentDescription = null,
+            tint = PlayerTextPrimary,
+            modifier = Modifier.size(30.dp)
+        )
+    }
+}
+
+@Composable
+fun ScrubPreviewPill(positionSec: Double, durationSec: Double, deltaSec: Double = 0.0) {
     val fraction = if (durationSec > 0.0) {
         (positionSec / durationSec).coerceIn(0.0, 1.0).toFloat()
     } else {
         0f
+    }
+    val roundedDelta = kotlin.math.round(deltaSec).toLong()
+    val sign = if (roundedDelta >= 0L) "+" else "-"
+    val absDelta = kotlin.math.abs(roundedDelta)
+    val deltaLabel = if (absDelta < 60L) {
+        "${sign}${absDelta}s"
+    } else {
+        "${sign}${formatTimeSec(absDelta.toDouble())}"
     }
 
     Column(
@@ -313,12 +342,18 @@ fun ScrubPreviewPill(positionSec: Double, durationSec: Double) {
             .border(0.5.dp, PlayerPillBorder, RoundedCornerShape(16.dp))
             .padding(horizontal = 18.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            Icon(
+                imageVector = if (roundedDelta >= 0L) Icons.Default.FastForward else Icons.Default.FastRewind,
+                contentDescription = null,
+                tint = PlayerTextPrimary,
+                modifier = Modifier.size(16.dp)
+            )
             Text(
                 text = formatTimeSec(positionSec),
                 color = PlayerTextPrimary,
@@ -332,6 +367,12 @@ fun ScrubPreviewPill(positionSec: Double, durationSec: Double) {
                 fontSize = 13.sp
             )
         }
+        Text(
+            text = deltaLabel,
+            color = PlayerTextPrimary.copy(alpha = 0.85f),
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 12.sp
+        )
         Box(
             modifier = Modifier
                 .width(164.dp)

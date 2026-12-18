@@ -92,6 +92,7 @@ import { useVideoTime } from "./hooks/useVideoTime";
 import { SegmentSkippedNotice } from "./SegmentSkippedNotice";
 import { SkipIntroOutroPanel } from "./SkipIntroOutroPanel";
 import { SkipSegmentOverlay } from "./SkipSegmentOverlay";
+import { SubtitleSearchPanel } from "./SubtitleSearchPanel";
 import { TechnicalInfoOverlay } from "./TechnicalInfoOverlay";
 import { useControlsTimeout } from "./useControlsTimeout";
 import { PlaybackSpeedScope } from "./utils/playback-speed-settings";
@@ -128,6 +129,22 @@ interface Props {
   setPlaybackSpeed?: (speed: number, scope: PlaybackSpeedScope) => void;
   subtitleDelay?: number;
   onSubtitleDelayChange?: (seconds: number) => void;
+  audioDelay?: number;
+  onAudioDelayChange?: (seconds: number) => void;
+  volumeBoostPercent?: number;
+  onVolumeBoostChange?: (percent: number) => void;
+  dialogueBoostEnabled?: boolean;
+  onToggleDialogueBoost?: () => void;
+  monoAudioEnabled?: boolean;
+  onToggleMonoAudio?: () => void;
+  sleepTimerMinutes?: number | null;
+  sleepTimerRemainingMinutes?: number | null;
+  onSetSleepTimer?: (minutes: number) => void;
+  onCancelSleepTimer?: () => void;
+  onSubtitleDownloaded?: (result: {
+    type: "server" | "local";
+    path?: string;
+  }) => Promise<void> | void;
   onHoldSpeedStart?: () => void;
   onHoldSpeedEnd?: () => void;
   // Technical info props
@@ -181,6 +198,19 @@ export const Controls: FC<Props> = ({
   setPlaybackSpeed,
   subtitleDelay = 0,
   onSubtitleDelayChange,
+  audioDelay = 0,
+  onAudioDelayChange,
+  volumeBoostPercent = 100,
+  onVolumeBoostChange,
+  dialogueBoostEnabled = false,
+  onToggleDialogueBoost,
+  monoAudioEnabled = false,
+  onToggleMonoAudio,
+  sleepTimerMinutes = null,
+  sleepTimerRemainingMinutes = null,
+  onSetSleepTimer,
+  onCancelSleepTimer,
+  onSubtitleDownloaded,
   onHoldSpeedStart,
   onHoldSpeedEnd,
   showTechnicalInfo = false,
@@ -206,6 +236,7 @@ export const Controls: FC<Props> = ({
   const [skipIntroOutroView, setSkipIntroOutroView] = useState(false);
   const [showAudioSlider, setShowAudioSlider] = useState(false);
   const [showSubtitleScale, setShowSubtitleScale] = useState(false);
+  const [showSubtitleSearch, setShowSubtitleSearch] = useState(false);
   const [controlsLocked, setControlsLocked] = useState(false);
   const [unlockRevealed, setUnlockRevealed] = useState(false);
   const unlockHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -877,6 +908,14 @@ export const Controls: FC<Props> = ({
   }, [setShowControls]);
   const openSubtitleScale = useCallback(() => setShowSubtitleScale(true), []);
   const closeSubtitleScale = useCallback(() => setShowSubtitleScale(false), []);
+  const openSubtitleSearch = useCallback(() => {
+    setShowControls(false);
+    setShowSubtitleSearch(true);
+  }, [setShowControls]);
+  const closeSubtitleSearch = useCallback(
+    () => setShowSubtitleSearch(false),
+    [],
+  );
 
   const { handleControlsInteraction } = useControlsTimeout({
     showControls,
@@ -885,7 +924,11 @@ export const Controls: FC<Props> = ({
     onHideControls: hideControls,
     timeout: CONTROLS_CONSTANTS.TIMEOUT,
     disabled:
-      !isPlaying || showSubtitleScale || skipIntroOutroView || controlsLocked,
+      !isPlaying ||
+      showSubtitleScale ||
+      showSubtitleSearch ||
+      skipIntroOutroView ||
+      controlsLocked,
   });
 
   const switchOnEpisodeMode = useCallback(() => {
@@ -974,11 +1017,18 @@ export const Controls: FC<Props> = ({
           style={styles.bottomGradient}
         />
       </Animated.View>
-      {Platform.OS === "android" && (
-        <AndroidSubtitleScaleOverlay
-          visible={showSubtitleScale}
-          onClose={closeSubtitleScale}
-          onBackgroundPress={hideControls}
+      <AndroidSubtitleScaleOverlay
+        visible={showSubtitleScale}
+        onClose={closeSubtitleScale}
+        onBackgroundPress={hideControls}
+      />
+      {!offline && Boolean(api) && onSubtitleDownloaded && (
+        <SubtitleSearchPanel
+          visible={showSubtitleSearch}
+          item={item}
+          mediaSourceId={mediaSource?.Id}
+          onClose={closeSubtitleSearch}
+          onSubtitleDownloaded={onSubtitleDownloaded}
         />
       )}
       {/* Technical Info Overlay - rendered outside animated views to stay visible */}
@@ -1055,6 +1105,20 @@ export const Controls: FC<Props> = ({
           subtitleDelay={subtitleDelay}
           onSubtitleDelayChange={onSubtitleDelayChange}
           onOpenSubtitleScale={openSubtitleScale}
+          onOpenSubtitleSearch={
+            !offline && api && onSubtitleDownloaded
+              ? openSubtitleSearch
+              : undefined
+          }
+          audioDelay={audioDelay}
+          onAudioDelayChange={onAudioDelayChange}
+          volumeBoostPercent={volumeBoostPercent}
+          onVolumeBoostChange={onVolumeBoostChange}
+          dialogueBoostEnabled={dialogueBoostEnabled}
+          onToggleDialogueBoost={onToggleDialogueBoost}
+          monoAudioEnabled={monoAudioEnabled}
+          onToggleMonoAudio={onToggleMonoAudio}
+          sleepTimerRemainingMinutes={sleepTimerRemainingMinutes}
         />
       </Animated.View>
       <Animated.View
@@ -1088,6 +1152,9 @@ export const Controls: FC<Props> = ({
           onOpenSubtitleScale={openSubtitleScale}
           onOpenSkipIntroOutro={openSkipIntroOutro}
           skipIntroOutroBadge={skipIntroOutroBadge}
+          sleepTimerMinutes={sleepTimerMinutes}
+          onSetSleepTimer={onSetSleepTimer}
+          onCancelSleepTimer={onCancelSleepTimer}
           getTechnicalInfo={getTechnicalInfo}
           fallbackBitrate={mediaSource?.Bitrate}
           playMethod={playMethod}

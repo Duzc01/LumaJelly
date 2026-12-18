@@ -119,6 +119,35 @@ describe("engine vs chrome resolution on Android TV", () => {
   });
 });
 
+describe("Android mobile default video player", () => {
+  afterEach(() => {
+    stubReactNative({ OS: "android", isTV: true });
+  });
+
+  test("defaults to Native player on Android mobile while keeping MPV opt-out", () => {
+    stubReactNative({ OS: "android", isTV: false });
+    jest.isolateModules(() => {
+      const mobileSettings =
+        require("./settings") as typeof import("./settings");
+      expect(mobileSettings.isNativePlayerSupported).toBe(true);
+      expect(mobileSettings.getActiveVideoPlayer({})).toBe(
+        mobileSettings.VideoPlayer.Native,
+      );
+      expect(mobileSettings.isNativeChromeActive({})).toBe(true);
+      expect(
+        mobileSettings.getActiveVideoPlayer({
+          videoPlayer: mobileSettings.VideoPlayer.MPV,
+        }),
+      ).toBe(mobileSettings.VideoPlayer.MPV);
+      expect(
+        mobileSettings.isNativeChromeActive({
+          videoPlayer: mobileSettings.VideoPlayer.MPV,
+        }),
+      ).toBe(false);
+    });
+  });
+});
+
 describe("redactPluginSettings", () => {
   // The app log is read in the app and pasted into bug reports. The plugin
   // sends the Seerr admin key twice while its wire moves, flat under the old

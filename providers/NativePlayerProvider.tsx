@@ -24,6 +24,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { AppState, BackHandler, Platform } from "react-native";
 import { SystemBars } from "react-native-edge-to-edge";
+import { DlnaCastSheet } from "@/components/cast/DlnaCastSheet";
 import {
   PlaybackSpeedScope,
   updatePlaybackSpeedSettings,
@@ -41,6 +42,7 @@ import {
   PROGRESS_REPORT_INTERVAL,
   SUBTITLE_BACKGROUND_PER_SUBTITLE_MS,
 } from "@/constants/Playback";
+import { useDlnaCast } from "@/hooks/useDlnaCast";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { useOrientation } from "@/hooks/useOrientation";
 import { usePlaybackManager } from "@/hooks/usePlaybackManager";
@@ -83,8 +85,10 @@ import {
 } from "@/modules/mpv-player";
 import {
   castClientFor,
+  onOutputPickerDismissed,
   remoteTarget,
   showExpandedControls,
+  updateOutputPickerDlnaDevices,
 } from "@/modules/mpv-player/src/cast";
 // The TV-safe wrapper, NOT expo-screen-orientation directly: the native
 // module is absent from TV binaries and a top-level import crashes on launch.
@@ -449,9 +453,12 @@ const adaptiveAutoFor = (
   return adaptive;
 };
 
-// NativePlayerSession slides the overlay in over 240ms; add a small frame
-// buffer so the detail screen is completely covered before rotating.
-const ANDROID_PRESENT_SLIDE_MS = 280;
+// Android phone/tablet presents the native player in its own dedicated
+// NativePlayerActivity that owns orientation natively, so MainActivity must
+// never be rotated from JS. iOS shares a single UIWindow mask with
+// expo-screen-orientation, so JS keeps syncing orientation there.
+const managesNativeOrientationInJs = () =>
+  !Platform.isTV && Platform.OS !== "android";
 
 export const NativePlayerProvider: React.FC<{
   children: React.ReactNode;
@@ -508,16 +515,6 @@ const NativePlayerProviderInner: React.FC<{
   const { settings, updateSettings, pluginSettings } = useSettings();
   const { isConnected } = useNetworkStatus();
   const { lockOrientation, unlockOrientation } = useOrientation();
-  const orientationLockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null,
-  );
-  const clearPendingOrientationLock = useCallback(() => {
-    if (orientationLockTimerRef.current !== null) {
-      clearTimeout(orientationLockTimerRef.current);
-      orientationLockTimerRef.current = null;
-    }
-  }, []);
-  useEffect(() => clearPendingOrientationLock, [clearPendingOrientationLock]);
   const downloadUtils = useDownload();
   const revalidateProgressCache = useInvalidatePlaybackProgressCache();
   const { subscribe, clearLastMessage, retainInBackground } =
@@ -600,7 +597,61 @@ const NativePlayerProviderInner: React.FC<{
   // Play mid-swap, fast taps) can interleave — only the newest may commit.
   const playRequestTokenRef = useRef(0);
   const [activeItem, setActiveItem] = useState<BaseItemDto | null>(null);
+  const [activeDlnaContext, setActiveDlnaContext] = useState<{
+    item: BaseItemDto | null;
+    streamUrl: string | null;
+    mediaSource: NativeSession["stream"]["mediaSource"] | null;
+    offline: boolean;
+  }>({
+    item: null,
+    streamUrl: null,
+    mediaSource: null,
+    offline: false,
+  });
   const [isActive, setIsActive] = useState(false);
+  const outputSheetOpenRef = useRef(false);
+  const dlnaPositionOverrideTicksRef = useRef<number | null>(null);
+  const dlnaCast = useDlnaCast({
+    api,
+    item: activeDlnaContext.item,
+    streamUrl: activeDlnaContext.streamUrl,
+    mediaSource: activeDlnaContext.mediaSource,
+    offline: activeDlnaContext.offline,
+    getSessionPositionTicks: () => {
+      const override = dlnaPositionOverrideTicksRef.current;
+      if (override !== null) return override;
+      const session = sessionRef.current;
+      return session ? msToTicks(session.positionMs) : 0;
+    },
+    pause: () => {
+      void nativePlayerPause();
+    },
+    setPlaying: () => {},
+  });
+  const dlnaCastRef = useRef(dlnaCast);
+  dlnaCastRef.current = dlnaCast;
+
+  useEffect(() => {
+    const subscription = onOutputPickerDismissed(() => {
+      if (!outputSheetOpenRef.current) return;
+      outputSheetOpenRef.current = false;
+      dlnaCastRef.current.stopDiscovery();
+    });
+    return () => subscription.remove();
+  }, []);
+
+  const dlnaDevices = dlnaCast.devices;
+  const dlnaActiveId = dlnaCast.activeDevice?.id ?? null;
+  useEffect(() => {
+    if (!outputSheetOpenRef.current) return;
+    void updateOutputPickerDlnaDevices(
+      dlnaDevices.map((device) => ({
+        id: device.id,
+        name: device.name,
+        connected: device.id === dlnaActiveId,
+      })),
+    ).catch(() => {});
+  }, [dlnaDevices, dlnaActiveId]);
   const nativePipRef = useRef(false);
   // How the last session's player closed, for a request that was meant to
   // swap into it (beginSession).
@@ -1560,8 +1611,10 @@ const NativePlayerProviderInner: React.FC<{
           // Switching to a different item (e.g. next/previous episode) adapts
           // orientation to the new video's aspect ratio; reloading the same
           // item for track/quality changes leaves any manual rotation intact.
-          if (!Platform.isTV && previous.item.Id !== session.item.Id) {
-            clearPendingOrientationLock();
+          if (
+            managesNativeOrientationInJs() &&
+            previous.item.Id !== session.item.Id
+          ) {
             lockOrientation(
               resolveVideoOrientationLock(
                 currentSettings.defaultVideoOrientation,
@@ -1607,9 +1660,6 @@ const NativePlayerProviderInner: React.FC<{
             releaseLiveStream(session);
             return true;
           }
-          // Present first while the underlying screen stays in portrait so the
-          // player slides in from the right before rotating the window.
-          clearPendingOrientationLock();
           sessionRef.current = session;
           session.pendingPresentation = presentNativePlayer(built.config);
           await session.pendingPresentation;
@@ -1663,7 +1713,7 @@ const NativePlayerProviderInner: React.FC<{
           setActiveItem(null);
           setIsActive(false);
           revalidateProgressCache();
-          unlockOrientation();
+          if (managesNativeOrientationInJs()) unlockOrientation();
           holdInactivity(false);
         } else if (outcome === "unpresented" || outcome === "cancelled") {
           // Only a new player goes unpresented, with no session left behind:
@@ -1672,7 +1722,7 @@ const NativePlayerProviderInner: React.FC<{
           sessionRef.current = null;
           if (hostLost && syncRef.current.enabled)
             void syncRef.current.stopWatching().catch(() => {});
-          unlockOrientation();
+          if (managesNativeOrientationInJs()) unlockOrientation();
           holdInactivity(false);
         }
         // "closed": onDismiss or a newer request already moved sessionRef and
@@ -1695,31 +1745,26 @@ const NativePlayerProviderInner: React.FC<{
       // longer exists, and a false return would send the caller to the JS
       // player for an item the user just closed.
       if (sessionRef.current !== session) return true;
-      if (!Platform.isTV && !swapIn) {
+      if (managesNativeOrientationInJs() && !swapIn) {
         const targetLock = resolveVideoOrientationLock(
           currentSettings.defaultVideoOrientation,
           session.item,
           session.stream.mediaSource,
           session.mediaSourceId,
         );
-        clearPendingOrientationLock();
-        if (Platform.OS === "android") {
-          // Match NativePlayerSession's right-to-left slide-in duration so the
-          // detail screen is fully covered before MainActivity rotates.
-          orientationLockTimerRef.current = setTimeout(() => {
-            orientationLockTimerRef.current = null;
-            if (sessionRef.current !== session) return;
-            lockOrientation(targetLock);
-          }, ANDROID_PRESENT_SLIDE_MS);
-        } else {
-          // iOS presentNativePlayer resolves after the push transition lands
-          // and the VC has requested its target orientation; sync the window
-          // mask here so expo-screen-orientation matches it.
-          lockOrientation(targetLock);
-        }
+        // iOS presentNativePlayer resolves after the push transition lands
+        // and the VC has requested its target orientation; sync the window
+        // mask here so expo-screen-orientation matches it.
+        lockOrientation(targetLock);
       }
       session.committed = true;
       setActiveItem(session.item);
+      setActiveDlnaContext({
+        item: session.item,
+        streamUrl: session.stream.url,
+        mediaSource: session.stream.mediaSource,
+        offline: session.offline,
+      });
       setIsActive(true);
       // Empty the legacy single-slot state before playback starts: it is
       // still read by hooks/useWebsockets, and a stale coalesced "Stop" or
@@ -1753,7 +1798,6 @@ const NativePlayerProviderInner: React.FC<{
       t,
       lockOrientation,
       unlockOrientation,
-      clearPendingOrientationLock,
       holdInactivity,
       reportPlaybackStart,
       reportPlaybackStopped,
@@ -1893,6 +1937,10 @@ const NativePlayerProviderInner: React.FC<{
         sessionRef.current = null;
         setActiveItem(null);
         setIsActive(false);
+        if (outputSheetOpenRef.current) {
+          outputSheetOpenRef.current = false;
+          dlnaCastRef.current.stopDiscovery();
+        }
         // Not after the reports: they can wait for their timeout, and a JS
         // player that holds the count meanwhile would have it released.
         holdInactivity(false);
@@ -1923,8 +1971,7 @@ const NativePlayerProviderInner: React.FC<{
       // A play request that landed during the report round trips owns the
       // player now and holds its own orientation lock.
       if (sessionRef.current === null) {
-        clearPendingOrientationLock();
-        unlockOrientation();
+        if (managesNativeOrientationInJs()) unlockOrientation();
       }
     },
     [
@@ -1934,7 +1981,6 @@ const NativePlayerProviderInner: React.FC<{
       reportPlaybackStopped,
       releaseLiveStream,
       revalidateProgressCache,
-      clearPendingOrientationLock,
       unlockOrientation,
       holdInactivity,
     ],
@@ -2892,8 +2938,7 @@ const NativePlayerProviderInner: React.FC<{
       }),
 
       addNativePlayerListener("onOrientationChangeRequested", (payload) => {
-        if (!sessionRef.current) return;
-        clearPendingOrientationLock();
+        if (!sessionRef.current || !managesNativeOrientationInJs()) return;
         // The in-player rotate button. The VC flipped its own mask, but when
         // the landscape-on-open setting armed a window-level
         // expo-screen-orientation lock, that mask outvotes the VC — re-lock
@@ -3061,6 +3106,94 @@ const NativePlayerProviderInner: React.FC<{
           });
         },
       ),
+      addNativePlayerListener("onOutputSheetOpened", () => {
+        const controller = dlnaCastRef.current;
+        if (!controller.canDlna) return;
+        outputSheetOpenRef.current = true;
+        controller.startDiscovery();
+        void updateOutputPickerDlnaDevices(
+          controller.devices.map((device) => ({
+            id: device.id,
+            name: device.name,
+            connected: device.id === controller.activeDevice?.id,
+          })),
+        ).catch(() => {});
+      }),
+      addNativePlayerListener(
+        "onDlnaAction",
+        ({ action, deviceId, positionSec, itemId, wasPlaying = true }) => {
+          const controller = dlnaCastRef.current;
+          const session = sessionRef.current;
+          if (!session) return;
+          if (action === "remote") {
+            const token = playRequestTokenRef.current;
+            const choice = currentPlayChoice();
+            void dismissNativePlayer()
+              .catch(() => {})
+              .then(() => {
+                if (
+                  token !== playRequestTokenRef.current ||
+                  !isLatestPlayChoice(choice)
+                ) {
+                  return;
+                }
+                controller.openRemoteSheet();
+              });
+            return;
+          }
+          if (itemId && session.item.Id !== itemId) {
+            if (wasPlaying) void nativePlayerPlay();
+            return;
+          }
+          const device = controller.devices.find(
+            (candidate) => candidate.id === deviceId,
+          );
+          if (!device || syncRef.current.enabled) {
+            if (wasPlaying) void nativePlayerPlay();
+            return;
+          }
+          dlnaPositionOverrideTicksRef.current =
+            typeof positionSec === "number" && Number.isFinite(positionSec)
+              ? msToTicks(positionSec * 1000)
+              : msToTicks(session.positionMs);
+          const token = playRequestTokenRef.current;
+          const choice = currentPlayChoice();
+          void controller
+            .castToDevice(device)
+            .then(() => {
+              dlnaPositionOverrideTicksRef.current = null;
+              if (
+                sessionRef.current !== session ||
+                token !== playRequestTokenRef.current ||
+                !isLatestPlayChoice(choice)
+              ) {
+                return;
+              }
+              void dismissNativePlayer()
+                .catch(() => {})
+                .then(() => {
+                  if (
+                    token !== playRequestTokenRef.current ||
+                    !isLatestPlayChoice(choice)
+                  ) {
+                    return;
+                  }
+                  controller.openRemoteSheet();
+                });
+            })
+            .catch((error) => {
+              dlnaPositionOverrideTicksRef.current = null;
+              const message =
+                error instanceof Error
+                  ? error.message
+                  : t("player.dlna.load_failed");
+              void nativePlayerShowNotice(message);
+              if (wasPlaying && sessionRef.current === session) {
+                void nativePlayerPlay();
+              }
+            });
+        },
+      ),
     ];
 
     // Listeners replaced while a stall lasts: the cleanup stopped looking at
@@ -3103,7 +3236,6 @@ const NativePlayerProviderInner: React.FC<{
     downloadUtils,
     updateSettings,
     lockOrientation,
-    clearPendingOrientationLock,
     syncBufferingReporter,
     holdInactivity,
     store,
@@ -3327,12 +3459,17 @@ const NativePlayerProviderInner: React.FC<{
   return (
     <NativePlayerContext.Provider value={contextValue}>
       {children}
-      {/* The Android player overlays the current screen without navigating,
-          so the layouts' <SystemBars hidden={false} /> stays mounted and
-          react-native-edge-to-edge re-shows the bars on every bar-style
-          re-apply, undoing NativePlayerSession's native hide(). Winning the
-          SystemBars stack for the session's lifetime keeps them hidden. */}
-      {isActive && Platform.OS === "android" && <SystemBars hidden />}
+      {/* Android TV overlays the player directly on MainActivity without navigating,
+          so winning the SystemBars stack keeps system bars hidden there.
+          Android phone/tablet uses a dedicated NativePlayerActivity that owns its
+          own immersive window directly. */}
+      {isActive && Platform.OS === "android" && Platform.isTV && (
+        <SystemBars hidden />
+      )}
+      <DlnaCastSheet
+        controller={dlnaCast}
+        title={activeDlnaContext.item?.Name ?? ""}
+      />
     </NativePlayerContext.Provider>
   );
 };

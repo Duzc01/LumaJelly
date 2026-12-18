@@ -183,6 +183,30 @@ class PlayerViewModel : PlayerEngine.Delegate {
         emit?.invoke("onCastHandOffRequested", payload)
     }
 
+    fun notifyOutputSheetOpened() {
+        if (isTearingDown) return
+        emit?.invoke("onOutputSheetOpened", emptyMap())
+    }
+
+    fun requestDlnaCast(deviceId: String) {
+        if (isTearingDown) return
+        val wasPlaying = isPlaying
+        if (!syncPlayActive) pauseLocal()
+        val payload = mutableMapOf<String, Any?>(
+            "action" to "cast",
+            "deviceId" to deviceId,
+            "positionSec" to authoritativePosition,
+            "wasPlaying" to wasPlaying,
+        )
+        currentItemId?.let { payload["itemId"] = it }
+        emit?.invoke("onDlnaAction", payload)
+    }
+
+    fun requestDlnaRemote(deviceId: String) {
+        if (isTearingDown) return
+        emit?.invoke("onDlnaAction", mapOf("action" to "remote", "deviceId" to deviceId))
+    }
+
     /**
      * A Live TV channel: the stream has no start, no end and no resume point,
      * so nothing seeks it and the chrome shows LIVE where a film has its bar
@@ -281,10 +305,12 @@ class PlayerViewModel : PlayerEngine.Delegate {
     var brightnessSliderRevealed by mutableStateOf(false)
     var isScrubbing by mutableStateOf(false)
     var scrubPosition by mutableDoubleStateOf(0.0)
+    var scrubStartPosition by mutableDoubleStateOf(0.0)
     var showTechnicalInfo by mutableStateOf(false)
     var showEpisodeList by mutableStateOf(false)
     var showSkipIntroOutro by mutableStateOf(false)
     var doubleTapSeekForward by mutableStateOf<Boolean?>(null)
+    var doubleTapPlayPausePlaying by mutableStateOf<Boolean?>(null)
     var showSubtitleSearch by mutableStateOf(false)
     var showSubtitleScaleOverlay by mutableStateOf(false)
     var subtitleScaleOverlayActivity by mutableIntStateOf(0)
@@ -477,6 +503,7 @@ class PlayerViewModel : PlayerEngine.Delegate {
     private var brightnessRevealJob: Job? = null
     private var unlockRevealJob: Job? = null
     private var doubleTapFeedbackJob: Job? = null
+    private var doubleTapPlayPauseJob: Job? = null
     private var sleepTimerJob: Job? = null
     private var seekFeedbackJob: Job? = null
 
@@ -815,6 +842,15 @@ class PlayerViewModel : PlayerEngine.Delegate {
         scheduleAutoHide()
     }
 
+    fun flashDoubleTapPlayPauseFeedback(willPlay: Boolean) {
+        doubleTapPlayPausePlaying = willPlay
+        doubleTapPlayPauseJob?.cancel()
+        doubleTapPlayPauseJob = scope.launch {
+            delay(550L)
+            doubleTapPlayPausePlaying = null
+        }
+    }
+
     fun seekTo(positionSec: Double) {
         // Before the group branch: in a group the seek never reaches
         // seekLocal's guard, it goes to everyone on the channel.
@@ -972,6 +1008,7 @@ class PlayerViewModel : PlayerEngine.Delegate {
         scrubItemId = engine?.currentItemId
         isScrubbing = true
         scrubPosition = displayPosition
+        scrubStartPosition = displayPosition
         scheduleAutoHide(PlayerConstants.MENU_AUTO_HIDE_DELAY_MS)
     }
 
@@ -1014,6 +1051,7 @@ class PlayerViewModel : PlayerEngine.Delegate {
         scrubItemId = engine?.currentItemId
         isScrubbing = true
         scrubPosition = displayPosition
+        scrubStartPosition = displayPosition
         autoHideJob?.cancel()
     }
 
@@ -1616,6 +1654,7 @@ class PlayerViewModel : PlayerEngine.Delegate {
         brightnessRevealJob?.cancel()
         unlockRevealJob?.cancel()
         doubleTapFeedbackJob?.cancel()
+        doubleTapPlayPauseJob?.cancel()
         sleepTimerJob?.cancel()
         seekFeedbackJob?.cancel()
         scope.cancel()

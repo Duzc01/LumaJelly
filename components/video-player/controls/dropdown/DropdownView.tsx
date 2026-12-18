@@ -1,9 +1,4 @@
 import { Ionicons } from "@expo/vector-icons";
-import {
-  BottomSheetBackdrop,
-  type BottomSheetBackdropProps,
-  BottomSheetModal,
-} from "@gorhom/bottom-sheet";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -19,6 +14,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSharedValue } from "react-native-reanimated";
 import { Text } from "@/components/common/Text";
 import { Stepper } from "@/components/inputs/Stepper";
+import { SLEEP_TIMER_PRESETS } from "@/hooks/useSleepTimer";
 import { useSettings } from "@/utils/atoms/settings";
 import { ICON_SIZES, PLAYER_PILL, PLAYER_THEME } from "../constants";
 import {
@@ -26,7 +22,6 @@ import {
   PlayerPopoverMenu,
 } from "../PlayerPopoverMenu";
 
-const SUBTITLE_SYNC_OFFSETS = [-5, -2, -1, -0.5, -0.25, 0, 0.25, 0.5, 1, 2, 5];
 const SUBTITLE_SCALE_MIN = 0.1;
 const SUBTITLE_SCALE_MAX = 3;
 const SUBTITLE_SCALE_STEPS = 29;
@@ -209,13 +204,13 @@ export const AndroidSubtitleScaleOverlay = ({
 };
 
 interface DropdownViewProps {
-  subtitleDelay?: number;
-  onSubtitleDelayChange?: (seconds: number) => void;
   showTechnicalInfo?: boolean;
   onToggleTechnicalInfo?: () => void;
-  onOpenSubtitleScale?: () => void;
   onOpenSkipIntroOutro?: () => void;
   skipIntroOutroBadge?: string;
+  sleepTimerMinutes?: number | null;
+  onSetSleepTimer?: (minutes: number) => void;
+  onCancelSleepTimer?: () => void;
   onStartPictureInPicture?: () => Promise<void>;
   onOpenCast?: () => void;
   castConnected?: boolean;
@@ -225,13 +220,13 @@ interface DropdownViewProps {
 }
 
 const DropdownView = ({
-  subtitleDelay = 0,
-  onSubtitleDelayChange,
   showTechnicalInfo = false,
   onToggleTechnicalInfo,
-  onOpenSubtitleScale,
   onOpenSkipIntroOutro,
   skipIntroOutroBadge,
+  sleepTimerMinutes = null,
+  onSetSleepTimer,
+  onCancelSleepTimer,
   onStartPictureInPicture,
   onOpenCast,
   castConnected = false,
@@ -239,73 +234,56 @@ const DropdownView = ({
   castDeviceName = null,
   onMenuOpenChange,
 }: DropdownViewProps) => {
-  const { settings, pluginSettings } = useSettings();
-  const subtitleScaleModalRef = useRef<BottomSheetModal>(null);
   const { t } = useTranslation();
 
-  const openSubtitleScale = useCallback(() => {
-    if (Platform.OS === "android") {
-      onOpenSubtitleScale?.();
-    } else {
-      subtitleScaleModalRef.current?.present();
-    }
-  }, [onOpenSubtitleScale]);
-
-  const renderSubtitleScaleBackdrop = useCallback(
-    (props: BottomSheetBackdropProps) => (
-      <BottomSheetBackdrop
-        {...props}
-        disappearsOnIndex={-1}
-        appearsOnIndex={0}
-        pressBehavior='none'
-      />
-    ),
-    [],
-  );
-
-  // Only expose secondary actions that do not already have a dedicated button on the player chrome.
+  // Match NativePlayer MoreMenu: secondary actions not already on the player chrome.
   const popoverItems = useMemo<PlayerPopoverItem[]>(() => {
     const items: PlayerPopoverItem[] = [];
 
-    items.push({
-      type: "action",
-      id: "subtitle-scale",
-      label: t("player.menu.subtitle_scale"),
-      value: `${settings.subtitleSize.toFixed(1)}×`,
-      icon: "resize-outline",
-      disabled: pluginSettings?.subtitleSize?.locked,
-      onPress: openSubtitleScale,
-    });
-
-    if (onSubtitleDelayChange) {
+    if (onSetSleepTimer && onCancelSleepTimer) {
+      const timerItems: PlayerPopoverItem[] = SLEEP_TIMER_PRESETS.map(
+        (minutes) => ({
+          type: "action" as const,
+          id: `sleep-timer-${minutes}`,
+          label: `${minutes} min`,
+          selected: sleepTimerMinutes === minutes,
+          onPress: () => onSetSleepTimer(minutes),
+        }),
+      );
+      if (sleepTimerMinutes !== null) {
+        timerItems.unshift(
+          {
+            type: "action",
+            id: "sleep-timer-off",
+            label: t("player.sleep_timer_off"),
+            onPress: onCancelSleepTimer,
+          },
+          { type: "divider", id: "sleep-timer-off-divider" },
+        );
+      }
       items.push({
         type: "submenu",
-        id: "subtitle-sync",
-        label: t("player.subtitle_sync"),
-        value: `${subtitleDelay > 0 ? "+" : ""}${subtitleDelay} s`,
-        icon: "time-outline",
-        items: SUBTITLE_SYNC_OFFSETS.map((seconds) => ({
-          type: "action" as const,
-          id: `subtitle-delay-${seconds}`,
-          label: `${seconds > 0 ? "+" : ""}${seconds} s`,
-          selected: subtitleDelay === seconds,
-          onPress: () => onSubtitleDelayChange(seconds),
-        })),
+        id: "sleep-timer",
+        label: t("player.sleep_timer"),
+        value:
+          sleepTimerMinutes !== null ? `${sleepTimerMinutes} min` : undefined,
+        icon: sleepTimerMinutes !== null ? "moon" : "moon-outline",
+        items: timerItems,
       });
     }
 
     if (onOpenSkipIntroOutro) {
-      items.push(
-        { type: "divider", id: "skip-intro-outro-divider" },
-        {
-          type: "action",
-          id: "skip-intro-outro",
-          label: t("player.skip_intro_outro.title"),
-          value: skipIntroOutroBadge,
-          icon: "play-skip-forward-outline",
-          onPress: onOpenSkipIntroOutro,
-        },
-      );
+      if (items.length > 0) {
+        items.push({ type: "divider", id: "skip-intro-outro-divider" });
+      }
+      items.push({
+        type: "action",
+        id: "skip-intro-outro",
+        label: t("player.skip_intro_outro.title"),
+        value: skipIntroOutroBadge,
+        icon: "play-skip-forward-outline",
+        onPress: onOpenSkipIntroOutro,
+      });
     }
 
     if (onOpenCast) {
@@ -314,59 +292,57 @@ const DropdownView = ({
         : castConnecting
           ? t("cast.output.connecting")
           : undefined;
-      items.push(
-        { type: "divider", id: "cast-divider" },
-        {
-          type: "action",
-          id: "cast",
-          label: t("cast.output.title"),
-          value: castStatusValue,
-          icon: castConnected ? "tv" : "tv-outline",
-          selected: castConnected,
-          onPress: onOpenCast,
-        },
-      );
+      if (items.length > 0) {
+        items.push({ type: "divider", id: "cast-divider" });
+      }
+      items.push({
+        type: "action",
+        id: "cast",
+        label: t("cast.output.title"),
+        value: castStatusValue,
+        icon: castConnected ? "tv" : "tv-outline",
+        selected: castConnected,
+        onPress: onOpenCast,
+      });
     }
 
     if (onStartPictureInPicture) {
-      items.push(
-        { type: "divider", id: "display-divider" },
-        {
-          type: "action",
-          id: "pip",
-          label: t("player.picture_in_picture"),
-          icon: "browsers-outline",
-          onPress: () => {
-            void onStartPictureInPicture();
-          },
+      if (items.length > 0) {
+        items.push({ type: "divider", id: "display-divider" });
+      }
+      items.push({
+        type: "action",
+        id: "pip",
+        label: t("player.picture_in_picture"),
+        icon: "browsers-outline",
+        onPress: () => {
+          void onStartPictureInPicture();
         },
-      );
+      });
     }
 
     if (onToggleTechnicalInfo) {
-      items.push(
-        { type: "divider", id: "info-divider" },
-        {
-          type: "action",
-          id: "technical-info",
-          label: showTechnicalInfo
-            ? t("player.menu.hide_technical_info")
-            : t("player.menu.show_technical_info"),
-          icon: "information-circle-outline",
-          selected: showTechnicalInfo,
-          onPress: onToggleTechnicalInfo,
-        },
-      );
+      if (items.length > 0) {
+        items.push({ type: "divider", id: "info-divider" });
+      }
+      items.push({
+        type: "action",
+        id: "technical-info",
+        label: showTechnicalInfo
+          ? t("player.menu.hide_technical_info")
+          : t("player.menu.show_technical_info"),
+        icon: "information-circle-outline",
+        selected: showTechnicalInfo,
+        onPress: onToggleTechnicalInfo,
+      });
     }
 
     return items;
   }, [
     t,
-    settings.subtitleSize,
-    pluginSettings?.subtitleSize?.locked,
-    openSubtitleScale,
-    subtitleDelay,
-    onSubtitleDelayChange,
+    sleepTimerMinutes,
+    onSetSleepTimer,
+    onCancelSleepTimer,
     onOpenSkipIntroOutro,
     skipIntroOutroBadge,
     showTechnicalInfo,
@@ -404,31 +380,16 @@ const DropdownView = ({
   if (Platform.isTV) return null;
 
   return (
-    <>
-      <PlayerPopoverMenu
-        title={t("player.menu.playback_options")}
-        items={popoverItems}
-        trigger={trigger}
-        placement='bottom-end'
-        size='standard'
-        accessibilityLabel={t("player.menu.playback_options")}
-        onOpenChange={onMenuOpenChange}
-        testID='player-more-menu'
-      />
-      {Platform.OS !== "android" && (
-        <BottomSheetModal
-          ref={subtitleScaleModalRef}
-          enableDynamicSizing
-          enablePanDownToClose
-          stackBehavior='push'
-          backdropComponent={renderSubtitleScaleBackdrop}
-          backgroundStyle={{ backgroundColor: "#171717" }}
-          handleIndicatorStyle={{ backgroundColor: "white" }}
-        >
-          <SubtitleScaleControl />
-        </BottomSheetModal>
-      )}
-    </>
+    <PlayerPopoverMenu
+      title={t("player.menu.playback_options")}
+      items={popoverItems}
+      trigger={trigger}
+      placement='bottom-end'
+      size='standard'
+      accessibilityLabel={t("player.menu.playback_options")}
+      onOpenChange={onMenuOpenChange}
+      testID='player-more-menu'
+    />
   );
 };
 

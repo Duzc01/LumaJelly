@@ -113,7 +113,9 @@ fun GesturePlane(
                     },
                     onDoubleTap = {
                         if (!viewModel.controlsLocked && !viewModel.showStillWatching) {
+                            val willPlay = !viewModel.isPlaying
                             viewModel.togglePlayPause()
+                            viewModel.flashDoubleTapPlayPauseFeedback(willPlay)
                         } else {
                             viewModel.toggleControls()
                         }

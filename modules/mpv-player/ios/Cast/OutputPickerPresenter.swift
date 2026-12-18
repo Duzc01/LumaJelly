@@ -28,6 +28,8 @@ final class OutputPickerPresenter: NSObject, UIPopoverPresentationControllerDele
   private var onPlayHere: (() -> Void)?
   private var onDlnaCast: ((String) -> Void)?
   private var onDlnaRemote: ((String) -> Void)?
+  private var dlnaDevices: [DlnaPickerDevice] = []
+  var cachedDlnaDevices: [DlnaPickerDevice] { dlnaDevices }
   private var anchored = false
   private var removeTargetWatch: (() -> Void)?
   // A hand-off whose sheet closed before its receiver connected: it goes once the receiver is connected.
@@ -60,6 +62,7 @@ final class OutputPickerPresenter: NSObject, UIPopoverPresentationControllerDele
       self.onPlayHere = onPlayHere
       self.onDlnaCast = onDlnaCast
       self.onDlnaRemote = onDlnaRemote
+      self.dlnaDevices = dlnaDevices
       controller.environment.handOff = handOff
       controller.environment.playingHere = playingHere
       controller.environment.dlnaDevices = dlnaDevices
@@ -75,6 +78,7 @@ final class OutputPickerPresenter: NSObject, UIPopoverPresentationControllerDele
     self.onPlayHere = onPlayHere
     self.onDlnaCast = onDlnaCast
     self.onDlnaRemote = onDlnaRemote
+    self.dlnaDevices = dlnaDevices
     let sheet = OutputSheetController(hub: .shared, schedule: mainQueueSchedule)
     sheet.environment = OutputSheetEnvironment(
       playServices: .available,
@@ -136,6 +140,7 @@ final class OutputPickerPresenter: NSObject, UIPopoverPresentationControllerDele
 
   /// Live DLNA discovery updates while the sheet is already on screen.
   func updateDlnaDevices(_ devices: [DlnaPickerDevice]) {
+    dlnaDevices = devices
     controller?.environment.dlnaDevices = devices
   }
 

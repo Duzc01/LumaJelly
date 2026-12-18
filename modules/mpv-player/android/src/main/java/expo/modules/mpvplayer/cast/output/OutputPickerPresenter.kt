@@ -49,6 +49,7 @@ object OutputPickerPresenter {
     private var onDlnaCast: ((String) -> Unit)? = null
     private var onDlnaRemote: ((String) -> Unit)? = null
     private var dlnaDevices: List<DlnaPickerDevice> = emptyList()
+    val cachedDlnaDevices: List<DlnaPickerDevice> get() = dlnaDevices
     private var hostLifecycle: Lifecycle? = null
     // Where the popover points, in the window's pixels; the host reads it, so a new value moves the popover.
     private val anchorBounds = mutableStateOf<IntRect?>(null)

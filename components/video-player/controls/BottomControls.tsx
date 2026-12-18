@@ -90,6 +90,16 @@ interface BottomControlsProps {
   subtitleDelay?: number;
   onSubtitleDelayChange?: (seconds: number) => void;
   onOpenSubtitleScale?: () => void;
+  onOpenSubtitleSearch?: () => void;
+  audioDelay?: number;
+  onAudioDelayChange?: (seconds: number) => void;
+  volumeBoostPercent?: number;
+  onVolumeBoostChange?: (percent: number) => void;
+  dialogueBoostEnabled?: boolean;
+  onToggleDialogueBoost?: () => void;
+  monoAudioEnabled?: boolean;
+  onToggleMonoAudio?: () => void;
+  sleepTimerRemainingMinutes?: number | null;
 }
 
 export const BottomControls: FC<BottomControlsProps> = ({
@@ -125,6 +135,16 @@ export const BottomControls: FC<BottomControlsProps> = ({
   subtitleDelay,
   onSubtitleDelayChange,
   onOpenSubtitleScale,
+  onOpenSubtitleSearch,
+  audioDelay,
+  onAudioDelayChange,
+  volumeBoostPercent,
+  onVolumeBoostChange,
+  dialogueBoostEnabled,
+  onToggleDialogueBoost,
+  monoAudioEnabled,
+  onToggleMonoAudio,
+  sleepTimerRemainingMinutes = null,
 }) => {
   const { t } = useTranslation();
   const insets = useControlsSafeAreaInsets();
@@ -190,8 +210,12 @@ export const BottomControls: FC<BottomControlsProps> = ({
   const canGoNext = Boolean(nextItem && goToNextItem);
   const showEpisodesButton =
     item?.Type === "Episode" && Boolean(switchOnEpisodeMode);
-  const hasAudioPicker = (audioTracks?.length ?? 0) > 0;
-  const hasSubtitlePicker = (subtitleTracks?.length ?? 0) > 0;
+  const hasAudioPicker =
+    (audioTracks?.length ?? 0) > 0 ||
+    Boolean(onAudioDelayChange) ||
+    Boolean(onVolumeBoostChange);
+  const hasSubtitlePicker =
+    (subtitleTracks?.length ?? 0) > 0 || Boolean(onOpenSubtitleSearch);
   const hasRightActions =
     hasChapters || hasAudioPicker || hasSubtitlePicker || showEpisodesButton;
 
@@ -245,6 +269,18 @@ export const BottomControls: FC<BottomControlsProps> = ({
             ) : null}
           </View>
         </View>
+        {sleepTimerRemainingMinutes !== null && (
+          <View style={styles.sleepBadge} testID='bottom-sleep-badge'>
+            <Ionicons
+              name='moon'
+              size={11}
+              color={PLAYER_THEME.TEXT_SECONDARY}
+            />
+            <Text style={styles.sleepBadgeText}>
+              {sleepTimerRemainingMinutes}m
+            </Text>
+          </View>
+        )}
       </View>
 
       <View
@@ -403,6 +439,15 @@ export const BottomControls: FC<BottomControlsProps> = ({
               subtitleDelay={subtitleDelay}
               onSubtitleDelayChange={onSubtitleDelayChange}
               onOpenSubtitleScale={onOpenSubtitleScale}
+              onOpenSubtitleSearch={onOpenSubtitleSearch}
+              audioDelay={audioDelay}
+              onAudioDelayChange={onAudioDelayChange}
+              volumeBoostPercent={volumeBoostPercent}
+              onVolumeBoostChange={onVolumeBoostChange}
+              dialogueBoostEnabled={dialogueBoostEnabled}
+              onToggleDialogueBoost={onToggleDialogueBoost}
+              monoAudioEnabled={monoAudioEnabled}
+              onToggleMonoAudio={onToggleMonoAudio}
             />
             {showEpisodesButton && (
               <Pressable
@@ -442,6 +487,18 @@ const styles = StyleSheet.create({
   titleLine: {
     flexDirection: "row",
     alignItems: "baseline",
+  },
+  sleepBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginLeft: 8,
+  },
+  sleepBadgeText: {
+    color: PLAYER_THEME.TEXT_SECONDARY,
+    fontSize: 11,
+    fontWeight: "500",
+    fontVariant: ["tabular-nums"],
   },
   progressRow: {
     flexDirection: "row",

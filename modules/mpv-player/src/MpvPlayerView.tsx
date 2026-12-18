@@ -131,6 +131,18 @@ export default React.forwardRef<MpvPlayerViewRef, MpvPlayerViewProps>(
       getCurrentAudioTrack: async () => {
         return await nativeRef.current?.getCurrentAudioTrack();
       },
+      setAudioDelay: async (seconds: number) => {
+        await nativeRef.current?.setAudioDelay?.(seconds);
+      },
+      setVolumeBoost: async (percent: number) => {
+        await nativeRef.current?.setVolumeBoost?.(percent);
+      },
+      setDialogueBoost: async (enabled: boolean) => {
+        await nativeRef.current?.setDialogueBoost?.(enabled);
+      },
+      setMonoDownmix: async (enabled: boolean) => {
+        await nativeRef.current?.setMonoDownmix?.(enabled);
+      },
       // Video scaling
       setZoomedToFill: async (zoomed: boolean) => {
         await nativeRef.current?.setZoomedToFill(zoomed);

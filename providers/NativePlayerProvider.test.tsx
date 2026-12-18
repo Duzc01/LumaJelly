@@ -3344,4 +3344,42 @@ describe("orientation lock timing on native presentation", () => {
 
     expect(mockOrientation.lockOrientation).toHaveBeenCalledTimes(1);
   });
+
+  // Android phone runs the native player in its own dedicated NativePlayerActivity,
+  // so MainActivity must never be rotated via expo-screen-orientation.
+  test("skips JS orientation locking on Android phone where NativePlayerActivity owns orientation", async () => {
+    const rn = require("react-native") as {
+      Platform: { OS: string; isTV: boolean };
+    };
+    const previousOS = rn.Platform.OS;
+    const previousIsTV = rn.Platform.isTV;
+    rn.Platform.OS = "android";
+    rn.Platform.isTV = false;
+    try {
+      await mount();
+      await act(async () => {
+        await play("item-1");
+      });
+      expect(mockOrientation.lockOrientation).not.toHaveBeenCalled();
+
+      await act(async () => {
+        mockNative.emit("onOrientationChangeRequested", {
+          orientation: "portrait",
+        });
+      });
+      expect(mockOrientation.lockOrientation).not.toHaveBeenCalled();
+
+      await act(async () => {
+        mockNative.emit("onDismiss", {
+          positionSec: 12,
+          durationSec: 120,
+          reason: "closeButton",
+        });
+      });
+      expect(mockOrientation.unlockOrientation).not.toHaveBeenCalled();
+    } finally {
+      rn.Platform.OS = previousOS;
+      rn.Platform.isTV = previousIsTV;
+    }
+  });
 });

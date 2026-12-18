@@ -15,11 +15,6 @@ jest.mock(
   () => jest.requireActual("@/test-utils/reanimated").reanimatedModule,
 );
 jest.mock("react-native-awesome-slider", () => ({ Slider: () => null }));
-jest.mock("@gorhom/bottom-sheet", () => ({
-  BottomSheetBackdrop: () => null,
-  BottomSheetModal: () => null,
-}));
-// The real settings atom loads the screens that edit it.
 jest.mock("@/utils/atoms/settings", () => ({
   useSettings: () => ({ settings: { subtitleSize: 1 }, pluginSettings: {} }),
 }));
@@ -31,8 +26,11 @@ beforeEach(() => {
 test("only includes secondary actions not already exposed on the player chrome", async () => {
   await render(
     <DropdownView
-      subtitleDelay={-0.5}
-      onSubtitleDelayChange={jest.fn()}
+      sleepTimerMinutes={null}
+      onSetSleepTimer={jest.fn()}
+      onCancelSleepTimer={jest.fn()}
+      onOpenSkipIntroOutro={jest.fn()}
+      onOpenCast={jest.fn()}
       onToggleTechnicalInfo={jest.fn()}
       onStartPictureInPicture={jest.fn(() => Promise.resolve())}
     />,
@@ -41,8 +39,9 @@ test("only includes secondary actions not already exposed on the player chrome",
   const ids = mockItems.map((item) => item.id);
   expect(ids).toEqual(
     expect.arrayContaining([
-      "subtitle-scale",
-      "subtitle-sync",
+      "sleep-timer",
+      "skip-intro-outro",
+      "cast",
       "pip",
       "technical-info",
     ]),
@@ -51,6 +50,8 @@ test("only includes secondary actions not already exposed on the player chrome",
     "quality",
     "audio",
     "subtitles",
+    "subtitle-scale",
+    "subtitle-sync",
     "speed",
     "zoom-to-fill",
     "rotate-screen",

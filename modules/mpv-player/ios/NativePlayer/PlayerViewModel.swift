@@ -111,6 +111,30 @@ final class PlayerViewModel: NSObject, ObservableObject {
 		emit?("onCastHandOffRequested", payload)
 	}
 
+	func notifyOutputSheetOpened() {
+		guard !isTearingDown else { return }
+		emit?("onOutputSheetOpened", [:])
+	}
+
+	func requestDlnaCast(deviceId: String) {
+		guard !isTearingDown else { return }
+		let wasPlaying = isPlaying
+		if !isSyncPlayActive { engine?.pause() }
+		var payload: [String: Any] = [
+			"action": "cast",
+			"deviceId": deviceId,
+			"positionSec": position,
+			"wasPlaying": wasPlaying,
+		]
+		if let currentItemId { payload["itemId"] = currentItemId }
+		emit?("onDlnaAction", payload)
+	}
+
+	func requestDlnaRemote(deviceId: String) {
+		guard !isTearingDown else { return }
+		emit?("onDlnaAction", ["action": "remote", "deviceId": deviceId])
+	}
+
 	/// What the technical info overlay shows: empty for an engine without a screen.
 	func technicalInfo(completion: @escaping ([String: Any]) -> Void) {
 		readTechnicalInfo(from: engine, completion: completion)
@@ -206,6 +230,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
 	@Published var brightnessSliderRevealed = false
 	@Published var isScrubbing = false
 	@Published var scrubPosition: Double = 0
+	@Published var scrubStartPosition: Double = 0
 	@Published var showTechnicalInfo = false
 	@Published var showEpisodeList = false
 	@Published var showSkipIntroOutro = false
@@ -228,6 +253,10 @@ final class PlayerViewModel: NSObject, ObservableObject {
 	/// controlsVisible so the pill shows over clean video too.
 	@Published var doubleTapSeekForward: Bool?
 	private var doubleTapSeekFeedbackTask: Task<Void, Never>?
+	/// Target playback state of the last double-tap toggle while its centered
+	/// Play/Pause icon pill is visible; nil once faded.
+	@Published var doubleTapPlayPausePlaying: Bool?
+	private var doubleTapPlayPauseTask: Task<Void, Never>?
 	#endif
 	@Published var showSubtitleSearch = false
 
@@ -845,6 +874,18 @@ final class PlayerViewModel: NSObject, ObservableObject {
 		scheduleAutoHide()
 	}
 
+	#if os(iOS)
+	func flashDoubleTapPlayPauseFeedback(willPlay: Bool) {
+		doubleTapPlayPausePlaying = willPlay
+		doubleTapPlayPauseTask?.cancel()
+		doubleTapPlayPauseTask = Task { [weak self] in
+			try? await Task.sleep(nanoseconds: 550_000_000)
+			guard !Task.isCancelled, let self else { return }
+			await MainActor.run { self.doubleTapPlayPausePlaying = nil }
+		}
+	}
+	#endif
+
 	func seek(to target: Double) {
 		// Every user seek ends here: the screen, the remote, the lock screen,
 		// Control Center, the picture in picture window, a group's seek.
@@ -939,6 +980,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
 		isScrubbing = true
 		scrubOrigin = ScrubOrigin(itemId: engine?.currentItemId)
 		scrubPosition = displayPosition
+		scrubStartPosition = displayPosition
 		// Pause while scrubbing; endScrub resumes only if it was playing
 		// (mirror of the JS player's useVideoSlider). A remote target keeps
 		// playing through the drag: pausing it would stall its stream for nothing.
@@ -1669,6 +1711,10 @@ final class PlayerViewModel: NSObject, ObservableObject {
 		volumeRevealTask?.cancel()
 		brightnessRevealTask?.cancel()
 		unlockRevealTask?.cancel()
+		#if os(iOS)
+		doubleTapSeekFeedbackTask?.cancel()
+		doubleTapPlayPauseTask?.cancel()
+		#endif
 		stopDisplayLink()
 	}
 

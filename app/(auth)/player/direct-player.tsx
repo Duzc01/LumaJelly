@@ -71,6 +71,7 @@ import usePlaybackSpeed from "@/hooks/usePlaybackSpeed";
 import { useInvalidatePlaybackProgressCache } from "@/hooks/useRevalidatePlaybackProgressCache";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { useServerVersion } from "@/hooks/useServerVersion";
+import { useSleepTimer } from "@/hooks/useSleepTimer";
 import { useWebSocket } from "@/hooks/useWebsockets";
 import type {
   MpvOnErrorEventPayload,
@@ -437,6 +438,79 @@ export default function DirectPlayerPage() {
     getActivePlayerType(settings) === "mpv"
       ? handleSubtitleDelayChange
       : undefined;
+
+  const [audioDelay, setAudioDelay] = useState(0);
+  const [volumeBoostPercent, setVolumeBoostPercent] = useState(100);
+  const [dialogueBoostEnabled, setDialogueBoostEnabled] = useState(false);
+  const [monoAudioEnabled, setMonoAudioEnabled] = useState(false);
+  const audioDspRef = useRef({
+    itemId,
+    audioDelay: 0,
+    volumeBoostPercent: 100,
+    dialogueBoostEnabled: false,
+    monoAudioEnabled: false,
+  });
+  useLayoutEffect(() => {
+    if (audioDspRef.current.itemId === itemId) return;
+    audioDspRef.current = {
+      itemId,
+      audioDelay: 0,
+      volumeBoostPercent: 100,
+      dialogueBoostEnabled: false,
+      monoAudioEnabled: false,
+    };
+    setAudioDelay(0);
+    setVolumeBoostPercent(100);
+    setDialogueBoostEnabled(false);
+    setMonoAudioEnabled(false);
+  }, [itemId]);
+
+  const handleAudioDelayChange = useCallback(
+    async (seconds: number) => {
+      if (audioDspRef.current.itemId !== itemId) return;
+      audioDspRef.current.audioDelay = seconds;
+      setAudioDelay(seconds);
+      await videoRef.current?.setAudioDelay?.(seconds);
+    },
+    [itemId],
+  );
+  const handleVolumeBoostChange = useCallback(
+    async (percent: number) => {
+      if (audioDspRef.current.itemId !== itemId) return;
+      audioDspRef.current.volumeBoostPercent = percent;
+      setVolumeBoostPercent(percent);
+      await videoRef.current?.setVolumeBoost?.(percent);
+    },
+    [itemId],
+  );
+  const handleToggleDialogueBoost = useCallback(async () => {
+    if (audioDspRef.current.itemId !== itemId) return;
+    const next = !audioDspRef.current.dialogueBoostEnabled;
+    audioDspRef.current.dialogueBoostEnabled = next;
+    setDialogueBoostEnabled(next);
+    await videoRef.current?.setDialogueBoost?.(next);
+  }, [itemId]);
+  const handleToggleMonoAudio = useCallback(async () => {
+    if (audioDspRef.current.itemId !== itemId) return;
+    const next = !audioDspRef.current.monoAudioEnabled;
+    audioDspRef.current.monoAudioEnabled = next;
+    setMonoAudioEnabled(next);
+    await videoRef.current?.setMonoDownmix?.(next);
+  }, [itemId]);
+
+  const isMpvEngine = getActivePlayerType(settings) === "mpv";
+  const onAudioDelayChange = isMpvEngine ? handleAudioDelayChange : undefined;
+  const onVolumeBoostChange = isMpvEngine ? handleVolumeBoostChange : undefined;
+  const onToggleDialogueBoost = isMpvEngine
+    ? handleToggleDialogueBoost
+    : undefined;
+  const onToggleMonoAudio = isMpvEngine ? handleToggleMonoAudio : undefined;
+
+  const sleepTimer = useSleepTimer(() => {
+    if (!isPlayingRef.current) return;
+    setIsPlaying(false);
+    videoRef.current?.pause();
+  });
 
   const handleHoldSpeedStart = useCallback(async () => {
     if (speedBeforeHoldRef.current !== null) return;
@@ -2013,6 +2087,17 @@ export default function DirectPlayerPage() {
     return [];
   }, [isMounted]);
 
+  const handleMobileSubtitleDownloaded = useCallback(
+    async (result: { type: "server" | "local"; path?: string }) => {
+      if (result.type === "local" && result.path) {
+        await addSubtitleFile(result.path);
+        return;
+      }
+      await handleRefreshSubtitleTracks();
+    },
+    [addSubtitleFile, handleRefreshSubtitleTracks],
+  );
+
   // TV: Navigate to next item
   const goToNextItem = useCallback(() => {
     if (!nextItem || !settings || isPlaybackStopped) return;
@@ -2287,6 +2372,20 @@ export default function DirectPlayerPage() {
                     void videoRef.current?.setSubtitleDelay?.(
                       getSubtitleDelay(),
                     );
+                  if (isMpvEngine) {
+                    void videoRef.current?.setAudioDelay?.(
+                      audioDspRef.current.audioDelay,
+                    );
+                    void videoRef.current?.setVolumeBoost?.(
+                      audioDspRef.current.volumeBoostPercent,
+                    );
+                    void videoRef.current?.setDialogueBoost?.(
+                      audioDspRef.current.dialogueBoostEnabled,
+                    );
+                    void videoRef.current?.setMonoDownmix?.(
+                      audioDspRef.current.monoAudioEnabled,
+                    );
+                  }
                   // Fired after embedded tracks enumerate and again after each
                   // external sub-add; re-resolve so the final fire (full track
                   // list) selects the right track by identity.
@@ -2390,6 +2489,21 @@ export default function DirectPlayerPage() {
                   setPlaybackSpeed={handleSetPlaybackSpeed}
                   subtitleDelay={subtitleDelay}
                   onSubtitleDelayChange={onSubtitleDelayChange}
+                  audioDelay={audioDelay}
+                  onAudioDelayChange={onAudioDelayChange}
+                  volumeBoostPercent={volumeBoostPercent}
+                  onVolumeBoostChange={onVolumeBoostChange}
+                  dialogueBoostEnabled={dialogueBoostEnabled}
+                  onToggleDialogueBoost={onToggleDialogueBoost}
+                  monoAudioEnabled={monoAudioEnabled}
+                  onToggleMonoAudio={onToggleMonoAudio}
+                  sleepTimerMinutes={sleepTimer.selectedMinutes}
+                  sleepTimerRemainingMinutes={sleepTimer.remainingMinutes}
+                  onSetSleepTimer={sleepTimer.setSleepTimer}
+                  onCancelSleepTimer={sleepTimer.cancelSleepTimer}
+                  onSubtitleDownloaded={
+                    !offline && api ? handleMobileSubtitleDownloaded : undefined
+                  }
                   onHoldSpeedStart={handleHoldSpeedStart}
                   onHoldSpeedEnd={handleHoldSpeedEnd}
                   showTechnicalInfo={showTechnicalInfo}

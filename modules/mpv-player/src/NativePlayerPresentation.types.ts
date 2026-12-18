@@ -560,6 +560,16 @@ export type NativePlayerEvents = {
     itemId?: string | null;
     wasPlaying?: boolean;
   }) => void;
+  /** The native player's output sheet opened; JS starts live DLNA discovery and pushes device updates. */
+  onOutputSheetOpened: (payload: Record<string, unknown>) => void;
+  /** The user picked a DLNA renderer or active DLNA remote row from the native player's output sheet. */
+  onDlnaAction: (payload: {
+    action: "cast" | "remote";
+    deviceId: string;
+    positionSec?: number;
+    itemId?: string | null;
+    wasPlaying?: boolean;
+  }) => void;
   /** The remote player only: Play here under a failed send, from the TV's position. */
   onPlayHereRequested: (payload: { positionSec: number }) => void;
   /** The remote player only: its technical info panel opened, and JS writes it (`updateRemoteTechnicalInfo`). */

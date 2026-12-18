@@ -75,6 +75,7 @@ class NativePlayerModule : Module() {
         config: PlayerPresentConfigRecord,
         promise: Promise,
         presenterProvider: () -> Activity?,
+        useDedicatedActivity: Boolean = false,
         emit: (String, Map<String, Any?>) -> Unit
     ) {
         presentRefusal(presented != null, config)?.let {
@@ -89,7 +90,8 @@ class NativePlayerModule : Module() {
                 // Only its own: a late teardown must not drop a newer player.
                 slot.compareAndSet(newSession, null)
             },
-            presenterProvider = presenterProvider
+            presenterProvider = presenterProvider,
+            useDedicatedActivity = useDedicatedActivity,
         )
         // A remote player can have taken the slot since the check above.
         if (!slot.compareAndSet(null, newSession)) {
@@ -154,13 +156,20 @@ class NativePlayerModule : Module() {
             "onEpisodeSelected", "onPlaybackEnded", "onDismiss",
             "onSubtitleSearchRequested", "onSubtitleDownloadRequested",
             "onSkipIntroOutroChanged", "onMuteStateChanged", "onSyncPlayAction", "onCastHandOffRequested",
+            "onOutputSheetOpened", "onDlnaAction",
             "onPlayHereRequested", "onTechnicalInfoRequested", "onTechnicalInfoClosed"
         )
 
         // MARK: - Lifecycle
 
         AsyncFunction("presentPlayer") { config: PlayerPresentConfigRecord, promise: Promise ->
-            presentPlayer(config, promise, presenterProvider = { appContext.currentActivity }, emit = ::sendEvent)
+            presentPlayer(
+                config,
+                promise,
+                presenterProvider = { appContext.currentActivity },
+                useDedicatedActivity = true,
+                emit = ::sendEvent,
+            )
         }
 
         AsyncFunction("presentRemotePlayer") { config: RemotePlayerConfigRecord, promise: Promise ->

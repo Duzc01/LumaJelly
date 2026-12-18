@@ -82,7 +82,7 @@ struct PlayerControlsRootView: View {
 
 			if viewModel.isBuffering && !viewModel.isScrubbing && viewModel.errorMessage == nil {
 				ProgressView()
-					.controlSize(.large)
+					.controlSize(.regular)
 					.tint(.white)
 			}
 
@@ -138,6 +138,27 @@ struct PlayerControlsRootView: View {
 				.transition(.opacity)
 				.allowsHitTesting(false)
 			}
+
+				if viewModel.isScrubbing && !viewModel.controlsVisible && viewModel.duration > 0 {
+					scrubPreviewPill(
+						positionSec: viewModel.scrubPosition,
+						durationSec: viewModel.duration,
+						deltaSec: viewModel.scrubPosition - viewModel.scrubStartPosition
+					)
+					.transition(.opacity)
+					.allowsHitTesting(false)
+				}
+
+				if let playing = viewModel.doubleTapPlayPausePlaying {
+					Image(systemName: playing ? "play.fill" : "pause.fill")
+						.font(.system(size: 26, weight: .semibold))
+						.foregroundStyle(HillsPlayerChrome.textPrimary)
+						.frame(width: 60, height: 60)
+						.background(HillsPlayerChrome.pillFill, in: Circle())
+						.overlay(Circle().stroke(HillsPlayerChrome.pillBorder, lineWidth: HillsPlayerChrome.pillBorderWidth))
+						.transition(.opacity)
+						.allowsHitTesting(false)
+				}
 
 			// Lock mode: taps reveal the transient unlock pill at the same left-edge slot as the lock button (Hills re5 parity).
 			if viewModel.controlsLocked && viewModel.unlockButtonRevealed {
@@ -277,7 +298,9 @@ struct PlayerControlsRootView: View {
 			surface.gesture(
 				TapGesture(count: 2)
 					.onEnded {
+							let willPlay = !viewModel.isPlaying
 						viewModel.togglePlayPause()
+							viewModel.flashDoubleTapPlayPauseFeedback(willPlay: willPlay)
 					}
 					.exclusively(
 						before: TapGesture().onEnded { handleSurfaceTap() }
@@ -290,6 +313,48 @@ struct PlayerControlsRootView: View {
 
 	private func handleSurfaceTap() {
 		viewModel.toggleControls()
+	}
+
+	@ViewBuilder
+	private func scrubPreviewPill(positionSec: Double, durationSec: Double, deltaSec: Double) -> some View {
+		let fraction = durationSec > 0 ? min(max(positionSec / durationSec, 0), 1) : 0
+		let roundedDelta = Int(deltaSec.rounded())
+		let sign = roundedDelta >= 0 ? "+" : "-"
+		let absDelta = abs(roundedDelta)
+		let deltaLabel = absDelta < 60
+			? "\(sign)\(absDelta)s"
+			: "\(sign)\(formatPlayerTime(Double(absDelta)))"
+		VStack(spacing: 6) {
+			HStack(spacing: 6) {
+				Image(systemName: roundedDelta >= 0 ? "forward.fill" : "backward.fill")
+					.font(.system(size: 13, weight: .semibold))
+					.foregroundStyle(HillsPlayerChrome.textPrimary)
+				Text(formatPlayerTime(positionSec))
+					.font(.callout.weight(.bold).monospacedDigit())
+					.foregroundStyle(HillsPlayerChrome.textPrimary)
+				Text("/ \(formatPlayerTime(durationSec))")
+					.font(.footnote.weight(.medium).monospacedDigit())
+					.foregroundStyle(HillsPlayerChrome.textSecondary)
+			}
+			Text(deltaLabel)
+				.font(.caption.weight(.semibold).monospacedDigit())
+				.foregroundStyle(HillsPlayerChrome.textPrimary.opacity(0.85))
+			ZStack(alignment: .leading) {
+				Capsule()
+					.fill(.white.opacity(0.24))
+				Capsule()
+					.fill(HillsPlayerChrome.textPrimary)
+					.frame(width: 164 * fraction)
+			}
+			.frame(width: 164, height: 3.5)
+		}
+		.padding(.horizontal, 18)
+		.padding(.vertical, 12)
+		.background(HillsPlayerChrome.pillFill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+		.overlay(
+			RoundedRectangle(cornerRadius: 16, style: .continuous)
+				.stroke(HillsPlayerChrome.pillBorder, lineWidth: 0.5)
+		)
 	}
 
 	/// Press-and-hold anywhere on empty video = 2× until release. The long
@@ -365,7 +430,6 @@ struct PlayerControlsRootView: View {
 					if horizontal {
 						dragAxis = .horizontal
 						if viewModel.duration > 0 {
-							viewModel.showControls()
 							viewModel.beginScrub()
 							dragStartPosition = viewModel.scrubPosition
 						}

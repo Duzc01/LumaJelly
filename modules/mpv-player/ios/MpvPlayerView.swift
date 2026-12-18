@@ -270,6 +270,22 @@ class MpvPlayerView: ExpoView {
 		engine.setSubtitleAssOverride(mode)
 	}
 
+	func setAudioDelay(_ seconds: Double) {
+		engine.setAudioDelay(seconds)
+	}
+
+	func setVolumeBoost(_ percent: Int) {
+		engine.setVolumeBoost(percent)
+	}
+
+	func setDialogueBoost(_ enabled: Bool) {
+		engine.setDialogueBoost(enabled)
+	}
+
+	func setMonoDownmix(_ enabled: Bool) {
+		engine.setMonoDownmix(enabled)
+	}
+
 	// MARK: - Video Scaling
 
 	func setZoomedToFill(_ zoomed: Bool) {

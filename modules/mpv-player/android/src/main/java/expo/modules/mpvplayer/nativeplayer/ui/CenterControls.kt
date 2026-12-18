@@ -185,8 +185,8 @@ private fun CenterControlsContent(
             if (showsSpinner) {
                 CircularProgressIndicator(
                     color = playInk,
-                    modifier = Modifier.size(36.dp),
-                    strokeWidth = 3.dp
+                    modifier = Modifier.size(24.dp),
+                    strokeWidth = 2.25.dp
                 )
             } else {
                 Icon(
