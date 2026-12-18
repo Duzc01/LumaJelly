@@ -9,7 +9,11 @@ import {
 } from "@jellyfin/sdk/lib/generated-client";
 import { getLibraryApi, getSessionApi } from "@jellyfin/sdk/lib/utils/api";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
-import { useLocalSearchParams, usePreventRemove } from "expo-router";
+import {
+  useLocalSearchParams,
+  useNavigation,
+  usePreventRemove,
+} from "expo-router";
 import { useAtomValue } from "jotai";
 import {
   useCallback,
@@ -269,6 +273,7 @@ export default function DirectPlayerPage() {
     playbackPosition: playbackPositionFromUrl,
     subtitlePath,
   } = routeParams;
+  const navigation = useNavigation();
   const { lockOrientation } = useOrientation();
   // A video is on screen for as long as this page is: the music player reads
   // it to leave a remote's shuffle or repeat command to the video.
@@ -549,10 +554,55 @@ export default function DirectPlayerPage() {
     isError: false,
   });
 
+  // Wait for the root stack's slide_from_right push transition to cover the
+  // detail screen before rotating the window to landscape, so the previous
+  // screen's top hero image never rotates into view first.
+  const [orientationReady, setOrientationReady] = useState(Platform.isTV);
+  const orientationReadyRef = useRef(Platform.isTV);
+
+  useEffect(() => {
+    if (Platform.isTV) return;
+    let settled = false;
+    const markReady = () => {
+      if (settled) return;
+      settled = true;
+      orientationReadyRef.current = true;
+      setOrientationReady(true);
+    };
+
+    const parentNav =
+      typeof navigation?.getParent === "function"
+        ? navigation.getParent()
+        : undefined;
+    const transitionNav = (parentNav ?? navigation) as
+      | {
+          addListener?: (
+            event: string,
+            cb: (e: { data?: { closing?: boolean } }) => void,
+          ) => () => void;
+        }
+      | undefined;
+
+    const unsubscribe = transitionNav?.addListener?.("transitionEnd", (e) => {
+      if (e?.data?.closing) return;
+      markReady();
+    });
+
+    // Fallback when opened without a push animation (deep links, replace, or
+    // environments where native-stack does not emit transitionEnd).
+    const fallbackTimer = setTimeout(markReady, 300);
+
+    return () => {
+      settled = true;
+      unsubscribe?.();
+      clearTimeout(fallbackTimer);
+    };
+  }, [navigation]);
+
   // Auto-select landscape or portrait from video aspect ratio (unless user
   // picked a fixed orientation in settings or tapped rotate during playback).
   useEffect(() => {
-    if (manualOrientationRef.current) return;
+    if (!orientationReady || manualOrientationRef.current) return;
     const targetLock = resolveVideoOrientationLock(
       settings?.defaultVideoOrientation,
       item,
@@ -566,6 +616,7 @@ export default function DirectPlayerPage() {
       setAndroidImmersiveMode(true);
     });
   }, [
+    orientationReady,
     settings?.defaultVideoOrientation,
     item,
     stream?.mediaSource,
@@ -576,7 +627,7 @@ export default function DirectPlayerPage() {
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (nextAppState) => {
       if (nextAppState === "active") {
-        if (!manualOrientationRef.current) {
+        if (orientationReadyRef.current && !manualOrientationRef.current) {
           void Promise.resolve(
             lockOrientation(activeOrientationLockRef.current),
           ).finally(() => {

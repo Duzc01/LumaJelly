@@ -15,6 +15,12 @@ const mockSyncPlayItems = jest.fn();
 const mockSyncPlaylistItem = jest.fn();
 let mockSyncPlaylist: { ItemId: string; PlaylistItemId: string }[] = [];
 let mockNativePlayerPresented = false;
+const mockLockAsync = jest.fn(async (_lock?: unknown) => {});
+
+jest.mock("@/packages/expo-screen-orientation", () => ({
+  ...jest.requireActual("@/packages/expo-screen-orientation"),
+  lockAsync: (lock: unknown) => mockLockAsync(lock),
+}));
 
 jest.mock("@/providers/SyncPlayProvider", () => ({
   useSyncPlay: () => ({
@@ -71,6 +77,7 @@ describe("usePlayMedia", () => {
     mockSyncPlaylistItem.mockReset().mockResolvedValue(undefined);
     mockSyncPlaylist = [];
     mockNativePlayerPresented = false;
+    mockLockAsync.mockClear();
     alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
   });
 
@@ -412,5 +419,16 @@ describe("usePlayMedia", () => {
     expect(mockPush).toHaveBeenCalledWith(
       expect.stringContaining("bitrateValue=auto"),
     );
+  });
+
+  // Locking orientation before router.push rotated the detail screen's top
+  // hero image to landscape before the player page even slid in.
+  test("does not rotate the window before pushing the JS player route", async () => {
+    await play({ Id: "movie-1", Type: "Movie", Width: 1920, Height: 1080 });
+
+    expect(mockPush).toHaveBeenCalledWith(
+      expect.stringContaining("/player/direct-player?itemId=movie-1"),
+    );
+    expect(mockLockAsync).not.toHaveBeenCalled();
   });
 });

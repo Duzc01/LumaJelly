@@ -30,6 +30,9 @@ final class NativePlayerSession: PresentedPlayer {
 	let viewModel = PlayerViewModel()
 
 	private var viewController: NativePlayerViewController?
+	#if os(iOS)
+	private var pushTransitionDelegate: PlayerPushTransitionDelegate?
+	#endif
 	private let emit: (String, [String: Any]) -> Void
 	private let onTornDown: () -> Void
 	private let presenterProvider: () -> UIViewController?
@@ -82,6 +85,22 @@ final class NativePlayerSession: PresentedPlayer {
 		if viewModel.capabilities.cast { followCast() }
 		#endif
 
+		#if os(iOS)
+		let vc = NativePlayerViewController(
+			engine: engine,
+			viewModel: viewModel,
+			orientationLock: config.ui.orientationLock,
+			deferOrientationLock: true
+		)
+		vc.modalPresentationStyle = .fullScreen
+		vc.modalTransitionStyle = .crossDissolve
+		vc.modalPresentationCapturesStatusBarAppearance = true
+		if !UIAccessibility.isReduceMotionEnabled {
+			let transitionDelegate = PlayerPushTransitionDelegate()
+			pushTransitionDelegate = transitionDelegate
+			vc.transitioningDelegate = transitionDelegate
+		}
+		#else
 		let vc = NativePlayerViewController(
 			engine: engine,
 			viewModel: viewModel,
@@ -89,21 +108,23 @@ final class NativePlayerSession: PresentedPlayer {
 		)
 		vc.modalPresentationStyle = .fullScreen
 		vc.modalTransitionStyle = .crossDissolve
-		#if os(iOS)
-		vc.modalPresentationCapturesStatusBarAppearance = true
 		#endif
 		viewController = vc
 
-		// Kick the stream load off immediately so it races the rotation wait
-		// and the presentation fade instead of waiting for them.
+		// Kick the stream load off immediately so it races the push transition
+		// instead of waiting for it.
 		startStream(config: config)
 
-		presentAfterRotation(
-			vc,
-			from: presenter,
-			waitingForLandscape: config.ui.orientationLock == "landscape",
-			promise: promise
-		)
+		presenter.present(vc, animated: true) { [weak self] in
+			#if os(iOS)
+			// Rotate only after the opaque fullscreen player has pushed in and
+			// covered the detail screen underneath.
+			if let self, !self.isDismissing, self.viewController === vc {
+				vc.applyOrientationLock(config.ui.orientationLock)
+			}
+			#endif
+			promise.resolve()
+		}
 	}
 
 	#if os(iOS) && !targetEnvironment(macCatalyst)
@@ -125,65 +146,6 @@ final class NativePlayerSession: PresentedPlayer {
 		}
 	}
 	#endif
-
-	/// The JS coordinator locks the window to landscape (expo-screen-orientation)
-	/// right before calling present, which starts rotating the whole app.
-	/// Presenting while that rotation is in flight makes UIKit run a second
-	/// rotation pass for the incoming landscape-only VC (a visible double
-	/// rotate) and can leave the overlay laid out with portrait safe-area
-	/// insets (top bar sitting too low). Wait until the scene reports
-	/// landscape, then one extra beat for the rotation animation to finish,
-	/// and present into a settled window.
-	private func presentAfterRotation(
-		_ vc: NativePlayerViewController,
-		from presenter: UIViewController,
-		waitingForLandscape: Bool,
-		promise: Promise
-	) {
-		#if os(tvOS)
-		// No interface orientation on tvOS — present immediately.
-		presenter.present(vc, animated: true) {
-			promise.resolve()
-		}
-		#else
-		guard waitingForLandscape, presenter.view.window?.windowScene != nil,
-			!SceneGeometry.interfaceOrientation(for: presenter.view).isLandscape
-		else {
-			presenter.present(vc, animated: true) {
-				promise.resolve()
-			}
-			return
-		}
-
-		// ~1.5s at 30Hz before giving up and presenting anyway (the VC's own
-		// landscape mask then rotates as part of the presentation, as before).
-		var attemptsLeft = 45
-		func poll() {
-			if SceneGeometry.interfaceOrientation(for: presenter.view).isLandscape || attemptsLeft <= 0 {
-				// interfaceOrientation flips at the START of the rotation
-				// animation — the beat lets the animation land first.
-				DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-					// The session can die during the wait (load error, app
-					// reload) — presenting then would put a zombie player over
-					// a shut-down engine.
-					guard let self, !self.isDismissing, self.viewController === vc else {
-						promise.resolve()
-						return
-					}
-					presenter.present(vc, animated: true) {
-						promise.resolve()
-					}
-				}
-			} else {
-				attemptsLeft -= 1
-				DispatchQueue.main.asyncAfter(deadline: .now() + 1.0 / 30.0) {
-					poll()
-				}
-			}
-		}
-		poll()
-		#endif
-	}
 
 	/// In-place stream swap while presented: track/bitrate re-negotiation and
 	/// episode changes. The renderer replaces the current file on the live mpv
@@ -314,6 +276,9 @@ final class NativePlayerSession: PresentedPlayer {
 			// reorder this to before the VC dismissal completes.
 			self.engine.shutdown()
 			self.viewController = nil
+			#if os(iOS)
+			self.pushTransitionDelegate = nil
+			#endif
 			self.onTornDown()
 			completion?()
 		}
@@ -353,5 +318,76 @@ final class NativePlayerSession: PresentedPlayer {
 		#endif
 		engine.shutdown()
 		viewController = nil
+		#if os(iOS)
+		pushTransitionDelegate = nil
+		#endif
 	}
 }
+
+#if os(iOS)
+/// Presents the fullscreen player with a smooth right-to-left push transition
+/// (Hills / navigation-push style) while leaving dismissal on the controller's
+/// default cross-dissolve so exiting from landscape never flashes a sideways
+/// detail screen.
+private final class PlayerPushTransitionDelegate: NSObject, UIViewControllerTransitioningDelegate {
+	func animationController(
+		forPresented presented: UIViewController,
+		presenting: UIViewController,
+		source: UIViewController
+	) -> UIViewControllerAnimatedTransitioning? {
+		PlayerPushPresentAnimator()
+	}
+
+	func animationController(
+		forDismissed dismissed: UIViewController
+	) -> UIViewControllerAnimatedTransitioning? {
+		nil
+	}
+}
+
+private final class PlayerPushPresentAnimator: NSObject, UIViewControllerAnimatedTransitioning {
+	private static let duration: TimeInterval = 0.28
+
+	func transitionDuration(using transitionContext: UIViewControllerContextTransitioning?) -> TimeInterval {
+		Self.duration
+	}
+
+	func animateTransition(using transitionContext: UIViewControllerContextTransitioning) {
+		guard let toVC = transitionContext.viewController(forKey: .to),
+			let toView = transitionContext.view(forKey: .to)
+		else {
+			transitionContext.completeTransition(false)
+			return
+		}
+		let containerView = transitionContext.containerView
+		let finalFrame = transitionContext.finalFrame(for: toVC)
+		let frame = finalFrame.isEmpty ? containerView.bounds : finalFrame
+		let fromView = transitionContext.view(forKey: .from)
+
+		toView.frame = frame
+		toView.transform = CGAffineTransform(translationX: frame.width, y: 0)
+		toView.layer.shadowColor = UIColor.black.cgColor
+		toView.layer.shadowOpacity = 0.28
+		toView.layer.shadowRadius = 12
+		toView.layer.shadowOffset = CGSize(width: -4, height: 0)
+		containerView.addSubview(toView)
+
+		let parallaxOffset = -frame.width * 0.25
+		UIView.animate(
+			withDuration: Self.duration,
+			delay: 0,
+			options: [.curveEaseOut],
+			animations: {
+				toView.transform = .identity
+				fromView?.transform = CGAffineTransform(translationX: parallaxOffset, y: 0)
+			},
+			completion: { finished in
+				fromView?.transform = .identity
+				toView.transform = .identity
+				toView.layer.shadowOpacity = 0
+				transitionContext.completeTransition(finished && !transitionContext.transitionWasCancelled)
+			}
+		)
+	}
+}
+#endif

@@ -133,6 +133,24 @@ let mockDownloads: Record<string, unknown> = {};
 /** The subtitles saved on this device for the item, as the item page lists them. */
 let mockSavedSubtitles: { name: string; filePath: string }[] = [];
 const mockNoop = () => {};
+const mockLockOrientation = jest.fn();
+type TransitionEndListener = (e: { data?: { closing?: boolean } }) => void;
+let mockTransitionEndListeners: TransitionEndListener[] = [];
+const mockParentNavigation = {
+  addListener: jest.fn((event: string, cb: TransitionEndListener) => {
+    if (event === "transitionEnd") {
+      mockTransitionEndListeners.push(cb);
+    }
+    return () => {
+      mockTransitionEndListeners = mockTransitionEndListeners.filter(
+        (listener) => listener !== cb,
+      );
+    };
+  }),
+};
+const mockNavigation = {
+  getParent: () => mockParentNavigation,
+};
 /** The commands the page handed the session socket. */
 let mockSocketCommands: {
   volumeUp?: () => Promise<void>;
@@ -144,6 +162,7 @@ const mockVolumeCalls: string[] = [];
 
 jest.mock("expo-router", () => ({
   useRouter: () => mockRouter,
+  useNavigation: () => mockNavigation,
   useLocalSearchParams: () => mockParams,
   usePreventRemove: (held: boolean, onRemove?: MockRemoval) => {
     mockPreventRemove = { held, onRemove };
@@ -190,9 +209,38 @@ jest.mock("@/providers/OfflineModeProvider", () => ({
     children,
 }));
 jest.mock("@/hooks/useHaptic", () => ({ useHaptic: () => mockNoop }));
+jest.mock("@/hooks/useDirectPlayerCast", () => ({
+  useDirectPlayerCast: () => ({
+    canCast: false,
+    castConnected: false,
+    castConnecting: false,
+    castDeviceName: null,
+    openCastPicker: mockNoop,
+  }),
+}));
+jest.mock("@/hooks/useDlnaCast", () => ({
+  useDlnaCast: () => ({
+    canDlna: false,
+    activeDevice: null,
+    openSheet: mockNoop,
+    closeSheet: mockNoop,
+    sheetOpen: false,
+    devices: [],
+    isScanning: false,
+    isConnecting: false,
+    statusText: null,
+    error: null,
+    refresh: mockNoop,
+    castToDevice: mockNoop,
+    disconnect: mockNoop,
+  }),
+}));
+jest.mock("@/components/cast/DlnaCastSheet", () => ({
+  DlnaCastSheet: () => null,
+}));
 jest.mock("@/hooks/useOrientation", () => ({
   useOrientation: () => ({
-    lockOrientation: mockNoop,
+    lockOrientation: mockLockOrientation,
     unlockOrientation: mockNoop,
   }),
 }));
@@ -1889,7 +1937,7 @@ describe("a player left while its stream is negotiated", () => {
   test("closes the live stream that comes back after it", async () => {
     await render(<DirectPlayerPage />);
     await waitFor(() => expect(mockStreamHold.release).toBeDefined());
-    screen.unmount();
+    await screen.unmount();
 
     await act(async () => mockStreamHold.release?.());
 
@@ -1901,5 +1949,59 @@ describe("a player left while its stream is negotiated", () => {
       ),
     );
     expect(startReports()).toHaveLength(0);
+  });
+});
+
+describe("player entry orientation timing", () => {
+  beforeEach(() => {
+    stubReactNative({ OS: "android", isTV: false });
+    mockParams.itemId = "item-1";
+    mockParams.offline = "false";
+    jest.useFakeTimers();
+    mockLockOrientation.mockClear();
+    mockParentNavigation.addListener.mockClear();
+    mockTransitionEndListeners = [];
+    api.mock.reset();
+    api.mock.onGet(/\/Items\/item-1/).reply(200, {
+      Id: "item-1",
+      Type: "Movie",
+      Width: 1920,
+      Height: 1080,
+    });
+    api.mock.onPost().reply(204);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    stubReactNative();
+    jest.restoreAllMocks();
+  });
+
+  // Locking orientation synchronously on mount rotates the detail page while
+  // the player is still sliding in from the right.
+  test("waits for the push transition to end before locking orientation", async () => {
+    await render(<DirectPlayerPage />);
+
+    expect(mockLockOrientation).not.toHaveBeenCalled();
+
+    await act(async () => {
+      for (const listener of [...mockTransitionEndListeners]) {
+        listener({ data: { closing: false } });
+      }
+    });
+
+    expect(mockLockOrientation).toHaveBeenCalledTimes(1);
+  });
+
+  test("falls back after the enter transition window if transitionEnd never fires", async () => {
+    await render(<DirectPlayerPage />);
+
+    expect(mockLockOrientation).not.toHaveBeenCalled();
+
+    await act(async () => {
+      jest.advanceTimersByTime(300);
+    });
+
+    expect(mockLockOrientation).toHaveBeenCalledTimes(1);
   });
 });

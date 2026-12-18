@@ -34,18 +34,28 @@ test("the player route keeps its hidden header without a touch-blocking headerBa
     headerShown: false,
     headerTransparent: false,
     title: "",
+    contentStyle: { backgroundColor: "#000000" },
+    animation: "slide_from_right",
     statusBarHidden: true,
     navigationBarHidden: true,
   });
   expect(options.headerBackground).toBeUndefined();
 });
 
-test("iOS mobile hides the status bar and TV leaves system bar options unset", () => {
+test("iOS mobile slides in from the right and hides the status bar, while TV leaves mobile transition and system bar options unset", () => {
   asPlatform("ios", false);
-  expect(playerRouteOptions()).toMatchObject({ statusBarHidden: true });
+  expect(playerRouteOptions()).toMatchObject({
+    animation: "slide_from_right",
+    contentStyle: { backgroundColor: "#000000" },
+    statusBarHidden: true,
+  });
   expect(playerRouteOptions()).not.toHaveProperty("navigationBarHidden");
 
   asPlatform("android", true);
+  expect(playerRouteOptions()).toMatchObject({
+    contentStyle: { backgroundColor: "#000000" },
+  });
+  expect(playerRouteOptions()).not.toHaveProperty("animation");
   expect(playerRouteOptions()).not.toHaveProperty("statusBarHidden");
   expect(playerRouteOptions()).not.toHaveProperty("navigationBarHidden");
 });

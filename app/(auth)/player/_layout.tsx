@@ -40,18 +40,23 @@ export default function Layout() {
     <>
       <SystemBars hidden />
       {!Platform.isTV && <StatusBar hidden />}
-      <Stack>
+      <Stack
+        screenOptions={{
+          contentStyle: { backgroundColor: "#000000" },
+        }}
+      >
         <Stack.Screen
           name='direct-player'
           options={{
             headerShown: false,
             autoHideHomeIndicator: true,
+            contentStyle: { backgroundColor: "#000000" },
             ...(!Platform.isTV && {
               statusBarHidden: true,
               ...(Platform.OS === "android" && { navigationBarHidden: true }),
             }),
             title: "",
-            animation: "fade",
+            animation: Platform.isTV ? "fade" : "none",
           }}
         />
       </Stack>

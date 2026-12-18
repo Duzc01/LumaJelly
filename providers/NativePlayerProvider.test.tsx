@@ -366,8 +366,8 @@ const mockDownloads = {
 // effect, as a download state change does.
 let mockDownloadUtils = mockDownloads;
 const mockOrientation = {
-  lockOrientation: mockNoop,
-  unlockOrientation: mockNoop,
+  lockOrientation: jest.fn(),
+  unlockOrientation: jest.fn(),
 };
 
 jest.mock("react-i18next", () => ({
@@ -3306,5 +3306,41 @@ describe("the inactivity sign-out", () => {
     );
 
     expect(mockInactivity.pauseInactivityTimer).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("orientation lock timing on native presentation", () => {
+  beforeEach(() => {
+    mockOrientation.lockOrientation.mockClear();
+    mockOrientation.unlockOrientation.mockClear();
+  });
+
+  afterEach(() => {
+    mockNative.holdPresentation = false;
+  });
+
+  // Locking landscape before presentNativePlayer rotated the detail page's
+  // top hero image into landscape before the player pushed in from the right.
+  test("does not lock orientation until the native player finishes presenting", async () => {
+    await mount();
+    mockNative.holdPresentation = true;
+
+    let presentation: Promise<boolean> | undefined;
+    await act(async () => {
+      presentation = play("item-1");
+    });
+    await waitFor(() =>
+      expect(mockNative.pendingPresentations).toHaveLength(1),
+    );
+    expect(mockOrientation.lockOrientation).not.toHaveBeenCalled();
+
+    await act(async () => {
+      for (const release of mockNative.pendingPresentations.splice(0)) {
+        release();
+      }
+      await presentation;
+    });
+
+    expect(mockOrientation.lockOrientation).toHaveBeenCalledTimes(1);
   });
 });

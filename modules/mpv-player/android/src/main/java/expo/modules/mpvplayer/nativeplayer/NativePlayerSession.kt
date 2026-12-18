@@ -3,6 +3,7 @@ package expo.modules.mpvplayer.nativeplayer
 import expo.modules.mpvplayer.playback.shouldPauseOnPictureInPictureEnd
 import expo.modules.mpvplayer.playback.shouldPauseOnActivityStop
 import android.os.PowerManager
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.PictureInPictureParams
 import android.content.BroadcastReceiver
@@ -22,6 +23,7 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -69,6 +71,9 @@ class NativePlayerSession(
         // so surfaceCreated has fired and the holder has a valid surface. Same
         // value as MpvPlayerView's TV recovery delay.
         private const val RESUME_RECOVERY_DELAY_MS = 500L
+        // Matches NativePlayerProvider's ANDROID_PRESENT_SLIDE_MS so the detail
+        // screen is covered before MainActivity rotates to landscape.
+        private const val ENTER_SLIDE_DURATION_MS = 240L
     }
 
     private enum class PresentationCancellation(val code: String) {
@@ -439,6 +444,19 @@ class NativePlayerSession(
             )
         )
         if (!isTv) {
+            val startX = activity.window.decorView.width
+                .takeIf { it > 0 }?.toFloat()
+                ?: activity.resources.displayMetrics.widthPixels.toFloat()
+            val animatorsEnabled = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+                ValueAnimator.areAnimatorsEnabled()
+            if (startX > 0f && animatorsEnabled) {
+                container.translationX = startX
+                container.animate()
+                    .translationX(0f)
+                    .setDuration(ENTER_SLIDE_DURATION_MS)
+                    .setInterpolator(PathInterpolator(0.22f, 1f, 0.36f, 1f))
+                    .start()
+            }
             container.requestFocus()
             (activity as? ComponentActivity)?.let { owner ->
                 backCallback = object : OnBackPressedCallback(true) {
@@ -1079,6 +1097,7 @@ class NativePlayerSession(
             backCallback?.remove()
             backCallback = null
             overlayContainer?.let { container ->
+                container.animate().cancel()
                 (container.parent as? ViewGroup)?.removeView(container)
             }
             overlayContainer = null
@@ -1123,6 +1142,7 @@ class NativePlayerSession(
             backCallback?.remove()
             backCallback = null
             overlayContainer?.let { container ->
+                container.animate().cancel()
                 (container.parent as? ViewGroup)?.removeView(container)
             }
             overlayContainer = null

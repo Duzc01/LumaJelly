@@ -2,10 +2,9 @@ import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client";
 import { useSetAtom } from "jotai";
 import { useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Platform } from "react-native";
+import { Alert } from "react-native";
 import useRouter from "@/hooks/useAppRouter";
 import { isNativePlayerPresented } from "@/modules/mpv-player";
-import { lockAsync } from "@/packages/expo-screen-orientation";
 import { useNativePlayer } from "@/providers/NativePlayerProvider";
 import { useSyncPlay } from "@/providers/SyncPlayProvider";
 import { isNativeChromeActive, useSettings } from "@/utils/atoms/settings";
@@ -20,7 +19,6 @@ import {
   toDirectPlayerQuery,
 } from "@/utils/nativePlayer/playRequest";
 import { resetStillWatchingSession } from "@/utils/stillWatching";
-import { resolveVideoOrientationLock } from "@/utils/videoOrientation";
 
 interface PlayMediaOptions {
   /** Shuffle sets the queue right before playing — don't clear it. */
@@ -162,15 +160,6 @@ export const usePlayMedia = () => {
         ...req,
         bitrateValue: liveTvBitrateRequest(options?.item, req.bitrateValue),
       };
-      if (!Platform.isTV) {
-        const targetLock = resolveVideoOrientationLock(
-          settings?.defaultVideoOrientation,
-          options?.item,
-          undefined,
-          req.mediaSourceId,
-        );
-        void lockAsync(targetLock).catch(() => {});
-      }
       router.push(`/player/direct-player?${toDirectPlayerQuery(routeReq)}`);
       return true;
     },

@@ -46,11 +46,16 @@ final class NativePlayerViewController: UIViewController {
 	private var pendingDisplayCriteria: (mode: HDRMode, fps: Float)?
 	#endif
 
-	init(engine: ChromeEngine, viewModel: PlayerViewModel, orientationLock: String) {
+	init(
+		engine: ChromeEngine,
+		viewModel: PlayerViewModel,
+		orientationLock: String,
+		deferOrientationLock: Bool = false
+	) {
 		self.engine = engine
 		self.viewModel = viewModel
 		#if os(iOS)
-		self.orientationMask = Self.mask(for: orientationLock)
+		self.orientationMask = deferOrientationLock ? .allButUpsideDown : Self.mask(for: orientationLock)
 		#endif
 		super.init(nibName: nil, bundle: nil)
 	}
