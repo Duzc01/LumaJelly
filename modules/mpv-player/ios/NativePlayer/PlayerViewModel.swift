@@ -276,6 +276,10 @@ final class PlayerViewModel: NSObject, ObservableObject {
 	/// that bounces back inside the range cannot loop the seek. Cleared when a
 	/// new set of segments arrives.
 	private var autoSkippedSegmentIds: Set<String> = []
+	/// Segments the user tapped skip on. Hidden for the whole item: a seek can
+	/// land on a keyframe short of endSec, leaving the playhead inside the
+	/// segment, so the pill must go away on the tap rather than on position.
+	private var dismissedSegmentIds: Set<String> = []
 	/// When playback last became genuinely stable. Auto-skip waits on this:
 	/// seeking a transcode the instant the first frame lands asks for a segment
 	/// it has not produced yet and stalls (JS parity: AUTO_SKIP_ARM_DELAY_MS).
@@ -624,6 +628,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
 		if newItemId == nil || newItemId != currentItemId {
 			countdownCanceled = false
 			countdownFired = false
+			dismissedSegmentIds.removeAll()
 			// Sync offsets and gain are per-item compensations — a same-item
 			// swap (track/bitrate renegotiation) keeps them, a new item
 			// starts neutral.
@@ -721,6 +726,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
 		duration = 0
 		cacheSeconds = 0
 		activeSegment = nil
+		dismissedSegmentIds.removeAll()
 		cancelCountdownTask()
 		countdownRemaining = nil
 		showStillWatching = false
@@ -740,6 +746,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
 		// A new set means a new item (or changed settings): let auto-skip run
 		// again, and make it re-earn its arming delay on the fresh timeline.
 		autoSkippedSegmentIds.removeAll()
+		dismissedSegmentIds.removeAll()
 		autoSkipStableSince = nil
 	}
 
@@ -1499,7 +1506,15 @@ final class PlayerViewModel: NSObject, ObservableObject {
 	func skipActiveSegment() {
 		guard let segment = activeSegment else { return }
 		haptic()
+		// Hide the pill on the tap: the seek may land on a keyframe short of
+		// endSec, leaving the playhead inside the segment.
+		dismissedSegmentIds.insert(segmentId(segment))
+		activeSegment = nil
 		skip(segment, automatic: false)
+	}
+
+	private func segmentId(_ segment: MediaSegmentRecord) -> String {
+		"\(segment.type):\(segment.startSec)-\(segment.endSec)"
 	}
 
 	/// Localized pill label for a segment type, e.g. "Skip intro".
@@ -1775,7 +1790,10 @@ final class PlayerViewModel: NSObject, ObservableObject {
 	// MARK: - Segment tracking
 
 	private func updateActiveSegment(for currentPosition: Double) {
-		let active = segments.first { currentPosition >= $0.startSec && currentPosition < $0.endSec }
+		let active = segments.first {
+			currentPosition >= $0.startSec && currentPosition < $0.endSec
+				&& !dismissedSegmentIds.contains(segmentId($0))
+		}
 
 		if active?.type != activeSegment?.type || active?.startSec != activeSegment?.startSec {
 			activeSegment = active
@@ -1796,7 +1814,7 @@ final class PlayerViewModel: NSObject, ObservableObject {
 		} ?? false
 
 		if !isSyncPlayActive, autoSkipArmed, let active, active.skipMode == "auto" {
-			let id = "\(active.type):\(active.startSec)-\(active.endSec)"
+			let id = segmentId(active)
 			if !autoSkippedSegmentIds.contains(id) {
 				autoSkippedSegmentIds.insert(id)
 				skip(active, automatic: true)

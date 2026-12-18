@@ -662,6 +662,14 @@ struct PlayerControlsRootView: View {
 	private func bottomChrome(bottomSafeAreaInset: CGFloat) -> some View {
 		let hiddenControlsBottomPadding: CGFloat? =
 			bottomSafeAreaInset > 0 ? bottomSafeAreaInset : nil
+		let showsCountdown =
+			viewModel.countdownRemaining != nil && viewModel.nextEpisode != nil
+		// The countdown keeps the right corner; the skip pill sits on the left.
+		let skipSegment: MediaSegmentRecord? = {
+			guard !showsCountdown, let segment = viewModel.activeSegment,
+				segment.skipMode != "auto" else { return nil }
+			return segment
+		}()
 
 		return VStack {
 			Spacer()
@@ -682,26 +690,27 @@ struct PlayerControlsRootView: View {
 						}
 						.transition(.opacity)
 				}
-				Spacer()
-				if !viewModel.controlsLocked {
-					if let countdown = viewModel.countdownRemaining, let next = viewModel.nextEpisode {
-						NextEpisodeCountdownView(
-							viewModel: viewModel, next: next, remaining: countdown
-						)
+				if !viewModel.controlsLocked, let segment = skipSegment {
+					SkipSegmentButton(viewModel: viewModel, segment: segment)
 						.anchorPreference(
 							key: PlayerChromeAnchorPreferenceKey.self,
 							value: .bounds
 						) { anchor in
 							PlayerChromeAnchors(chapterObstructions: [anchor])
 						}
-					} else if let segment = viewModel.activeSegment, segment.skipMode != "auto" {
-						SkipSegmentButton(viewModel: viewModel, segment: segment)
-							.anchorPreference(
-								key: PlayerChromeAnchorPreferenceKey.self,
-								value: .bounds
-							) { anchor in
-								PlayerChromeAnchors(chapterObstructions: [anchor])
-							}
+				}
+				Spacer()
+				if !viewModel.controlsLocked, showsCountdown,
+					let countdown = viewModel.countdownRemaining,
+					let next = viewModel.nextEpisode {
+					NextEpisodeCountdownView(
+						viewModel: viewModel, next: next, remaining: countdown
+					)
+					.anchorPreference(
+						key: PlayerChromeAnchorPreferenceKey.self,
+						value: .bounds
+					) { anchor in
+						PlayerChromeAnchors(chapterObstructions: [anchor])
 					}
 				}
 			}

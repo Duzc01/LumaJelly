@@ -233,29 +233,36 @@ fun PlayerScreen(
             label = "skipPillDodge"
         )
         if (!viewModel.controlsLocked) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(end = edgeEnd, bottom = edgeBottom + skipBottomPadding),
-                contentAlignment = Alignment.BottomEnd
-            ) {
-                val countdown = viewModel.countdownRemaining
-                val next = viewModel.nextEpisode
-                if (countdown != null && next != null) {
+            val countdown = viewModel.countdownRemaining
+            val next = viewModel.nextEpisode
+            if (countdown != null && next != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(end = edgeEnd, bottom = edgeBottom + skipBottomPadding),
+                    contentAlignment = Alignment.BottomEnd
+                ) {
                     NextEpisodeCountdownView(
                         viewModel = viewModel,
                         next = next,
                         remaining = countdown
                     )
-                } else {
-                    // A type set to "auto" gets no pill: the user asked for it
-                    // to be handled for them, and the notice explains the jump.
-                    viewModel.activeSegment
-                        ?.takeIf { it.skipMode != "auto" }
-                        ?.let { segment ->
+                }
+            } else {
+                // A type set to "auto" gets no pill: the user asked for it
+                // to be handled for them, and the notice explains the jump.
+                viewModel.activeSegment
+                    ?.takeIf { it.skipMode != "auto" }
+                    ?.let { segment ->
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(start = edgeStart, bottom = edgeBottom + skipBottomPadding),
+                            contentAlignment = Alignment.BottomStart
+                        ) {
                             SkipSegmentButton(viewModel = viewModel, segment = segment)
                         }
-                }
+                    }
             }
         }
 

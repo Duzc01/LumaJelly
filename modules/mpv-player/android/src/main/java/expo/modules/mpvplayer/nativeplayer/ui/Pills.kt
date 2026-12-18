@@ -78,8 +78,8 @@ fun SkipSegmentButton(viewModel: PlayerViewModel, segment: MediaSegmentRecord, e
 
 /**
  * "Intro skipped" notice, shown briefly after an automatic skip. It sits at the
- * top centre because the bottom is taken on both sides — title on the left,
- * skip pill and countdown on the right.
+ * top centre because the bottom is taken on both sides — the skip pill on the
+ * left, the countdown on the right.
  */
 @Composable
 fun SegmentSkippedNotice(text: String) {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MediaTimeSegment } from "@/providers/Downloads/types";
 import { SegmentSkipMode, useSettings } from "@/utils/atoms/settings";
 import { useHaptic } from "./useHaptic";
@@ -59,13 +59,34 @@ export const useSegmentSkipper = ({
   const skipMode: SegmentSkipMode =
     skipModeOverride ?? settings?.[SEGMENT_TO_SETTING[segmentType]] ?? "ask";
 
-  const currentSegment = useMemo(
-    () =>
+  // The segment the user just skipped. Kept for the whole item: a seek can
+  // snap to a keyframe short of endTime (so the reported position stays inside
+  // the segment) and a transcode can bounce the position back into it after
+  // leaving. The button goes away on the tap, not when the playhead catches up.
+  const [dismissedSegment, setDismissedSegment] =
+    useState<MediaTimeSegment | null>(null);
+
+  // A new segment list means a new item (or changed markers): forget the
+  // dismissal, or an identical intro range on the next episode stays hidden.
+  useEffect(() => {
+    setDismissedSegment(null);
+  }, [segments]);
+
+  const currentSegment = useMemo(() => {
+    const match =
       segments.find(
         (s) => currentTime >= s.startTime && currentTime < s.endTime,
-      ) ?? null,
-    [segments, currentTime],
-  );
+      ) ?? null;
+    if (
+      match &&
+      dismissedSegment &&
+      match.startTime === dismissedSegment.startTime &&
+      match.endTime === dismissedSegment.endTime
+    ) {
+      return null;
+    }
+    return match;
+  }, [segments, currentTime, dismissedSegment]);
 
   // Refs keep skipSegment's identity stable across seek/haptic changes
   // (haptic is unstable when disabled), so the consumer's auto-skip effect
@@ -80,6 +101,10 @@ export const useSegmentSkipper = ({
   const skipSegment = useCallback(
     (useHaptics = true) => {
       if (!currentSegment || skipMode === "none") return;
+
+      // Dismiss before seeking: the player may land on a keyframe still inside
+      // the segment, and the button must not stay up for that.
+      setDismissedSegment(currentSegment);
 
       // Outro endTime sometimes exceeds the actual file duration. Keep a 2s
       // buffer so the player's natural end-of-video flow (next-episode

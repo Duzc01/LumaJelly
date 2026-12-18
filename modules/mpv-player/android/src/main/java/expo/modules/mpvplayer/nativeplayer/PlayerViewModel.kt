@@ -339,6 +339,12 @@ class PlayerViewModel : PlayerEngine.Delegate {
     var skippedSegmentNotice by mutableStateOf<String?>(null)
     /** One automatic skip per segment: re-entering it must not seek again. */
     private val autoSkippedSegmentIds = mutableSetOf<String>()
+    /**
+     * Segments the user tapped skip on. Hidden for the whole item: a seek can
+     * land on a keyframe short of endSec, leaving the playhead inside the
+     * segment, so the pill must go away on the tap rather than on position.
+     */
+    private val dismissedSegmentIds = mutableSetOf<String>()
     /** When playback last became stable, for the auto-skip arming delay. */
     private var autoSkipStableSince: Long? = null
     private var noticeJob: Job? = null
@@ -544,6 +550,7 @@ class PlayerViewModel : PlayerEngine.Delegate {
         if (newItemId == null || newItemId != currentItemId) {
             countdownCanceled = false
             countdownFired = false
+            dismissedSegmentIds.clear()
             subtitleDelay = 0.0
             audioDelay = 0.0
             volumeBoostPercent = 100
@@ -687,6 +694,7 @@ class PlayerViewModel : PlayerEngine.Delegate {
 
     private fun resetAutoSkipState() {
         autoSkippedSegmentIds.clear()
+        dismissedSegmentIds.clear()
         autoSkipStableSince = null
         noticeJob?.cancel()
         skippedSegmentNotice = null
@@ -1335,7 +1343,10 @@ class PlayerViewModel : PlayerEngine.Delegate {
         if (syncPlayActive) return
         // The list arrives in priority order (Commercial > Recap > Intro >
         // Preview > Outro), so the first match is the one to act on.
-        val matched = segments.firstOrNull { pos >= it.startSec && pos < it.endSec }
+        val matched = segments.firstOrNull {
+            pos >= it.startSec && pos < it.endSec &&
+                (dismissedSegmentIds.isEmpty() || segmentId(it) !in dismissedSegmentIds)
+        }
         activeSegment = matched
 
         // Auto-skip, mirroring the JS and iOS drivers: one segment at a time,
@@ -1400,8 +1411,15 @@ class PlayerViewModel : PlayerEngine.Delegate {
     fun skipActiveSegment() {
         val segment = activeSegment ?: return
         haptic()
+        // Hide the pill on the tap: the seek may land on a keyframe short of
+        // endSec, leaving the playhead inside the segment.
+        dismissedSegmentIds.add(segmentId(segment))
+        activeSegment = null
         skip(segment, automatic = false)
     }
+
+    private fun segmentId(segment: MediaSegmentRecord): String =
+        "${segment.type}:${segment.startSec}-${segment.endSec}"
 
     private fun skip(segment: MediaSegmentRecord, automatic: Boolean) {
         // Do NOT disarm the countdown for an outro skip. Seeking lands short of

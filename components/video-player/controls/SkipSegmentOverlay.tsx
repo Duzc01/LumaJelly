@@ -1,7 +1,7 @@
 import type { FC } from "react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, useWindowDimensions } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -61,8 +61,9 @@ const useDelayedHide = (value: boolean, duration: number): boolean => {
 
 /**
  * Floating Skip Intro / Skip Credits buttons shown independently of the
- * player controls. Smoothly dodges above the bottom bar when controls appear,
- * matching Hills' spring offset transition.
+ * player controls. They sit on the left edge while the next-episode countdown
+ * keeps the right corner. Smoothly dodges above the bottom bar when controls
+ * appear, matching Hills' spring offset transition.
  */
 export const SkipSegmentOverlay: FC<Props> = ({
   showSkipButton,
@@ -126,25 +127,27 @@ export const SkipSegmentOverlay: FC<Props> = ({
   }));
 
   const bottom = insets.bottom + SKIP_OVERLAY_OFFSET.HIDDEN;
+  const left = resolveHorizontalEdgeInset(insets.left);
   const right = resolveHorizontalEdgeInset(insets.right);
 
   return (
     <Animated.View
-      style={[styles.container, { right, bottom }, animatedStyle]}
+      testID='skip-segment-overlay'
+      style={[styles.container, { left, right, bottom }, animatedStyle]}
       pointerEvents={visible ? "box-none" : "none"}
     >
-      <SkipButton
-        showButton={renderSkip}
-        onPress={skipIntro}
-        buttonText={skipButtonText ?? t("player.skip_intro")}
-      />
-      <SkipButton
-        showButton={renderCredit}
-        onPress={skipCredit}
-        buttonText={skipCreditButtonText ?? t("player.skip_credits")}
-      />
-      {/* Lives here (not in BottomControls) so it shares the skip buttons'
-          exact position and can never overlap them. */}
+      <View testID='skip-segment-buttons' style={styles.skipGroup}>
+        <SkipButton
+          showButton={renderSkip}
+          onPress={skipIntro}
+          buttonText={skipButtonText ?? t("player.skip_intro")}
+        />
+        <SkipButton
+          showButton={renderCredit}
+          onPress={skipCredit}
+          buttonText={skipCreditButtonText ?? t("player.skip_credits")}
+        />
+      </View>
       <NextEpisodeCountDownButton
         show={showNextEpisode}
         autoAdvance={autoAdvanceNextEpisode}
@@ -163,7 +166,12 @@ const styles = StyleSheet.create({
   container: {
     position: "absolute",
     flexDirection: "row",
-    gap: 8,
+    alignItems: "flex-end",
+    justifyContent: "space-between",
     zIndex: 15,
+  },
+  skipGroup: {
+    flexDirection: "row",
+    gap: 8,
   },
 });

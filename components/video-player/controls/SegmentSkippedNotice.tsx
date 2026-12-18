@@ -22,8 +22,8 @@ interface Props {
 
 const ANIM_DURATION = 200;
 // Sits at the top, horizontally centred. The bottom of the player is taken on
-// both sides: the title block on the left, the skip pill and countdown on the
-// right. The top strip only holds the header icons, which hug the corners.
+// both sides: the skip pill on the left, the countdown on the right. The top
+// strip only holds the header icons, which hug the corners.
 const TOP_OFFSET = 16;
 
 /**
