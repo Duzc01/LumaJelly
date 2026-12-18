@@ -26,7 +26,6 @@ import { CurrentSeries } from "@/components/series/CurrentSeries";
 import { SeasonEpisodesCarousel } from "@/components/series/SeasonEpisodesCarousel";
 import { SyncPlayButton } from "@/components/syncplay/SyncPlayButton";
 import { SyncPlayQueueButton } from "@/components/syncplay/SyncPlayQueueButton";
-import { FLOATING_TAB_BAR_CLEARANCE } from "@/constants/BottomNav";
 import { LOGO_HEIGHT } from "@/constants/Images";
 import { useDetailPlayOptions } from "@/hooks/useDetailPlayOptions";
 import { useImageColorsReturn } from "@/hooks/useImageColorsReturn";
@@ -276,7 +275,7 @@ const ItemContentMobile: React.FC<ItemContentProps> = ({
       >
         <View
           className='flex flex-col bg-transparent shrink'
-          style={{ paddingBottom: FLOATING_TAB_BAR_CLEARANCE }}
+          style={{ paddingBottom: insets.bottom + 24 }}
         >
           <View className='flex flex-col px-4 w-full pt-2 mb-2 shrink'>
             <ItemHeader item={item} className='mb-2' />

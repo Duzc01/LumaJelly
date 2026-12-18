@@ -334,9 +334,7 @@ describe("WatchingHub", () => {
     }
 
     await fireEvent.press(screen.getByTestId("watching-header-search"));
-    expect(mockRouterPush).toHaveBeenCalledWith(
-      "/(auth)/(tabs)/(watching)/search",
-    );
+    expect(mockRouterPush).toHaveBeenCalledWith("/(auth)/search");
 
     await fireEvent.press(screen.getByTestId("watching-filter-option-movie"));
     expect(screen.getByTestId("watching-filter-active-dot")).toBeTruthy();

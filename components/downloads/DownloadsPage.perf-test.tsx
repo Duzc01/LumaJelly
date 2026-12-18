@@ -2,7 +2,7 @@ import "@/augmentations/number";
 import { act, screen } from "@testing-library/react-native";
 import { atom } from "jotai";
 import { measureRenders } from "reassure";
-import DownloadsPage from "@/app/(auth)/(tabs)/(home)/downloads/index";
+import DownloadsPage from "@/app/(auth)/downloads/index";
 import type { DownloadedItem } from "@/providers/Downloads/types";
 import { makeItems } from "@/test-utils/baseItems";
 import { resetPerfRunState } from "@/test-utils/perfRun";

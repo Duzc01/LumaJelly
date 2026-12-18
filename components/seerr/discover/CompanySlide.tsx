@@ -1,4 +1,3 @@
-import { useSegments } from "expo-router";
 import type React from "react";
 import { useCallback } from "react";
 import { TouchableOpacity, type ViewProps } from "react-native";
@@ -12,18 +11,16 @@ import { COMPANY_LOGO_IMAGE_FILTER, type Network } from "@/utils/seerr/data";
 const CompanySlide: React.FC<
   { data: Network[] | Studio[] } & SlideProps & ViewProps
 > = ({ slide, data, ...props }) => {
-  const segments = useSegments();
   const { seerrApi } = useSeerr();
   const router = useRouter();
-  const from = (segments as string[])[2] || "(home)";
 
   const navigate = useCallback(
     ({ id, image, name }: Network | Studio) =>
       router.push({
-        pathname: `/(auth)/(tabs)/${from}/seerr/company/${id}` as any,
+        pathname: `/(auth)/seerr/company/${id}` as any,
         params: { id, image, name, type: slide.type },
       }),
-    [slide],
+    [router, slide],
   );
 
   return (

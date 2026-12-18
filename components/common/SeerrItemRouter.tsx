@@ -1,9 +1,7 @@
-import { useSegments } from "expo-router";
 import type React from "react";
 import { type PropsWithChildren } from "react";
 import { TouchableOpacity, type TouchableOpacityProps } from "react-native";
 import useRouter from "@/hooks/useAppRouter";
-import { seerrTabGroup } from "@/utils/seerr/navigation";
 import type {
   MovieDetails,
   MovieResult,
@@ -32,10 +30,6 @@ export const TouchableSeerrRouter: React.FC<PropsWithChildren<Props>> = ({
   ...props
 }) => {
   const router = useRouter();
-  const segments = useSegments();
-
-  const from = seerrTabGroup(segments as string[]);
-  if (!from) return null;
 
   return (
     <TouchableOpacity
@@ -43,7 +37,7 @@ export const TouchableSeerrRouter: React.FC<PropsWithChildren<Props>> = ({
         if (!result) return;
 
         router.push({
-          pathname: `/(auth)/(tabs)/${from}/seerr/page`,
+          pathname: "/(auth)/seerr/page",
           // @ts-expect-error
           params: {
             ...result,

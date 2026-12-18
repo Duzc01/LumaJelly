@@ -1,4 +1,3 @@
-import { useSegments } from "expo-router";
 import type React from "react";
 import { useCallback } from "react";
 import { TouchableOpacity, type ViewProps } from "react-native";
@@ -11,18 +10,16 @@ import { genreColorMap } from "@/utils/seerr/data";
 import type { GenreSliderItem } from "@/utils/seerr/types";
 
 const GenreSlide: React.FC<SlideProps & ViewProps> = ({ slide, ...props }) => {
-  const segments = useSegments();
   const { seerrApi } = useSeerr();
   const router = useRouter();
-  const from = (segments as string[])[2] || "(home)";
 
   const navigate = useCallback(
     (genre: GenreSliderItem) =>
       router.push({
-        pathname: `/(auth)/(tabs)/${from}/seerr/genre/${genre.id}` as any,
+        pathname: `/(auth)/seerr/genre/${genre.id}` as any,
         params: { type: slide.type, name: genre.name },
       }),
-    [slide],
+    [router, slide],
   );
 
   const { data } = useSeerrGenreSliders(slide);

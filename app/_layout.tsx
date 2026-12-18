@@ -19,6 +19,10 @@ import { GlobalModal } from "@/components/GlobalModal";
 import { OfflineProgressSync } from "@/components/OfflineProgressSync";
 import { PendingAccountSaveModal } from "@/components/PendingAccountSaveModal";
 import { SeerrAutoLogin } from "@/components/seerr/SeerrAutoLogin";
+import {
+  rootSecondaryScreenOptions,
+  stackScreenOptions,
+} from "@/components/stacks/NestedTabPageStack";
 import { SyncPlayPlaybackBridge } from "@/components/syncplay/SyncPlayPlaybackBridge";
 import { TV_LAUNCH_BACKGROUND_COLOR } from "@/constants/TVLaunch";
 import { ActionSheetInsets } from "@/hooks/useActionSheet";
@@ -86,7 +90,7 @@ import * as SplashScreen from "expo-splash-screen";
 import * as TaskManager from "expo-task-manager";
 import { Provider as JotaiProvider, useAtomValue } from "jotai";
 import { useEffect } from "react";
-import { I18nextProvider } from "react-i18next";
+import { I18nextProvider, useTranslation } from "react-i18next";
 import { Appearance, LogBox } from "react-native";
 import { SystemBars } from "react-native-edge-to-edge";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -321,6 +325,7 @@ const mmkvPersister = withoutPersistedMutations(
 );
 
 function Layout() {
+  const { t } = useTranslation();
   const { settings } = useSettings();
   const settingsLoaded = useAtomValue(settingsAtom) !== null;
   const _segments = useSegments();
@@ -396,16 +401,7 @@ function Layout() {
                                           <CastFailureNotice />
                                         )}
                                         <Stack
-                                          screenOptions={{
-                                            headerTintColor: "white",
-                                            headerTransparent: true,
-                                            headerStyle: {
-                                              backgroundColor: "transparent",
-                                            },
-                                            headerShadowVisible: false,
-                                            headerBlurEffect: "none",
-                                            statusBarStyle: "light",
-                                          }}
+                                          screenOptions={stackScreenOptions}
                                         >
                                           <Stack.Screen
                                             name='(auth)/(tabs)'
@@ -415,10 +411,19 @@ function Layout() {
                                               header: () => null,
                                             }}
                                           />
+                                          {Object.entries(
+                                            rootSecondaryScreenOptions(t),
+                                          ).map(([name, options]) => (
+                                            <Stack.Screen
+                                              key={name}
+                                              name={name}
+                                              options={options}
+                                            />
+                                          ))}
                                           <Stack.Screen
                                             name='(auth)/servers'
                                             options={{
-                                              title: i18n.t("servers.title"),
+                                              title: t("servers.title"),
                                               headerShown: !Platform.isTV,
                                               headerBackButtonDisplayMode:
                                                 "minimal",
@@ -427,8 +432,7 @@ function Layout() {
                                           <Stack.Screen
                                             name='(auth)/add-server'
                                             options={{
-                                              title:
-                                                i18n.t("servers.add_server"),
+                                              title: t("servers.add_server"),
                                               headerShown: !Platform.isTV,
                                               headerBackButtonDisplayMode:
                                                 "minimal",

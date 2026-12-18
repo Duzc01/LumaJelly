@@ -1,4 +1,4 @@
-// Spec for app/(auth)/(tabs)/(libraries)/[libraryId].tsx. It lives here rather
+// Spec for app/(auth)/[libraryId].tsx. It lives here rather
 // than next to the page because Expo Router turns every file under app/ into a
 // route. The TV list and toolbar render through the native component doubles.
 import {
@@ -272,8 +272,7 @@ const renderLibrary = async (
   const store = createStore();
   store.set(apiAtom, api as never);
   // Required here so the platform each test sets is the one the page sees.
-  const LibraryPage =
-    require("@/app/(auth)/(tabs)/(libraries)/[libraryId]").default;
+  const LibraryPage = require("@/app/(auth)/[libraryId]").default;
   await render(
     <QueryClientProvider client={client}>
       <JotaiProvider store={store}>

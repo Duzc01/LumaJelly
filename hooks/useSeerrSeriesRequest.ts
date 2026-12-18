@@ -1,5 +1,4 @@
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client";
-import { useSegments } from "expo-router";
 import { useAtomValue } from "jotai";
 import { useMemo } from "react";
 import { Dimensions, Platform } from "react-native";
@@ -11,7 +10,6 @@ import { useSeerr } from "@/hooks/useSeerr";
 import { apiAtom } from "@/providers/JellyfinProvider";
 import { useOfflineMode } from "@/providers/OfflineModeProvider";
 import { getItemImageUrl } from "@/utils/jellyfin/image/getItemImageUrl";
-import { seerrTabGroupOrHome } from "@/utils/seerr/navigation";
 import { canRequestTv } from "@/utils/seerr/requests";
 import { seerrSeriesPageParams } from "@/utils/seerr/seriesRequest";
 
@@ -31,8 +29,6 @@ export const useSeerrSeriesRequest = (
   // Seerr page this opens can never answer its details query.
   const { isConnected } = useNetworkStatus();
   const router = useRouter();
-  const segments = useSegments();
-  const from = seerrTabGroupOrHome(segments as string[]);
 
   return useMemo(() => {
     if (!seerrApi || isOffline || !isConnected) return undefined;
@@ -57,9 +53,9 @@ export const useSeerrSeriesRequest = (
         getItemImageUrl(api, item, "poster", { width: posterWidth }) ?? "";
 
       router.push({
-        pathname: `/(auth)/(tabs)/${from}/seerr/page`,
+        pathname: "/(auth)/seerr/page",
         params: { ...baseParams, posterSrc },
       });
     };
-  }, [seerrApi, seerrUser, isOffline, isConnected, item, api, router, from]);
+  }, [seerrApi, seerrUser, isOffline, isConnected, item, api, router]);
 };

@@ -41,7 +41,7 @@ export const TVCompanySlide: React.FC<{
           )}
           onPress={() =>
             router.push({
-              pathname: "/(auth)/(tabs)/(search)/seerr/company/[companyId]",
+              pathname: "/(auth)/seerr/company/[companyId]",
               params: {
                 companyId: String(company.id),
                 id: String(company.id),

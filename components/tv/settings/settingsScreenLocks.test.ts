@@ -6,10 +6,7 @@ import path from "node:path";
  * control gets disabledByAdmin. Without it the control looks free, and pressing it
  * does nothing, since updateSettings drops a locked key.
  */
-const SCREEN = path.join(
-  __dirname,
-  "../../../app/(auth)/(tabs)/(more)/settings.tv.tsx",
-);
+const SCREEN = path.join(__dirname, "../../../app/(auth)/settings.tv.tsx");
 
 /**
  * Settings the plugin can lock whose control on this screen shows no lock yet. They

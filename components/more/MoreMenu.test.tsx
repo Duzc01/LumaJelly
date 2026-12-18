@@ -100,10 +100,10 @@ describe("More menu, phone", () => {
 
     for (const [label, href] of [
       ["home.downloads.downloads_title", "/(auth)/downloads"],
-      ["tabs.favorites", "/(auth)/(tabs)/(more)/favorites"],
-      ["watchlists.title", "/(auth)/(tabs)/(more)/watchlists"],
-      ["home.sessions.title", "/(auth)/(tabs)/(more)/sessions"],
-      ["tabs.settings", "/(auth)/(tabs)/(more)/settings"],
+      ["tabs.favorites", "/(auth)/favorites"],
+      ["watchlists.title", "/(auth)/watchlists"],
+      ["home.sessions.title", "/(auth)/sessions"],
+      ["tabs.settings", "/(auth)/settings"],
     ]) {
       await fireEvent.press(screen.getByText(label));
       expect(mockPush).toHaveBeenLastCalledWith(href);

@@ -258,10 +258,12 @@ bun run ios:install-metal-toolchain   # Fixes "missing Metal Toolchain" build er
   More, a menu for what it has no room for: downloads, favorites, watchlists, custom links,
   sessions and settings. Search opens from Home's header on phone. The TV bar has room
   for every section, so favorites, watchlists and settings stay tabs there, in the
-  `(tv-*)` groups, and More is hidden (`utils/tvTabs.ts`). Routes shared by several
-  tabs live in the combined group
-  `(home,libraries,search,more,watching,tv-favorites,tv-watchlists)`. No tab group may sort
-  before `(home)`, see `shared-route-from-outside-tabs-lands-in-first-group`.
+  `(tv-*)` groups, and More is hidden (`utils/tvTabs.ts`). Each tab group holds only its
+  root `index` screen; all secondary pages (details, libraries, search, downloads,
+  favorites, watchlists, settings, servers, Seerr, Live TV, music/audiobook libraries)
+  live directly under `app/(auth)/` on the root `<Stack>` so they cover the tab bar
+  instead of duplicating stacks across tabs. No tab group may sort before `(home)`, see
+  `shared-route-from-outside-tabs-lands-in-first-group`.
 - **IMPORTANT**: use `useAppRouter` from `@/hooks/useAppRouter`, never `useRouter` or the
   static `router` from `expo-router`. The wrapper preserves offline mode across
   navigation.

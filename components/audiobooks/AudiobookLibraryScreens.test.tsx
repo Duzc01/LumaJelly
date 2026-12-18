@@ -1,8 +1,8 @@
 import { act, render, screen } from "@testing-library/react-native";
-import AudiobookAuthorScreen from "@/app/(auth)/(tabs)/(home,libraries,search,more,watching,tv-favorites,tv-watchlists)/audiobooks/author/[author]";
-import AudiobookAuthorsScreen from "@/app/(auth)/(tabs)/(libraries)/audiobooks/[libraryId]/authors";
-import AudiobookBooksScreen from "@/app/(auth)/(tabs)/(libraries)/audiobooks/[libraryId]/books";
-import AudiobookListenNowScreen from "@/app/(auth)/(tabs)/(libraries)/audiobooks/[libraryId]/listen";
+import AudiobookAuthorsScreen from "@/app/(auth)/audiobooks/[libraryId]/authors";
+import AudiobookBooksScreen from "@/app/(auth)/audiobooks/[libraryId]/books";
+import AudiobookListenNowScreen from "@/app/(auth)/audiobooks/[libraryId]/listen";
+import AudiobookAuthorScreen from "@/app/(auth)/audiobooks/author/[author]";
 import { AUDIOBOOK_DOWNLOADS_KEY } from "@/constants/Audiobooks";
 import { type Audiobook, bookFromParts } from "@/utils/audiobooks/books";
 import {

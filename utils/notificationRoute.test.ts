@@ -19,25 +19,25 @@ describe("where a notification takes the app", () => {
   });
   test("a movie opens its page", () => {
     expect(notificationRoute({ type: "Movie", id: "abc" })).toBe(
-      "/(auth)/(tabs)/(home)/items/page?id=abc",
+      "/(auth)/items/page?id=abc",
     );
   });
 
   test("one episode opens its page", () => {
     expect(
       notificationRoute({ type: "Episode", id: "ep1", seriesId: "s1" }),
-    ).toBe("/(auth)/(tabs)/(home)/items/page?id=ep1");
+    ).toBe("/(auth)/items/page?id=ep1");
   });
 
   test("a season's worth of episodes opens the series at that season", () => {
     expect(
       notificationRoute({ type: "Episode", seriesId: "s1", seasonIndex: 2 }),
-    ).toBe("/(auth)/(tabs)/(home)/series/s1?seasonIndex=2");
+    ).toBe("/(auth)/series/s1?seasonIndex=2");
   });
 
   test("without a season index it opens the series", () => {
     expect(notificationRoute({ type: "Episode", seriesId: "s1" })).toBe(
-      "/(auth)/(tabs)/(home)/series/s1",
+      "/(auth)/series/s1",
     );
   });
 
@@ -68,7 +68,7 @@ describe("where a notification takes the app", () => {
         seriesId: "series-1",
         seasonIndex: hostile,
       }),
-    ).toBe("/(auth)/(tabs)/(home)/series/series-1");
+    ).toBe("/(auth)/series/series-1");
 
     expect(
       notificationRoute({ type: "movie", id: 42 as unknown as string }),
@@ -82,7 +82,7 @@ describe("where a notification takes the app", () => {
         seriesId: "series-1",
         seasonIndex: 2,
       }),
-    ).toBe("/(auth)/(tabs)/(home)/series/series-1?seasonIndex=2");
+    ).toBe("/(auth)/series/series-1?seasonIndex=2");
 
     expect(
       notificationRoute({
@@ -90,7 +90,7 @@ describe("where a notification takes the app", () => {
         seriesId: "series-1",
         seasonIndex: "2",
       }),
-    ).toBe("/(auth)/(tabs)/(home)/series/series-1?seasonIndex=2");
+    ).toBe("/(auth)/series/series-1?seasonIndex=2");
   });
 });
 
@@ -108,7 +108,7 @@ describe("where an answer to a notification takes the app", () => {
   test("a plain tap opens what the notification is about", () => {
     expect(isPlainTap(answer(PLAIN_TAP), PLAIN_TAP)).toBe(true);
     expect(responseRoute(answer(PLAIN_TAP), PLAIN_TAP)).toBe(
-      "/(auth)/(tabs)/(home)/items/page?id=abc",
+      "/(auth)/items/page?id=abc",
     );
   });
 

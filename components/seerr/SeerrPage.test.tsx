@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import type React from "react";
 import "@/augmentations";
-import Page from "@/app/(auth)/(tabs)/(home,libraries,search,more,watching,tv-favorites,tv-watchlists)/seerr/page";
+import Page from "@/app/(auth)/seerr/page";
 import { QueryWrapper } from "@/test-utils/queryWrapper";
 import { appRouter } from "@/test-utils/stubModules";
 import { MediaType, type TvDetails } from "@/utils/seerr/types";
@@ -156,7 +156,7 @@ describe("Seerr page on a lightweight Request-more arrival", () => {
     await fireEvent.press(await screen.findByText("common.play"));
 
     expect(appRouter.push).toHaveBeenCalledWith({
-      pathname: "/(auth)/(tabs)/(more)/series/[id]",
+      pathname: "/(auth)/series/[id]",
       params: { id: "jf-1" },
     });
   });

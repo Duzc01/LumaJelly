@@ -1,4 +1,4 @@
-// Spec for app/(auth)/(tabs)/(home,libraries,search,more,watching,tv-favorites,tv-watchlists)/series/[id].tsx.
+// Spec for app/(auth)/series/[id].tsx.
 // It lives here rather than next to the page because Expo Router turns every
 // file under app/ into a route. Whether the page draws is under test: the
 // sections it holds are stubbed, and useSeriesQueries has its own spec.
@@ -164,8 +164,7 @@ const renderPage = async (
   capturedSeasonPickerProps = {};
   mockPlayMedia.mockReset();
   mockRouterPush.mockReset();
-  const Page =
-    require("@/app/(auth)/(tabs)/(home,libraries,search,more,watching,tv-favorites,tv-watchlists)/series/[id]").default;
+  const Page = require("@/app/(auth)/series/[id]").default;
   await render(<Page />, { wrapper: JotaiQueryWrapper });
   return Page;
 };

@@ -3,7 +3,7 @@ import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
 import { getTopShelfItemPath } from "./itemPath";
 import { buildTVDiscoveryPayload } from "./payload";
 
-const HOME = "/(auth)/(tabs)/(home)";
+const HOME = "/(auth)";
 
 const api = { basePath: "https://jellyfin.example" } as Api;
 

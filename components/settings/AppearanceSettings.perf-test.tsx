@@ -1,6 +1,6 @@
 import { act, fireEvent, screen } from "@testing-library/react-native";
 import { measureRenders } from "reassure";
-import AppearancePage from "@/app/(auth)/(tabs)/(more)/settings/appearance/page";
+import AppearancePage from "@/app/(auth)/settings/appearance/page";
 import { resetPerfRunState } from "@/test-utils/perfRun";
 import { createPerfWrapper } from "@/test-utils/queryWrapper";
 

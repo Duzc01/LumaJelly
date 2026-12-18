@@ -62,11 +62,14 @@ const routes = [
   "studios/[studioId]",
   "items/page",
   "series/[id]",
+  "collections/[collectionId]",
+  "[libraryId]",
   "music/album/[albumId]",
   "music/artist/[artistId]",
   "music/playlist/[playlistId]",
   "audiobooks/book/[bookId]",
   "audiobooks/author/[author]",
+  "favorites/see-all",
   // The Seerr page opens from library series pages too, not only from search —
   // an undeclared screen falls back to the route name as its title.
   "seerr/page",
@@ -79,6 +82,16 @@ const routes = [
 export const nestedTabPageScreenOptions: Record<string, ICommonScreenOptions> =
   Object.fromEntries(routes.map((route) => [route, commonScreenOptions]));
 
+const withAuthPrefix = (
+  entries: Record<string, ICommonScreenOptions>,
+): Record<string, ICommonScreenOptions> =>
+  Object.fromEntries(
+    Object.entries(entries).map(([name, options]) => [
+      `(auth)/${name}`,
+      options,
+    ]),
+  );
+
 const watchlistSheetOptions: ICommonScreenOptions = {
   presentation: "modal",
   headerShown: !Platform.isTV,
@@ -88,9 +101,7 @@ const watchlistSheetOptions: ICommonScreenOptions = {
 };
 
 /**
- * The watchlist create and edit sheets. They sit in the shared group with the
- * watchlist itself, so they open over the tab that asked for them instead of
- * switching to another one.
+ * The watchlist create and edit sheets, presented as modals on the root stack.
  */
 export const watchlistSheetScreenOptions = (
   t: TFunction,
@@ -103,4 +114,65 @@ export const watchlistSheetScreenOptions = (
     ...watchlistSheetOptions,
     title: t("watchlists.edit_title"),
   },
+});
+
+const titledScreen = (title: string): ICommonScreenOptions => ({
+  title,
+  headerShown: !Platform.isTV,
+  ...transparentHeaderOptions,
+});
+
+/**
+ * Every secondary screen pushed over the tab bar on the root `(auth)` stack.
+ * Keeping all sub-pages here prevents each tab from accumulating its own
+ * duplicate stack of detail screens and hides the floating tab bar underneath.
+ */
+export const rootSecondaryScreenOptions = (
+  t: TFunction,
+): Record<string, ICommonScreenOptions> => ({
+  ...withAuthPrefix(nestedTabPageScreenOptions),
+  ...withAuthPrefix(watchlistSheetScreenOptions(t)),
+  "(auth)/search": titledScreen(t("tabs.search")),
+  "(auth)/downloads/index": titledScreen(t("home.downloads.downloads_title")),
+  "(auth)/upcoming": titledScreen(t("upcoming.title")),
+  "(auth)/favorites/index": titledScreen(t("tabs.favorites")),
+  "(auth)/watchlists/index": titledScreen(t("watchlists.title")),
+  "(auth)/sessions/index": titledScreen(t("home.sessions.title")),
+  "(auth)/settings": titledScreen(t("home.settings.settings_title")),
+  "(auth)/companion-login": titledScreen(t("companion_login.title")),
+  "(auth)/settings/playback-controls/page": titledScreen(
+    t("home.settings.playback_controls.title"),
+  ),
+  "(auth)/settings/audio-subtitles/page": titledScreen(
+    t("home.settings.audio_subtitles.title"),
+  ),
+  "(auth)/settings/segment-skip/page": titledScreen(
+    t("home.settings.other.segment_skip_settings"),
+  ),
+  "(auth)/settings/appearance/page": titledScreen(
+    t("home.settings.appearance.title"),
+  ),
+  "(auth)/settings/music/page": titledScreen(t("home.settings.music.title")),
+  "(auth)/settings/audiobooks/page": titledScreen(t("audiobooks.title")),
+  "(auth)/settings/appearance/hide-libraries/page": titledScreen(
+    t("home.settings.other.hide_libraries"),
+  ),
+  "(auth)/settings/hide-libraries/page": titledScreen(
+    t("home.settings.other.hide_libraries"),
+  ),
+  "(auth)/settings/plugins/page": titledScreen(
+    t("home.settings.plugins.plugins_title"),
+  ),
+  "(auth)/settings/plugins/marlin-search/page": titledScreen("Marlin Search"),
+  "(auth)/settings/plugins/seerr/page": titledScreen("Seerr"),
+  "(auth)/settings/plugins/streamystats/page": titledScreen("Streamystats"),
+  "(auth)/settings/plugins/kefinTweaks/page": titledScreen("KefinTweaks"),
+  "(auth)/settings/intro/page": titledScreen(t("home.settings.intro.title")),
+  "(auth)/settings/logs/page": titledScreen(t("home.settings.logs.logs_title")),
+  "(auth)/settings/network/page": titledScreen(
+    t("home.settings.network.title"),
+  ),
+  "(auth)/settings/notifications/page": titledScreen(
+    t("home.settings.notifications.title"),
+  ),
 });

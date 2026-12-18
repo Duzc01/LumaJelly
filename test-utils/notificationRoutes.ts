@@ -34,14 +34,14 @@ const tree = getRoutes(context, {
 const config = getReactNavigationConfig(tree, true);
 
 for (const [payload, expectedScreen, expectedId] of [
-  [{ type: "Movie", id: "movie" }, "items/page", "movie"],
-  [{ type: "Episode", id: "episode" }, "items/page", "episode"],
+  [{ type: "Movie", id: "movie" }, "(auth)/items/page", "movie"],
+  [{ type: "Episode", id: "episode" }, "(auth)/items/page", "episode"],
   [
     { type: "Episode", seriesId: "series", seasonIndex: 2 },
-    "series/[id]",
+    "(auth)/series/[id]",
     "series",
   ],
-  [{ type: "Episode", seriesId: "series" }, "series/[id]", "series"],
+  [{ type: "Episode", seriesId: "series" }, "(auth)/series/[id]", "series"],
 ] as const) {
   const path = notificationRoute(payload);
   assert.ok(path);

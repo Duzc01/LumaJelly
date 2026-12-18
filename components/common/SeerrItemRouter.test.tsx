@@ -37,23 +37,26 @@ beforeEach(() => {
 });
 
 describe("TouchableSeerrRouter", () => {
-  test("renders inside (more) and navigates within it", async () => {
+  test("renders and pushes the root seerr page", async () => {
     await renderRouter();
 
     await fireEvent.press(screen.getByText("Card"));
 
     expect(appRouter.push).toHaveBeenCalledWith({
-      pathname: "/(auth)/(tabs)/(more)/seerr/page",
+      pathname: "/(auth)/seerr/page",
       params: expect.objectContaining({ mediaTitle: "South Park" }),
     });
   });
 
-  // The TV settings tab never mounts the Seerr routes: a link there opened
-  // nothing, so the card does not render at all.
-  test("renders nothing in (tv-settings)", async () => {
-    mockSegments = ["(auth)", "(tabs)", "(tv-settings)"];
+  test("renders on secondary root routes outside tabs", async () => {
+    mockSegments = ["(auth)", "seerr", "page"];
     await renderRouter();
 
-    expect(screen.queryByText("Card")).toBeNull();
+    await fireEvent.press(screen.getByText("Card"));
+
+    expect(appRouter.push).toHaveBeenCalledWith({
+      pathname: "/(auth)/seerr/page",
+      params: expect.objectContaining({ mediaTitle: "South Park" }),
+    });
   });
 });

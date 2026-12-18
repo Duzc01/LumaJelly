@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
-import { useIsFocused, useLocalSearchParams, useSegments } from "expo-router";
+import { useIsFocused, useLocalSearchParams } from "expo-router";
 import { useAtomValue } from "jotai";
 import React, {
   useCallback,
@@ -51,7 +51,6 @@ import { useTVSeasonSelectModal } from "@/hooks/useTVSeasonSelectModal";
 import { tvIssueModalAtom } from "@/utils/atoms/tvIssueModal";
 import { tvRequestModalAtom } from "@/utils/atoms/tvRequestModal";
 import { tvSeasonSelectModalAtom } from "@/utils/atoms/tvSeasonSelectModal";
-import { seerrTabGroupOrHome } from "@/utils/seerr/navigation";
 import { hasPermission, Permission } from "@/utils/seerr/permissions";
 import type { SeerrDetailRouteParams } from "@/utils/seerr/seriesRequest";
 import type {
@@ -180,8 +179,6 @@ export const TVSeerrPage: React.FC = () => {
   const params = useLocalSearchParams();
   const { t } = useTranslation();
   const router = useRouter();
-  const segments = useSegments();
-  const from = seerrTabGroupOrHome(segments as string[]);
 
   const {
     mediaTitle: titleParam,
@@ -441,17 +438,17 @@ export const TVSeerrPage: React.FC = () => {
     router.push({
       pathname:
         mediaType === MediaType.MOVIE
-          ? `/(auth)/(tabs)/${from}/items/page`
-          : `/(auth)/(tabs)/${from}/series/[id]`,
+          ? "/(auth)/items/page"
+          : "/(auth)/series/[id]",
       params: { id: jellyfinMediaId },
     });
-  }, [details, mediaType, router, from]);
+  }, [details, mediaType, router]);
 
   const handleCastPress = useCallback(
     (personId: number) => {
-      router.push(`/(auth)/(tabs)/${from}/seerr/person/${personId}` as any);
+      router.push(`/(auth)/seerr/person/${personId}` as any);
     },
-    [router, from],
+    [router],
   );
 
   const hasJellyfinMedia = !!details?.mediaInfo?.jellyfinMediaId;

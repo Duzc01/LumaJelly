@@ -5,11 +5,7 @@ import { Platform, View } from "react-native";
 import { HEADER_ICON_SIZE } from "@/components/common/HeaderButton";
 import { HeaderIcon } from "@/components/common/HeaderIcon";
 import { PlatformDropdown } from "@/components/PlatformDropdown";
-import {
-  nestedTabPageScreenOptions,
-  stackScreenOptions,
-  watchlistSheetScreenOptions,
-} from "@/components/stacks/NestedTabPageStack";
+import { stackScreenOptions } from "@/components/stacks/NestedTabPageStack";
 import { useSettings } from "@/utils/atoms/settings";
 
 // Deep entries into this tab — the home "See All" button, or tapping a library /
@@ -197,45 +193,6 @@ export default function IndexLayout() {
                 groups={dropdownGroups}
               />
             ),
-        }}
-      />
-      <Stack.Screen
-        name='[libraryId]'
-        options={{
-          title: "",
-          headerShown: !Platform.isTV,
-          headerBlurEffect: "none",
-          headerTransparent: true,
-          headerStyle: { backgroundColor: "transparent" },
-          headerShadowVisible: false,
-        }}
-      />
-      <Stack.Screen
-        name='upcoming'
-        options={{
-          title: t("upcoming.title"),
-          headerShown: !Platform.isTV,
-          headerBlurEffect: "none",
-          headerTransparent: true,
-          headerStyle: { backgroundColor: "transparent" },
-          headerShadowVisible: false,
-        }}
-      />
-      {Object.entries(nestedTabPageScreenOptions).map(([name, options]) => (
-        <Stack.Screen key={name} name={name} options={options} />
-      ))}
-      {Object.entries(watchlistSheetScreenOptions(t)).map(([name, options]) => (
-        <Stack.Screen key={name} name={name} options={options} />
-      ))}
-      <Stack.Screen
-        name='collections/[collectionId]'
-        options={{
-          title: "",
-          headerShown: !Platform.isTV,
-          headerBlurEffect: "none",
-          headerTransparent: true,
-          headerStyle: { backgroundColor: "transparent" },
-          headerShadowVisible: false,
         }}
       />
     </Stack>

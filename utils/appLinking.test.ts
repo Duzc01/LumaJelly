@@ -120,7 +120,7 @@ test("a one-word link lands on the library screen with that word as its id", () 
 
   expect(routes.at(-1)).toEqual(
     expect.objectContaining({
-      name: "[libraryId]",
+      name: "(auth)/[libraryId]",
       params: expect.objectContaining({ libraryId: "notification.click" }),
     }),
   );

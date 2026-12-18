@@ -270,7 +270,7 @@ export function TVLibraryContent({
       const handlePress = () => {
         if (item.Type === "Playlist") {
           router.push({
-            pathname: "/(auth)/(tabs)/(libraries)/[libraryId]",
+            pathname: "/(auth)/[libraryId]",
             params: { libraryId: item.Id! },
           });
           return;

@@ -33,7 +33,7 @@ const TVRecentlyAddedCard: React.FC<{
       hasTVPreferredFocus={hasTVPreferredFocus}
       onPress={() =>
         router.push({
-          pathname: "/(auth)/(tabs)/(search)/seerr/page",
+          pathname: "/(auth)/seerr/page",
           params: { id: String(media.tmdbId), mediaType: media.mediaType },
         })
       }

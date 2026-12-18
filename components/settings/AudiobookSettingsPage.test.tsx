@@ -5,7 +5,7 @@ import { getDefaultStore } from "jotai";
 import type React from "react";
 import { initReactI18next } from "react-i18next";
 import { Alert, type AlertButton } from "react-native";
-import AudiobookSettingsPage from "@/app/(auth)/(tabs)/(more)/settings/audiobooks/page";
+import AudiobookSettingsPage from "@/app/(auth)/settings/audiobooks/page";
 import { clearMmkv } from "@/test-utils/mmkv";
 import en from "@/translations/en.json";
 import { userAtom } from "@/utils/atoms/api";

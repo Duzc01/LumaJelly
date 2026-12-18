@@ -72,96 +72,111 @@ const IN = (tab: string, ...rest: string[]) => [
 ];
 
 describe("tab routes", () => {
-  test("a page every tab shares opens in the tab it was opened from", () => {
+  test("every secondary detail route opens on the root stack above the tabs", () => {
     expect(landing("/series/1", IN("(home)"))).toEqual({
-      tab: "(home)",
-      screen: "series/[id]",
+      tab: undefined,
+      screen: "(auth)/series/[id]",
     });
-    expect(landing("/series/1", IN("(libraries)", "[libraryId]")).tab).toBe(
-      "(libraries)",
-    );
-    expect(landing("/series/1", IN("(watching)")).tab).toBe("(watching)");
-    expect(landing("/series/1", IN("(search)")).tab).toBe("(search)");
-    expect(landing("/series/1", IN("(more)", "favorites")).tab).toBe("(more)");
+    expect(landing("/series/1", IN("(libraries)"))).toEqual({
+      tab: undefined,
+      screen: "(auth)/series/[id]",
+    });
+    expect(landing("/series/1", IN("(watching)"))).toEqual({
+      tab: undefined,
+      screen: "(auth)/series/[id]",
+    });
+    expect(landing("/series/1", IN("(search)"))).toEqual({
+      tab: undefined,
+      screen: "(auth)/series/[id]",
+    });
+    expect(landing("/series/1", IN("(more)"))).toEqual({
+      tab: undefined,
+      screen: "(auth)/series/[id]",
+    });
+    expect(landing("/items/page", IN("(watching)"))).toEqual({
+      tab: undefined,
+      screen: "(auth)/items/page",
+    });
   });
 
-  // Now Playing's Go to artist and Go to album push such a page from outside
-  // the tabs, as does a link the app is opened with. The router then takes the
-  // first group in file order: that was Favorites, which the phone's bar no
-  // longer shows, and native tabs send a route without a tab back to Home with
-  // the page dropped.
-  test("opened from outside the tabs, it opens on Home", () => {
+  test("music and library detail routes open on the root stack from anywhere", () => {
     expect(landing("/music/artist/1", ["(auth)", "now-playing"])).toEqual({
-      tab: "(home)",
-      screen: "music/artist/[artistId]",
+      tab: undefined,
+      screen: "(auth)/music/artist/[artistId]",
     });
-    expect(landing("/music/album/1", []).tab).toBe("(home)");
+    expect(landing("/music/album/1", [])).toEqual({
+      tab: undefined,
+      screen: "(auth)/music/album/[albumId]",
+    });
+    expect(landing("/lib-1", IN("(libraries)"))).toEqual({
+      tab: undefined,
+      screen: "(auth)/[libraryId]",
+    });
+    expect(landing("/upcoming", IN("(home)"))).toEqual({
+      tab: undefined,
+      screen: "(auth)/upcoming",
+    });
   });
 
-  test("favorites, watchlists, sessions and settings are in the More tab", () => {
+  test("favorites, watchlists, sessions, settings, search and downloads open on the root stack", () => {
     for (const [pathname, screen] of [
-      ["/favorites", "favorites/index"],
-      ["/favorites/see-all", "favorites/see-all"],
-      ["/watchlists", "watchlists/index"],
-      ["/sessions", "sessions/index"],
-      ["/settings", "settings"],
-      ["/settings/logs/page", "settings/logs/page"],
-      ["/companion-login", "companion-login"],
+      ["/favorites", "(auth)/favorites/index"],
+      ["/favorites/see-all", "(auth)/favorites/see-all"],
+      ["/watchlists", "(auth)/watchlists/index"],
+      ["/sessions", "(auth)/sessions/index"],
+      ["/settings", "(auth)/settings"],
+      ["/settings/logs/page", "(auth)/settings/logs/page"],
+      ["/companion-login", "(auth)/companion-login"],
+      ["/downloads", "(auth)/downloads/index"],
+      ["/search", "(auth)/search"],
     ]) {
       expect(landing(pathname, IN("(home)"))).toEqual({
-        tab: "(more)",
+        tab: undefined,
         screen,
       });
     }
   });
 
-  test("a watchlist and its sheets open over the tab that asked for them", () => {
+  test("a watchlist and its sheets open on the root stack", () => {
     expect(landing("/watchlists/7", IN("(home)"))).toEqual({
-      tab: "(home)",
-      screen: "watchlists/[watchlistId]",
+      tab: undefined,
+      screen: "(auth)/watchlists/[watchlistId]",
     });
-    expect(landing("/watchlists/7", IN("(more)", "watchlists")).tab).toBe(
-      "(more)",
-    );
-    expect(
-      landing("/watchlists/create", IN("(search)", "series", "[id]")),
-    ).toEqual({ tab: "(search)", screen: "watchlists/create" });
-    expect(
-      landing(
-        "/watchlists/edit/7",
-        IN("(libraries)", "watchlists", "[watchlistId]"),
-      ),
-    ).toEqual({ tab: "(libraries)", screen: "watchlists/edit/[watchlistId]" });
+    expect(landing("/watchlists/create", IN("(more)"))).toEqual({
+      tab: undefined,
+      screen: "(auth)/watchlists/create",
+    });
+    expect(landing("/watchlists/edit/7", ["(auth)", "watchlists"])).toEqual({
+      tab: undefined,
+      screen: "(auth)/watchlists/edit/[watchlistId]",
+    });
   });
 
-  // TV keeps favorites and watchlists as tabs of their own (utils/tvTabs.ts):
-  // what they open stays in them, as it does in every other tab.
-  test("an item opened from the TV's Favorites or Watchlists tab stays in it", () => {
-    expect(landing("/series/1", IN("(tv-favorites)"))).toEqual({
+  test("tab roots keep only their own index pages", () => {
+    expect(landing("/(auth)/(tabs)/(home)", IN("(home)"))).toEqual({
+      tab: "(home)",
+      screen: "index",
+    });
+    expect(landing("/(auth)/(tabs)/(libraries)", IN("(home)"))).toEqual({
+      tab: "(libraries)",
+      screen: "index",
+    });
+    expect(landing("/(auth)/(tabs)/(watching)", IN("(home)"))).toEqual({
+      tab: "(watching)",
+      screen: "index",
+    });
+    expect(landing("/(auth)/(tabs)/(more)", IN("(home)"))).toEqual({
+      tab: "(more)",
+      screen: "index",
+    });
+    expect(landing("/(auth)/(tabs)/(tv-favorites)", IN("(home)"))).toEqual({
       tab: "(tv-favorites)",
-      screen: "series/[id]",
+      screen: "index",
     });
-    expect(landing("/watchlists/7", IN("(tv-watchlists)"))).toEqual({
+    expect(landing("/(auth)/(tabs)/(tv-watchlists)", IN("(home)"))).toEqual({
       tab: "(tv-watchlists)",
-      screen: "watchlists/[watchlistId]",
+      screen: "index",
     });
-    expect(
-      landing(
-        "/items/page",
-        IN("(tv-watchlists)", "watchlists", "[watchlistId]"),
-      ).tab,
-    ).toBe("(tv-watchlists)");
-  });
-
-  // The page is reached from Home's header button, so it lives on Home only.
-  test("downloads open on Home from anywhere", () => {
-    expect(landing("/downloads", IN("(more)"))).toEqual({
-      tab: "(home)",
-      screen: "downloads/index",
-    });
-    expect(landing("/downloads", IN("(libraries)", "[libraryId]")).tab).toBe(
-      "(home)",
-    );
   });
 
   test("servers and add-server open on the root stack instead of hijacking the More tab", () => {
@@ -176,10 +191,6 @@ describe("tab routes", () => {
     expect(landing("/add-server", IN("(watching)"))).toEqual({
       tab: undefined,
       screen: "(auth)/add-server",
-    });
-    expect(landing("/(auth)/(tabs)/(more)", IN("(home)"))).toEqual({
-      tab: "(more)",
-      screen: "index",
     });
   });
 });

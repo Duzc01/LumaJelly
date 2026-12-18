@@ -1,11 +1,9 @@
-import { useSegments } from "expo-router";
 import type React from "react";
 import { TouchableOpacity, View, type ViewProps } from "react-native";
 import { Text } from "@/components/common/Text";
 import Poster from "@/components/posters/Poster";
 import useRouter from "@/hooks/useAppRouter";
 import { useSeerr } from "@/hooks/useSeerr";
-import { seerrTabGroup } from "@/utils/seerr/navigation";
 
 interface Props {
   id: string;
@@ -23,14 +21,9 @@ const PersonPoster: React.FC<Props & ViewProps> = ({
 }) => {
   const { seerrApi } = useSeerr();
   const router = useRouter();
-  const segments = useSegments();
-  const from = seerrTabGroup(segments as string[]);
-  if (!from) return null;
 
   return (
-    <TouchableOpacity
-      onPress={() => router.push(`/(auth)/(tabs)/${from}/seerr/person/${id}`)}
-    >
+    <TouchableOpacity onPress={() => router.push(`/(auth)/seerr/person/${id}`)}>
       <View className='flex flex-col w-28' {...props}>
         <Poster
           id={id}

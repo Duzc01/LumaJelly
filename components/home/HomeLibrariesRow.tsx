@@ -47,15 +47,15 @@ const CARD_HEIGHT = 88;
 
 export const getLibraryRoute = (library: BaseItemDto): string => {
   if (library.CollectionType === "livetv") {
-    return "/(auth)/(tabs)/(home)/livetv";
+    return "/(auth)/livetv";
   }
   if (library.CollectionType === "music") {
-    return `/(auth)/(tabs)/(libraries)/music/${library.Id}`;
+    return `/(auth)/music/${library.Id}`;
   }
   if (library.CollectionType === "books") {
-    return `/(auth)/(tabs)/(libraries)/audiobooks/${library.Id}`;
+    return `/(auth)/audiobooks/${library.Id}`;
   }
-  return `/(auth)/(tabs)/(libraries)/${library.Id}`;
+  return `/(auth)/${library.Id}`;
 };
 
 type Props = {

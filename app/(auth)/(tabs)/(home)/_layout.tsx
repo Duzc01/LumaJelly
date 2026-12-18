@@ -4,11 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Platform } from "react-native";
 import { HeaderButton } from "@/components/common/HeaderButton";
 import { HomeServerSwitcher } from "@/components/home/HomeServerSwitcher";
-import {
-  nestedTabPageScreenOptions,
-  stackScreenOptions,
-  watchlistSheetScreenOptions,
-} from "@/components/stacks/NestedTabPageStack";
+import { stackScreenOptions } from "@/components/stacks/NestedTabPageStack";
 import useRouter from "@/hooks/useAppRouter";
 
 // Keeps cold boot on the Home tab.
@@ -57,50 +53,11 @@ export default function IndexLayout() {
                 testID='home-header-search'
                 accessibilityRole='button'
                 accessibilityLabel={t("tabs.search")}
-                onPress={() => router.push("/(auth)/(tabs)/(home)/search")}
+                onPress={() => router.push("/(auth)/search")}
               >
                 <Ionicons name='search' size={22} color='#FFFFFF' />
               </HeaderButton>
             ),
-        }}
-      />
-      <Stack.Screen
-        name='search'
-        options={{
-          headerShown: !Platform.isTV,
-          headerTitle: t("tabs.search"),
-          headerBlurEffect: "none",
-          headerTransparent: true,
-          headerStyle: { backgroundColor: "transparent" },
-          headerShadowVisible: false,
-        }}
-      />
-      <Stack.Screen
-        name='downloads/index'
-        options={{
-          headerShown: !Platform.isTV,
-          headerBlurEffect: "none",
-          headerTransparent: true,
-          headerStyle: { backgroundColor: "transparent" },
-          headerShadowVisible: false,
-          title: t("home.downloads.downloads_title"),
-        }}
-      />
-      {Object.entries(nestedTabPageScreenOptions).map(([name, options]) => (
-        <Stack.Screen key={name} name={name} options={options} />
-      ))}
-      {Object.entries(watchlistSheetScreenOptions(t)).map(([name, options]) => (
-        <Stack.Screen key={name} name={name} options={options} />
-      ))}
-      <Stack.Screen
-        name='collections/[collectionId]'
-        options={{
-          title: "",
-          headerShown: !Platform.isTV,
-          headerBlurEffect: "none",
-          headerTransparent: true,
-          headerStyle: { backgroundColor: "transparent" },
-          headerShadowVisible: false,
         }}
       />
     </Stack>

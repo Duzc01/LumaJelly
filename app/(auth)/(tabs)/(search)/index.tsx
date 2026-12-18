@@ -59,7 +59,6 @@ import {
   SeerrSearchSort,
 } from "@/components/seerr/SeerrIndexPage";
 import { ServerFilterChips } from "@/components/servers/ServerFilterChips";
-import { FLOATING_TAB_BAR_CLEARANCE } from "@/constants/BottomNav";
 import { DARK_REFRESH_CONTROL_PROPS, HillsTheme } from "@/constants/Colors";
 import { SEARCH_RESULT_LIMIT } from "@/constants/Search";
 import useRouter from "@/hooks/useAppRouter";
@@ -739,7 +738,7 @@ export default function SearchPage() {
   const handleSeerrMoviePress = useCallback(
     (item: MovieResult) => {
       router.push({
-        pathname: "/(auth)/(tabs)/(search)/seerr/page",
+        pathname: "/(auth)/seerr/page",
         params: {
           mediaTitle: item.title,
           releaseYear: String(new Date(item.releaseDate || "").getFullYear()),
@@ -759,7 +758,7 @@ export default function SearchPage() {
   const handleSeerrTvPress = useCallback(
     (item: TvResult) => {
       router.push({
-        pathname: "/(auth)/(tabs)/(search)/seerr/page",
+        pathname: "/(auth)/seerr/page",
         params: {
           mediaTitle: item.name,
           releaseYear: String(new Date(item.firstAirDate || "").getFullYear()),
@@ -930,9 +929,7 @@ export default function SearchPage() {
       contentContainerStyle={{
         paddingLeft: insets.left,
         paddingRight: insets.right,
-        paddingBottom: Platform.isTV
-          ? 60
-          : insets.bottom + FLOATING_TAB_BAR_CLEARANCE,
+        paddingBottom: Platform.isTV ? 60 : insets.bottom + 24,
       }}
     >
       <View

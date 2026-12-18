@@ -299,7 +299,7 @@ describe("TVSeerrPage routing", () => {
     await fireEvent.press(screen.getByText("common.play"));
 
     expect(appRouter.push).toHaveBeenCalledWith({
-      pathname: "/(auth)/(tabs)/(tv-favorites)/series/[id]",
+      pathname: "/(auth)/series/[id]",
       params: { id: "jf-1" },
     });
   });
@@ -312,9 +312,7 @@ describe("TVSeerrPage routing", () => {
 
     await fireEvent.press(await screen.findByText("Ada Actor"));
 
-    expect(appRouter.push).toHaveBeenCalledWith(
-      "/(auth)/(tabs)/(tv-favorites)/seerr/person/123",
-    );
+    expect(appRouter.push).toHaveBeenCalledWith("/(auth)/seerr/person/123");
   });
 });
 

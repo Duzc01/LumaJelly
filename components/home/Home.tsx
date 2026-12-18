@@ -731,7 +731,7 @@ const HomeMobile = () => {
                       return;
                     }
                     router.push({
-                      pathname: "/(auth)/(tabs)/(libraries)/[libraryId]",
+                      pathname: "/(auth)/[libraryId]",
                       params: {
                         libraryId: section.parentId!,
                         ...recentlyAddedSeeAllParams(section.collectionType),

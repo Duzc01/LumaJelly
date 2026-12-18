@@ -22,22 +22,20 @@ beforeEach(() => {
 });
 
 describe("PersonPoster", () => {
-  test("renders inside (more) and navigates within it", async () => {
+  test("renders and pushes the root seerr person page", async () => {
     await render(<PersonPoster id='42' name='Ada Actor' />);
 
     await fireEvent.press(screen.getByText("Ada Actor"));
 
-    expect(appRouter.push).toHaveBeenCalledWith(
-      "/(auth)/(tabs)/(more)/seerr/person/42",
-    );
+    expect(appRouter.push).toHaveBeenCalledWith("/(auth)/seerr/person/42");
   });
 
-  // The TV settings tab never mounts the Seerr routes: a link there opened
-  // nothing, so the poster does not render at all.
-  test("renders nothing in (tv-settings)", async () => {
-    mockSegments = ["(auth)", "(tabs)", "(tv-settings)"];
+  test("renders on secondary root routes outside tabs", async () => {
+    mockSegments = ["(auth)", "seerr", "page"];
     await render(<PersonPoster id='42' name='Ada Actor' />);
 
-    expect(screen.queryByText("Ada Actor")).toBeNull();
+    await fireEvent.press(screen.getByText("Ada Actor"));
+
+    expect(appRouter.push).toHaveBeenCalledWith("/(auth)/seerr/person/42");
   });
 });

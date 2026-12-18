@@ -1,4 +1,4 @@
-const HOME = "/(auth)/(tabs)/(home)";
+const AUTH = "/(auth)";
 
 // A season number the way the payload builder writes it: digits and nothing
 // else.
@@ -26,7 +26,7 @@ export function getTopShelfItemPath({
   seasonIndex?: string;
 }): string {
   if (type === "Series") {
-    return `${HOME}/series/${encodeURIComponent(id)}`;
+    return `${AUTH}/series/${encodeURIComponent(id)}`;
   }
 
   // The same landing a season card has inside the app (getItemNavigation):
@@ -38,8 +38,8 @@ export function getTopShelfItemPath({
       seasonIndex && SEASON_INDEX.test(seasonIndex)
         ? `?seasonIndex=${seasonIndex}`
         : "";
-    return `${HOME}/series/${encodeURIComponent(seriesId)}${season}`;
+    return `${AUTH}/series/${encodeURIComponent(seriesId)}${season}`;
   }
 
-  return `${HOME}/items/page?id=${encodeURIComponent(id)}`;
+  return `${AUTH}/items/page?id=${encodeURIComponent(id)}`;
 }

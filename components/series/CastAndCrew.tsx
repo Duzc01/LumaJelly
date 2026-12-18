@@ -1,6 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
-import { useSegments } from "expo-router";
 import { useAtom } from "jotai";
 import type React from "react";
 import { useCallback, useMemo } from "react";
@@ -43,10 +42,8 @@ interface Props extends ViewProps {
 
 export const CastAndCrew: React.FC<Props> = ({ item, loading, ...props }) => {
   const [api] = useAtom(apiAtom);
-  const segments = useSegments();
   const { t } = useTranslation();
   const router = useRouter();
-  const from = (segments as string[])[2];
 
   const distinctPeople = useCastCrew(item?.People, { labelRoles: true });
 
@@ -76,8 +73,6 @@ export const CastAndCrew: React.FC<Props> = ({ item, loading, ...props }) => {
     },
     [router],
   );
-
-  if (!from) return null;
 
   if (Platform.isTV) {
     return (

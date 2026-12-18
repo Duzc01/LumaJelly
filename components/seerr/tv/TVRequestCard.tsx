@@ -120,7 +120,7 @@ export const TVRequestCard: React.FC<{
       hasTVPreferredFocus={hasTVPreferredFocus}
       onPress={() =>
         router.push({
-          pathname: "/(auth)/(tabs)/(search)/seerr/page",
+          pathname: "/(auth)/seerr/page",
           params: { id: String(details.id), mediaType },
         })
       }

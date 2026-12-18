@@ -261,10 +261,10 @@ describe("which query families are persisted", () => {
     "components/home/HomeHeroCarousel.tsx",
     "components/library/Libraries.tsx",
     "components/library/LibraryItemCard.tsx",
-    "app/(auth)/(tabs)/(libraries)/music/[libraryId]/suggestions.tsx",
-    "app/(auth)/(tabs)/(libraries)/music/[libraryId]/artists.tsx",
-    "app/(auth)/(tabs)/(libraries)/music/[libraryId]/albums.tsx",
-    "app/(auth)/(tabs)/(libraries)/music/[libraryId]/playlists.tsx",
+    "app/(auth)/music/[libraryId]/suggestions.tsx",
+    "app/(auth)/music/[libraryId]/artists.tsx",
+    "app/(auth)/music/[libraryId]/albums.tsx",
+    "app/(auth)/music/[libraryId]/playlists.tsx",
     // The download badge of each playlist card.
     "components/music/MusicPlaylistCard.tsx",
     // Settings > Audio & Subtitles, mobile and TV.

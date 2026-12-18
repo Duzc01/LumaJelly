@@ -42,7 +42,7 @@ export const TVGenreSlide: React.FC<{
           )}
           onPress={() =>
             router.push({
-              pathname: "/(auth)/(tabs)/(search)/seerr/genre/[genreId]",
+              pathname: "/(auth)/seerr/genre/[genreId]",
               params: {
                 genreId: String(genre.id),
                 type: slide.type,

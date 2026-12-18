@@ -1,5 +1,4 @@
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
-import { useSegments } from "expo-router";
 import { type PropsWithChildren, useCallback } from "react";
 import {
   Platform,
@@ -16,52 +15,52 @@ interface Props extends TouchableOpacityProps {
 const isAudiobookLibrary = (item: BaseItemDto) =>
   !Platform.isTV && "CollectionType" in item && item.CollectionType === "books";
 
-export const itemRouter = (item: BaseItemDto, from: string) => {
+export const itemRouter = (item: BaseItemDto, _from?: string) => {
   if ("CollectionType" in item && item.CollectionType === "livetv") {
-    return `/(auth)/(tabs)/${from}/livetv`;
+    return "/(auth)/livetv";
   }
 
   if ("CollectionType" in item && item.CollectionType === "music") {
-    return `/(auth)/(tabs)/(libraries)/music/${item.Id}`;
+    return `/(auth)/music/${item.Id}`;
   }
 
   // Audiobooks have no TV player: TV keeps the generic library.
   if (isAudiobookLibrary(item)) {
-    return `/(auth)/(tabs)/(libraries)/audiobooks/${item.Id}`;
+    return `/(auth)/audiobooks/${item.Id}`;
   }
 
   if (item.Type === "Series") {
-    return `/(auth)/(tabs)/${from}/series/${item.Id}`;
+    return `/(auth)/series/${item.Id}`;
   }
 
   if (item.Type === "Person") {
-    return `/(auth)/(tabs)/${from}/persons/${item.Id}`;
+    return `/(auth)/persons/${item.Id}`;
   }
 
   if (item.Type === "Studio") {
-    return `/(auth)/(tabs)/${from}/studios/${item.Id}`;
+    return `/(auth)/studios/${item.Id}`;
   }
 
   if (item.Type === "BoxSet") {
-    return `/(auth)/(tabs)/${from}/collections/${item.Id}`;
+    return `/(auth)/collections/${item.Id}`;
   }
 
   if (item.Type === "UserView") {
-    return `/(auth)/(tabs)/${from}/collections/${item.Id}`;
+    return `/(auth)/collections/${item.Id}`;
   }
 
   if (item.Type === "CollectionFolder") {
-    return `/(auth)/(tabs)/(libraries)/${item.Id}`;
+    return `/(auth)/${item.Id}`;
   }
 
   if (item.Type === "Playlist") {
-    return `/(auth)/(tabs)/(libraries)/${item.Id}`;
+    return `/(auth)/${item.Id}`;
   }
 
-  return `/(auth)/(tabs)/${from}/items/page?id=${item.Id}`;
+  return `/(auth)/items/page?id=${item.Id}`;
 };
 
-export const getItemNavigation = (item: BaseItemDto, _from: string) => {
+export const getItemNavigation = (item: BaseItemDto, _from?: string) => {
   if ("CollectionType" in item && item.CollectionType === "livetv") {
     return {
       pathname: "/livetv" as const,
@@ -191,11 +190,8 @@ export const TouchableItemRouter: React.FC<PropsWithChildren<Props>> = ({
   children,
   ...props
 }) => {
-  const segments = useSegments();
   const router = useRouter();
   const showActionSheet = useItemActionSheet(item);
-
-  const from = (segments as string[])[2] || "(home)";
 
   const handlePress = useCallback(() => {
     // Force music libraries to navigate via the explicit string route.
@@ -204,32 +200,21 @@ export const TouchableItemRouter: React.FC<PropsWithChildren<Props>> = ({
       ("CollectionType" in item && item.CollectionType === "music") ||
       isAudiobookLibrary(item)
     ) {
-      router.push(itemRouter(item, from) as any);
+      router.push(itemRouter(item) as any);
       return;
     }
 
-    const navigation = getItemNavigation(item, from);
+    const navigation = getItemNavigation(item);
     router.push(navigation as any);
-  }, [from, item, router]);
+  }, [item, router]);
 
-  if (
-    from === "(home)" ||
-    from === "(search)" ||
-    from === "(libraries)" ||
-    from === "(watching)" ||
-    from === "(more)" ||
-    from === "(tv-favorites)" ||
-    from === "(tv-watchlists)"
-  )
-    return (
-      <TouchableOpacity
-        onLongPress={showActionSheet}
-        onPress={handlePress}
-        {...props}
-      >
-        {children}
-      </TouchableOpacity>
-    );
-
-  return null;
+  return (
+    <TouchableOpacity
+      onLongPress={showActionSheet}
+      onPress={handlePress}
+      {...props}
+    >
+      {children}
+    </TouchableOpacity>
+  );
 };

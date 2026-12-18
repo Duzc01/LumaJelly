@@ -66,24 +66,34 @@ const LAYOUTS: Record<string, () => ComponentType> = {
     require("@/app/(auth)/(tabs)/(tv-watchlists)/_layout").default,
 };
 
-describe("watchlist sheets", () => {
-  beforeEach(() => {
-    mockScreens.length = 0;
+describe("rootSecondaryScreenOptions", () => {
+  test("opens the watchlist create and edit sheets as modals on the root stack", () => {
+    const {
+      rootSecondaryScreenOptions,
+    } = require("@/components/stacks/NestedTabPageStack");
+    const screens = rootSecondaryScreenOptions((key: string) => key);
+    expect(screens["(auth)/watchlists/create"]?.presentation).toBe("modal");
+    expect(screens["(auth)/watchlists/edit/[watchlistId]"]?.presentation).toBe(
+      "modal",
+    );
   });
 
-  test.each(Object.keys(LAYOUTS))(
-    "%s opens the create and edit sheets as modals",
-    async (tab) => {
-      const Layout = LAYOUTS[tab]();
-      await render(<Layout />);
-
-      const presentation = (name: string) =>
-        mockScreens.find((screen) => screen.name === name)?.options
-          ?.presentation;
-      expect(presentation("watchlists/create")).toBe("modal");
-      expect(presentation("watchlists/edit/[watchlistId]")).toBe("modal");
-    },
-  );
+  test("registers secondary screens with transparent headers", () => {
+    const { rootSecondaryScreenOptions } = requireOnPlatform(
+      { OS: "ios", isTV: false },
+      () => require("@/components/stacks/NestedTabPageStack"),
+    );
+    const screens = rootSecondaryScreenOptions((key: string) => key);
+    expect(Object.keys(screens).length).toBeGreaterThan(0);
+    for (const options of Object.values(screens) as ScreenProps["options"][]) {
+      expect(options?.headerTransparent).toBe(true);
+      expect(options?.headerStyle).toEqual({
+        backgroundColor: "transparent",
+      });
+      expect(options?.headerShadowVisible).toBe(false);
+      expect(options?.headerBlurEffect).toBe("none");
+    }
+  });
 });
 
 const TV_LAYOUTS: Record<string, () => ComponentType> = {

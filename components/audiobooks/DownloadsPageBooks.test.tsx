@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react-native";
 import { getDefaultStore } from "jotai";
-import DownloadsPage from "@/app/(auth)/(tabs)/(home)/downloads";
+import DownloadsPage from "@/app/(auth)/downloads";
 import { userAtom } from "@/utils/atoms/api";
 import { type Audiobook, bookFromParts } from "@/utils/audiobooks/books";
 import {

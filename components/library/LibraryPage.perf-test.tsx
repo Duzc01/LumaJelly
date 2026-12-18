@@ -1,7 +1,7 @@
 import { act, screen } from "@testing-library/react-native";
 import { getDefaultStore } from "jotai";
 import { measureRenders } from "reassure";
-import LibraryPage from "@/app/(auth)/(tabs)/(libraries)/[libraryId]";
+import LibraryPage from "@/app/(auth)/[libraryId]";
 import { apiAtom } from "@/providers/JellyfinProvider";
 import { makeItems } from "@/test-utils/baseItems";
 import type { makeApi } from "@/test-utils/jellyfinApi";

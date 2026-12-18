@@ -139,7 +139,7 @@ export const TVSeerrPersonPage: React.FC<{ personId: string }> = ({
             hasTVPreferredFocus={index === 0}
             onPress={() =>
               router.push({
-                pathname: "/(auth)/(tabs)/(search)/seerr/page",
+                pathname: "/(auth)/seerr/page",
                 params: { id: String(role.id), mediaType: role.mediaType },
               })
             }

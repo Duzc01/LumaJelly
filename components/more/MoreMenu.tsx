@@ -64,14 +64,14 @@ export const MoreMenu: React.FC = () => {
             icon='heart'
             title={t("tabs.favorites")}
             showArrow
-            onPress={() => router.push("/(auth)/(tabs)/(more)/favorites")}
+            onPress={() => router.push("/(auth)/favorites")}
           />
           {showWatchlists && (
             <ListItem
               icon='list'
               title={t("watchlists.title")}
               showArrow
-              onPress={() => router.push("/(auth)/(tabs)/(more)/watchlists")}
+              onPress={() => router.push("/(auth)/watchlists")}
             />
           )}
         </ListGroup>
@@ -99,14 +99,14 @@ export const MoreMenu: React.FC = () => {
               icon='play-circle'
               title={t("home.sessions.title")}
               showArrow
-              onPress={() => router.push("/(auth)/(tabs)/(more)/sessions")}
+              onPress={() => router.push("/(auth)/sessions")}
             />
           )}
           <ListItem
             icon='settings'
             title={t("tabs.settings")}
             showArrow
-            onPress={() => router.push("/(auth)/(tabs)/(more)/settings")}
+            onPress={() => router.push("/(auth)/settings")}
           />
         </ListGroup>
       </View>

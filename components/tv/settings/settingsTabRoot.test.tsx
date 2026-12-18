@@ -3,7 +3,7 @@ import { QueryWrapper } from "@/test-utils/queryWrapper";
 import type { SavedServer } from "@/utils/secureCredentials";
 
 /**
- * Covers `app/(auth)/(tabs)/(more)/settings.tv.tsx`, the TV settings tab root.
+ * Covers `app/(auth)/settings.tv.tsx`, the TV settings tab root.
  * Expo Router would turn a spec under `app/` into a route.
  */
 
@@ -107,9 +107,7 @@ jest.mock("react-i18next", () => ({
   }),
 }));
 
-const SettingsTV = jest.requireActual(
-  "@/app/(auth)/(tabs)/(more)/settings.tv",
-).default;
+const SettingsTV = jest.requireActual("@/app/(auth)/settings.tv").default;
 
 /** The test api's server, with the signed-in user and a second, PIN protected account. */
 const serverWithTwoAccounts = (): SavedServer => ({

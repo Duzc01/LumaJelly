@@ -20,9 +20,7 @@ describe("a studio's route", () => {
       pathname: "/studios/[studioId]",
       params: { studioId: "studio-1" },
     });
-    expect(itemRouter(studio, "(search)")).toBe(
-      "/(auth)/(tabs)/(search)/studios/studio-1",
-    );
+    expect(itemRouter(studio, "(search)")).toBe("/(auth)/studios/studio-1");
   });
 
   test("leaves a person on the person page", () => {

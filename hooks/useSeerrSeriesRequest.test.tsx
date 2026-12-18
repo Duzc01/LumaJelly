@@ -61,22 +61,14 @@ beforeEach(() => {
 });
 
 describe("useSeerrSeriesRequest", () => {
-  test.each([
-    ["(libraries)", "(libraries)"],
-    ["(search)", "(search)"],
-    ["(more)", "(more)"],
-    ["(tv-favorites)", "(tv-favorites)"],
-    ["(tv-watchlists)", "(tv-watchlists)"],
-    // A group without the route falls back to home's copy of it.
-    ["(settings)", "(home)"],
-  ])("opens the series' Seerr page through %s as %s", async (segment, tab) => {
-    mockSegments = ["(auth)", "(tabs)", segment];
+  test("opens the series' Seerr page on the root stack", async () => {
+    mockSegments = ["(auth)", "series", "[id]"];
     const { result } = await renderRequest();
 
     result.current?.();
 
     expect(appRouter.push).toHaveBeenCalledWith({
-      pathname: `/(auth)/(tabs)/${tab}/seerr/page`,
+      pathname: "/(auth)/seerr/page",
       params: {
         id: "2190",
         mediaType: "tv",

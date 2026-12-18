@@ -1,7 +1,7 @@
 import { makeApi } from "@/test-utils/jellyfinApi";
 import { getTopShelfPlayLanding, lookUpTopShelfPlayItem } from "./playLanding";
 
-const HOME = "/(auth)/(tabs)/(home)";
+const HOME = "/(auth)";
 
 // The payload builder no longer writes a play link for a container, but a tile
 // published by an older build keeps the one it has until Home runs again. The

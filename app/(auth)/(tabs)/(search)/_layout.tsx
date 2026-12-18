@@ -1,11 +1,7 @@
 import { Stack } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Platform } from "react-native";
-import {
-  nestedTabPageScreenOptions,
-  stackScreenOptions,
-  watchlistSheetScreenOptions,
-} from "@/components/stacks/NestedTabPageStack";
+import { stackScreenOptions } from "@/components/stacks/NestedTabPageStack";
 
 export default function SearchLayout() {
   const { t } = useTranslation();
@@ -16,23 +12,6 @@ export default function SearchLayout() {
         options={{
           headerShown: !Platform.isTV,
           headerTitle: t("tabs.search"),
-          headerBlurEffect: "none",
-          headerTransparent: true,
-          headerStyle: { backgroundColor: "transparent" },
-          headerShadowVisible: false,
-        }}
-      />
-      {Object.entries(nestedTabPageScreenOptions).map(([name, options]) => (
-        <Stack.Screen key={name} name={name} options={options} />
-      ))}
-      {Object.entries(watchlistSheetScreenOptions(t)).map(([name, options]) => (
-        <Stack.Screen key={name} name={name} options={options} />
-      ))}
-      <Stack.Screen
-        name='collections/[collectionId]'
-        options={{
-          title: "",
-          headerShown: !Platform.isTV,
           headerBlurEffect: "none",
           headerTransparent: true,
           headerStyle: { backgroundColor: "transparent" },

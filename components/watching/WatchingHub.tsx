@@ -439,7 +439,7 @@ export const WatchingHub: React.FC = () => {
             accessibilityRole='button'
             accessibilityLabel={t("tabs.search")}
             hitSlop={8}
-            onPress={() => router.push("/(auth)/(tabs)/(watching)/search")}
+            onPress={() => router.push("/(auth)/search")}
             style={({ pressed }) => [
               styles.headerIconButton,
               pressed && styles.headerIconButtonPressed,

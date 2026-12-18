@@ -29,7 +29,7 @@ export const TVDiscoverSlide: React.FC<TVDiscoverSlideProps> = ({
   const handleItemPress = useCallback(
     (item: MovieResult | TvResult) => {
       router.push({
-        pathname: "/(auth)/(tabs)/(search)/seerr/page",
+        pathname: "/(auth)/seerr/page",
         params: {
           id: String(item.id),
           mediaType: item.mediaType,
