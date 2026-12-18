@@ -52,7 +52,7 @@ test("wires centered Toolbar buttonGravity and 56dp navigation button height int
   );
   expect(navButtonStyles).toHaveLength(1);
   expect(navButtonStyles[0].$.parent).toBe(
-    "Widget.Material3.Toolbar.Button.Navigation",
+    "Widget.AppCompat.Toolbar.Button.Navigation",
   );
   expect(navButtonStyles[0].item).toEqual([
     { $: { name: "android:minHeight" }, _: TOOLBAR_NAV_BUTTON_MIN_HEIGHT },

@@ -6,7 +6,7 @@ import {
 
 /**
  * Material 3 sets `?attr/actionBarSize` to `64dp` while AppCompat's `Toolbar`
- * defaults to `buttonGravity="top"` and `Widget.Material3.Toolbar.Button.Navigation`
+ * defaults to `buttonGravity="top"` and `Widget.AppCompat.Toolbar.Button.Navigation`
  * specifies no `android:minHeight`.
  *
  * Because `react-native-screens`' `CustomToolbar` adds `paddingTop = statusBarHeight`
@@ -80,7 +80,7 @@ export const applyAndroidToolbarAlignment = (
   stylesList = upsertStyleDefinition(stylesList, {
     $: {
       name: TOOLBAR_NAV_BUTTON_STYLE_NAME,
-      parent: "Widget.Material3.Toolbar.Button.Navigation",
+      parent: "Widget.AppCompat.Toolbar.Button.Navigation",
     },
     item: [
       { $: { name: "android:minHeight" }, _: TOOLBAR_NAV_BUTTON_MIN_HEIGHT },
