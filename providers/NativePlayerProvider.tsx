@@ -219,7 +219,12 @@ import {
   syncPlayQueueSubtitle,
 } from "@/utils/syncplay/queueDisplay";
 import { syncPlayLookupKey } from "@/utils/syncplay/queueItems";
-import { msToTicks, ticksToMs, ticksToSeconds } from "@/utils/time";
+import {
+  msToTicks,
+  runtimeTicksToSeconds,
+  ticksToMs,
+  ticksToSeconds,
+} from "@/utils/time";
 import { resolveVideoOrientationLock } from "@/utils/videoOrientation";
 import { useVideoSession } from "@/utils/videoSession";
 
@@ -1181,6 +1186,8 @@ const NativePlayerProviderInner: React.FC<{
             seriesId: item.SeriesId,
             seasonId: item.SeasonId ?? undefined,
             userId: userRef.current?.Id,
+            enableUserData: true,
+            fields: ["Overview"],
           });
           episodes = res.data.Items ?? [];
         }
@@ -1196,6 +1203,9 @@ const NativePlayerProviderInner: React.FC<{
                 width: 300,
                 pixels: true,
               }) ?? undefined,
+            runtime: runtimeTicksToSeconds(ep.RunTimeTicks) || undefined,
+            overview: ep.Overview || undefined,
+            played: Boolean(ep.UserData?.Played),
             progressPercent: ep.UserData?.PlayedPercentage ?? 0,
             isCurrent: ep.Id === item.Id,
           }));

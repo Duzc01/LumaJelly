@@ -441,18 +441,31 @@ private fun BottomTrackActions(viewModel: PlayerViewModel) {
                 }
                 HillsDropdownMenu(
                     expanded = chaptersExpanded,
+                    placement = PopoverPlacement.TopEnd,
+                    title = viewModel.strings.get("chapters", "Chapters"),
                     onDismissRequest = {
                         chaptersExpanded = false
                         viewModel.scheduleAutoHide()
                     }
                 ) {
-                    ChapterMenuItems(viewModel) { chaptersExpanded = false }
+                    val activeIdx = viewModel.chapters.lastIndex { viewModel.displayPosition >= it.startSec }
+                    viewModel.chapters.forEachIndexed { index, chapter ->
+                        PopoverActionRow(
+                            label = chapter.name ?: "${index + 1}",
+                            value = formatTimeSec(chapter.startSec),
+                            selected = index == activeIdx,
+                            onClick = {
+                                viewModel.seekTo(chapter.startSec)
+                                chaptersExpanded = false
+                            }
+                        )
+                    }
                 }
             }
         }
 
         if (hasAudio) {
-            AudioMenu(viewModel) { open ->
+            AudioMenu(viewModel, placement = PopoverPlacement.TopEnd) { open ->
                 IconButton(
                     onClick = open,
                     modifier = Modifier.size(PlayerPillButtonSize)
@@ -472,7 +485,7 @@ private fun BottomTrackActions(viewModel: PlayerViewModel) {
                 .firstOrNull { it.selected }
                 ?.jellyfinIndex
                 ?.let { it >= 0 } == true
-            SubtitleMenu(viewModel) { open ->
+            SubtitleMenu(viewModel, placement = PopoverPlacement.TopEnd) { open ->
                 IconButton(
                     onClick = open,
                     modifier = Modifier.size(PlayerPillButtonSize)

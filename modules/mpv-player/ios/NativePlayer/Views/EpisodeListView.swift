@@ -1,96 +1,154 @@
 #if os(iOS)
 import SwiftUI
 
-/// In-player episode picker, presented as a sheet. Rows are display models
-/// pushed down by JS (updateEpisodeList); tapping one emits onEpisodeSelected
-/// and the JS coordinator swaps the stream in place.
+/// In-player episode picker, rendered as a floating Hills side drawer (right in landscape,
+/// bottom floating card in portrait) mirroring JS `EpisodeList.tsx` and Android `EpisodeListSheet.kt`.
 struct EpisodeListView: View {
 	@ObservedObject var viewModel: PlayerViewModel
 
 	var body: some View {
-		NavigationStack {
+		HillsSideDrawer(
+			title: viewModel.str("episodes", "Episodes"),
+			closeLabel: viewModel.str("close", "Close"),
+			onDismiss: {
+				viewModel.showEpisodeList = false
+				viewModel.scheduleAutoHide()
+			},
+			fillHeight: true
+		) {
 			ScrollViewReader { proxy in
-				List(Array(viewModel.episodeList.enumerated()), id: \.element.itemId) { _, episode in
-					Button {
-						viewModel.selectEpisode(episode)
-					} label: {
-						row(for: episode)
+				ScrollView(showsIndicators: false) {
+					LazyVStack(spacing: 6) {
+						ForEach(Array(viewModel.episodeList.enumerated()), id: \.element.itemId) { _, episode in
+							Button {
+								viewModel.selectEpisode(episode)
+							} label: {
+								row(for: episode)
+							}
+							.buttonStyle(EpisodeRowButtonStyle(isCurrent: episode.isCurrent))
+							.id(episode.itemId)
+						}
 					}
-					.listRowBackground(episode.isCurrent ? Color.white.opacity(0.1) : Color.clear)
-					.id(episode.itemId)
+					.padding(10)
 				}
-				.listStyle(.plain)
 				.onAppear {
 					if let current = viewModel.episodeList.first(where: { $0.isCurrent }) {
 						proxy.scrollTo(current.itemId, anchor: .center)
 					}
 				}
 			}
-			.navigationTitle(viewModel.str("episodes", "Episodes"))
-			.navigationBarTitleDisplayMode(.inline)
-			.toolbar {
-				ToolbarItem(placement: .navigationBarTrailing) {
-					Button {
-						viewModel.showEpisodeList = false
-					} label: {
-						Image(systemName: "xmark.circle.fill")
-							.foregroundStyle(.secondary)
-					}
-				}
-			}
 		}
-		.presentationDetents([.medium, .large])
-		.preferredColorScheme(.dark)
 	}
 
 	private func row(for episode: EpisodeListItemRecord) -> some View {
-		HStack(spacing: 12) {
-			ZStack(alignment: .bottomLeading) {
+		HStack(spacing: 10) {
+			// 16:9 thumbnail (96x54), matching JS EpisodeList.tsx
+			ZStack {
 				thumbnail(for: episode)
-				if episode.progressPercent > 0 {
+
+				if episode.isCurrent {
+					Image(systemName: "play.fill")
+						.font(.system(size: 8, weight: .bold))
+						.foregroundStyle(Color(red: 16 / 255, green: 17 / 255, blue: 20 / 255))
+						.frame(width: 18, height: 18)
+						.background(Color.white, in: Circle())
+						.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+						.padding(4)
+				} else if episode.played {
+					Image(systemName: "checkmark")
+						.font(.system(size: 9, weight: .bold))
+						.foregroundStyle(.white)
+						.frame(width: 18, height: 18)
+						.background(Color(red: 18 / 255, green: 22 / 255, blue: 29 / 255, opacity: 0.8), in: Circle())
+						.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+						.padding(4)
+				}
+
+				if episode.progressPercent > 0 && episode.progressPercent < 98 {
 					GeometryReader { geometry in
-						Rectangle()
-							.fill(.white.opacity(0.9))
-							.frame(width: geometry.size.width * episode.progressPercent / 100, height: 3)
-							.frame(maxHeight: .infinity, alignment: .bottom)
+						ZStack(alignment: .leading) {
+							Rectangle().fill(Color.white.opacity(0.22))
+							Rectangle()
+								.fill(Color.white)
+								.frame(width: geometry.size.width * min(1, max(0, episode.progressPercent / 100)))
+						}
+						.frame(height: 3)
+						.frame(maxHeight: .infinity, alignment: .bottom)
 					}
 				}
 			}
-			.frame(width: 110, height: 62)
-			.clipShape(RoundedRectangle(cornerRadius: 8))
+			.frame(width: 96, height: 54)
+			.background(Color.white.opacity(0.06))
+			.clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 
-			VStack(alignment: .leading, spacing: 3) {
-				Text(episodeTitle(for: episode))
-					.font(.subheadline.weight(episode.isCurrent ? .semibold : .regular))
-					.foregroundStyle(.primary)
-					.lineLimit(2)
-				if episode.isCurrent {
-					Image(systemName: "play.fill")
-						.font(.caption2)
-						.foregroundStyle(.secondary)
+			VStack(alignment: .leading, spacing: 2) {
+				HStack(spacing: 5) {
+					if let index = episode.indexNumber {
+						Text("E\(index)")
+							.font(.system(size: 11.5, weight: .bold).monospacedDigit())
+							.foregroundStyle(episode.isCurrent ? Color.white : HillsPlayerChrome.textSecondary)
+					}
+					Text(episode.title)
+						.font(.system(size: 13.5, weight: episode.isCurrent ? .bold : .medium))
+						.foregroundStyle(HillsPlayerChrome.textPrimary)
+						.lineLimit(1)
+				}
+				if let runtime = episode.runtime, !runtime.isEmpty {
+					Text(runtime)
+						.font(.system(size: 11).monospacedDigit())
+						.foregroundStyle(HillsPlayerChrome.textSecondary)
+						.lineLimit(1)
+				}
+				if let overview = episode.overview, !overview.isEmpty {
+					Text(overview)
+						.font(.system(size: 11))
+						.foregroundStyle(HillsPlayerChrome.textSecondary.opacity(0.72))
+						.lineLimit(2)
 				}
 			}
-			Spacer()
+			.frame(maxWidth: .infinity, alignment: .leading)
 		}
-		.padding(.vertical, 4)
-	}
-
-	private func episodeTitle(for episode: EpisodeListItemRecord) -> String {
-		if let index = episode.indexNumber {
-			return "\(index). \(episode.title)"
-		}
-		return episode.title
+		.padding(8)
+		.overlay(
+			RoundedRectangle(cornerRadius: 12, style: .continuous)
+				.stroke(episode.isCurrent ? HillsPlayerChrome.pillBorder : Color.clear, lineWidth: 0.5)
+		)
+		.contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 	}
 
 	@ViewBuilder
 	private func thumbnail(for episode: EpisodeListItemRecord) -> some View {
 		if let imageUrl = episode.imageUrl, let url = URL(string: imageUrl) {
 			RemoteImage(url: url, headers: viewModel.imageHeaders) {
-				Color.gray.opacity(0.3)
+				placeholder
 			}
 		} else {
-			Color.gray.opacity(0.3)
+			placeholder
 		}
+	}
+
+	private var placeholder: some View {
+		ZStack {
+			Color.white.opacity(0.06)
+			Image(systemName: "film")
+				.font(.system(size: 16))
+				.foregroundStyle(HillsPlayerChrome.textSecondary)
+		}
+	}
+}
+
+private struct EpisodeRowButtonStyle: ButtonStyle {
+	let isCurrent: Bool
+
+	func makeBody(configuration: Configuration) -> some View {
+		configuration.label
+			.background(
+				configuration.isPressed
+					? Color.white.opacity(0.16)
+					: (isCurrent ? HillsPlayerChrome.popoverRowSelected : Color.clear),
+				in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+			)
+			.contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 	}
 }
 #endif

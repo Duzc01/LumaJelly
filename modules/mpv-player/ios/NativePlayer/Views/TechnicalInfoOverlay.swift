@@ -1,20 +1,23 @@
 import SwiftUI
 
-/// The panel where the local touch player draws it: top left, under the bar.
+/// The panel where the local touch player draws it: top left, under the bar (mirrors JS TechnicalInfoOverlay).
 struct TechnicalInfoLayer: View {
 	@ObservedObject var viewModel: PlayerViewModel
 
 	var body: some View {
 		if viewModel.showTechnicalInfo && viewModel.capabilities.technicalInfo {
-			VStack {
-				HStack {
-					TechnicalInfoOverlay(viewModel: viewModel)
+			GeometryReader { geometry in
+				VStack {
+					HStack {
+						TechnicalInfoOverlay(viewModel: viewModel)
+						Spacer()
+					}
 					Spacer()
 				}
-				Spacer()
+				.padding(.top, max(geometry.safeAreaInsets.top, 8) + 72)
+				.padding(.leading, max(geometry.safeAreaInsets.leading, 14))
 			}
-			.padding(.top, 56)
-			.padding(.leading, 24)
+			.allowsHitTesting(false)
 		}
 	}
 }
@@ -76,17 +79,43 @@ struct TechnicalInfoOverlay: View {
 	}
 
 	private var panel: some View {
-		VStack(alignment: .leading, spacing: 3) {
+		VStack(alignment: .leading, spacing: 2) {
 			ForEach(entries.indices, id: \.self) { index in
-				line(entries[index].label, entries[index].value)
+				let entry = entries[index]
+				if entry.label.isEmpty {
+					Text(entry.value)
+						.foregroundStyle(playMethodColor(entry.value))
+				} else {
+					line(entry.label, entry.value)
+				}
 			}
 		}
-		.font(.caption2.monospaced())
+		.font(.system(size: 12, design: .monospaced))
 		.foregroundStyle(.white)
-		.padding(10)
-		.frame(maxWidth: 340, alignment: .leading)
-		.background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 10))
-		.onTapGesture { viewModel.showTechnicalInfo = false }
+		.padding(.horizontal, 12)
+		.padding(.vertical, 9)
+		.frame(minWidth: 150, maxWidth: 320, alignment: .leading)
+		.background(
+			Color(red: 22 / 255, green: 27 / 255, blue: 35 / 255, opacity: 0.88),
+			in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+		)
+		.overlay(
+			RoundedRectangle(cornerRadius: 12, style: .continuous)
+				.stroke(Color.white.opacity(0.12), lineWidth: 0.75)
+		)
+	}
+
+	private func playMethodColor(_ label: String) -> Color {
+		switch label {
+		case "Direct Play", "DirectPlay":
+			return Color(red: 74 / 255, green: 222 / 255, blue: 128 / 255)
+		case "Direct Stream", "DirectStream":
+			return Color(red: 96 / 255, green: 165 / 255, blue: 250 / 255)
+		case "Transcode":
+			return Color(red: 251 / 255, green: 191 / 255, blue: 36 / 255)
+		default:
+			return .white
+		}
 	}
 
 	/// What the panel lists: JS's lines (what the TV plays), else the engine's.

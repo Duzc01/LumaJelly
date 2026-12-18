@@ -6,10 +6,12 @@ import SwiftUI
 // sheet as OutputSheet.kt.
 
 private let accent = castConnectedTint
-private let sheetColor = Color(red: 28 / 255, green: 28 / 255, blue: 30 / 255)
+private let sheetColor = Color(red: 20 / 255, green: 21 / 255, blue: 25 / 255)
 private let rowColor = Color.white.opacity(0.05)
-private let selectedRowColor = Color.white.opacity(0.12)
-private let captionColor = Color.white.opacity(0.6)
+private let selectedRowColor = Color.white.opacity(0.13)
+private let selectedRowBorder = Color.white.opacity(0.28)
+private let dividerColor = Color.white.opacity(0.10)
+private let captionColor = Color.white.opacity(0.58)
 private let failureColor = Color(red: 1, green: 105 / 255, blue: 97 / 255)
 
 /// Side by side at the usual text sizes; one above the other at the accessibility ones, where a row has no
@@ -37,24 +39,130 @@ struct OutputSheetView: View {
   @ObservedObject var store: OutputSheetStore
   let strings: OutputPickerStrings
   let controller: OutputSheetController
+  var onDismiss: (() -> Void)? = nil
+
+  private var listRowCount: Int {
+    if case let .list(rows) = store.state { return rows.count }
+    return 0
+  }
+
+  private var isLongList: Bool {
+    if case .list = store.state { return listRowCount > 5 }
+    return false
+  }
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 10) {
-        switch store.state {
-        case let .list(rows):
-          OutputListView(rows: rows, strings: strings, controller: controller)
-        case let .connected(panel):
-          ConnectedPanelView(panel: panel, strings: strings, controller: controller)
-        }
+    ViewThatFits(in: .vertical) {
+      if !isLongList {
+        sheetBody(scrolls: false)
       }
-      .padding(.horizontal, 20)
-      .padding(.vertical, 16)
+      sheetBody(scrolls: true)
     }
     // A popover takes the ideal width; a sheet, the window's.
     .frame(idealWidth: RemoteTargetConstants.popoverWidth, maxWidth: .infinity)
-    .background(sheetColor.ignoresSafeArea())
+    .background(sheetColor)
     .foregroundStyle(.white)
+    .preferredColorScheme(.dark)
+  }
+
+  @ViewBuilder
+  private func sheetBody(scrolls: Bool) -> some View {
+    VStack(spacing: 0) {
+      if case .list = store.state {
+        HStack(spacing: 8) {
+          Image(systemName: "tv")
+            .font(.system(size: 19, weight: .semibold))
+            .foregroundStyle(.white)
+          Text(strings.get("title"))
+            .font(.system(size: 15, weight: .semibold))
+            .lineLimit(1)
+            .foregroundStyle(.white)
+            .accessibilityAddTraits(.isHeader)
+          Spacer(minLength: 8)
+          if let onDismiss {
+            Button(action: onDismiss) {
+              Image(systemName: "xmark")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 32, height: 32)
+                .background(Color.white.opacity(0.08), in: Circle())
+            }
+            .buttonStyle(OutputPressedButtonStyle())
+            .accessibilityLabel(strings.get("close"))
+          }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
+
+        Rectangle()
+          .fill(dividerColor)
+          .frame(height: 0.5)
+      }
+
+      if scrolls {
+        ScrollView(showsIndicators: false) {
+          sheetContent
+            .padding(.horizontal, isConnected ? 16 : 12)
+            .padding(.vertical, isConnected ? 16 : 8)
+        }
+        .frame(maxHeight: isConnected ? nil : 300)
+      } else {
+        sheetContent
+          .padding(.horizontal, isConnected ? 16 : 12)
+          .padding(.vertical, isConnected ? 16 : 8)
+      }
+    }
+  }
+
+  private var isConnected: Bool {
+    if case .connected = store.state { return true }
+    return false
+  }
+
+  @ViewBuilder
+  private var sheetContent: some View {
+    VStack(alignment: .leading, spacing: isConnected ? 16 : 8) {
+      switch store.state {
+      case let .list(rows):
+        OutputListView(rows: rows, strings: strings, controller: controller)
+      case let .connected(panel):
+        ConnectedPanelView(panel: panel, strings: strings, controller: controller, onDismiss: onDismiss)
+      }
+    }
+  }
+}
+
+/// Centered modal card when the sheet opens without a button anchor, matching JS `DlnaCastSheet`.
+struct OutputSheetModalView: View {
+  @ObservedObject var store: OutputSheetStore
+  let strings: OutputPickerStrings
+  let controller: OutputSheetController
+  let onDismiss: () -> Void
+
+  var body: some View {
+    GeometryReader { geometry in
+      let maxCardHeight = max(220, (geometry.size.height * 0.86).rounded())
+      let cardShape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+      ZStack {
+        Color(red: 4 / 255, green: 6 / 255, blue: 10 / 255, opacity: 0.62)
+          .ignoresSafeArea()
+          .onTapGesture(perform: onDismiss)
+
+        OutputSheetView(
+          store: store, strings: strings, controller: controller,
+          onDismiss: onDismiss
+        )
+        .frame(maxWidth: 420)
+        .frame(maxHeight: maxCardHeight)
+        .clipShape(cardShape)
+        .contentShape(cardShape)
+        .onTapGesture {}
+        .overlay(cardShape.stroke(Color.white.opacity(0.14), lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.5), radius: 24, y: 12)
+        .padding(20)
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
     .preferredColorScheme(.dark)
   }
 }
@@ -65,10 +173,6 @@ private struct OutputListView: View {
   let controller: OutputSheetController
 
   var body: some View {
-    Text(strings.get("title"))
-      .font(.title3.weight(.bold))
-      .padding(.bottom, 6)
-      .accessibilityAddTraits(.isHeader)
     // Keyed: a press stays with its receiver when discovery sorts another one before it, and AirPlay's button lives on.
     ForEach(rows, id: \.key) { row in
       switch row {
@@ -196,29 +300,54 @@ private struct ConnectedPanelView: View {
   let panel: ConnectedPanel
   let strings: OutputPickerStrings
   let controller: OutputSheetController
+  var onDismiss: (() -> Void)? = nil
   @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
-    let header = rowLayout(typeSize, spacing: 14)
+    let header = rowLayout(typeSize, spacing: 10)
     header {
       Image(systemName: panel.videoOut ? "tv" : "hifispeaker")
-        .font(.title2)
+        .font(.system(size: 19, weight: .semibold))
         .foregroundStyle(accent)
-        .frame(width: 32)
+        .frame(width: 36, height: 36)
+        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
       VStack(alignment: .leading, spacing: 2) {
         Text(panel.target.name)
-          .font(.title3.weight(.bold))
+          .font(.system(size: 15, weight: .semibold))
           .lineLimit(nameLines(typeSize))
         Text(strings.get(panel.reconnecting ? "reconnecting" : "connected"))
-          .font(.footnote)
+          .font(.system(size: 12))
           .foregroundStyle(captionColor)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
-      Button(strings.get("change")) { controller.change() }
-        .foregroundStyle(panel.canChange ? accent : captionColor)
-        .disabled(!panel.canChange)
-        .fixedSize()
+      Button {
+        controller.change()
+      } label: {
+        Text(strings.get("change"))
+          .font(.system(size: 12, weight: .medium))
+          .foregroundStyle(panel.canChange ? Color.white : captionColor)
+          .padding(.horizontal, 10)
+          .padding(.vertical, 5)
+          .background(Color.white.opacity(0.10), in: Capsule())
+      }
+      .buttonStyle(OutputPressedButtonStyle())
+      .disabled(!panel.canChange)
+      .fixedSize()
+      if let onDismiss {
+        Button(action: onDismiss) {
+          Image(systemName: "xmark")
+            .font(.system(size: 20, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: 32, height: 32)
+            .background(Color.white.opacity(0.08), in: Circle())
+        }
+        .buttonStyle(OutputPressedButtonStyle())
+        .accessibilityLabel(strings.get("close"))
+      }
     }
+    Rectangle()
+      .fill(dividerColor)
+      .frame(height: 0.5)
     if panel.showsVolume {
       VolumeRowView(panel: panel, strings: strings, controller: controller)
     }
@@ -284,8 +413,8 @@ private struct VolumeRowView: View {
         .frame(minWidth: 36, alignment: .trailing)
     }
     .padding(.horizontal, 12)
-    .padding(.vertical, 8)
-    .background(RoundedRectangle(cornerRadius: 10).fill(rowColor))
+    .padding(.vertical, 6)
+    .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.06)))
   }
 }
 
@@ -302,25 +431,26 @@ private struct SheetRow<Trailing: View>: View {
   var body: some View {
     if let action {
       Button(action: action) { content }
-        .buttonStyle(.plain)
+        .buttonStyle(OutputPressedButtonStyle())
     } else {
       content
     }
   }
 
   private var content: some View {
-    let layout = rowLayout(typeSize, spacing: 14)
+    let layout = rowLayout(typeSize, spacing: 12)
     return layout {
       Image(systemName: icon)
-        .font(.title3)
-        .frame(width: 28)
+        .font(.system(size: 19, weight: .medium))
+        .frame(width: 36, height: 36)
+        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
       VStack(alignment: .leading, spacing: 2) {
         Text(title)
-          .font(.body.weight(.medium))
+          .font(.system(size: 14, weight: .semibold))
           .lineLimit(nameLines(typeSize))
         if let caption {
           Text(caption)
-            .font(.footnote)
+            .font(.system(size: 12))
             .foregroundStyle(captionStyle)
             .lineLimit(nameLines(typeSize))
         }
@@ -329,10 +459,20 @@ private struct SheetRow<Trailing: View>: View {
       HStack(spacing: 8) { trailing() }
         .fixedSize()
     }
-    .padding(.horizontal, 14)
-    .padding(.vertical, 12)
-    .background(RoundedRectangle(cornerRadius: 10).fill(selected ? selectedRowColor : rowColor))
-    .contentShape(RoundedRectangle(cornerRadius: 10))
+    .padding(.horizontal, 12)
+    .padding(.vertical, 11)
+    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(selected ? selectedRowColor : rowColor))
+    .overlay(
+      RoundedRectangle(cornerRadius: 12, style: .continuous)
+        .stroke(selected ? selectedRowBorder : Color.clear, lineWidth: 0.5)
+    )
+    .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+  }
+}
+
+private struct OutputPressedButtonStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label.opacity(configuration.isPressed ? 0.72 : 1)
   }
 }
 

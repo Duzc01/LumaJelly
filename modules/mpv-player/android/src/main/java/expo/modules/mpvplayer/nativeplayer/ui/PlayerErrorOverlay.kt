@@ -1,6 +1,7 @@
 package expo.modules.mpvplayer.nativeplayer.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,9 +45,11 @@ fun PlayerErrorOverlay(
 ) {
     val message = viewModel.errorMessage ?: return
 
+    val cardShape = RoundedCornerShape(16.dp)
     Box(
         modifier = modifier
             .fillMaxSize()
+            .background(Color(0x8F000000))
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(24.dp),
         contentAlignment = Alignment.Center
@@ -54,9 +57,10 @@ fun PlayerErrorOverlay(
         Column(
             modifier = Modifier
                 .widthIn(max = 420.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color.Black.copy(alpha = 0.85f))
-                .padding(32.dp),
+                .clip(cardShape)
+                .background(PlayerPopoverSurface)
+                .border(PlayerPillBorderWidth, PlayerPillBorder, cardShape)
+                .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {

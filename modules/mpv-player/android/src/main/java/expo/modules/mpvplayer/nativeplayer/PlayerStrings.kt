@@ -23,6 +23,7 @@ class PlayerStrings(private val strings: Map<String, String>) {
             "subtitles" to "Subtitles",
             "chapters" to "Chapters",
             "technicalInfo" to "Technical Info",
+            "hideTechnicalInfo" to "Hide Technical Info",
             "playbackError" to "Playback Error",
             "close" to "Close",
             "off" to "Off",
@@ -51,7 +52,9 @@ class PlayerStrings(private val strings: Map<String, String>) {
             "searchSubtitles" to "Search Subtitles",
             "searchFailed" to "Search failed",
             "noSubtitlesFound" to "No subtitles found",
-            "nowPlaying" to "Now Playing"
+            "nowPlaying" to "Now Playing",
+            "playbackOptions" to "Playback options",
+            "setIntroEnd" to "Set to intro end"
         )
     }
 

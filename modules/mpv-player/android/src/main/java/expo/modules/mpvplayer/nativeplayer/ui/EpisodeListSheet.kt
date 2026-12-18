@@ -3,157 +3,83 @@ package expo.modules.mpvplayer.nativeplayer.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import expo.modules.mpvplayer.nativeplayer.EpisodeListItemRecord
 import expo.modules.mpvplayer.nativeplayer.PlayerViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
+private val EpisodeRowShape = RoundedCornerShape(12.dp)
+private val EpisodeThumbShape = RoundedCornerShape(10.dp)
+
 @Composable
 fun EpisodeListSheet(
     viewModel: PlayerViewModel,
     onDismiss: () -> Unit
 ) {
-    val config = LocalConfiguration.current
-    val isLandscape = config.screenWidthDp > config.screenHeightDp
+    val listState = rememberLazyListState()
+    val currentIndex = viewModel.episodeList.indexOfFirst { it.isCurrent }
 
-    if (isLandscape) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0x6B04070C))
-                .pointerInput(Unit) { detectTapGestures { onDismiss() } }
-                .windowInsetsPadding(WindowInsets.displayCutout)
-                .padding(12.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .width(348.dp)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(PlayerPopoverSurface)
-                    .border(PlayerPillBorderWidth, PlayerPillBorder, RoundedCornerShape(16.dp))
-                    .pointerInput(Unit) { detectTapGestures { } }
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = viewModel.strings.get("episodes", "Episodes"),
-                        color = PlayerTextPrimary,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.08f))
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = viewModel.str("close", "Close"),
-                            tint = PlayerTextPrimary,
-                            modifier = Modifier.size(17.dp)
-                        )
-                    }
-                }
-                PopoverDivider()
-                Spacer(modifier = Modifier.height(6.dp))
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(viewModel.episodeList) { episode ->
-                        EpisodeRow(
-                            episode = episode,
-                            onClick = { viewModel.selectEpisode(episode.itemId) }
-                        )
-                    }
-                }
-            }
+    LaunchedEffect(currentIndex) {
+        if (currentIndex > 0) {
+            listState.scrollToItem((currentIndex - 1).coerceAtLeast(0))
         }
-        return
     }
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = PlayerPopoverSurface
+    HillsSideDrawer(
+        title = viewModel.strings.get("episodes", "Episodes"),
+        closeContentDescription = viewModel.str("close", "Close"),
+        onDismiss = onDismiss,
+        fillHeight = true
     ) {
-        Column(
+        LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .weight(1f),
+            contentPadding = PaddingValues(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(
-                text = viewModel.strings.get("episodes", "Episodes"),
-                color = PlayerTextPrimary,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
-
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(viewModel.episodeList) { episode ->
-                    EpisodeRow(
-                        episode = episode,
-                        onClick = { viewModel.selectEpisode(episode.itemId) }
-                    )
-                }
+            items(viewModel.episodeList, key = { it.itemId }) { episode ->
+                EpisodeRow(
+                    episode = episode,
+                    imageHeaders = viewModel.imageHeaders,
+                    onClick = { viewModel.selectEpisode(episode.itemId) }
+                )
             }
-
-            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }
@@ -161,75 +87,171 @@ fun EpisodeListSheet(
 @Composable
 private fun EpisodeRow(
     episode: EpisodeListItemRecord,
+    imageHeaders: Map<String, String>?,
     onClick: () -> Unit
 ) {
     val isCurrent = episode.isCurrent
+    val activeAccent = LocalPlayerActiveColor.current ?: PlayerAccentColor
+    val activeIconTint = if (LocalPlayerActiveColor.current == null) Color(0xFF101114) else Color.White
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val rowBackground = when {
+        pressed -> PlayerPopoverPressed
+        isCurrent -> PlayerPopoverSelected
+        else -> Color.Transparent
+    }
+    val rowModifier = Modifier
+        .fillMaxWidth()
+        .clip(EpisodeRowShape)
+        .background(rowBackground)
+        .then(
+            if (isCurrent) {
+                Modifier.border(0.5.dp, PlayerPillBorder, EpisodeRowShape)
+            } else {
+                Modifier
+            }
+        )
+        .clickable(
+            interactionSource = interactionSource,
+            indication = null,
+            onClick = onClick
+        )
+        .padding(8.dp)
 
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (isCurrent) Color.White.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.05f))
-            .clickable { onClick() }
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically
+        modifier = rowModifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Episode index / play icon
-        val activeBg = LocalPlayerActiveColor.current ?: PlayerAccentColor
-        val activeIconTint = if (LocalPlayerActiveColor.current == null) Color(0xFF10151B) else Color.White
+        // 16:9 episode thumbnail (96x54), matching JS EpisodeList.tsx
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(if (isCurrent) activeBg else Color.White.copy(alpha = 0.1f)),
-            contentAlignment = Alignment.Center
+                .width(96.dp)
+                .height(54.dp)
+                .clip(EpisodeThumbShape)
+                .background(Color.White.copy(alpha = 0.06f))
         ) {
-            if (isCurrent) {
-                Icon(
-                    imageVector = Icons.Default.PlayArrow,
-                    contentDescription = null,
-                    tint = activeIconTint,
-                    modifier = Modifier.size(20.dp)
+            if (!episode.imageUrl.isNullOrBlank()) {
+                RemoteImage(
+                    url = episode.imageUrl,
+                    headers = imageHeaders,
+                    modifier = Modifier.fillMaxSize()
                 )
             } else {
-                Text(
-                    text = "${episode.indexNumber ?: ""}",
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp
-                )
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Movie,
+                        contentDescription = null,
+                        tint = PlayerTextSecondary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
-        }
 
-        Spacer(modifier = Modifier.width(12.dp))
-
-        // Title and watched progress
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = episode.title,
-                color = Color.White,
-                fontSize = 14.sp,
-                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            if (episode.progressPercent > 0.0) {
-                Spacer(modifier = Modifier.height(6.dp))
+            if (isCurrent) {
                 Box(
                     modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(4.dp)
+                        .size(18.dp)
+                        .clip(CircleShape)
+                        .background(activeAccent),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        tint = activeIconTint,
+                        modifier = Modifier.size(12.dp)
+                    )
+                }
+            } else if (episode.played) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp)
+                        .size(18.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xCC12161D)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(11.dp)
+                    )
+                }
+            }
+
+            if (episode.progressPercent > 0.0 && episode.progressPercent < 98.0) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
                         .fillMaxWidth()
                         .height(3.dp)
-                        .clip(RoundedCornerShape(1.5.dp))
-                        .background(Color.White.copy(alpha = 0.2f))
+                        .background(Color.White.copy(alpha = 0.22f))
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth((episode.progressPercent / 100.0).toFloat().coerceIn(0f, 1f))
                             .height(3.dp)
-                            .background(LocalPlayerActiveColor.current ?: PlayerAccentColor)
+                            .background(activeAccent)
                     )
                 }
+            }
+        }
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                episode.indexNumber?.let { idx ->
+                    Text(
+                        text = "E$idx",
+                        color = if (isCurrent) activeAccent else PlayerTextSecondary,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
+                Text(
+                    text = episode.title,
+                    color = PlayerTextPrimary,
+                    fontSize = 13.5.sp,
+                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            episode.runtime?.takeIf { it.isNotBlank() }?.let { detail ->
+                Text(
+                    text = detail,
+                    color = PlayerTextSecondary,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            episode.overview?.takeIf { it.isNotBlank() }?.let { synopsis ->
+                Text(
+                    text = synopsis,
+                    color = PlayerTextSecondary.copy(alpha = 0.72f),
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }

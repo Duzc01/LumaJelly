@@ -157,6 +157,12 @@ export type NativePlayerEpisodeListItem = {
   title: string;
   indexNumber?: number;
   imageUrl?: string;
+  /** Formatted runtime line (e.g. "42m"), matching JS EpisodeList. */
+  runtime?: string;
+  /** Short episode synopsis (2 lines max), matching JS EpisodeList. */
+  overview?: string;
+  /** Whether the episode is marked played (watched checkmark badge). */
+  played?: boolean;
   /** 0-100 watched progress. */
   progressPercent?: number;
   isCurrent?: boolean;
@@ -231,6 +237,7 @@ export type NativePlayerStrings = Partial<
     | "subtitles"
     | "chapters"
     | "technicalInfo"
+    | "hideTechnicalInfo"
     | "playbackError"
     | "close"
     | "reset"
@@ -275,6 +282,7 @@ export type NativePlayerStrings = Partial<
     | "introStartTime"
     | "introEndTime"
     | "setCurrentPosition"
+    | "setIntroEnd"
     | "introInvalidRange"
     | "skipOutro"
     | "outroDuration"
@@ -283,7 +291,8 @@ export type NativePlayerStrings = Partial<
     | "skipModeButton"
     | "skipModeAuto"
     | "skipStatusOn"
-    | "skipStatusAuto",
+    | "skipStatusAuto"
+    | "playbackOptions",
     string
   >
 >;

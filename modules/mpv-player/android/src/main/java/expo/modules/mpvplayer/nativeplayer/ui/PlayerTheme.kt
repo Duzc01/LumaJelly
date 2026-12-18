@@ -20,6 +20,7 @@ val PlayerSurfaceDark = Color(0xFF181D25)
 val PlayerPopoverSurface = Color(0xF2161B23)
 val PlayerPopoverDivider = Color(0x18FFFFFF)
 val PlayerPopoverSelected = Color(0x1CFFFFFF)
+val PlayerPopoverPressed = Color(0x29FFFFFF)
 val PlayerDangerTint = Color(0xFFEF9298)
 val PlayerPillHeight = 42.dp
 val PlayerPillRadius = 21.dp

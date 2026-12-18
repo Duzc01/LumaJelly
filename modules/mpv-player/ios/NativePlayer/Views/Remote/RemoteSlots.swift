@@ -183,7 +183,7 @@ struct RemoteBottomRow: View {
 		HStack(spacing: 0) {
 			RemoteTargetButton(viewModel: viewModel, targetName: targetName)
 			Spacer(minLength: 0)
-			RemoteTrackButtons(viewModel: viewModel, model: model)
+			RemoteTrackButtons(viewModel: viewModel, model: model, placement: .topEnd)
 		}
 	}
 }
@@ -205,7 +205,7 @@ struct RemoteTopBar: View {
 			Spacer(minLength: 0)
 			// A long TV name ends in an ellipsis; the buttons keep their boxes.
 			RemoteTargetButton(viewModel: viewModel, targetName: targetName)
-			RemoteTrackButtons(viewModel: viewModel, model: model)
+			RemoteTrackButtons(viewModel: viewModel, model: model, placement: .bottomEnd)
 			if showsMore { RemoteMoreButton(viewModel: viewModel) }
 		}
 		// Negative padding lays the row out wider than its place, drawn past both margins by as much.
@@ -298,6 +298,7 @@ private struct RemoteTargetButton: View {
 private struct RemoteTrackButtons: View {
 	@ObservedObject var viewModel: PlayerViewModel
 	let model: RemoteScreenModel
+	let placement: PlayerPopoverPlacement
 
 	private var tracksEnabled: Bool { model.trackMenusEnabled }
 
@@ -329,13 +330,13 @@ private struct RemoteTrackButtons: View {
 			.accessibilityLabel(viewModel.str("episodes", "Episodes"))
 		}
 		if shown.audio {
-			AudioMenu(viewModel: viewModel) { ActiveIcon(systemName: "waveform", active: false) }
+			AudioMenu(viewModel: viewModel, placement: placement) { ActiveIcon(systemName: "waveform", active: false) }
 				.accessibilityLabel(viewModel.str("audio", "Audio"))
 				.remoteInert(!tracksEnabled)
 		}
 		if shown.subtitles {
 			let on = RemoteActive.subtitlesOn(selectedIndex: viewModel.subtitleMenu.first(where: { $0.selected })?.jellyfinIndex)
-			SubtitleMenu(viewModel: viewModel) { ActiveIcon(systemName: "captions.bubble", active: on) }
+			SubtitleMenu(viewModel: viewModel, placement: placement) { ActiveIcon(systemName: "captions.bubble", active: on) }
 				.accessibilityLabel(viewModel.str("subtitles", "Subtitles"))
 				.remoteInert(!tracksEnabled)
 		}

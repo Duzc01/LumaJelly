@@ -126,10 +126,12 @@ class PlayerViewModel : PlayerEngine.Delegate {
     /** The receiver's connection, for the Cast button's glyph: followed while the player is up. */
     var castPhase by mutableStateOf(TargetPhase.NONE)
         private set
+    var castDeviceName by mutableStateOf<String?>(null)
+        private set
     private var unfollowCast: (() -> Unit)? = null
 
-    /** The Cast button: the session opens the output sheet over the player, from [anchor] in window pixels. */
-    var onOutputSheetRequested: ((Rect) -> Unit)? = null
+    /** The Cast button: the session opens the output sheet over the player, from [anchor] in window pixels (null centers it). */
+    var onOutputSheetRequested: ((Rect?) -> Unit)? = null
 
     /** The Cast button's name and state, as the header button's: TalkBack reads "Cast button, Connected". */
     val castButtonLabel: String
@@ -152,16 +154,18 @@ class PlayerViewModel : PlayerEngine.Delegate {
     fun followCast(hub: RemoteTargetHub = RemoteTargetHub.shared) {
         unfollowCast?.invoke()
         castPhase = hub.snapshot.phase
+        castDeviceName = hub.snapshot.target?.name
         unfollowCast = hub.addListener(object : RemoteTargetListener {
             override fun targetChanged(snapshot: RemoteTargetSnapshot) {
                 castPhase = snapshot.phase
+                castDeviceName = snapshot.target?.name
             }
 
             override fun devicesChanged(devices: List<TargetDevice>) = Unit
         })
     }
 
-    fun openOutputSheet(anchor: Rect) {
+    fun openOutputSheet(anchor: Rect? = null) {
         onOutputSheetRequested?.invoke(anchor)
     }
 

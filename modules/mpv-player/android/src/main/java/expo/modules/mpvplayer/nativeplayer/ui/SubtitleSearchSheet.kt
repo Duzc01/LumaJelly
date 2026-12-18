@@ -1,200 +1,235 @@
 package expo.modules.mpvplayer.nativeplayer.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import expo.modules.mpvplayer.nativeplayer.PlayerViewModel
 import expo.modules.mpvplayer.nativeplayer.SubtitleSearchResultRecord
 
-@OptIn(ExperimentalMaterial3Api::class)
+private val SearchCardShape = RoundedCornerShape(18.dp)
+
+/**
+ * Centered floating modal card mirroring JS `SubtitleSearchPanel.tsx`:
+ * dim backdrop, rounded Hills dark-glass card (max 460dp x 82%), horizontal language pill chips,
+ * and clean downloadable result rows.
+ */
 @Composable
 fun SubtitleSearchSheet(
     viewModel: PlayerViewModel,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var showLangMenu by remember { mutableStateOf(false) }
-
     val languages = viewModel.uiOptions.subtitleSearchLanguages
     val enabled = viewModel.downloadingResultId == null
-    val currentLangObj = languages.firstOrNull { it.code == viewModel.subtitleSearchLanguage }
-    val langDisplayName = currentLangObj?.name ?: viewModel.subtitleSearchLanguage.uppercase()
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = Color(0xFF1C1C1E)
-    ) {
-        Column(
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val screenMaxHeight = maxHeight
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .fillMaxSize()
+                .background(Color(0x8F000000)) // rgba(0, 0, 0, 0.56)
+                .pointerInput(Unit) { detectTapGestures { onDismiss() } }
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(20.dp),
+            contentAlignment = Alignment.Center
         ) {
-            // Header: Title & Language Picker
-            Row(
+            val cardMaxHeight = (screenMaxHeight * 0.82f).coerceAtLeast(220.dp)
+            Column(
                 modifier = Modifier
+                    .widthIn(max = 460.dp)
                     .fillMaxWidth()
-                    .padding(bottom = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .pointerInput(Unit) {}
+                    .heightIn(max = cardMaxHeight)
+                    .clip(SearchCardShape)
+                    .background(Color(0xF5121318)) // rgba(18, 19, 24, 0.96)
+                    .border(0.5.dp, PlayerPillBorder, SearchCardShape)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = viewModel.strings.get("searchSubtitles", "Search Subtitles"),
-                    color = Color.White,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                // Header: Title + Circular Close Button
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = viewModel.strings.get("searchSubtitles", "Search Subtitles"),
+                        color = PlayerTextPrimary,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .clickable(onClick = onDismiss),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = viewModel.str("close", "Close"),
+                            tint = PlayerTextPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
 
-                // Language selector pill
+                // Horizontal language pill row (matches JS SubtitleSearchPanel.tsx)
                 if (languages.isNotEmpty()) {
-                    Box {
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color.White.copy(alpha = 0.1f))
-                                .clickable(enabled = enabled) { showLangMenu = true }
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = langDisplayName,
-                                color = Color.White,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Icon(
-                                imageVector = Icons.Default.ArrowDropDown,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-
-                        DropdownMenu(
-                            expanded = showLangMenu,
-                            onDismissRequest = { showLangMenu = false }
-                        ) {
-                            languages.forEach { lang ->
-                                DropdownMenuItem(
-                                    enabled = enabled,
-                                    text = { Text(lang.name) },
-                                    onClick = {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(languages, key = { it.code }) { lang ->
+                            val active = lang.code == viewModel.subtitleSearchLanguage
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(if (active) Color.White else Color.White.copy(alpha = 0.08f))
+                                    .clickable(enabled = enabled) {
                                         viewModel.searchSubtitles(lang.code)
-                                        showLangMenu = false
                                     }
+                                    .padding(horizontal = 11.dp, vertical = 5.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = lang.name,
+                                    color = if (active) Color(0xFF101114) else PlayerTextSecondary,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                    maxLines = 1
                                 )
                             }
                         }
                     }
                 }
-            }
 
-            // Body based on state
-            when (viewModel.subtitleSearchStatus) {
-                "searching" -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(180.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(color = PlayerAccentColor)
-                    }
-                }
-                "error" -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(140.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = viewModel.subtitleSearchError ?: viewModel.strings.get("searchFailed", "Search failed"),
-                            color = Color.Red.copy(alpha = 0.8f),
-                            fontSize = 14.sp
-                        )
-                    }
-                }
-                else -> {
-                    viewModel.subtitleSearchError?.let { message ->
-                        Text(
-                            text = message,
-                            color = Color.Red.copy(alpha = 0.8f),
-                            fontSize = 14.sp,
-                            modifier = Modifier.padding(bottom = 10.dp)
-                        )
-                    }
-                    if (viewModel.subtitleSearchResults.isEmpty() && viewModel.subtitleSearchStatus != "idle") {
+                // Body based on state
+                when (viewModel.subtitleSearchStatus) {
+                    "searching" -> {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(140.dp),
+                                .heightIn(min = 140.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                color = PlayerTextPrimary,
+                                modifier = Modifier.size(24.dp),
+                                strokeWidth = 2.25.dp
+                            )
+                        }
+                    }
+                    "error" -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 140.dp)
+                                .padding(horizontal = 12.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = viewModel.strings.get("noSubtitlesFound", "No subtitles found"),
-                                color = Color.White.copy(alpha = 0.6f),
-                                fontSize = 14.sp
+                                text = viewModel.subtitleSearchError ?: viewModel.strings.get("searchFailed", "Search failed"),
+                                color = PlayerTextSecondary,
+                                fontSize = 13.sp,
+                                textAlign = TextAlign.Center
                             )
                         }
-                    } else {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            items(viewModel.subtitleSearchResults) { result ->
-                                SubtitleResultRow(
-                                    result = result,
-                                    enabled = enabled,
-                                    isDownloading = (viewModel.downloadingResultId == result.id),
-                                    onDownload = { viewModel.downloadSubtitle(result.id) }
+                    }
+                    else -> {
+                        viewModel.subtitleSearchError?.let { message ->
+                            Text(
+                                text = message,
+                                color = PlayerDangerTint,
+                                fontSize = 12.sp
+                            )
+                        }
+                        if (viewModel.subtitleSearchResults.isEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 140.dp)
+                                    .padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = viewModel.strings.get("noSubtitlesFound", "No subtitles found"),
+                                    color = PlayerTextSecondary,
+                                    fontSize = 13.sp,
+                                    textAlign = TextAlign.Center
                                 )
+                            }
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 280.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                items(viewModel.subtitleSearchResults) { result ->
+                                    SubtitleResultRow(
+                                        result = result,
+                                        enabled = enabled,
+                                        isDownloading = (viewModel.downloadingResultId == result.id),
+                                        onDownload = { viewModel.downloadSubtitle(result.id) }
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }
@@ -206,83 +241,66 @@ private fun SubtitleResultRow(
     isDownloading: Boolean,
     onDownload: () -> Unit
 ) {
+    val meta = listOfNotNull(
+        result.format?.takeIf { it.isNotBlank() }?.uppercase(),
+        result.providerName.takeIf { it.isNotBlank() },
+        if (result.isHashMatch) "Hash" else null,
+    ).joinToString(" · ")
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(Color.White.copy(alpha = 0.06f))
-            .padding(12.dp),
+            .background(if (pressed && enabled) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                onClick = onDownload
+            )
+            .alpha(if (enabled || isDownloading) 1f else 0.5f)
+            .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
             Text(
                 text = result.name,
-                color = Color.White,
+                color = PlayerTextPrimary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                // Provider
+            if (meta.isNotEmpty()) {
                 Text(
-                    text = result.providerName,
-                    color = Color.White.copy(alpha = 0.5f),
-                    fontSize = 11.sp
+                    text = meta,
+                    color = PlayerTextSecondary,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-
-                // Hash Match Badge
-                if (result.isHashMatch) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(PlayerAccentColor.copy(alpha = 0.25f))
-                            .padding(horizontal = 4.dp, vertical = 1.dp)
-                    ) {
-                        Text(text = "MATCH", color = PlayerAccentColor, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-
-                // Hearing Impaired Badge
-                if (result.hearingImpaired) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color.White.copy(alpha = 0.15f))
-                            .padding(horizontal = 4.dp, vertical = 1.dp)
-                    ) {
-                        Text(text = "SDH", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
             }
         }
 
-        // Download Action
         if (isDownloading) {
             CircularProgressIndicator(
-                color = PlayerAccentColor,
-                modifier = Modifier.size(24.dp),
+                color = PlayerTextPrimary,
+                modifier = Modifier.size(18.dp),
                 strokeWidth = 2.dp
             )
         } else {
-            IconButton(
-                enabled = enabled,
-                colors = IconButtonDefaults.iconButtonColors(contentColor = PlayerAccentColor),
-                onClick = onDownload,
-                modifier = Modifier.size(36.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Download,
-                    contentDescription = "Download Subtitle"
-                )
-            }
+            Icon(
+                imageVector = Icons.Default.Download,
+                contentDescription = "Download Subtitle",
+                tint = PlayerTextPrimary,
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }

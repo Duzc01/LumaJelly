@@ -124,6 +124,9 @@ class EpisodeListItemRecord : Record {
     @Field var title: String = ""
     @Field var indexNumber: Int? = null
     @Field var imageUrl: String? = null
+    @Field var runtime: String? = null
+    @Field var overview: String? = null
+    @Field var played: Boolean = false
     @Field var progressPercent: Double = 0.0
     @Field var isCurrent: Boolean = false
 }

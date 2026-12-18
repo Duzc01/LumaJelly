@@ -93,28 +93,49 @@ final class OutputPickerPresenter: NSObject, UIPopoverPresentationControllerDele
     )
     sheet.onOutput = { [weak self] output in self?.handle(output) }
     let store = OutputSheetStore(controller: sheet)
-    let hosting = UIHostingController(rootView: OutputSheetView(store: store, strings: strings, controller: sheet))
-    // The popover follows the sheet's own size, list or panel.
-    hosting.sizingOptions = .preferredContentSize
-    hosting.modalPresentationStyle = .popover
-    if let popover = hosting.popoverPresentationController {
-      popover.delegate = self
-      popover.sourceView = top.view
-      anchored = anchor != nil && top.view.window != nil
-      if let anchorView, anchorView.window != nil {
-        // UIKit keeps the popover on its source view through a rotation, which a rectangle in another view is not.
-        popover.sourceView = anchorView
-        popover.sourceRect = anchorView.bounds
-        anchored = true
-      } else if let anchor, let window = top.view.window {
-        popover.sourceRect = top.view.convert(anchor, from: window)
-      } else {
-        popover.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 0, height: 0)
-        popover.permittedArrowDirections = []
+    let resolvedAnchorView = anchorView.flatMap { $0.window != nil ? $0 : nil }
+    let usesModal = anchor == nil && resolvedAnchorView == nil
+    let dismiss: () -> Void = { [weak self] in self?.dismiss() }
+    let hosting: UIViewController
+    if usesModal {
+      hosting = UIHostingController(
+        rootView: OutputSheetModalView(
+          store: store, strings: strings, controller: sheet, onDismiss: dismiss
+        )
+      )
+      hosting.view.backgroundColor = .clear
+      hosting.modalPresentationStyle = .overFullScreen
+      hosting.modalTransitionStyle = .crossDissolve
+      anchored = false
+    } else {
+      let popoverHosting = UIHostingController(
+        rootView: OutputSheetView(
+          store: store, strings: strings, controller: sheet, onDismiss: dismiss
+        )
+      )
+      // The popover follows the sheet's own size, list or panel.
+      popoverHosting.sizingOptions = .preferredContentSize
+      popoverHosting.modalPresentationStyle = .popover
+      if let popover = popoverHosting.popoverPresentationController {
+        popover.delegate = self
+        popover.sourceView = top.view
+        anchored = anchor != nil && top.view.window != nil
+        if let resolvedAnchorView {
+          // UIKit keeps the popover on its source view through a rotation, which a rectangle in another view is not.
+          popover.sourceView = resolvedAnchorView
+          popover.sourceRect = resolvedAnchorView.bounds
+          anchored = true
+        } else if let anchor, let window = top.view.window {
+          popover.sourceRect = top.view.convert(anchor, from: window)
+        } else {
+          popover.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 0, height: 0)
+          popover.permittedArrowDirections = []
+        }
+        let compact = popover.adaptiveSheetPresentationController
+        compact.detents = [.medium(), .large()]
+        compact.prefersGrabberVisible = true
       }
-      let compact = popover.adaptiveSheetPresentationController
-      compact.detents = [.medium(), .large()]
-      compact.prefersGrabberVisible = true
+      hosting = popoverHosting
     }
     airPlayRoute.onChange = { [weak sheet] route in sheet?.environment.airPlay = AirPlayInput(activeRoute: route) }
     airPlayRoute.start()

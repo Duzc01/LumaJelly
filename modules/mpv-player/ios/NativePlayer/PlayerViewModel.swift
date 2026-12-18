@@ -69,9 +69,10 @@ final class PlayerViewModel: NSObject, ObservableObject {
 	private(set) var outputPickerStrings: [String: String] = [:]
 	/// The receiver's connection, for the Cast button's glyph: followed while the player is up.
 	@Published private(set) var castPhase: TargetPhase = .none
+	@Published private(set) var castDeviceName: String? = nil
 	private var unfollowCast: (() -> Void)?
-	/// The Cast button: the session opens the output sheet over the player, from `anchor` in window points.
-	var onOutputSheetRequested: ((CGRect) -> Void)?
+	/// The Cast button: the session opens the output sheet over the player, from `anchor` in window points (nil centers it).
+	var onOutputSheetRequested: ((CGRect?) -> Void)?
 
 	/// The Cast button's name and state, as the header button's: VoiceOver reads "Cast button, Connected".
 	var castButtonLabel: String { str("castButton", "Cast button") }
@@ -89,10 +90,11 @@ final class PlayerViewModel: NSObject, ObservableObject {
 	func followCast(_ hub: RemoteTargetHub = .shared) {
 		unfollowCast?()
 		castPhase = hub.snapshot.phase
+		castDeviceName = hub.snapshot.target?.name
 		unfollowCast = hub.addListener(self)
 	}
 
-	func openOutputSheet(anchor: CGRect) {
+	func openOutputSheet(anchor: CGRect? = nil) {
 		onOutputSheetRequested?(anchor)
 	}
 
@@ -2130,6 +2132,7 @@ extension PlayerViewModel: RemoteTargetListener {
 	func remoteTargetDidChange(_ snapshot: RemoteTargetSnapshot) {
 		// Only a new phase: a volume change republishes the snapshot, and a rebuild under an open Menu greys it out.
 		if castPhase != snapshot.phase { castPhase = snapshot.phase }
+		if castDeviceName != snapshot.target?.name { castDeviceName = snapshot.target?.name }
 	}
 
 	func remoteTargetDevicesDidChange(_ devices: [TargetDevice]) {}

@@ -461,6 +461,35 @@ private fun HillsSpeedPill(
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1
                 )
+
+                HillsDropdownMenu(
+                    expanded = menuExpanded,
+                    compact = true,
+                    placement = PopoverPlacement.LeftCenter,
+                    title = viewModel.strings.get("speed", "Speed"),
+                    onDismissRequest = {
+                        menuExpanded = false
+                        viewModel.scheduleAutoHide()
+                    }
+                ) {
+                    presets.forEach { preset ->
+                        val selected = kotlin.math.abs(speed - preset) < 0.01
+                        val presetLabel = if (preset % 1.0 == 0.0 || (preset * 10) % 1.0 == 0.0) {
+                            String.format(Locale.US, "%.1f×", preset)
+                        } else {
+                            String.format(Locale.US, "%.2f×", preset)
+                        }
+                        PopoverActionRow(
+                            label = presetLabel,
+                            selected = selected,
+                            onClick = {
+                                onSpeedChange(preset)
+                                menuExpanded = false
+                                viewModel.scheduleAutoHide()
+                            }
+                        )
+                    }
+                }
             }
 
             Box(
@@ -478,33 +507,6 @@ private fun HillsSpeedPill(
                     contentDescription = "Decrease playback speed",
                     tint = if (speed > minSpeed) PlayerTextPrimary else PlayerTextPrimary.copy(alpha = 0.35f),
                     modifier = Modifier.size(16.dp)
-                )
-            }
-        }
-
-        HillsDropdownMenu(
-            expanded = menuExpanded,
-            onDismissRequest = {
-                menuExpanded = false
-                viewModel.scheduleAutoHide()
-            }
-        ) {
-            PopoverSectionHeader(viewModel.strings.get("speed", "Speed"))
-            presets.forEach { preset ->
-                val selected = kotlin.math.abs(speed - preset) < 0.01
-                val presetLabel = if (preset % 1.0 == 0.0 || (preset * 10) % 1.0 == 0.0) {
-                    String.format(Locale.US, "%.1f×", preset)
-                } else {
-                    String.format(Locale.US, "%.2f×", preset)
-                }
-                PopoverActionRow(
-                    label = presetLabel,
-                    selected = selected,
-                    onClick = {
-                        onSpeedChange(preset)
-                        menuExpanded = false
-                        viewModel.scheduleAutoHide()
-                    }
                 )
             }
         }

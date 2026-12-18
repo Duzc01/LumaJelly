@@ -9,6 +9,7 @@ struct RemotePlayerRootView: View {
 	@ObservedObject var viewModel: PlayerViewModel
 	@ObservedObject var screen: RemoteScreenState
 	@Environment(\.dynamicTypeSize) private var dynamicTypeSize
+	@StateObject private var popoverCoordinator = PlayerPopoverCoordinator()
 	/// Measured: the couched image takes the band under it, and its TV button grows with the text size.
 	@State private var topBarHeight: Double?
 
@@ -100,6 +101,30 @@ struct RemotePlayerRootView: View {
 			viewModel.showEpisodeList = false
 		}
 		.onDisappear { if technicalInfoVisible { viewModel.technicalInfoShown(false) } }
+		.overlay {
+			ZStack {
+				if viewModel.showEpisodeList {
+					EpisodeListView(viewModel: viewModel)
+						.transition(.opacity)
+						.zIndex(2.5)
+				}
+				if viewModel.showSubtitleSearch {
+					SubtitleSearchView(viewModel: viewModel)
+						.transition(.opacity)
+						.zIndex(2.6)
+				}
+				if let active = popoverCoordinator.active {
+					PlayerPopoverOverlay(
+						request: active,
+						coordinator: popoverCoordinator,
+						onInteraction: { viewModel.scheduleAutoHide() }
+					)
+					.id(active.id)
+					.transition(.opacity)
+					.zIndex(4)
+				}
+			}
+		}
 		// Tone 20 at the top to tone 10 at remoteTintGradientEnd, flat below; a new tint fades in.
 		.background(
 			LinearGradient(
@@ -114,14 +139,10 @@ struct RemotePlayerRootView: View {
 			.animation(.easeInOut(duration: PlayerConstants.remoteTintFadeMs / 1000), value: screen.colors)
 		)
 		.environment(\.remoteAccent, remoteColor(screen.colors.accent))
+		.environmentObject(popoverCoordinator)
 		.animation(.easeInOut(duration: PlayerConstants.remoteTintFadeMs / 1000), value: screen.colors.accent)
-		.sheet(isPresented: $viewModel.showEpisodeList) {
-			EpisodeListView(viewModel: viewModel)
-		}
-		// The subtitle menu's search, presented as the local player presents it.
-		.sheet(isPresented: $viewModel.showSubtitleSearch) {
-			SubtitleSearchView(viewModel: viewModel)
-		}
+		.animation(.easeInOut(duration: 0.2), value: viewModel.showEpisodeList)
+		.animation(.easeInOut(duration: 0.2), value: viewModel.showSubtitleSearch)
 	}
 
 	private var technicalInfoVisible: Bool { viewModel.showTechnicalInfo && viewModel.capabilities.technicalInfo }

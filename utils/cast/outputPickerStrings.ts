@@ -44,5 +44,6 @@ export const buildOutputPickerStrings = (t: TFunction): OutputPickerStrings => {
     airPlayCaption: t("cast.output.airplay_caption"),
     dlna: t("dlna.title"),
     dlnaConnected: t("dlna.state_connected"),
+    close: t("common.close"),
   };
 };

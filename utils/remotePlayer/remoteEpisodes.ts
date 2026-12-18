@@ -4,6 +4,7 @@ import type {
   NativePlayerNextEpisode,
 } from "@/modules/mpv-player/src/NativePlayerPresentation.types";
 import { getItemImageUrl } from "@/utils/jellyfin/image/getItemImageUrl";
+import { runtimeTicksToSeconds } from "@/utils/time";
 import type { SeriesEpisode } from "./seriesEpisodes";
 
 const neighbourOf = <T extends { id: string }>(
@@ -45,6 +46,9 @@ export const remoteEpisodeList = (
     title: item.Name ?? "",
     indexNumber: item.IndexNumber ?? undefined,
     imageUrl: episodeImageUrl(api, item),
+    runtime: runtimeTicksToSeconds(item.RunTimeTicks) || undefined,
+    overview: item.Overview || undefined,
+    played: Boolean(item.UserData?.Played),
     progressPercent: item.UserData?.PlayedPercentage ?? 0,
     isCurrent: id === currentId,
   }));

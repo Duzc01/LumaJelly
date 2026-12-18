@@ -1,190 +1,195 @@
 #if os(iOS)
 import SwiftUI
 
-/// In-player remote subtitle search, presented as a sheet. Results are
-/// display models pushed down by JS (updateSubtitleSearch); tapping one emits
-/// onSubtitleDownloadRequested — search/download/refresh logic stays in JS.
+/// In-player remote subtitle search, rendered as a centered floating Hills card mirroring
+/// JS `SubtitleSearchPanel.tsx` and Android `SubtitleSearchSheet.kt`.
 struct SubtitleSearchView: View {
 	@ObservedObject var viewModel: PlayerViewModel
 
 	var body: some View {
-		NavigationStack {
-			content
-				.navigationTitle(viewModel.str("searchSubtitles", "Search subtitles"))
-				.navigationBarTitleDisplayMode(.inline)
-				.toolbar {
-					ToolbarItem(placement: .navigationBarLeading) {
-						languageMenu
+		GeometryReader { geometry in
+			let maxCardHeight = max(220, (geometry.size.height * 0.82).rounded())
+			ZStack {
+				Color.black.opacity(0.56)
+					.ignoresSafeArea()
+					.onTapGesture(perform: dismiss)
+
+				VStack(spacing: 12) {
+					HStack {
+						Text(viewModel.str("searchSubtitles", "Search subtitles"))
+							.font(.system(size: 16, weight: .semibold))
+							.foregroundStyle(HillsPlayerChrome.textPrimary)
+							.lineLimit(1)
+						Spacer(minLength: 8)
+						HillsCloseCircleButton(
+							accessibilityLabel: viewModel.str("close", "Close"),
+							iconSize: 20,
+							action: dismiss
+						)
 					}
-					ToolbarItem(placement: .navigationBarTrailing) {
-						Button {
-							viewModel.showSubtitleSearch = false
-						} label: {
-							Image(systemName: "xmark.circle.fill")
-								.foregroundStyle(.secondary)
+
+					if !viewModel.subtitleSearchLanguages.isEmpty {
+						ScrollView(.horizontal, showsIndicators: false) {
+							HStack(spacing: 6) {
+								ForEach(viewModel.subtitleSearchLanguages, id: \.code) { language in
+									let active = language.code == viewModel.subtitleSearchLanguage
+									Button {
+										viewModel.requestSubtitleSearch(language: language.code)
+									} label: {
+										Text(language.name)
+											.font(.system(size: 12, weight: active ? .semibold : .medium))
+											.foregroundStyle(
+												active
+													? Color(red: 16 / 255, green: 17 / 255, blue: 20 / 255)
+													: HillsPlayerChrome.textSecondary
+											)
+											.padding(.horizontal, 11)
+											.padding(.vertical, 5)
+											.background(
+												active ? Color.white : Color.white.opacity(0.08),
+												in: Capsule()
+											)
+									}
+									.buttonStyle(.plain)
+									.disabled(viewModel.downloadingResultId != nil)
+								}
+							}
+							.padding(.vertical, 2)
 						}
 					}
+
+					content
 				}
+				.padding(16)
+				.frame(maxWidth: .infinity, alignment: .leading)
+				.frame(maxWidth: 460)
+				.frame(maxHeight: maxCardHeight)
+				.background(
+					Color(red: 18 / 255, green: 19 / 255, blue: 24 / 255, opacity: 0.96),
+					in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+				)
+				.overlay(
+					RoundedRectangle(cornerRadius: 18, style: .continuous)
+						.stroke(HillsPlayerChrome.pillBorder, lineWidth: 0.5)
+				)
+				.clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+				.contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+				.onTapGesture {}
+				.padding(20)
+			}
+			.frame(maxWidth: .infinity, maxHeight: .infinity)
 		}
-		.presentationDetents([.medium, .large])
 		.preferredColorScheme(.dark)
+	}
+
+	private func dismiss() {
+		viewModel.showSubtitleSearch = false
+		viewModel.scheduleAutoHide()
 	}
 
 	@ViewBuilder
 	private var content: some View {
 		switch viewModel.subtitleSearchStatus {
 		case "searching":
-			statusView {
-				ProgressView()
-					.controlSize(.large)
+			centerBox {
+				ProgressView().tint(HillsPlayerChrome.textPrimary)
 			}
 		case "error":
-			statusView {
-				VStack(spacing: 10) {
-					Image(systemName: "exclamationmark.triangle")
-						.font(.system(size: 32))
-						.foregroundStyle(.secondary)
-					Text(viewModel.str("searchFailed", "Search failed"))
-						.font(.headline)
-					if let message = viewModel.subtitleSearchError {
-						Text(message)
-							.font(.footnote)
-							.foregroundStyle(.secondary)
-							.multilineTextAlignment(.center)
-							.lineLimit(4)
-					}
-				}
-				.padding(.horizontal, 32)
+			centerBox {
+				Text(viewModel.subtitleSearchError ?? viewModel.str("searchFailed", "Search failed"))
+					.font(.system(size: 13))
+					.foregroundStyle(HillsPlayerChrome.textSecondary)
+					.multilineTextAlignment(.center)
+					.lineLimit(4)
 			}
 		default:
 			if viewModel.subtitleSearchResults.isEmpty {
-				statusView {
-					VStack(spacing: 10) {
-						Image(systemName: "captions.bubble")
-							.font(.system(size: 32))
-							.foregroundStyle(.secondary)
-						Text(viewModel.str("noSubtitlesFound", "No subtitles found"))
-							.font(.headline)
-					}
+				centerBox {
+					Text(viewModel.str("noSubtitlesFound", "No subtitles found"))
+						.font(.system(size: 13))
+						.foregroundStyle(HillsPlayerChrome.textSecondary)
+						.multilineTextAlignment(.center)
 				}
 			} else {
-				resultsList
+				VStack(spacing: 8) {
+					if let message = viewModel.subtitleSearchError {
+						Text(message)
+							.font(.system(size: 12))
+							.foregroundStyle(Color(red: 239 / 255, green: 146 / 255, blue: 152 / 255))
+							.frame(maxWidth: .infinity, alignment: .leading)
+					}
+					ScrollView(showsIndicators: false) {
+						LazyVStack(spacing: 2) {
+							ForEach(Array(viewModel.subtitleSearchResults.enumerated()), id: \.offset) { _, result in
+								Button {
+									viewModel.downloadSubtitleResult(result)
+								} label: {
+									row(for: result)
+								}
+								.buttonStyle(SubtitleResultButtonStyle())
+								.disabled(viewModel.downloadingResultId != nil)
+							}
+						}
+					}
+					.frame(maxHeight: 280)
+				}
 			}
 		}
 	}
 
-	private func statusView<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+	private func centerBox<Content: View>(@ViewBuilder _ body: () -> Content) -> some View {
 		VStack {
-			Spacer()
-			content()
-			Spacer()
+			body()
 		}
-		.frame(maxWidth: .infinity)
-	}
-
-	private var resultsList: some View {
-		VStack(spacing: 0) {
-			// Inline failure banner (e.g. a download that errored) — the
-			// result list stays usable underneath, unlike the full-screen
-			// search-error state.
-			if let message = viewModel.subtitleSearchError {
-				Text(message)
-					.font(.footnote)
-					.foregroundStyle(.orange)
-					.frame(maxWidth: .infinity, alignment: .leading)
-					.padding(.horizontal, 20)
-					.padding(.vertical, 8)
-			}
-			resultRows
-		}
-	}
-
-	private var resultRows: some View {
-		List(Array(viewModel.subtitleSearchResults.enumerated()), id: \.offset) { _, result in
-			Button {
-				viewModel.downloadSubtitleResult(result)
-			} label: {
-				row(for: result)
-			}
-			// Rows stay visible but inert while one download is in flight.
-			.disabled(viewModel.downloadingResultId != nil)
-			.listRowBackground(Color.clear)
-		}
-		.listStyle(.plain)
+		.frame(maxWidth: .infinity, minHeight: 140)
+		.padding(.horizontal, 12)
 	}
 
 	private func row(for result: SubtitleSearchResultRecord) -> some View {
-		HStack(spacing: 12) {
-			VStack(alignment: .leading, spacing: 4) {
+		let metaParts: [String] = [
+			result.format.flatMap { $0.isEmpty ? nil : $0.uppercased() },
+			result.providerName.isEmpty ? nil : result.providerName,
+			result.isHashMatch ? "Hash" : nil,
+		].compactMap { $0 }
+
+		return HStack(spacing: 12) {
+			VStack(alignment: .leading, spacing: 2) {
 				Text(result.name)
-					.font(.subheadline)
-					.foregroundStyle(.primary)
+					.font(.system(size: 13, weight: .medium))
+					.foregroundStyle(HillsPlayerChrome.textPrimary)
 					.lineLimit(2)
-				HStack(spacing: 10) {
-					Text(result.providerName)
-						.font(.caption2.weight(.semibold))
-						.padding(.horizontal, 6)
-						.padding(.vertical, 2)
-						.background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
-					if let format = result.format, !format.isEmpty {
-						Text(format.uppercased())
-					}
-					if let count = result.downloadCount {
-						Label(count.formatted(), systemImage: "arrow.down.circle")
-							.labelStyle(.titleAndIcon)
-					}
-					if let rating = result.communityRating, rating > 0 {
-						Label(String(format: "%.1f", rating), systemImage: "star.fill")
-					}
-					if result.hearingImpaired {
-						Image(systemName: "ear")
-					}
-					if result.aiTranslated {
-						Text("AI")
-							.font(.caption2.weight(.bold))
-					}
+				if !metaParts.isEmpty {
+					Text(metaParts.joined(separator: " · "))
+						.font(.system(size: 11))
+						.foregroundStyle(Color(red: 203 / 255, green: 213 / 255, blue: 225 / 255))
+						.lineLimit(1)
 				}
-				.font(.caption)
-				.foregroundStyle(.secondary)
 			}
-			Spacer()
+			.frame(maxWidth: .infinity, alignment: .leading)
+
 			if viewModel.downloadingResultId == result.id {
 				ProgressView()
-			} else if result.isHashMatch {
-				// Exact file-hash match — the closest thing to a guaranteed sync.
-				Image(systemName: "checkmark.seal")
-					.foregroundStyle(.secondary)
+					.controlSize(.small)
+					.tint(HillsPlayerChrome.textPrimary)
+			} else {
+				Image(systemName: "arrow.down.circle")
+					.font(.system(size: 18, weight: .medium))
+					.foregroundStyle(HillsPlayerChrome.textPrimary)
 			}
 		}
-		.padding(.vertical, 4)
+		.padding(.horizontal, 10)
+		.padding(.vertical, 10)
+		.contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 	}
+}
 
-	private var languageMenu: some View {
-		Menu {
-			ForEach(viewModel.subtitleSearchLanguages, id: \.code) { language in
-				Button {
-					viewModel.requestSubtitleSearch(language: language.code)
-				} label: {
-					if language.code == viewModel.subtitleSearchLanguage {
-						Label(language.name, systemImage: "checkmark")
-					} else {
-						Text(language.name)
-					}
-				}
-			}
-		} label: {
-			HStack(spacing: 4) {
-				Image(systemName: "globe")
-				Text(currentLanguageName)
-			}
-			.font(.subheadline)
-		}
-	}
-
-	private var currentLanguageName: String {
-		viewModel.subtitleSearchLanguages
-			.first { $0.code == viewModel.subtitleSearchLanguage }?
-			.name ?? viewModel.subtitleSearchLanguage.uppercased()
+private struct SubtitleResultButtonStyle: ButtonStyle {
+	func makeBody(configuration: Configuration) -> some View {
+		configuration.label
+			.background(
+				configuration.isPressed ? Color.white.opacity(0.10) : Color.clear,
+				in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+			)
 	}
 }
 #endif

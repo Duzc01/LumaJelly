@@ -5,6 +5,10 @@ import UIKit
 enum HillsPlayerChrome {
 	static let pillFill = Color(red: 28 / 255, green: 33 / 255, blue: 40 / 255, opacity: 0.66)
 	static let pillBorder = Color.white.opacity(0.12)
+	static let popoverSurface = Color(red: 22 / 255, green: 27 / 255, blue: 35 / 255, opacity: 0.95)
+	static let popoverDivider = Color.white.opacity(0.09)
+	static let popoverRowSelected = Color.white.opacity(0.11)
+	static let drawerBackdrop = Color(red: 4 / 255, green: 7 / 255, blue: 12 / 255, opacity: 0.42)
 	static let textPrimary = Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255)
 	static let textSecondary = Color(red: 187 / 255, green: 193 / 255, blue: 201 / 255)
 	static let iconDisabled = Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255, opacity: 0.34)
@@ -13,6 +17,106 @@ enum HillsPlayerChrome {
 	static let pillButtonSize: CGFloat = 36
 	static let pillBorderWidth: CGFloat = 0.75
 	static let horizontalEdgeMin: CGFloat = 14
+}
+
+/// Circular 32x32 Hills close button shared by player drawers and modal cards.
+struct HillsCloseCircleButton: View {
+	let accessibilityLabel: String
+	var iconSize: CGFloat = 18
+	let action: () -> Void
+
+	var body: some View {
+		Button(action: action) {
+			Image(systemName: "xmark")
+				.font(.system(size: iconSize, weight: .semibold))
+				.foregroundStyle(HillsPlayerChrome.textPrimary)
+				.frame(width: 32, height: 32)
+				.background(Color.white.opacity(0.08), in: Circle())
+				.contentShape(Circle())
+		}
+		.buttonStyle(.plain)
+		.accessibilityLabel(accessibilityLabel)
+	}
+}
+
+/// Floating Hills dark-glass drawer mirroring JS `PlayerSideDrawer` and Android `HillsSideDrawer`:
+/// right-aligned floating panel in landscape (44% width, 280..368pt),
+/// bottom floating rounded card in portrait (68% height, 14pt horizontal margins).
+struct HillsSideDrawer<Content: View>: View {
+	let title: String
+	let closeLabel: String
+	let onDismiss: () -> Void
+	var fillHeight = false
+	@ViewBuilder let content: () -> Content
+
+	var body: some View {
+		GeometryReader { geometry in
+			let size = geometry.size
+			let safe = geometry.safeAreaInsets
+			let fullWidth = size.width + safe.leading + safe.trailing
+			let fullHeight = size.height + safe.top + safe.bottom
+			let isLandscape = fullWidth > fullHeight
+			let edgeRight = max(safe.trailing, HillsPlayerChrome.horizontalEdgeMin)
+			let edgeTop = max(safe.top, 12)
+			let edgeBottom = max(safe.bottom, 10)
+			let panelWidth = min(368, max(280, (fullWidth * 0.44).rounded()))
+			let portraitHeight = (fullHeight * 0.68).rounded()
+			let landscapeHeight = max(0, fullHeight - edgeTop - edgeBottom)
+
+			ZStack(alignment: isLandscape ? .trailing : .bottom) {
+				HillsPlayerChrome.drawerBackdrop
+					.ignoresSafeArea()
+					.onTapGesture(perform: onDismiss)
+
+				VStack(spacing: 0) {
+					HStack(spacing: 8) {
+						Text(title)
+							.font(.system(size: 15, weight: .semibold))
+							.foregroundStyle(HillsPlayerChrome.textPrimary)
+							.lineLimit(1)
+						Spacer(minLength: 8)
+						HillsCloseCircleButton(accessibilityLabel: closeLabel, action: onDismiss)
+					}
+					.padding(.horizontal, 14)
+					.padding(.vertical, 10)
+
+					Rectangle()
+						.fill(HillsPlayerChrome.popoverDivider)
+						.frame(height: 0.5)
+
+					content()
+						.frame(
+							maxWidth: .infinity,
+							maxHeight: (isLandscape || fillHeight) ? .infinity : nil
+						)
+				}
+				.background(
+					HillsPlayerChrome.popoverSurface,
+					in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+				)
+				.overlay(
+					RoundedRectangle(cornerRadius: 16, style: .continuous)
+						.stroke(HillsPlayerChrome.pillBorder, lineWidth: HillsPlayerChrome.pillBorderWidth)
+				)
+				.clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+				.contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+				.onTapGesture {}
+				.shadow(color: .black.opacity(0.48), radius: 18, y: 8)
+				.frame(
+					width: isLandscape ? panelWidth : nil,
+					height: isLandscape ? landscapeHeight : (fillHeight ? portraitHeight : nil)
+				)
+				.frame(maxHeight: isLandscape ? nil : portraitHeight)
+				.padding(.top, isLandscape ? edgeTop : 0)
+				.padding(.bottom, edgeBottom)
+				.padding(.leading, isLandscape ? 0 : HillsPlayerChrome.horizontalEdgeMin)
+				.padding(.trailing, isLandscape ? edgeRight : HillsPlayerChrome.horizontalEdgeMin)
+			}
+			.frame(maxWidth: .infinity, maxHeight: .infinity)
+			.ignoresSafeArea()
+		}
+		.preferredColorScheme(.dark)
+	}
 }
 
 extension Image {

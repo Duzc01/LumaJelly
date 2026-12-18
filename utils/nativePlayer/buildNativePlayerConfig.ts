@@ -150,6 +150,7 @@ export const buildNativePlayerStrings = (
   subtitles: t("player.menu.subtitles"),
   chapters: t("chapters.title"),
   technicalInfo: t("player.menu.show_technical_info"),
+  hideTechnicalInfo: t("player.menu.hide_technical_info"),
   playbackError: t("player.error"),
   close: t("common.close"),
   reset: t("library.filters.reset"),
@@ -203,6 +204,7 @@ export const buildNativePlayerStrings = (
   introStartTime: t("player.skip_intro_outro.intro_start"),
   introEndTime: t("player.skip_intro_outro.intro_end"),
   setCurrentPosition: t("player.skip_intro_outro.set_intro_start"),
+  setIntroEnd: t("player.skip_intro_outro.set_intro_end"),
   introInvalidRange: t("player.skip_intro_outro.invalid_range"),
   skipOutro: t("player.skip_intro_outro.skip_outro"),
   outroDuration: t("player.skip_intro_outro.outro_duration"),
@@ -212,6 +214,7 @@ export const buildNativePlayerStrings = (
   skipModeAuto: t("player.skip_intro_outro.mode_auto"),
   skipStatusOn: t("player.skip_intro_outro.status_on"),
   skipStatusAuto: t("player.skip_intro_outro.status_auto"),
+  playbackOptions: t("player.menu.playback_options"),
 });
 
 /** Mirror of hooks/usePlaybackSpeed.ts (media > series > default). */

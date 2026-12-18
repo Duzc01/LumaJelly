@@ -9,6 +9,7 @@ import UIKit
 /// (avfoundation-composite-osd), so this overlay never has to dodge them.
 struct PlayerControlsRootView: View {
 	@ObservedObject var viewModel: PlayerViewModel
+	@StateObject private var popoverCoordinator = PlayerPopoverCoordinator()
 
 	private enum DragAxis { case horizontal, vertical }
 
@@ -65,19 +66,21 @@ struct PlayerControlsRootView: View {
 			}
 
 			if viewModel.showSubtitleScaleControl {
-				SubtitleScaleOverlay(
-					viewModel: viewModel,
-					onClose: closeSubtitleScaleControl
-				)
-				.frame(maxWidth: 360)
-				.frame(
-					maxHeight: .infinity,
-					alignment: viewModel.subtitlesAtTop ? .bottom : .top
-				)
-				.padding(.vertical, 64)
-				.padding(.horizontal, 24)
-				.transition(.scale(scale: 0.95).combined(with: .opacity))
-				.zIndex(2)
+				ZStack(alignment: .top) {
+					Color(red: 4 / 255, green: 7 / 255, blue: 12 / 255, opacity: 0.36)
+						.ignoresSafeArea()
+						.onTapGesture(perform: closeSubtitleScaleControl)
+
+					SubtitleScaleOverlay(
+						viewModel: viewModel,
+						onClose: closeSubtitleScaleControl
+					)
+					.frame(width: min(460, max(320, size.width * 0.56)))
+					.padding(.top, 56)
+					.padding(.horizontal, 14)
+				}
+				.transition(.opacity)
+				.zIndex(2.4)
 			}
 
 			if viewModel.isBuffering && !viewModel.isScrubbing && viewModel.errorMessage == nil {
@@ -195,11 +198,41 @@ struct PlayerControlsRootView: View {
 					.zIndex(2)
 			}
 
+			if viewModel.showEpisodeList {
+				EpisodeListView(viewModel: viewModel)
+					.transition(.opacity)
+					.zIndex(2.5)
+			}
+
+			if viewModel.showSkipIntroOutro {
+				SkipIntroOutroSheet(viewModel: viewModel)
+					.transition(.opacity)
+					.zIndex(2.5)
+			}
+
+			if viewModel.showSubtitleSearch {
+				SubtitleSearchView(viewModel: viewModel)
+					.transition(.opacity)
+					.zIndex(2.6)
+			}
+
 			if let message = viewModel.errorMessage {
 				errorOverlay(message: message)
 					.zIndex(3)
 			}
+
+			if let active = popoverCoordinator.active {
+				PlayerPopoverOverlay(
+					request: active,
+					coordinator: popoverCoordinator,
+					onInteraction: { viewModel.scheduleAutoHide() }
+				)
+				.id(active.id)
+				.transition(.opacity)
+				.zIndex(4)
+			}
 		}
+		.environmentObject(popoverCoordinator)
 		// Any touch-down anywhere on the overlay (buttons included — the
 		// gesture is simultaneous, so it never steals their taps) re-arms the
 		// auto-hide so the chrome can't vanish mid-press.
@@ -215,6 +248,9 @@ struct PlayerControlsRootView: View {
 		.animation(.easeInOut(duration: 0.2), value: viewModel.unlockButtonRevealed)
 		.animation(.easeInOut(duration: 0.15), value: viewModel.isHoldSpeedActive)
 		.animation(.easeInOut(duration: 0.15), value: viewModel.showSubtitleScaleControl)
+		.animation(.easeInOut(duration: 0.2), value: viewModel.showEpisodeList)
+		.animation(.easeInOut(duration: 0.2), value: viewModel.showSkipIntroOutro)
+		.animation(.easeInOut(duration: 0.2), value: viewModel.showSubtitleSearch)
 		.animation(.easeInOut(duration: 0.15), value: viewModel.doubleTapSeekForward)
 		.onPreferenceChange(BottomBarHeightPreferenceKey.self) { height in
 			bottomBarHeight = height
@@ -272,17 +308,8 @@ struct PlayerControlsRootView: View {
 			dragAxis = nil
 			dragSuppressed = false
 		}
-		.sheet(isPresented: $viewModel.showEpisodeList) {
-			EpisodeListView(viewModel: viewModel)
-		}
-		.sheet(isPresented: $viewModel.showSkipIntroOutro) {
-			SkipIntroOutroSheet(viewModel: viewModel)
-		}
 		.sheet(isPresented: $viewModel.showSyncPlayQueue) {
 			SyncPlayQueueView(viewModel: viewModel)
-		}
-		.sheet(isPresented: $viewModel.showSubtitleSearch) {
-			SubtitleSearchView(viewModel: viewModel)
 		}
 	}
 
@@ -613,6 +640,7 @@ struct PlayerControlsRootView: View {
 				.transition(.opacity)
 			} else if viewModel.controlsVisible && viewModel.canChangeSpeed {
 				HillsSpeedPill(
+					viewModel: viewModel,
 					speed: viewModel.speed,
 					onSpeedChange: { viewModel.setSpeed($0) }
 				)
@@ -703,32 +731,40 @@ struct PlayerControlsRootView: View {
 	}
 
 	private func errorOverlay(message: String) -> some View {
-		VStack(spacing: 16) {
-			Image(systemName: "exclamationmark.triangle.fill")
-				.font(.system(size: 40))
-				.foregroundStyle(.yellow)
-			Text(viewModel.str("playbackError", "Playback error"))
-				.font(.headline)
-				.foregroundStyle(.white)
-			Text(message)
-				.font(.footnote)
-				.foregroundStyle(.white.opacity(0.8))
-				.multilineTextAlignment(.center)
-				.lineLimit(4)
-			Button {
-				viewModel.dismissError()
-			} label: {
-				Text(viewModel.str("close", "Close"))
+		ZStack {
+			Color.black.opacity(0.56).ignoresSafeArea()
+			VStack(spacing: 16) {
+				Image(systemName: "exclamationmark.triangle.fill")
+					.font(.system(size: 40))
+					.foregroundStyle(.yellow)
+				Text(viewModel.str("playbackError", "Playback error"))
 					.font(.headline)
-					.padding(.horizontal, 28)
-					.padding(.vertical, 10)
-					.background(.white.opacity(0.2), in: Capsule())
-					.foregroundStyle(.white)
+					.foregroundStyle(HillsPlayerChrome.textPrimary)
+				Text(message)
+					.font(.footnote)
+					.foregroundStyle(HillsPlayerChrome.textSecondary)
+					.multilineTextAlignment(.center)
+					.lineLimit(4)
+				Button {
+					viewModel.dismissError()
+				} label: {
+					Text(viewModel.str("close", "Close"))
+						.font(.headline)
+						.padding(.horizontal, 28)
+						.padding(.vertical, 10)
+						.background(.white.opacity(0.16), in: Capsule())
+						.foregroundStyle(HillsPlayerChrome.textPrimary)
+				}
 			}
+			.padding(24)
+			.frame(maxWidth: 420)
+			.background(HillsPlayerChrome.popoverSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+			.overlay(
+				RoundedRectangle(cornerRadius: 16, style: .continuous)
+					.stroke(HillsPlayerChrome.pillBorder, lineWidth: HillsPlayerChrome.pillBorderWidth)
+			)
+			.padding(24)
 		}
-		.padding(32)
-		.frame(maxWidth: 420)
-		.background(.black.opacity(0.85), in: RoundedRectangle(cornerRadius: 20))
 	}
 }
 
@@ -785,62 +821,97 @@ struct CurrentChapterLabel: View {
 private struct SubtitleScaleOverlay: View {
 	@ObservedObject var viewModel: PlayerViewModel
 	let onClose: () -> Void
+	@State private var activity = 0
 
 	var body: some View {
-		Group {
-			#if os(iOS)
-			if #available(iOS 26.0, *) {
-				content.glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-			} else {
-				materialContent
-			}
-			#else
-			materialContent
-			#endif
-		}
-		.shadow(color: .black.opacity(0.25), radius: 12, y: 4)
-	}
-
-	private var content: some View {
-		VStack(spacing: 12) {
-			HStack {
+		VStack(spacing: 24) {
+			HStack(spacing: 12) {
 				Text(viewModel.str("subtitleSize", "Subtitle size"))
-					.font(.headline)
+					.font(.system(size: 20, weight: .bold))
+					.foregroundStyle(HillsPlayerChrome.textPrimary)
+					.lineLimit(1)
 				Spacer()
-				Text(String(format: "%.1f×", viewModel.subtitleScale))
-					.font(.subheadline.monospacedDigit())
-					.foregroundStyle(.white.opacity(0.75))
+				if !viewModel.subtitleScaleLocked && abs(viewModel.subtitleScale - 1.0) > 0.05 {
+					Button {
+						viewModel.setSubtitleScale(1.0)
+						activity += 1
+					} label: {
+						Text("1.0×")
+							.font(.system(size: 12, weight: .semibold).monospacedDigit())
+							.foregroundStyle(HillsPlayerChrome.textPrimary)
+							.padding(.horizontal, 8)
+							.padding(.vertical, 3)
+							.background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+					}
+					.buttonStyle(.plain)
+					.accessibilityLabel(viewModel.str("reset", "Reset"))
+				}
 				Button(action: onClose) {
 					Image(systemName: "xmark.circle.fill")
-						.font(.title3)
-						.foregroundStyle(.white.opacity(0.75))
+						.font(.system(size: 24))
+						.foregroundStyle(Color(red: 212 / 255, green: 212 / 255, blue: 212 / 255))
 						.frame(width: 32, height: 32)
+						.contentShape(Circle())
 				}
 				.buttonStyle(.plain)
 				.accessibilityLabel(viewModel.str("close", "Close"))
 			}
 
-			Slider(
-				value: Binding(
-					get: { viewModel.subtitleScale },
-					set: { viewModel.setSubtitleScale($0) }
-				),
-				in: 0.1 ... 3,
-				step: 0.1,
-				label: { Text(viewModel.str("subtitleSize", "Subtitle size")) },
-				minimumValueLabel: { Text("A").font(.caption2) },
-				maximumValueLabel: { Text("A").font(.title3) }
+			HStack(spacing: 0) {
+				stepperButton("-") { adjustSubtitleScale(-0.1) }
+				Text(String(format: "%.1f×", viewModel.subtitleScale))
+					.font(.system(size: 16, weight: .medium).monospacedDigit())
+					.foregroundStyle(HillsPlayerChrome.textPrimary)
+					.frame(minWidth: 64, minHeight: 32)
+					.padding(.horizontal, 6)
+				stepperButton("+") { adjustSubtitleScale(0.1) }
+			}
+			.background(
+				Color(red: 38 / 255, green: 38 / 255, blue: 38 / 255),
+				in: RoundedRectangle(cornerRadius: 8, style: .continuous)
 			)
-			.tint(.white)
-			.disabled(viewModel.subtitleScaleLocked)
+			.opacity(viewModel.subtitleScaleLocked ? 0.5 : 1)
+			.allowsHitTesting(!viewModel.subtitleScaleLocked)
+			.accessibilityElement(children: .combine)
 			.accessibilityValue(Text(String(format: "%.1f×", viewModel.subtitleScale)))
 		}
-		.foregroundStyle(.white)
-		.padding(16)
+		.foregroundStyle(HillsPlayerChrome.textPrimary)
+		.padding(.horizontal, 24)
+		.padding(.top, 16)
+		.padding(.bottom, 24)
+		.background(
+			HillsPlayerChrome.popoverSurface,
+			in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+		)
+		.overlay(
+			RoundedRectangle(cornerRadius: 16, style: .continuous)
+				.stroke(HillsPlayerChrome.pillBorder, lineWidth: HillsPlayerChrome.pillBorderWidth)
+		)
+		.shadow(color: .black.opacity(0.45), radius: 16, y: 8)
+		.contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+		.onTapGesture {}
+		.task(id: activity) {
+			guard (try? await Task.sleep(nanoseconds: 5_000_000_000)) != nil else { return }
+			onClose()
+		}
 	}
 
-	private var materialContent: some View {
-		content.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+	private func stepperButton(_ symbol: String, action: @escaping () -> Void) -> some View {
+		Button(action: action) {
+			Text(symbol)
+				.font(.system(size: 16, weight: .medium))
+				.foregroundStyle(HillsPlayerChrome.textPrimary)
+				.frame(width: 32, height: 32)
+				.contentShape(Rectangle())
+		}
+		.buttonStyle(.plain)
+	}
+
+	private func adjustSubtitleScale(_ delta: Double) {
+		guard !viewModel.subtitleScaleLocked else { return }
+		let next = min(3.0, max(0.1, viewModel.subtitleScale + delta))
+		viewModel.setSubtitleScale(next)
+		activity += 1
 	}
 }
 
@@ -1143,6 +1214,7 @@ struct PlayerBottomBar: View {
 // formatTime lives in Views/TimeFormatting.swift (shared with the tvOS UI).
 
 private struct HillsSpeedPill: View {
+	@ObservedObject var viewModel: PlayerViewModel
 	let speed: Double
 	let onSpeedChange: (Double) -> Void
 
@@ -1174,25 +1246,31 @@ private struct HillsSpeedPill: View {
 			}
 			.disabled(speed >= maxSpeed)
 
-			Menu {
-				ForEach(presets, id: \.self) { preset in
-					Button {
-						onSpeedChange(preset)
-					} label: {
-						if abs(speed - preset) < 0.01 {
-							Label(formatSpeed(preset), systemImage: "checkmark")
-						} else {
-							Text(formatSpeed(preset))
+			HillsPopoverMenu(
+				viewModel: viewModel,
+				title: viewModel.str("speed", "Speed"),
+				placement: .leftCenter,
+				size: .compact,
+				accessibilityLabel: "\(viewModel.str("speed", "Speed")) \(formatSpeed(speed))",
+				items: {
+					presets.map { preset in
+						PlayerPopoverItem.action(
+							id: "speed-\(preset)",
+							label: formatSpeed(preset),
+							selected: abs(speed - preset) < 0.01
+						) {
+							onSpeedChange(preset)
 						}
 					}
+				},
+				label: {
+					Text(formatSpeed(speed))
+						.font(.system(size: 10.5, weight: .semibold).monospacedDigit())
+						.foregroundStyle(isModified ? Color.white : HillsPlayerChrome.textPrimary)
+						.frame(width: HillsPlayerChrome.pillButtonSize, height: 20)
+						.contentShape(Rectangle())
 				}
-			} label: {
-				Text(formatSpeed(speed))
-					.font(.system(size: 10.5, weight: .semibold).monospacedDigit())
-					.foregroundStyle(isModified ? Color.white : HillsPlayerChrome.textPrimary)
-					.frame(width: HillsPlayerChrome.pillButtonSize, height: 20)
-					.contentShape(Rectangle())
-			}
+			)
 
 			Button {
 				let next = min(maxSpeed, max(minSpeed, ((speed - step) * 4.0).rounded() / 4.0))

@@ -1,42 +1,35 @@
 #if os(iOS)
 import SwiftUI
 
-// The chrome's menus, apart from the bar that shows them: the local top bar and the remote screen's rows open the
-// same ones. Each takes its button's label; the menu reads the capabilities as it did in the bar. Twin: PlayerMenus.kt.
+// The chrome's menus, apart from the bar that shows them: the local top bar and the remote screen's rows open
+// the same ones. Each takes its button's label; the menu reads the capabilities as it did in the bar. Twin: PlayerMenus.kt.
 
 /// Playback speed presets.
 struct SpeedMenu<MenuLabel: View>: View {
 	@ObservedObject var viewModel: PlayerViewModel
+	var placement: PlayerPopoverPlacement = .bottomEnd
 	@ViewBuilder let label: () -> MenuLabel
 
 	var body: some View {
-		Menu {
-			SpeedMenuEntries(viewModel: viewModel)
-		} label: {
-			label()
-		}
-		.menuOrder(.fixed)
-		.simultaneousGesture(TapGesture().onEnded { viewModel.menuInteractionStarted() })
-		.accessibilityLabel(viewModel.str("speed", "Speed"))
-	}
-}
-
-/// The speed presets, as the entries of a menu: the speed menu's, or a submenu of More in a compact bar.
-struct SpeedMenuEntries: View {
-	@ObservedObject var viewModel: PlayerViewModel
-
-	var body: some View {
-		ForEach([0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0], id: \.self) { option in
-			Button {
-				viewModel.setSpeed(option)
-			} label: {
-				if abs(viewModel.speed - option) < 0.001 {
-					Label(speedLabel(option), systemImage: "checkmark")
-				} else {
-					Text(speedLabel(option))
+		HillsPopoverMenu(
+			viewModel: viewModel,
+			title: viewModel.str("speed", "Speed"),
+			placement: placement,
+			size: .standard,
+			accessibilityLabel: viewModel.str("speed", "Speed"),
+			items: {
+				[3.0, 2.0, 1.5, 1.25, 1.0, 0.75, 0.5].map { option in
+					PlayerPopoverItem.action(
+						id: "speed-\(option)",
+						label: speedLabel(option),
+						selected: abs(viewModel.speed - option) < 0.001
+					) {
+						viewModel.setSpeed(option)
+					}
 				}
-			}
-		}
+			},
+			label: label
+		)
 	}
 }
 
@@ -44,70 +37,84 @@ struct SpeedMenuEntries: View {
 /// boost, and dialogue boost entries.
 struct AudioMenu<MenuLabel: View>: View {
 	@ObservedObject var viewModel: PlayerViewModel
+	var placement: PlayerPopoverPlacement = .topEnd
 	@ViewBuilder let label: () -> MenuLabel
 
 	var body: some View {
-		Menu {
-			TrackMenuItems.make(viewModel.audioMenu) { viewModel.selectAudio($0) }
-			if viewModel.capabilities.decoderSettings {
-				Divider()
-				Menu {
-					SyncOffsetEntries.make(current: viewModel.audioDelay) { viewModel.setAudioDelay($0) }
-				} label: {
-					Label(viewModel.str("audioSync", "Audio sync"), systemImage: "clock.arrow.2.circlepath")
-				}
-				volumeBoostMenu
-				dialogueBoostButton
-				monoAudioButton
-			}
-		} label: {
-			label()
-		}
-		.menuOrder(.fixed)
-		.simultaneousGesture(TapGesture().onEnded { viewModel.menuInteractionStarted() })
-		.accessibilityLabel(viewModel.str("audio", "Audio"))
+		HillsPopoverMenu(
+			viewModel: viewModel,
+			title: viewModel.str("audio", "Audio"),
+			placement: placement,
+			size: .standard,
+			accessibilityLabel: viewModel.str("audio", "Audio"),
+			items: { audioItems },
+			label: label
+		)
 	}
 
-	private var volumeBoostMenu: some View {
-		Menu {
-			ForEach(PlayerViewModel.volumeBoostPresets, id: \.self) { percent in
-				Button {
-					viewModel.setVolumeBoost(percent)
-				} label: {
-					if viewModel.volumeBoostPercent == percent {
-						Label(boostLabel(percent), systemImage: "checkmark")
-					} else {
-						Text(boostLabel(percent))
+	private var audioItems: [PlayerPopoverItem] {
+		var items: [PlayerPopoverItem] = viewModel.audioMenu.enumerated().map { index, item in
+			PlayerPopoverItem.action(
+				id: "audio-\(index)",
+				label: item.label,
+				subtitle: TrackRowText.detailLine(item.detail),
+				selected: item.selected
+			) {
+				viewModel.selectAudio(item)
+			}
+		}
+		guard viewModel.capabilities.decoderSettings else { return items }
+
+		if !items.isEmpty {
+			items.append(.divider(id: "audio-tools-divider"))
+		}
+		items.append(
+			.submenu(
+				id: "audio-sync",
+				label: viewModel.str("audioSync", "Audio sync"),
+				value: syncOffsetLabel(viewModel.audioDelay),
+				icon: "clock.arrow.2.circlepath",
+				items: syncOffsetItems(current: viewModel.audioDelay) { viewModel.setAudioDelay($0) }
+			)
+		)
+		items.append(
+			.submenu(
+				id: "volume-boost",
+				label: viewModel.str("volumeBoost", "Volume boost"),
+				value: boostLabel(viewModel.volumeBoostPercent),
+				icon: "speaker.wave.3",
+				items: PlayerViewModel.volumeBoostPresets.map { percent in
+					PlayerPopoverItem.action(
+						id: "volume-boost-\(percent)",
+						label: boostLabel(percent),
+						selected: viewModel.volumeBoostPercent == percent
+					) {
+						viewModel.setVolumeBoost(percent)
 					}
 				}
+			)
+		)
+		items.append(
+			.action(
+				id: "dialogue-boost",
+				label: viewModel.str("dialogueBoost", "Dialogue boost"),
+				icon: "bubble.left.and.bubble.right",
+				selected: viewModel.dialogueBoostEnabled
+			) {
+				viewModel.toggleDialogueBoost()
 			}
-		} label: {
-			Label(viewModel.str("volumeBoost", "Volume boost"), systemImage: "speaker.wave.3")
-		}
-	}
-
-	private var dialogueBoostButton: some View {
-		Button {
-			viewModel.toggleDialogueBoost()
-		} label: {
-			if viewModel.dialogueBoostEnabled {
-				Label(viewModel.str("dialogueBoost", "Dialogue boost"), systemImage: "checkmark")
-			} else {
-				Label(viewModel.str("dialogueBoost", "Dialogue boost"), systemImage: "speaker.wave.2")
+		)
+		items.append(
+			.action(
+				id: "mono-audio",
+				label: viewModel.str("monoAudio", "Mono audio"),
+				icon: "ear",
+				selected: viewModel.monoAudioEnabled
+			) {
+				viewModel.toggleMonoAudio()
 			}
-		}
-	}
-
-	private var monoAudioButton: some View {
-		Button {
-			viewModel.toggleMonoAudio()
-		} label: {
-			if viewModel.monoAudioEnabled {
-				Label(viewModel.str("monoAudio", "Mono audio"), systemImage: "checkmark")
-			} else {
-				Label(viewModel.str("monoAudio", "Mono audio"), systemImage: "speaker.wave.1")
-			}
-		}
+		)
+		return items
 	}
 
 	private func boostLabel(_ percent: Int) -> String {
@@ -118,41 +125,71 @@ struct AudioMenu<MenuLabel: View>: View {
 /// Subtitle track picker plus the shared subtitle-size control.
 struct SubtitleMenu<MenuLabel: View>: View {
 	@ObservedObject var viewModel: PlayerViewModel
+	var placement: PlayerPopoverPlacement = .topEnd
 	@ViewBuilder let label: () -> MenuLabel
 
 	var body: some View {
-		Menu {
-			TrackMenuItems.make(viewModel.subtitleMenu) { viewModel.selectSubtitle($0) }
-			if viewModel.capabilities.decoderSettings {
-				Divider()
-				Button {
-					viewModel.showSubtitleScaleControl = true
-				} label: {
-					Label(
-						"\(viewModel.str("subtitleSize", "Subtitle size")): \(String(format: "%.1f×", viewModel.subtitleScale))",
-						systemImage: "textformat.size"
-					)
-				}
-				.disabled(viewModel.subtitleScaleLocked)
-				Menu {
-					SyncOffsetEntries.make(current: viewModel.subtitleDelay) { viewModel.setSubtitleDelay($0) }
-				} label: {
-					Label(viewModel.str("subtitleSync", "Subtitle sync"), systemImage: "clock.arrow.2.circlepath")
-				}
+		HillsPopoverMenu(
+			viewModel: viewModel,
+			title: viewModel.str("subtitles", "Subtitles"),
+			placement: placement,
+			size: .standard,
+			accessibilityLabel: viewModel.str("subtitles", "Subtitles"),
+			items: { subtitleItems },
+			label: label
+		)
+	}
+
+	private var subtitleItems: [PlayerPopoverItem] {
+		var items: [PlayerPopoverItem] = viewModel.subtitleMenu.enumerated().map { index, item in
+			PlayerPopoverItem.action(
+				id: "subtitle-\(index)",
+				label: item.label,
+				subtitle: TrackRowText.detailLine(item.detail),
+				selected: item.selected
+			) {
+				viewModel.selectSubtitle(item)
 			}
-			if viewModel.subtitleSearchEnabled {
-				Button {
-					viewModel.openSubtitleSearch()
-				} label: {
-					Label(viewModel.str("searchSubtitles", "Search subtitles"), systemImage: "magnifyingglass")
-				}
-			}
-		} label: {
-			label()
 		}
-		.menuOrder(.fixed)
-		.simultaneousGesture(TapGesture().onEnded { viewModel.menuInteractionStarted() })
-		.accessibilityLabel(viewModel.str("subtitles", "Subtitles"))
+		let hasTools = viewModel.capabilities.decoderSettings || viewModel.subtitleSearchEnabled
+		if !items.isEmpty && hasTools {
+			items.append(.divider(id: "subtitle-tools-divider"))
+		}
+		if viewModel.capabilities.decoderSettings {
+			items.append(
+				.action(
+					id: "subtitle-size",
+					label: viewModel.str("subtitleSize", "Subtitle size"),
+					value: String(format: "%.1f×", viewModel.subtitleScale),
+					icon: "textformat.size",
+					disabled: viewModel.subtitleScaleLocked
+				) {
+					viewModel.showSubtitleScaleControl = true
+					viewModel.scheduleAutoHide()
+				}
+			)
+			items.append(
+				.submenu(
+					id: "subtitle-sync",
+					label: viewModel.str("subtitleSync", "Subtitle sync"),
+					value: syncOffsetLabel(viewModel.subtitleDelay),
+					icon: "clock.arrow.2.circlepath",
+					items: syncOffsetItems(current: viewModel.subtitleDelay) { viewModel.setSubtitleDelay($0) }
+				)
+			)
+		}
+		if viewModel.subtitleSearchEnabled {
+			items.append(
+				.action(
+					id: "subtitle-search",
+					label: viewModel.str("searchSubtitles", "Search subtitles"),
+					icon: "magnifyingglass"
+				) {
+					viewModel.openSubtitleSearch()
+				}
+			)
+		}
+		return items
 	}
 }
 
@@ -167,121 +204,202 @@ struct MoreMenu<MenuLabel: View>: View {
 	@ViewBuilder let label: () -> MenuLabel
 
 	var body: some View {
-		Menu {
-			if includeBarDuplicates && !viewModel.qualityMenu.isEmpty {
-				QualityMenu(viewModel: viewModel) {
-					Label(viewModel.str("quality", "Quality"), systemImage: "slider.horizontal.3")
-				}
-			}
-			if includeBarDuplicates && !viewModel.chapters.isEmpty {
-				ChaptersMenu(viewModel: viewModel) {
-					Label(viewModel.str("chapters", "Chapters"), systemImage: "bookmark")
-				}
-			}
-			if !viewModel.isSyncPlayActive && viewModel.capabilities.sleepTimer { sleepTimerMenu }
-			if !includeBarDuplicates && !viewModel.isLive {
-				Divider()
-				Button {
-					viewModel.controlsVisible = false
-					viewModel.showSkipIntroOutro = true
-				} label: {
-					if viewModel.hasActiveManualSkip {
-						let badge = viewModel.skipIntroOutro.skipMode == "auto"
-							? viewModel.str("skipStatusAuto", "Auto")
-							: viewModel.str("skipStatusOn", "On")
-						Label(
-							"\(viewModel.str("skipIntroOutro", "Skip Intro/Outro")) (\(badge))",
-							systemImage: "forward.end.fill"
-						)
-					} else {
-						Label(viewModel.str("skipIntroOutro", "Skip Intro/Outro"), systemImage: "forward.end")
-					}
-				}
-			}
-			if viewModel.capabilities.cast && !viewModel.isSyncPlayActive, let castAnchor {
-				Divider()
-					let castMenuLabel =
-						viewModel.outputPickerStrings["title"].flatMap { $0.isEmpty ? nil : $0 }
-							?? viewModel.castButtonLabel
-				Button {
-					viewModel.openOutputSheet(anchor: castAnchor)
-				} label: {
-					Label(
-							castMenuLabel,
-						systemImage: viewModel.castPhase == .connected ? "tv.badge.wifi.fill" : "tv"
-					)
-				}
-			}
-			if viewModel.isSyncPlayActive {
-				Divider()
-				Button {
-					viewModel.openSyncPlayQueue()
-				} label: {
-					Label(viewModel.syncStr("queue", "Queue"), systemImage: "person.2.fill")
-				}
-			}
-			if viewModel.capabilities.pictureInPicture {
-				Divider()
-				Button {
-					viewModel.togglePictureInPicture()
-				} label: {
-					Label(
-						viewModel.str("pictureInPicture", "Picture in picture"),
-						systemImage: viewModel.isPipActive ? "pip.exit" : "pip.enter"
-					)
-				}
-			}
-			if viewModel.capabilities.technicalInfo {
-				Divider()
-				Button {
-					viewModel.showTechnicalInfo.toggle()
-					viewModel.scheduleAutoHide()
-				} label: {
-					if viewModel.showTechnicalInfo {
-						Label(viewModel.str("technicalInfo", "Technical info"), systemImage: "checkmark")
-					} else {
-						Label(viewModel.str("technicalInfo", "Technical info"), systemImage: "info.circle")
-					}
-				}
-			}
-		} label: {
-			label()
-		}
-		.menuOrder(.fixed)
-		.simultaneousGesture(TapGesture().onEnded { viewModel.menuInteractionStarted() })
+		HillsPopoverMenu(
+			viewModel: viewModel,
+			title: viewModel.str("playbackOptions", "Playback options"),
+			placement: .bottomEnd,
+			size: .standard,
+			accessibilityLabel: viewModel.str("more", "More"),
+			items: { self.items },
+			label: label
+		)
 	}
 
-	private var sleepTimerMenu: some View {
-		Menu {
-			if viewModel.sleepTimerMinutes != nil {
-				Button {
-					viewModel.cancelSleepTimer()
-				} label: {
-					Label(viewModel.str("sleepTimerOff", "Turn off"), systemImage: "xmark")
-				}
-				Divider()
-			}
-			ForEach(PlayerViewModel.sleepTimerPresetMinutes, id: \.self) { minutes in
-				Button {
-					viewModel.setSleepTimer(minutes: minutes)
-				} label: {
-					if viewModel.sleepTimerMinutes == minutes {
-						Label(sleepTimerLabel(minutes), systemImage: "checkmark")
-					} else {
-						Text(sleepTimerLabel(minutes))
+	private var items: [PlayerPopoverItem] {
+		var result: [PlayerPopoverItem] = []
+
+		if includeBarDuplicates && !viewModel.qualityMenu.isEmpty {
+			result.append(
+				.submenu(
+					id: "quality",
+					label: viewModel.str("quality", "Quality"),
+					value: viewModel.qualityMenu.first(where: { $0.selected })?.label,
+					icon: "slider.horizontal.3",
+					items: viewModel.qualityMenu.enumerated().map { index, item in
+						PlayerPopoverItem.action(
+							id: "quality-\(index)",
+							label: item.label,
+							selected: item.selected,
+							disabled: item.selected
+						) {
+							viewModel.selectQuality(item)
+						}
 					}
-				}
-			}
-		} label: {
-			Label(
-				viewModel.str("sleepTimer", "Sleep timer"),
-				systemImage: viewModel.sleepTimerMinutes == nil ? "moon.zzz" : "moon.zzz.fill"
+				)
 			)
 		}
+
+		if includeBarDuplicates && !viewModel.chapters.isEmpty {
+			let activeIndex = viewModel.chapters.lastIndex { viewModel.displayPosition >= $0.startSec }
+			result.append(
+				.submenu(
+					id: "chapters",
+					label: viewModel.str("chapters", "Chapters"),
+					value: "\(viewModel.chapters.count)",
+					icon: "bookmark",
+					items: viewModel.chapters.enumerated().map { index, chapter in
+						PlayerPopoverItem.action(
+							id: "chapter-\(index)",
+							label: chapter.name ?? "\(index + 1)",
+							value: formatTime(chapter.startSec),
+							selected: index == activeIndex
+						) {
+							viewModel.seek(to: chapter.startSec)
+						}
+					}
+				)
+			)
+		}
+
+		if !viewModel.isSyncPlayActive && viewModel.capabilities.sleepTimer {
+			result.append(
+				.submenu(
+					id: "sleep-timer",
+					label: viewModel.str("sleepTimer", "Sleep timer"),
+					value: viewModel.sleepTimerMinutes.map { "\($0) min" },
+					icon: viewModel.sleepTimerMinutes == nil ? "moon.zzz" : "moon.zzz.fill",
+					items: sleepTimerItems
+				)
+			)
+		}
+
+		if !includeBarDuplicates && !viewModel.isLive {
+			if !result.isEmpty { result.append(.divider(id: "skip-intro-outro-divider")) }
+			let badge: String? = viewModel.hasActiveManualSkip
+				? (viewModel.skipIntroOutro.skipMode == "auto"
+					? viewModel.str("skipStatusAuto", "Auto")
+					: viewModel.str("skipStatusOn", "On"))
+				: nil
+			result.append(
+				.action(
+					id: "skip-intro-outro",
+					label: viewModel.str("skipIntroOutro", "Skip Intro/Outro"),
+					value: badge,
+					icon: "forward.end.fill"
+				) {
+					viewModel.controlsVisible = false
+					viewModel.showSkipIntroOutro = true
+				}
+			)
+		}
+
+		let hasCast = viewModel.capabilities.cast && !viewModel.isSyncPlayActive
+			&& (castAnchor != nil || !includeBarDuplicates)
+		let hasQueue = viewModel.isSyncPlayActive
+		if (hasCast || hasQueue) && !result.isEmpty {
+			result.append(.divider(id: "cast-queue-divider"))
+		}
+
+		if hasCast {
+			let castLabel = viewModel.outputPickerStrings["title"].flatMap { $0.isEmpty ? nil : $0 }
+				?? viewModel.castButtonLabel
+			let castValue: String? = {
+				switch viewModel.castPhase {
+				case .connected: return viewModel.castDeviceName ?? viewModel.str("castConnected", "Connected")
+				case .connecting: return viewModel.str("castConnecting", "Connecting")
+				default: return nil
+				}
+			}()
+			result.append(
+				.action(
+					id: "cast",
+					label: castLabel,
+					value: castValue,
+					icon: viewModel.castPhase == .connected ? "tv.fill" : "tv",
+					selected: viewModel.castPhase == .connected
+				) {
+					// Local player centers the output picker (matching JS useDirectPlayerCast);
+					// remote screen keeps its anchored popover.
+					viewModel.openOutputSheet(anchor: includeBarDuplicates ? castAnchor : nil)
+				}
+			)
+		}
+
+		if hasQueue {
+			result.append(
+				.action(
+					id: "syncplay-queue",
+					label: viewModel.syncStr("queue", "Queue"),
+					icon: "person.2.fill"
+				) {
+					viewModel.openSyncPlayQueue()
+				}
+			)
+		}
+
+		if viewModel.capabilities.pictureInPicture {
+			if !result.isEmpty { result.append(.divider(id: "display-divider")) }
+			result.append(
+				.action(
+					id: "pip",
+					label: viewModel.str("pictureInPicture", "Picture in picture"),
+					icon: viewModel.isPipActive ? "pip.exit" : "pip.enter"
+				) {
+					viewModel.togglePictureInPicture()
+				}
+			)
+		}
+
+		if viewModel.capabilities.technicalInfo {
+			if !result.isEmpty { result.append(.divider(id: "info-divider")) }
+			let technicalLabel = viewModel.showTechnicalInfo
+				? viewModel.str("hideTechnicalInfo", "Hide technical info")
+				: viewModel.str("technicalInfo", "Technical info")
+			result.append(
+				.action(
+					id: "technical-info",
+					label: technicalLabel,
+					icon: "info.circle",
+					selected: viewModel.showTechnicalInfo
+				) {
+					viewModel.showTechnicalInfo.toggle()
+					viewModel.scheduleAutoHide()
+				}
+			)
+		}
+
+		return result
+	}
+
+	private var sleepTimerItems: [PlayerPopoverItem] {
+		var items: [PlayerPopoverItem] = []
+		if viewModel.sleepTimerMinutes != nil {
+			items.append(
+				.action(
+					id: "sleep-timer-off",
+					label: viewModel.str("sleepTimerOff", "Turn off")
+				) {
+					viewModel.cancelSleepTimer()
+				}
+			)
+			items.append(.divider(id: "sleep-timer-off-divider"))
+		}
+		for minutes in PlayerViewModel.sleepTimerPresetMinutes {
+			items.append(
+				.action(
+					id: "sleep-timer-\(minutes)",
+					label: sleepTimerLabel(minutes),
+					selected: viewModel.sleepTimerMinutes == minutes
+				) {
+					viewModel.setSleepTimer(minutes: minutes)
+				}
+			)
+		}
+		return items
 	}
 
 	private func sleepTimerLabel(_ minutes: Int) -> String {
-		minutes < 60 ? "\(minutes) min" : String(format: "%g h", Double(minutes) / 60)
+		"\(minutes) min"
 	}
 }
 
@@ -291,85 +409,82 @@ struct QualityMenu<MenuLabel: View>: View {
 	@ViewBuilder let label: () -> MenuLabel
 
 	var body: some View {
-		Menu {
-			TrackMenuItems.make(viewModel.qualityMenu) { viewModel.selectQuality($0) }
-		} label: {
-			label()
-		}
+		HillsPopoverMenu(
+			viewModel: viewModel,
+			title: viewModel.str("quality", "Quality"),
+			placement: .bottomEnd,
+			size: .standard,
+			accessibilityLabel: viewModel.str("quality", "Quality"),
+			items: {
+				viewModel.qualityMenu.enumerated().map { index, item in
+					PlayerPopoverItem.action(
+						id: "quality-\(index)",
+						label: item.label,
+						selected: item.selected,
+						disabled: item.selected
+					) {
+						viewModel.selectQuality(item)
+					}
+				}
+			},
+			label: label
+		)
 	}
 }
 
 /// The chapters, each seeking to its start.
 struct ChaptersMenu<MenuLabel: View>: View {
 	@ObservedObject var viewModel: PlayerViewModel
+	var placement: PlayerPopoverPlacement = .topEnd
 	@ViewBuilder let label: () -> MenuLabel
 
 	var body: some View {
-		Menu {
-			ForEach(Array(viewModel.chapters.enumerated()), id: \.offset) { index, chapter in
-				Button {
-					viewModel.seek(to: chapter.startSec)
-				} label: {
-					Text("\(chapter.name ?? "\(index + 1)") — \(formatTime(chapter.startSec))")
+		HillsPopoverMenu(
+			viewModel: viewModel,
+			title: viewModel.str("chapters", "Chapters"),
+			placement: placement,
+			size: .standard,
+			accessibilityLabel: viewModel.str("chapters", "Chapters"),
+			items: {
+				let activeIndex = viewModel.chapters.lastIndex { viewModel.displayPosition >= $0.startSec }
+				return viewModel.chapters.enumerated().map { index, chapter in
+					PlayerPopoverItem.action(
+						id: "chapter-\(index)",
+						label: chapter.name ?? "\(index + 1)",
+						value: formatTime(chapter.startSec),
+						selected: index == activeIndex
+					) {
+						viewModel.seek(to: chapter.startSec)
+					}
 				}
-			}
-		} label: {
-			label()
-		}
+			},
+			label: label
+		)
 	}
 }
 
 // MARK: - Entries shared by several menus
 
-enum SyncOffsetEntries {
-	static func make(
-		current: Double,
-		onSelect: @escaping (Double) -> Void
-	) -> some View {
-		ForEach(PlayerViewModel.syncOffsetPresets, id: \.self) { offset in
-			Button {
-				onSelect(offset)
-			} label: {
-				if abs(current - offset) < 0.001 {
-					Label(SyncOffsetEntries.offsetLabel(offset), systemImage: "checkmark")
-				} else {
-					Text(SyncOffsetEntries.offsetLabel(offset))
-				}
-			}
-		}
-	}
-
-	static func offsetLabel(_ offset: Double) -> String {
-		offset == 0 ? "0 s" : String(format: "%+g s", offset)
-	}
-}
-
-enum TrackMenuItems {
-	static func make(
-		_ items: [TrackMenuItemRecord],
-		onSelect: @escaping (TrackMenuItemRecord) -> Void
-	) -> some View {
-		ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-			Button {
-				onSelect(item)
-			} label: {
-				// A menu takes the button's first Text or Label as the row's title and the Text beside it as its
-				// subtitle. A Label keeps only its first Text, so the subtitle stays beside the check, not inside it.
-				let row = TrackRowText.menuRow(item.label, item.detail, selected: item.selected)
-				if row.checked {
-					Label(row.title, systemImage: "checkmark")
-				} else {
-					Text(row.title)
-				}
-				if let subtitle = row.subtitle {
-					Text(subtitle)
-				}
-			}
-		}
-	}
-}
-
-fileprivate func speedLabel(_ speed: Double) -> String {
+private func speedLabel(_ speed: Double) -> String {
 	speed == 1.0 ? "1×" : String(format: "%g×", speed)
+}
+
+private func syncOffsetLabel(_ offset: Double) -> String {
+	offset == 0 ? "0 s" : String(format: "%+g s", offset)
+}
+
+private func syncOffsetItems(
+	current: Double,
+	onSelect: @escaping (Double) -> Void
+) -> [PlayerPopoverItem] {
+	PlayerViewModel.syncOffsetPresets.map { offset in
+		PlayerPopoverItem.action(
+			id: "sync-\(offset)",
+			label: syncOffsetLabel(offset),
+			selected: abs(current - offset) < 0.001
+		) {
+			onSelect(offset)
+		}
+	}
 }
 #endif

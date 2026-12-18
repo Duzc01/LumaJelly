@@ -60,5 +60,6 @@ struct OutputPickerStrings {
     "airPlayCaption": "System picker",
     "dlna": "DLNA",
     "dlnaConnected": "Connected",
+    "close": "Close",
   ]
 }

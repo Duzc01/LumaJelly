@@ -2,41 +2,28 @@ package expo.modules.mpvplayer.nativeplayer.ui
 
 import android.graphics.Rect
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Bookmarks
-import androidx.compose.material.icons.filled.Cast
-import androidx.compose.material.icons.filled.CastConnected
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FormatListBulleted
+import androidx.compose.material.icons.filled.FormatSize
+import androidx.compose.material.icons.filled.Hearing
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PictureInPicture
+import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VolumeUp
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import expo.modules.mpvplayer.cast.target.TargetPhase
 import expo.modules.mpvplayer.nativeplayer.PlayerConstants
 import expo.modules.mpvplayer.nativeplayer.PlayerViewModel
@@ -59,12 +46,14 @@ fun SpeedMenu(
         }
         HillsDropdownMenu(
             expanded = expanded,
+            compact = true,
+            placement = PopoverPlacement.BottomEnd,
+            title = viewModel.strings.get("speed", "Speed"),
             onDismissRequest = {
                 expanded = false
                 viewModel.scheduleAutoHide()
             }
         ) {
-            PopoverSectionHeader(viewModel.strings.get("speed", "Speed"))
             PlayerConstants.SPEED_PRESETS.forEach { opt ->
                 PopoverActionRow(
                     label = speedLabel(opt),
@@ -93,12 +82,13 @@ fun QualityMenu(
         }
         HillsDropdownMenu(
             expanded = expanded,
+            placement = PopoverPlacement.BottomEnd,
+            title = viewModel.strings.get("quality", "Quality"),
             onDismissRequest = {
                 expanded = false
                 viewModel.scheduleAutoHide()
             }
         ) {
-            PopoverSectionHeader(viewModel.strings.get("quality", "Quality"))
             viewModel.qualityMenu.forEach { q ->
                 PopoverActionRow(
                     label = q.label,
@@ -122,10 +112,16 @@ fun AudioMenu(
     viewModel: PlayerViewModel,
     /** False while the remote screen's track menus are inactive: an open menu closes. */
     enabled: Boolean = true,
+    placement: PopoverPlacement = PopoverPlacement.BottomEnd,
     button: @Composable (open: () -> Unit) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf(AudioMenuPage.Root) }
+    val title = when (page) {
+        AudioMenuPage.Root -> viewModel.strings.get("audio", "Audio")
+        AudioMenuPage.Sync -> viewModel.strings.get("audioSync", "Audio Sync")
+        AudioMenuPage.VolumeBoost -> viewModel.strings.get("volumeBoost", "Volume Boost")
+    }
     LaunchedEffect(enabled) {
         if (!enabled) {
             expanded = false
@@ -140,6 +136,9 @@ fun AudioMenu(
         }
         HillsDropdownMenu(
             expanded = expanded && enabled,
+            placement = placement,
+            title = title,
+            onBack = if (page == AudioMenuPage.Root) null else ({ page = AudioMenuPage.Root }),
             onDismissRequest = {
                 expanded = false
                 page = AudioMenuPage.Root
@@ -148,21 +147,11 @@ fun AudioMenu(
         ) {
             when (page) {
                 AudioMenuPage.Root -> {
-                    PopoverSectionHeader(viewModel.strings.get("audio", "Audio Tracks"))
                     viewModel.audioMenu.forEach { item ->
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    TrackRowLabel(item.label, item.detail, modifier = Modifier.weight(1f))
-                                    if (item.selected) {
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        ChosenCheck()
-                                    }
-                                }
-                            },
+                        PopoverActionRow(
+                            label = item.label,
+                            subtitle = TrackRowText.detailLine(item.detail),
+                            selected = item.selected,
                             onClick = {
                                 viewModel.selectAudio(item)
                                 expanded = false
@@ -175,6 +164,7 @@ fun AudioMenu(
                         PopoverSubmenuTrigger(
                             label = viewModel.strings.get("audioSync", "Audio Sync"),
                             value = syncOffsetLabel(viewModel.audioDelay),
+                            icon = Icons.Default.Schedule,
                             onClick = { page = AudioMenuPage.Sync }
                         )
                         PopoverSubmenuTrigger(
@@ -187,45 +177,19 @@ fun AudioMenu(
                             icon = Icons.Default.VolumeUp,
                             onClick = { page = AudioMenuPage.VolumeBoost }
                         )
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        viewModel.strings.get("dialogueBoost", "Dialogue Boost"),
-                                        color = PlayerTextPrimary,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    if (viewModel.dialogueBoostEnabled) {
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        ChosenCheck()
-                                    }
-                                }
-                            },
+                        PopoverActionRow(
+                            label = viewModel.strings.get("dialogueBoost", "Dialogue Boost"),
+                            icon = Icons.Default.RecordVoiceOver,
+                            selected = viewModel.dialogueBoostEnabled,
                             onClick = {
                                 viewModel.toggleDialogueBoost()
                                 expanded = false
                             }
                         )
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        viewModel.strings.get("monoAudio", "Mono Audio"),
-                                        color = PlayerTextPrimary,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    if (viewModel.monoAudioEnabled) {
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        ChosenCheck()
-                                    }
-                                }
-                            },
+                        PopoverActionRow(
+                            label = viewModel.strings.get("monoAudio", "Mono Audio"),
+                            icon = Icons.Default.Hearing,
+                            selected = viewModel.monoAudioEnabled,
                             onClick = {
                                 viewModel.toggleMonoAudio()
                                 expanded = false
@@ -234,24 +198,10 @@ fun AudioMenu(
                     }
                 }
                 AudioMenuPage.Sync -> {
-                    PopoverSubmenuHeader(
-                        title = viewModel.strings.get("audioSync", "Audio Sync"),
-                        onBack = { page = AudioMenuPage.Root }
-                    )
                     PlayerConstants.SYNC_OFFSET_PRESETS.forEach { offset ->
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(syncOffsetLabel(offset), color = PlayerTextPrimary, modifier = Modifier.weight(1f))
-                                    if (kotlin.math.abs(viewModel.audioDelay - offset) < 0.01) {
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        ChosenCheck()
-                                    }
-                                }
-                            },
+                        PopoverActionRow(
+                            label = syncOffsetLabel(offset),
+                            selected = kotlin.math.abs(viewModel.audioDelay - offset) < 0.01,
                             onClick = {
                                 viewModel.setAudioDelay(offset)
                                 expanded = false
@@ -261,28 +211,10 @@ fun AudioMenu(
                     }
                 }
                 AudioMenuPage.VolumeBoost -> {
-                    PopoverSubmenuHeader(
-                        title = viewModel.strings.get("volumeBoost", "Volume Boost"),
-                        onBack = { page = AudioMenuPage.Root }
-                    )
                     PlayerConstants.VOLUME_BOOST_PRESETS.forEach { percent ->
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        if (percent == 100) viewModel.strings.get("off", "Off") else "$percent%",
-                                        color = PlayerTextPrimary,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    if (viewModel.volumeBoostPercent == percent) {
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        ChosenCheck()
-                                    }
-                                }
-                            },
+                        PopoverActionRow(
+                            label = if (percent == 100) viewModel.strings.get("off", "Off") else "$percent%",
+                            selected = viewModel.volumeBoostPercent == percent,
                             onClick = {
                                 viewModel.setVolumeBoost(percent)
                                 expanded = false
@@ -304,10 +236,15 @@ fun SubtitleMenu(
     viewModel: PlayerViewModel,
     /** False while the remote screen's track menus are inactive: an open menu closes. */
     enabled: Boolean = true,
+    placement: PopoverPlacement = PopoverPlacement.BottomEnd,
     button: @Composable (open: () -> Unit) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf(SubtitleMenuPage.Root) }
+    val title = when (page) {
+        SubtitleMenuPage.Root -> viewModel.strings.get("subtitles", "Subtitles")
+        SubtitleMenuPage.Sync -> viewModel.strings.get("subtitleSync", "Subtitle Sync")
+    }
     LaunchedEffect(enabled) {
         if (!enabled) {
             expanded = false
@@ -322,6 +259,9 @@ fun SubtitleMenu(
         }
         HillsDropdownMenu(
             expanded = expanded && enabled,
+            placement = placement,
+            title = title,
+            onBack = if (page == SubtitleMenuPage.Root) null else ({ page = SubtitleMenuPage.Root }),
             onDismissRequest = {
                 expanded = false
                 page = SubtitleMenuPage.Root
@@ -330,49 +270,29 @@ fun SubtitleMenu(
         ) {
             when (page) {
                 SubtitleMenuPage.Root -> {
-                    PopoverSectionHeader(viewModel.strings.get("subtitles", "Subtitles"))
                     viewModel.subtitleMenu.forEach { item ->
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    TrackRowLabel(item.label, item.detail, modifier = Modifier.weight(1f))
-                                    if (item.selected) {
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        ChosenCheck()
-                                    }
-                                }
-                            },
+                        PopoverActionRow(
+                            label = item.label,
+                            subtitle = TrackRowText.detailLine(item.detail),
+                            selected = item.selected,
                             onClick = {
                                 viewModel.selectSubtitle(item)
                                 expanded = false
                             }
                         )
                     }
-                    if (viewModel.capabilities.decoderSettings || viewModel.uiOptions.subtitleSearchEnabled) {
+                    if (
+                        viewModel.subtitleMenu.isNotEmpty() &&
+                        (viewModel.capabilities.decoderSettings || viewModel.uiOptions.subtitleSearchEnabled)
+                    ) {
                         PopoverDivider()
                     }
-                    if (!viewModel.subtitleScaleLocked && viewModel.capabilities.decoderSettings) {
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        viewModel.strings.get("subtitleSize", "Subtitle Size"),
-                                        color = PlayerTextPrimary,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Text(
-                                        "${viewModel.subtitleScale}×",
-                                        color = PlayerTextSecondary,
-                                        fontSize = 12.sp
-                                    )
-                                }
-                            },
+                    if (viewModel.capabilities.decoderSettings) {
+                        PopoverActionRow(
+                            label = viewModel.strings.get("subtitleSize", "Subtitle Size"),
+                            value = String.format(java.util.Locale.US, "%.1f×", viewModel.subtitleScale),
+                            icon = Icons.Default.FormatSize,
+                            enabled = !viewModel.subtitleScaleLocked,
                             onClick = {
                                 expanded = false
                                 viewModel.subtitleScaleOverlayActivity++
@@ -384,26 +304,14 @@ fun SubtitleMenu(
                         PopoverSubmenuTrigger(
                             label = viewModel.strings.get("subtitleSync", "Subtitle Sync"),
                             value = syncOffsetLabel(viewModel.subtitleDelay),
+                            icon = Icons.Default.Schedule,
                             onClick = { page = SubtitleMenuPage.Sync }
                         )
                     }
                     if (viewModel.uiOptions.subtitleSearchEnabled) {
-                        DropdownMenuItem(
-                            text = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        Icons.Default.Search,
-                                        contentDescription = null,
-                                        tint = PlayerTextPrimary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        viewModel.strings.get("searchSubtitles", "Search Subtitles"),
-                                        color = PlayerTextPrimary
-                                    )
-                                }
-                            },
+                        PopoverActionRow(
+                            label = viewModel.strings.get("searchSubtitles", "Search Subtitles"),
+                            icon = Icons.Default.Search,
                             onClick = {
                                 expanded = false
                                 viewModel.openSubtitleSearch()
@@ -412,24 +320,10 @@ fun SubtitleMenu(
                     }
                 }
                 SubtitleMenuPage.Sync -> {
-                    PopoverSubmenuHeader(
-                        title = viewModel.strings.get("subtitleSync", "Subtitle Sync"),
-                        onBack = { page = SubtitleMenuPage.Root }
-                    )
                     PlayerConstants.SYNC_OFFSET_PRESETS.forEach { offset ->
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(syncOffsetLabel(offset), color = PlayerTextPrimary, modifier = Modifier.weight(1f))
-                                    if (kotlin.math.abs(viewModel.subtitleDelay - offset) < 0.01) {
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        ChosenCheck()
-                                    }
-                                }
-                            },
+                        PopoverActionRow(
+                            label = syncOffsetLabel(offset),
+                            selected = kotlin.math.abs(viewModel.subtitleDelay - offset) < 0.01,
                             onClick = {
                                 viewModel.setSubtitleDelay(offset)
                                 expanded = false
@@ -456,10 +350,17 @@ fun MoreMenu(
     castAnchor: Rect? = null,
     onPipClick: (() -> Unit)? = null,
     includeBarDuplicates: Boolean = false,
+    placement: PopoverPlacement = PopoverPlacement.BottomEnd,
     button: @Composable (open: () -> Unit) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf(MoreMenuPage.Root) }
+    val title = when (page) {
+        MoreMenuPage.Root -> viewModel.str("playbackOptions", "Playback options")
+        MoreMenuPage.Quality -> viewModel.strings.get("quality", "Quality")
+        MoreMenuPage.Chapters -> viewModel.strings.get("chapters", "Chapters")
+        MoreMenuPage.SleepTimer -> viewModel.strings.get("sleepTimer", "Sleep Timer")
+    }
     val closeMenu = {
         expanded = false
         page = MoreMenuPage.Root
@@ -472,6 +373,9 @@ fun MoreMenu(
         }
         HillsDropdownMenu(
             expanded = expanded,
+            placement = placement,
+            title = title,
+            onBack = if (page == MoreMenuPage.Root) null else ({ page = MoreMenuPage.Root }),
             onDismissRequest = {
                 closeMenu()
                 viewModel.scheduleAutoHide()
@@ -502,7 +406,7 @@ fun MoreMenu(
                     if (!viewModel.syncPlayActive && viewModel.capabilities.sleepTimer) {
                         PopoverSubmenuTrigger(
                             label = viewModel.strings.get("sleepTimer", "Sleep Timer"),
-                            value = viewModel.sleepTimerMinutes?.let { sleepTimerLabel(it) },
+                            value = viewModel.sleepTimerMinutes?.let { "$it min" },
                             icon = Icons.Default.Bedtime,
                             onClick = { page = MoreMenuPage.SleepTimer }
                         )
@@ -523,7 +427,6 @@ fun MoreMenu(
                             label = viewModel.str("skipIntroOutro", "Skip Intro/Outro"),
                             value = skipBadge,
                             icon = Icons.Default.SkipNext,
-                            selected = viewModel.hasActiveManualSkip,
                             onClick = {
                                 closeMenu()
                                 viewModel.controlsVisible = false
@@ -533,23 +436,32 @@ fun MoreMenu(
                         hasPreviousSection = true
                     }
 
-                    val hasCast = viewModel.capabilities.cast && !viewModel.syncPlayActive && castAnchor != null
+                    val hasCast = viewModel.capabilities.cast && !viewModel.syncPlayActive && (castAnchor != null || !includeBarDuplicates)
                     val hasQueue = viewModel.syncPlayActive
                     if ((hasCast || hasQueue) && hasPreviousSection) PopoverDivider()
 
                     if (hasCast) {
                         val connected = viewModel.castPhase == TargetPhase.CONNECTED
+                        val connecting = viewModel.castPhase == TargetPhase.CONNECTING
                         val castMenuLabel =
                             viewModel.uiOptions.outputPickerStrings["title"]
                                 ?.takeIf { it.isNotBlank() }
                                 ?: viewModel.castButtonLabel
+                        val castStatusValue = when {
+                            connected -> viewModel.castDeviceName ?: viewModel.strings.get("castConnected", "Connected")
+                            connecting -> viewModel.strings.get("castConnecting", "Connecting")
+                            else -> null
+                        }
                         PopoverActionRow(
                             label = castMenuLabel,
-                            icon = if (connected) Icons.Default.CastConnected else Icons.Default.Cast,
+                            value = castStatusValue,
+                            icon = if (connected) Icons.Filled.Tv else Icons.Outlined.Tv,
                             selected = connected,
                             onClick = {
                                 closeMenu()
-                                viewModel.openOutputSheet(castAnchor!!)
+                                // Local player centers the output picker (matching JS useDirectPlayerCast);
+                                // remote screen keeps its anchored popover.
+                                viewModel.openOutputSheet(if (includeBarDuplicates) castAnchor else null)
                             }
                         )
                         hasPreviousSection = true
@@ -581,7 +493,11 @@ fun MoreMenu(
                     if (viewModel.capabilities.technicalInfo) {
                         if (hasPreviousSection) PopoverDivider()
                         PopoverActionRow(
-                            label = viewModel.strings.get("technicalInfo", "Technical Info"),
+                            label = if (viewModel.showTechnicalInfo) {
+                                viewModel.strings.get("hideTechnicalInfo", "Hide Technical Info")
+                            } else {
+                                viewModel.strings.get("technicalInfo", "Technical Info")
+                            },
                             icon = Icons.Default.Info,
                             selected = viewModel.showTechnicalInfo,
                             onClick = {
@@ -592,10 +508,6 @@ fun MoreMenu(
                     }
                 }
                 MoreMenuPage.Quality -> {
-                    PopoverSubmenuHeader(
-                        title = viewModel.strings.get("quality", "Quality"),
-                        onBack = { page = MoreMenuPage.Root }
-                    )
                     viewModel.qualityMenu.forEach { q ->
                         PopoverActionRow(
                             label = q.label,
@@ -609,14 +521,12 @@ fun MoreMenu(
                     }
                 }
                 MoreMenuPage.Chapters -> {
-                    PopoverSubmenuHeader(
-                        title = viewModel.strings.get("chapters", "Chapters"),
-                        onBack = { page = MoreMenuPage.Root }
-                    )
+                    val activeChapterIdx = activeChapterIndex(viewModel)
                     viewModel.chapters.forEachIndexed { i, ch ->
                         PopoverActionRow(
                             label = ch.name ?: "${i + 1}",
                             value = formatTimeSec(ch.startSec),
+                            selected = i == activeChapterIdx,
                             onClick = {
                                 viewModel.seekTo(ch.startSec)
                                 closeMenu()
@@ -625,23 +535,19 @@ fun MoreMenu(
                     }
                 }
                 MoreMenuPage.SleepTimer -> {
-                    PopoverSubmenuHeader(
-                        title = viewModel.strings.get("sleepTimer", "Sleep Timer"),
-                        onBack = { page = MoreMenuPage.Root }
-                    )
                     if (viewModel.sleepTimerMinutes != null) {
                         PopoverActionRow(
                             label = viewModel.strings.get("sleepTimerOff", "Turn Off"),
-                            labelColor = PlayerDangerTint,
                             onClick = {
                                 viewModel.cancelSleepTimer()
                                 closeMenu()
                             }
                         )
+                        PopoverDivider()
                     }
                     PlayerConstants.SLEEP_TIMER_PRESET_MINUTES.forEach { mins ->
                         PopoverActionRow(
-                            label = sleepTimerLabel(mins),
+                            label = "$mins min",
                             selected = viewModel.sleepTimerMinutes == mins,
                             onClick = {
                                 viewModel.setSleepTimer(mins)
@@ -655,91 +561,11 @@ fun MoreMenu(
     }
 }
 
-/** The quality choices, as a section of a menu; [onPicked] closes that menu. */
-@Composable
-fun ColumnScope.QualityMenuItems(viewModel: PlayerViewModel, onPicked: () -> Unit) {
-    if (viewModel.qualityMenu.isNotEmpty()) {
-        PopoverSectionHeader(viewModel.strings.get("quality", "Quality"))
-        viewModel.qualityMenu.forEach { q ->
-            DropdownMenuItem(
-                text = {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(q.label, color = PlayerTextPrimary, modifier = Modifier.weight(1f))
-                        if (q.selected) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            ChosenCheck()
-                        }
-                    }
-                },
-                onClick = {
-                    if (q.selected) return@DropdownMenuItem
-                    viewModel.selectQuality(q)
-                    onPicked()
-                }
-            )
-        }
-        PopoverDivider()
+private fun activeChapterIndex(viewModel: PlayerViewModel): Int {
+    val pos = viewModel.displayPosition
+    var idx = -1
+    viewModel.chapters.forEachIndexed { i, ch ->
+        if (pos >= ch.startSec) idx = i
     }
-}
-
-/** The chapters, each seeking to its start, as a section of a menu; [onPicked] closes that menu. */
-@Composable
-fun ColumnScope.ChapterMenuItems(viewModel: PlayerViewModel, onPicked: () -> Unit) {
-    if (viewModel.chapters.isNotEmpty()) {
-        PopoverSectionHeader(viewModel.strings.get("chapters", "Chapters"))
-        viewModel.chapters.forEachIndexed { i, ch ->
-            DropdownMenuItem(
-                text = {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            ch.name ?: "${i + 1}",
-                            color = PlayerTextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            formatTimeSec(ch.startSec),
-                            color = PlayerTextSecondary,
-                            fontSize = 12.sp
-                        )
-                    }
-                },
-                onClick = {
-                    viewModel.seekTo(ch.startSec)
-                    onPicked()
-                }
-            )
-        }
-        PopoverDivider()
-    }
-}
-
-/** The check beside the chosen entry, in the screen's active color when it provides one. */
-@Composable
-private fun ChosenCheck() {
-    Icon(
-        Icons.Default.Check,
-        contentDescription = null,
-        modifier = Modifier.size(16.dp),
-        tint = LocalPlayerActiveColor.current ?: LocalContentColor.current,
-    )
-}
-
-/** A track's label, with its format and flags on a second line when JS gave some. */
-@Composable
-private fun TrackRowLabel(label: String, detail: String?, modifier: Modifier = Modifier) {
-    Column(modifier = modifier) {
-        Text(label, color = PlayerTextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        TrackRowText.detailLine(detail)?.let {
-            Text(it, fontSize = 11.5.sp, color = PlayerTextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
+    return idx
 }

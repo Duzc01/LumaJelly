@@ -121,6 +121,9 @@ struct EpisodeListItemRecord: Record {
 	@Field var title: String = ""
 	@Field var indexNumber: Int?
 	@Field var imageUrl: String?
+	@Field var runtime: String?
+	@Field var overview: String?
+	@Field var played: Bool = false
 	/// 0-100; used to render a watched-progress bar under the thumbnail.
 	@Field var progressPercent: Double = 0
 	@Field var isCurrent: Bool = false

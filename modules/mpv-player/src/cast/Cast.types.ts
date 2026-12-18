@@ -374,7 +374,8 @@ export type OutputPickerStringKey =
   | "airPlay"
   | "airPlayCaption"
   | "dlna"
-  | "dlnaConnected";
+  | "dlnaConnected"
+  | "close";
 
 export type OutputPickerStrings = Record<OutputPickerStringKey, string>;
 

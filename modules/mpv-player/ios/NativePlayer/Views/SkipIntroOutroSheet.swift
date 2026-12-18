@@ -1,6 +1,7 @@
 #if os(iOS)
 import SwiftUI
 
+/// Manual skip intro/outro drawer mirroring JS `SkipIntroOutroPanel.tsx` and Android `SkipIntroOutroSheet.kt`.
 struct SkipIntroOutroSheet: View {
 	@ObservedObject var viewModel: PlayerViewModel
 
@@ -10,15 +11,26 @@ struct SkipIntroOutroSheet: View {
 	var body: some View {
 		let cfg = viewModel.skipIntroOutro
 		let currentSec = (viewModel.displayPosition.isFinite && viewModel.displayPosition >= 0)
-			? Int(viewModel.displayPosition.rounded())
+			? Int(viewModel.displayPosition)
 			: 0
-		let remainingSec: Int? = (viewModel.duration.isFinite && viewModel.duration > 0)
-			? Int(max(0, viewModel.duration - viewModel.displayPosition).rounded())
-			: nil
+		let durationSec = (viewModel.duration.isFinite && viewModel.duration > 0)
+			? Int(viewModel.duration)
+			: 0
+		let remainingSec = max(0, durationSec - currentSec)
+		let hasCustomConfig =
+			cfg.skipIntro || cfg.skipOutro || cfg.skipMode == "auto" ||
+			cfg.introStartSec != 0 || cfg.introEndSec != 90 || cfg.outroDurationSec != 90
 
-		NavigationStack {
-			ScrollView {
-				VStack(spacing: 12) {
+		HillsSideDrawer(
+			title: viewModel.str("skipIntroOutro", "Skip Intro/Outro"),
+			closeLabel: viewModel.str("close", "Close"),
+			onDismiss: {
+				viewModel.showSkipIntroOutro = false
+				viewModel.scheduleAutoHide()
+			}
+		) {
+			ScrollView(showsIndicators: false) {
+				VStack(spacing: 10) {
 					toggleRow(
 						label: viewModel.str("skipIntro", "Skip Intro"),
 						isOn: Binding(
@@ -33,7 +45,7 @@ struct SkipIntroOutroSheet: View {
 							valueSec: cfg.introStartSec,
 							maxSec: maxIntroSec,
 							setFromLabel: viewModel.str("setCurrentPosition", "Set to current position"),
-							canSetFrom: viewModel.duration > 0,
+							canSetFrom: true,
 							onSetFrom: { patch { $0.introStartSec = min(maxIntroSec, max(0, currentSec)) } },
 							onChange: { next in patch { $0.introStartSec = next } }
 						)
@@ -41,19 +53,24 @@ struct SkipIntroOutroSheet: View {
 							label: viewModel.str("introEndTime", "Intro end time"),
 							valueSec: cfg.introEndSec,
 							maxSec: maxIntroSec,
-							setFromLabel: viewModel.str("setCurrentPosition", "Set to current position"),
-							canSetFrom: viewModel.duration > 0,
+							setFromLabel: viewModel.str("setIntroEnd", viewModel.str("setCurrentPosition", "Set to intro end")),
+							canSetFrom: true,
 							onSetFrom: { patch { $0.introEndSec = min(maxIntroSec, max(0, currentSec)) } },
 							onChange: { next in patch { $0.introEndSec = next } }
 						)
 						if cfg.introStartSec >= cfg.introEndSec {
 							Text(viewModel.str("introInvalidRange", "Intro end time must be after start time"))
-								.font(.caption)
-								.foregroundStyle(Color(red: 0.94, green: 0.57, blue: 0.60))
+								.font(.system(size: 12, weight: .medium))
+								.foregroundStyle(Color(red: 248 / 255, green: 113 / 255, blue: 113 / 255))
 								.frame(maxWidth: .infinity, alignment: .leading)
 								.padding(.horizontal, 4)
 						}
 					}
+
+					Rectangle()
+						.fill(HillsPlayerChrome.popoverDivider)
+						.frame(height: 0.5)
+						.padding(.vertical, 2)
 
 					toggleRow(
 						label: viewModel.str("skipOutro", "Skip Outro"),
@@ -69,20 +86,21 @@ struct SkipIntroOutroSheet: View {
 							valueSec: cfg.outroDurationSec,
 							maxSec: maxOutroSec,
 							setFromLabel: viewModel.str("setRemainingTime", "Set to remaining time"),
-							canSetFrom: remainingSec != nil,
-							onSetFrom: {
-								if let rem = remainingSec {
-									patch { $0.outroDurationSec = min(maxOutroSec, max(0, rem)) }
-								}
-							},
+							canSetFrom: durationSec > 0,
+							onSetFrom: { patch { $0.outroDurationSec = min(maxOutroSec, max(0, remainingSec)) } },
 							onChange: { next in patch { $0.outroDurationSec = next } }
 						)
 					}
 
+					Rectangle()
+						.fill(HillsPlayerChrome.popoverDivider)
+						.frame(height: 0.5)
+						.padding(.vertical, 2)
+
 					VStack(alignment: .leading, spacing: 8) {
 						Text(viewModel.str("skipMode", "Skip mode"))
-							.font(.footnote.weight(.medium))
-							.foregroundStyle(.secondary)
+							.font(.system(size: 14, weight: .semibold))
+							.foregroundStyle(HillsPlayerChrome.textPrimary)
 						HStack(spacing: 8) {
 							modeButton(
 								label: viewModel.str("skipModeButton", "Show skip button"),
@@ -95,36 +113,25 @@ struct SkipIntroOutroSheet: View {
 						}
 					}
 
-					Button {
-						viewModel.updateSkipIntroOutro(SkipIntroOutroRecord())
-					} label: {
-						Text(viewModel.str("reset", "Reset"))
-							.font(.footnote.weight(.medium))
-							.foregroundStyle(.secondary)
-							.frame(maxWidth: .infinity)
-							.padding(.vertical, 10)
-							.background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
-					}
-					.buttonStyle(.plain)
-				}
-				.padding(16)
-			}
-			.navigationTitle(viewModel.str("skipIntroOutro", "Skip Intro/Outro"))
-			.navigationBarTitleDisplayMode(.inline)
-			.toolbar {
-				ToolbarItem(placement: .navigationBarTrailing) {
-					Button {
-						viewModel.showSkipIntroOutro = false
-						viewModel.scheduleAutoHide()
-					} label: {
-						Image(systemName: "xmark.circle.fill")
-							.foregroundStyle(.secondary)
+					if hasCustomConfig {
+						Button {
+							viewModel.updateSkipIntroOutro(SkipIntroOutroRecord())
+						} label: {
+							Text(viewModel.str("reset", "Reset"))
+								.font(.system(size: 12, weight: .semibold))
+								.foregroundStyle(HillsPlayerChrome.textSecondary)
+								.frame(maxWidth: .infinity)
+								.frame(height: 34)
+								.background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+						}
+						.buttonStyle(.plain)
+						.padding(.top, 2)
 					}
 				}
+				.padding(.horizontal, 14)
+				.padding(.vertical, 12)
 			}
 		}
-		.presentationDetents([.medium, .large])
-		.preferredColorScheme(.dark)
 	}
 
 	private func patch(_ mutate: (inout SkipIntroOutroRecord) -> Void) {
@@ -134,15 +141,41 @@ struct SkipIntroOutroSheet: View {
 	}
 
 	private func toggleRow(label: String, isOn: Binding<Bool>) -> some View {
-		Toggle(isOn: isOn) {
+		HStack(spacing: 12) {
 			Text(label)
-				.font(.subheadline.weight(.medium))
-				.foregroundStyle(.primary)
+				.font(.system(size: 14, weight: .semibold))
+				.foregroundStyle(HillsPlayerChrome.textPrimary)
+			Spacer(minLength: 12)
+			Button {
+				withAnimation(.easeInOut(duration: 0.15)) {
+					isOn.wrappedValue.toggle()
+				}
+			} label: {
+				ZStack(alignment: .leading) {
+					Capsule()
+						.fill(isOn.wrappedValue ? Color.white.opacity(0.85) : Color.white.opacity(0.20))
+					Circle()
+						.fill(
+							isOn.wrappedValue
+								? Color(red: 16 / 255, green: 17 / 255, blue: 20 / 255)
+								: Color(red: 229 / 255, green: 231 / 255, blue: 235 / 255)
+						)
+						.frame(width: 27, height: 27)
+						.padding(2)
+						.offset(x: isOn.wrappedValue ? 20 : 0)
+						.shadow(color: .black.opacity(0.15), radius: 1, y: 1)
+				}
+				.frame(width: 51, height: 31)
+				.contentShape(Rectangle())
+			}
+			.buttonStyle(.plain)
+			.accessibilityRepresentation {
+				Toggle(isOn: isOn) {
+					Text(label)
+				}
+			}
 		}
-		.tint(.white)
-		.padding(.horizontal, 12)
-		.padding(.vertical, 8)
-		.background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+		.frame(minHeight: 40)
 	}
 
 	private func timeCard(
@@ -157,67 +190,85 @@ struct SkipIntroOutroSheet: View {
 		VStack(spacing: 8) {
 			HStack {
 				Text(label)
-					.font(.footnote)
-					.foregroundStyle(.secondary)
+					.font(.system(size: 12, weight: .medium))
+					.foregroundStyle(HillsPlayerChrome.textSecondary)
 				Spacer()
 				Text(formatClock(valueSec))
-					.font(.subheadline.weight(.semibold).monospacedDigit())
-					.foregroundStyle(.primary)
+					.font(.system(size: 13, weight: .bold).monospacedDigit())
+					.foregroundStyle(HillsPlayerChrome.textPrimary)
 			}
-			Slider(
-				value: Binding(
-					get: { Double(valueSec) },
-					set: { onChange(min(maxSec, max(0, Int($0.rounded())))) }
-				),
-				in: 0...Double(maxSec)
-			)
-			.tint(.white)
+
+			// Single-row compact stepper + slider, matching JS SkipIntroOutroPanel.tsx
 			HStack(spacing: 6) {
-				ForEach([-5, -1, 1, 5], id: \.self) { delta in
-					Button {
-						onChange(min(maxSec, max(0, valueSec + delta)))
-					} label: {
-						Text(delta > 0 ? "+\(delta)" : "\(delta)")
-							.font(.caption.weight(.medium).monospacedDigit())
-							.foregroundStyle(.primary)
-							.frame(maxWidth: .infinity)
-							.padding(.vertical, 6)
-							.background(Color.white.opacity(0.11), in: RoundedRectangle(cornerRadius: 8))
-					}
-					.buttonStyle(.plain)
-				}
+				stepButton("-5") { onChange(min(maxSec, max(0, valueSec - 5))) }
+				stepButton("-1") { onChange(min(maxSec, max(0, valueSec - 1))) }
+				Slider(
+					value: Binding(
+						get: { Double(valueSec) },
+						set: { onChange(min(maxSec, max(0, Int($0.rounded())))) }
+					),
+					in: 0...Double(maxSec)
+				)
+				.tint(.white)
+				stepButton("+1") { onChange(min(maxSec, max(0, valueSec + 1))) }
+				stepButton("+5") { onChange(min(maxSec, max(0, valueSec + 5))) }
 			}
+
 			Button(action: onSetFrom) {
 				HStack(spacing: 6) {
-					Image(systemName: "clock")
-						.font(.caption)
+					Image(systemName: "scope")
+						.font(.system(size: 12, weight: .medium))
 					Text(setFromLabel)
-						.font(.caption.weight(.medium))
+						.font(.system(size: 12, weight: .medium))
+						.lineLimit(1)
 				}
-				.foregroundStyle(canSetFrom ? .primary : .tertiary)
+				.foregroundStyle(HillsPlayerChrome.textPrimary)
 				.frame(maxWidth: .infinity)
-				.padding(.vertical, 7)
-				.background(Color.white.opacity(canSetFrom ? 0.11 : 0.04), in: RoundedRectangle(cornerRadius: 8))
+				.frame(height: 30)
+				.padding(.horizontal, 10)
+				.background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+				.opacity(canSetFrom ? 1 : 0.4)
 			}
 			.buttonStyle(.plain)
 			.disabled(!canSetFrom)
 		}
-		.padding(12)
-		.background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+		.padding(.horizontal, 12)
+		.padding(.vertical, 10)
+		.background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+		.overlay(
+			RoundedRectangle(cornerRadius: 12, style: .continuous)
+				.stroke(HillsPlayerChrome.pillBorder, lineWidth: 0.5)
+		)
+	}
+
+	private func stepButton(_ label: String, action: @escaping () -> Void) -> some View {
+		Button(action: action) {
+			Text(label)
+				.font(.system(size: 11, weight: .semibold).monospacedDigit())
+				.foregroundStyle(HillsPlayerChrome.textPrimary)
+				.frame(minWidth: 30, minHeight: 26)
+				.padding(.horizontal, 4)
+				.background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+		}
+		.buttonStyle(.plain)
 	}
 
 	private func modeButton(label: String, selected: Bool, action: @escaping () -> Void) -> some View {
 		Button(action: action) {
 			Text(label)
-				.font(.caption.weight(.semibold))
+				.font(.system(size: 12, weight: .semibold))
 				.lineLimit(1)
-				.foregroundStyle(selected ? Color.black : Color.primary)
+				.foregroundStyle(selected ? Color(red: 16 / 255, green: 17 / 255, blue: 20 / 255) : HillsPlayerChrome.textPrimary)
 				.frame(maxWidth: .infinity)
-				.padding(.vertical, 9)
-				.padding(.horizontal, 8)
+				.frame(minHeight: 36)
+				.padding(.horizontal, 10)
 				.background(
 					selected ? Color.white : Color.white.opacity(0.08),
-					in: RoundedRectangle(cornerRadius: 10)
+					in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+				)
+				.overlay(
+					RoundedRectangle(cornerRadius: 10, style: .continuous)
+						.stroke(selected ? Color.white : Color.clear, lineWidth: HillsPlayerChrome.pillBorderWidth)
 				)
 		}
 		.buttonStyle(.plain)
