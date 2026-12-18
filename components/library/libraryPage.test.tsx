@@ -991,3 +991,56 @@ test("folders show a loose file once even if a virtual season lists it as two ep
     ).toEqual(["A+B.mp4", "C.mp4"]),
   );
 });
+
+test("folders drill into single-movie directories and nested subdirectories without extra server calls", async () => {
+  stubReactNative({ OS: "android", isTV: false });
+  const { api } = await renderLibrary(LIBRARY_ID, [], 36, {
+    CollectionType: "movies",
+  });
+  const tree: Record<string, object[]> = {
+    [LIBRARY_ID]: [
+      {
+        Id: "m1",
+        Type: "Movie",
+        Name: "Inception",
+        Path: "/media/movies/Inception (2010)/Inception.mkv",
+      },
+      {
+        Id: "m2",
+        Type: "Movie",
+        Name: "Dune",
+        Path: "/media/movies/Dune (2021)/Dune.mkv",
+      },
+    ],
+  };
+  api.mock.onGet(/\/Items\?/).reply(({ url }) => {
+    const params = new URL(url!).searchParams;
+    const children = tree[params.get("parentId")!] ?? [];
+    return [200, { Items: children, TotalRecordCount: children.length }];
+  });
+
+  await fireEvent.press(await screen.findByTestId("hills-library-tab-folders"));
+  const names = () =>
+    lastGrid()?.items.map((item: { Name: string }) => item.Name);
+  await waitFor(() =>
+    expect(names()).toEqual(["Inception (2010)", "Dune (2021)"]),
+  );
+
+  const requestCountBeforeDrill = api.mock.history.get.length;
+  await act(async () => {
+    lastGrid().onPressItem(lastGrid().items[0]);
+  });
+  await waitFor(() => expect(names()).toEqual(["Inception.mkv"]));
+  expect(api.mock.history.get.length).toBe(requestCountBeforeDrill);
+  expect(mockPush).not.toHaveBeenCalled();
+
+  await act(async () => {
+    lastGrid().onPressItem(lastGrid().items[0]);
+  });
+  expect(mockPush).toHaveBeenCalledWith({ params: { id: "m1" } });
+
+  await fireEvent.press(screen.getByTestId("hills-folder-back-btn"));
+  await waitFor(() =>
+    expect(names()).toEqual(["Inception (2010)", "Dune (2021)"]),
+  );
+});

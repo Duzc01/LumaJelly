@@ -24,9 +24,11 @@ import type { SortByOption, SortOrderOption } from "@/utils/atoms/filters";
 import { nextStartIndex } from "@/utils/jellyfin/search";
 import { getContinueWatching } from "@/utils/library/continueWatching";
 import {
+  type FolderEntry,
   fetchFolderPage,
   folderEntries,
   isDirectory,
+  isVirtualFolder,
 } from "@/utils/library/folderItems";
 import {
   getLibraryItemTypes,
@@ -528,9 +530,12 @@ export const FoldersTabPage: React.FC<SharedTabProps> = ({
   const api = useAtomValue(apiAtom);
   const user = useAtomValue(userAtom);
 
-  const [folderStack, setFolderStack] = useState<BaseItemDto[]>([]);
+  const [folderStack, setFolderStack] = useState<FolderEntry[]>([]);
   const currentFolder = folderStack.at(-1) ?? library;
   const folderId = currentFolder.Id ?? libraryId;
+  const virtualChildren = isVirtualFolder(currentFolder)
+    ? currentFolder.virtualChildren
+    : undefined;
 
   const { data, isLoading, hasNextPage, fetchNextPage } = useInfiniteQuery({
     queryKey: ["library-items", libraryId, "folders", folderId, user?.Id],
@@ -546,20 +551,22 @@ export const FoldersTabPage: React.FC<SharedTabProps> = ({
     },
     getNextPageParam: (page) => page?.next,
     initialPageParam: 0,
-    enabled: active && !!api && !!user?.Id && !!folderId,
+    enabled: active && !virtualChildren && !!api && !!user?.Id && !!folderId,
   });
 
   const items = useMemo(
     () =>
       folderEntries(
-        data?.pages.flatMap((page) => page?.entries ?? []) ?? [],
+        virtualChildren ??
+          data?.pages.flatMap((page) => page?.entries ?? []) ??
+          [],
         currentFolder,
       ),
-    [data, currentFolder],
+    [data, currentFolder, virtualChildren],
   );
 
   const handlePressItem = useCallback(
-    (item: BaseItemDto) => {
+    (item: FolderEntry) => {
       if (item.Id && isDirectory(item)) {
         setFolderStack((prev) => [...prev, item]);
         return;
@@ -576,10 +583,10 @@ export const FoldersTabPage: React.FC<SharedTabProps> = ({
       items={items}
       columns={columns}
       cardKind={cardKind}
-      isLoading={isLoading}
+      isLoading={!virtualChildren && isLoading}
       key={folderId}
       fileNamesOnly
-      totalCount={hasNextPage ? undefined : items.length}
+      totalCount={virtualChildren || !hasNextPage ? items.length : undefined}
       onPressItem={handlePressItem}
       headerLeft={
         canGoUp ? (
@@ -600,7 +607,7 @@ export const FoldersTabPage: React.FC<SharedTabProps> = ({
         ) : undefined
       }
       onEndReached={() => {
-        if (hasNextPage) fetchNextPage();
+        if (!virtualChildren && hasNextPage) fetchNextPage();
       }}
     />
   );

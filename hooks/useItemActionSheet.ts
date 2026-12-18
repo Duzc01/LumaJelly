@@ -9,6 +9,7 @@ import { useFavorite } from "@/hooks/useFavorite";
 import { useMarkAsPlayed } from "@/hooks/useMarkAsPlayed";
 import { useDownload } from "@/providers/DownloadProvider";
 import { useOfflineMode } from "@/providers/OfflineModeProvider";
+import { isVirtualFolder } from "@/utils/library/folderItems";
 
 // What the sheet opens for. The containers (Series, Season, BoxSet, Folder) go
 // through the same played call as a single video: the server walks down from
@@ -40,7 +41,11 @@ export function useItemActionSheet(item: BaseItemDto) {
   const { deleteFile } = useDownload();
 
   return useCallback((): Promise<void> => {
-    if (!item.Type || !ACTION_SHEET_ITEM_TYPES.has(item.Type)) {
+    if (
+      !item.Type ||
+      !ACTION_SHEET_ITEM_TYPES.has(item.Type) ||
+      isVirtualFolder(item)
+    ) {
       return Promise.resolve();
     }
 
