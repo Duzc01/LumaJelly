@@ -17,7 +17,7 @@ struct PlayerControlsRootView: View {
 	// useGestureDetection).
 	@State private var dragAxis: DragAxis?
 	@State private var dragOnLeftHalf = false
-	@State private var dragStartFraction: Double = 0
+	@State private var dragStartPosition: Double = 0
 	@State private var dragStartLevel: Double = 0
 	@State private var bottomBarHeight: CGFloat = 0
 	/// A pinch or an engaged 2× hold took over this touch sequence — the drag
@@ -267,21 +267,17 @@ struct PlayerControlsRootView: View {
 
 	// MARK: - Surface gestures
 
-	/// The tap catcher. With double-tap-to-seek on, the double tap is
-	/// composed exclusively before the single tap, so the toggle waits out
-	/// the double-tap window; when off (the default, and in lock mode where
-	/// taps must keep revealing the unlock pill instantly, and on a live
-	/// stream, which has nowhere to seek) no double tap is attached at all and
-	/// the toggle stays immediate.
+	/// The tap catcher. Double-tap anywhere on unlocked video toggles play/pause
+	/// (composed exclusively before the single tap that toggles chrome). In lock
+	/// mode or while adjusting subtitle scale, single-tap stays immediate.
 	@ViewBuilder
 	private func tapSurface(size: CGSize) -> some View {
 		let surface = Color.clear.contentShape(Rectangle())
-		if viewModel.doubleTapToSeekEnabled && !viewModel.controlsLocked
-			&& !viewModel.showSubtitleScaleControl && !viewModel.isLive {
+		if !viewModel.controlsLocked && !viewModel.showSubtitleScaleControl {
 			surface.gesture(
-				SpatialTapGesture(count: 2)
-					.onEnded { value in
-						viewModel.doubleTapSeek(forward: value.location.x >= size.width / 2)
+				TapGesture(count: 2)
+					.onEnded {
+						viewModel.togglePlayPause()
 					}
 					.exclusively(
 						before: TapGesture().onEnded { handleSurfaceTap() }
@@ -358,7 +354,7 @@ struct PlayerControlsRootView: View {
 					let horizontal = abs(value.translation.width) >= abs(value.translation.height)
 					let onLeftHalf = value.startLocation.x < size.width / 2
 					let allowed = horizontal
-						? viewModel.horizontalSwipeSeekEnabled
+						? !viewModel.isLive
 						: (onLeftHalf ? viewModel.brightnessSwipeEnabled : viewModel.volumeSwipeEnabled)
 					// A drag whose gesture is switched off does nothing until the
 					// finger lifts, rather than switching axis or side mid-drag.
@@ -371,7 +367,7 @@ struct PlayerControlsRootView: View {
 						if viewModel.duration > 0 {
 							viewModel.showControls()
 							viewModel.beginScrub()
-							dragStartFraction = viewModel.scrubPosition / viewModel.duration
+							dragStartPosition = viewModel.scrubPosition
 						}
 					} else {
 						dragAxis = .vertical
@@ -394,10 +390,14 @@ struct PlayerControlsRootView: View {
 
 				switch dragAxis {
 				case .horizontal:
-					guard viewModel.isScrubbing, size.width > 0 else { return }
-					viewModel.updateScrub(
-						fraction: dragStartFraction + value.translation.width / size.width
+					guard viewModel.isScrubbing, viewModel.duration > 0, size.width > 0 else { return }
+					let targetSec = calculateHorizontalSwipeSeekPosition(
+						startPositionSec: dragStartPosition,
+						deltaX: value.translation.width,
+						containerWidth: size.width,
+						durationSec: viewModel.duration
 					)
+					viewModel.updateScrub(fraction: targetSec / viewModel.duration)
 				case .vertical:
 					let level = dragStartLevel - value.translation.height / verticalDragRange
 					if dragOnLeftHalf {

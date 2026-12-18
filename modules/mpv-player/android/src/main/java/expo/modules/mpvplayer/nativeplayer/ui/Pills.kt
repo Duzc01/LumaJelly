@@ -297,3 +297,55 @@ fun UnlockControlsPill(viewModel: PlayerViewModel) {
         )
     }
 }
+
+@Composable
+fun ScrubPreviewPill(positionSec: Double, durationSec: Double) {
+    val fraction = if (durationSec > 0.0) {
+        (positionSec / durationSec).coerceIn(0.0, 1.0).toFloat()
+    } else {
+        0f
+    }
+
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(PlayerPillBackground)
+            .border(0.5.dp, PlayerPillBorder, RoundedCornerShape(16.dp))
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = formatTimeSec(positionSec),
+                color = PlayerTextPrimary,
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp
+            )
+            Text(
+                text = "/ ${formatTimeSec(durationSec)}",
+                color = PlayerTextSecondary,
+                fontWeight = FontWeight.Medium,
+                fontSize = 13.sp
+            )
+        }
+        Box(
+            modifier = Modifier
+                .width(164.dp)
+                .height(3.5.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.24f))
+        ) {
+            Box(
+                modifier = Modifier
+                    .width((164f * fraction).dp)
+                    .height(3.5.dp)
+                    .clip(CircleShape)
+                    .background(PlayerTextPrimary)
+            )
+        }
+    }
+}

@@ -531,7 +531,6 @@ describe("the native player's swipe gestures", () => {
   // #2217: the native players scrubbed and changed brightness and volume
   // whatever these switches said, because they never reached them.
   test.each([
-    ["enableHorizontalSwipeSkip", "horizontalSwipeSeekEnabled"],
     ["enableLeftSideBrightnessSwipe", "brightnessSwipeEnabled"],
     ["enableRightSideVolumeSwipe", "volumeSwipeEnabled"],
   ] as const)("turning off %s turns off only %s", async (setting, option) => {

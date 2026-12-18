@@ -17,7 +17,7 @@ describe("useGestureDetection", () => {
     jest.useRealTimers();
   });
 
-  test("fires onDoubleTap on quick double-tap and chains subsequent taps immediately", async () => {
+  test("fires onDoubleTap on quick double-tap anywhere without chaining a third tap", async () => {
     const onTap = jest.fn();
     const onDoubleTap = jest.fn();
 
@@ -30,37 +30,66 @@ describe("useGestureDetection", () => {
       }),
     );
 
-    // First tap on right half
+    // First tap
     await act(async () => {
-      result.current.handleTouchStart(makeTouchEvent(650, 200));
-      result.current.handleTouchEnd(makeTouchEvent(650, 200));
+      result.current.handleTouchStart(makeTouchEvent(400, 200));
+      result.current.handleTouchEnd(makeTouchEvent(400, 200));
     });
     expect(onTap).not.toHaveBeenCalled();
     expect(onDoubleTap).not.toHaveBeenCalled();
 
-    // Second tap within double-tap window triggers double-tap seek
+    // Second tap within double-tap window triggers play/pause double-tap
     await act(async () => {
       jest.advanceTimersByTime(100);
-      result.current.handleTouchStart(makeTouchEvent(650, 200));
-      result.current.handleTouchEnd(makeTouchEvent(650, 200));
+      result.current.handleTouchStart(makeTouchEvent(415, 205));
+      result.current.handleTouchEnd(makeTouchEvent(415, 205));
     });
     expect(onDoubleTap).toHaveBeenCalledTimes(1);
-    expect(onDoubleTap).toHaveBeenLastCalledWith("right");
     expect(onTap).not.toHaveBeenCalled();
 
-    // Third tap chains immediately without needing another pair
+    // Third tap starts a fresh tap instead of chaining double-tap
     await act(async () => {
       jest.advanceTimersByTime(150);
-      result.current.handleTouchStart(makeTouchEvent(650, 200));
-      result.current.handleTouchEnd(makeTouchEvent(650, 200));
+      result.current.handleTouchStart(makeTouchEvent(415, 205));
+      result.current.handleTouchEnd(makeTouchEvent(415, 205));
     });
-    expect(onDoubleTap).toHaveBeenCalledTimes(2);
-    expect(onTap).not.toHaveBeenCalled();
+    expect(onDoubleTap).toHaveBeenCalledTimes(1);
 
-    // Advancing past window does not retroactively trigger onTap
+    // Advancing past window resolves that third tap as a normal single tap
     await act(async () => {
-      jest.advanceTimersByTime(1000);
+      jest.advanceTimersByTime(CONTROLS_CONSTANTS.DOUBLE_TAP_WINDOW_MS + 10);
     });
+    expect(onTap).toHaveBeenCalledTimes(1);
+  });
+
+  test("emits continuous horizontal drag lifecycle without duration cutoff", async () => {
+    const onHorizontalDragStart = jest.fn();
+    const onHorizontalDragMove = jest.fn();
+    const onHorizontalDragEnd = jest.fn();
+    const onTap = jest.fn();
+
+    const { result } = await renderHook(() =>
+      useGestureDetection({
+        onHorizontalDragStart,
+        onHorizontalDragMove,
+        onHorizontalDragEnd,
+        onTap,
+        windowWidth: 800,
+        windowHeight: 400,
+      }),
+    );
+
+    await act(async () => {
+      result.current.handleTouchStart(makeTouchEvent(200, 200));
+      result.current.handleTouchMove(makeTouchEvent(240, 202));
+      jest.advanceTimersByTime(1500);
+      result.current.handleTouchMove(makeTouchEvent(360, 204));
+      result.current.handleTouchEnd(makeTouchEvent(360, 204));
+    });
+
+    expect(onHorizontalDragStart).toHaveBeenCalledTimes(1);
+    expect(onHorizontalDragMove).toHaveBeenLastCalledWith(160, 360);
+    expect(onHorizontalDragEnd).toHaveBeenCalledWith(160);
     expect(onTap).not.toHaveBeenCalled();
   });
 

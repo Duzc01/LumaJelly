@@ -1,16 +1,16 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Animated,
-  Pressable,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Animated, StyleSheet, useWindowDimensions, View } from "react-native";
+import type { SharedValue } from "react-native-reanimated";
 import { Text } from "@/components/common/Text";
 import { useControlsSafeAreaInsets } from "@/hooks/useControlsSafeAreaInsets";
 import { useHaptic } from "@/hooks/useHaptic";
 import { useSettings } from "@/utils/atoms/settings";
+import {
+  calculateHorizontalSwipeSeek,
+  formatPlayerClockSeconds,
+  formatSignedSeekDeltaSeconds,
+} from "@/utils/playerGestureSeek";
 import { CONTROLS_CONSTANTS, PLAYER_THEME } from "./constants";
 import { useGestureDetection } from "./hooks/useGestureDetection";
 import { useVolumeAndBrightness } from "./hooks/useVolumeAndBrightness";
@@ -18,8 +18,13 @@ import { useVolumeAndBrightness } from "./hooks/useVolumeAndBrightness";
 interface Props {
   showControls: boolean;
   onToggleControls: () => void;
-  onSkipForward: () => void;
-  onSkipBackward: () => void;
+  onTogglePlay?: () => void;
+  progress?: SharedValue<number>;
+  durationMs?: number;
+  onHorizontalScrubStart?: () => void;
+  onHorizontalScrubMove?: (targetMs: number) => void;
+  onHorizontalScrubEnd?: (targetMs: number) => void;
+  onHorizontalScrubCancel?: () => void;
   onHoldSpeedStart?: () => void;
   onHoldSpeedEnd?: () => void;
   isPlaying?: boolean;
@@ -30,13 +35,12 @@ interface FeedbackState {
   visible: boolean;
   icon: string;
   text: string;
-  /** 0..100 when rendering a Hills-style top progress-bar HUD (volume/brightness). */
+  secondaryText?: string;
+  deltaText?: string;
+  /** 0..100 when rendering a Hills-style progress-bar HUD (volume/brightness/scrub). */
   meterPercent?: number;
-  side?: "left" | "right";
-  placement?: "center" | "top";
+  variant?: "top" | "scrub" | "icon";
 }
-
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 const volumeIconForPercent = (percent: number) => {
   if (percent <= 0) return "volume-mute";
@@ -47,8 +51,13 @@ const volumeIconForPercent = (percent: number) => {
 export const GestureOverlay = ({
   showControls,
   onToggleControls,
-  onSkipForward,
-  onSkipBackward,
+  onTogglePlay,
+  progress,
+  durationMs = 0,
+  onHorizontalScrubStart,
+  onHorizontalScrubMove,
+  onHorizontalScrubEnd,
+  onHorizontalScrubCancel,
   onHoldSpeedStart,
   onHoldSpeedEnd,
   isPlaying = true,
@@ -70,19 +79,17 @@ export const GestureOverlay = ({
   );
   const isDraggingRef = useRef(false);
   const isHoldSpeedActiveRef = useRef(false);
+  const isHorizontalScrubActiveRef = useRef(false);
+  const horizontalScrubStartSecRef = useRef(0);
+  const horizontalScrubTargetSecRef = useRef(0);
   const hideScheduledRef = useRef(false);
   const hideTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastUpdateTime = useRef(0);
-  const seekAccumRef = useRef<{ side: "left" | "right"; total: number }>({
-    side: "right",
-    total: 0,
-  });
-  const seekAccumResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastScrubHudTime = useRef(0);
 
   useEffect(() => {
     return () => {
       if (hideTimeoutRef.current) clearTimeout(hideTimeoutRef.current);
-      if (seekAccumResetRef.current) clearTimeout(seekAccumResetRef.current);
     };
   }, []);
 
@@ -91,16 +98,18 @@ export const GestureOverlay = ({
       icon: string,
       text: string,
       options?: {
-        side?: "left" | "right";
+        secondaryText?: string;
+        deltaText?: string;
         isDuringDrag?: boolean;
-        placement?: "center" | "top";
+        variant?: "top" | "scrub" | "icon";
         meterPercent?: number;
       },
     ) => {
       const {
-        side,
+        secondaryText,
+        deltaText,
         isDuringDrag = false,
-        placement = "center",
+        variant = "top",
         meterPercent,
       } = options ?? {};
 
@@ -109,8 +118,9 @@ export const GestureOverlay = ({
           visible: true,
           icon,
           text,
-          side,
-          placement,
+          secondaryText,
+          deltaText,
+          variant,
           meterPercent,
         });
 
@@ -124,13 +134,13 @@ export const GestureOverlay = ({
           Animated.sequence([
             Animated.timing(fadeAnim, {
               toValue: 1,
-              duration: 150,
+              duration: 130,
               useNativeDriver: true,
             }),
-            Animated.delay(850),
+            Animated.delay(550),
             Animated.timing(fadeAnim, {
               toValue: 0,
-              duration: 240,
+              duration: 220,
               useNativeDriver: true,
             }),
           ]).start(({ finished }) => {
@@ -192,7 +202,7 @@ export const GestureOverlay = ({
       requestAnimationFrame(() => {
         showFeedback(volumeIconForPercent(volume), `${volume}%`, {
           isDuringDrag: true,
-          placement: "top",
+          variant: "top",
           meterPercent: volume,
         });
       });
@@ -205,65 +215,95 @@ export const GestureOverlay = ({
       requestAnimationFrame(() => {
         showFeedback("sunny", `${brightness}%`, {
           isDuringDrag: true,
-          placement: "top",
+          variant: "top",
           meterPercent: brightness,
         });
       });
     },
   });
 
-  const triggerAccumulatedSeek = useCallback(
-    (side: "left" | "right") => {
-      const step =
-        side === "right" ? settings.forwardSkipTime : settings.rewindSkipTime;
-      const nextTotal =
-        seekAccumRef.current.side === side
-          ? seekAccumRef.current.total + step
-          : step;
-      seekAccumRef.current = { side, total: nextTotal };
+  const handleHorizontalDragStart = useCallback(() => {
+    if (!Number.isFinite(durationMs) || durationMs <= 0) return;
+    const startSec = Math.max(0, (progress?.value ?? 0) / 1000);
+    isHorizontalScrubActiveRef.current = true;
+    horizontalScrubStartSecRef.current = startSec;
+    horizontalScrubTargetSecRef.current = startSec;
+    lastScrubHudTime.current = 0;
+    onHorizontalScrubStart?.();
+  }, [durationMs, progress, onHorizontalScrubStart]);
 
-      if (seekAccumResetRef.current) clearTimeout(seekAccumResetRef.current);
-      seekAccumResetRef.current = setTimeout(() => {
-        seekAccumRef.current = { side, total: 0 };
-      }, CONTROLS_CONSTANTS.DOUBLE_TAP_CHAIN_RESET_MS);
+  const handleHorizontalDragMove = useCallback(
+    (deltaX: number) => {
+      if (
+        !isHorizontalScrubActiveRef.current ||
+        !Number.isFinite(durationMs) ||
+        durationMs <= 0
+      ) {
+        return;
+      }
+      const durationSec = durationMs / 1000;
+      const { targetSec, deltaSec, progressPercent } =
+        calculateHorizontalSwipeSeek({
+          startPositionSec: horizontalScrubStartSecRef.current,
+          deltaX,
+          containerWidth: windowWidth,
+          durationSec,
+        });
+      horizontalScrubTargetSecRef.current = targetSec;
+      onHorizontalScrubMove?.(targetSec * 1000);
 
-      lightHaptic();
-      requestAnimationFrame(() => {
-        if (side === "right") {
-          onSkipForward();
-          showFeedback("play-forward", `+${nextTotal}s`, { side: "right" });
-        } else {
-          onSkipBackward();
-          showFeedback("play-back", `-${nextTotal}s`, { side: "left" });
-        }
-      });
+      const now = Date.now();
+      if (now - lastScrubHudTime.current < 32) return;
+      lastScrubHudTime.current = now;
+
+      showFeedback(
+        deltaSec < 0 ? "play-back" : "play-forward",
+        formatPlayerClockSeconds(targetSec),
+        {
+          secondaryText: `/ ${formatPlayerClockSeconds(durationSec)}`,
+          deltaText: formatSignedSeekDeltaSeconds(deltaSec),
+          meterPercent: progressPercent,
+          isDuringDrag: true,
+          variant: "scrub",
+        },
+      );
     },
-    [
-      settings.forwardSkipTime,
-      settings.rewindSkipTime,
-      lightHaptic,
-      onSkipForward,
-      onSkipBackward,
-      showFeedback,
-    ],
+    [durationMs, windowWidth, onHorizontalScrubMove, showFeedback],
   );
 
-  const handleSkipForward = useCallback(() => {
-    if (!settings.enableHorizontalSwipeSkip) return;
-    triggerAccumulatedSeek("right");
-  }, [settings.enableHorizontalSwipeSkip, triggerAccumulatedSeek]);
-
-  const handleSkipBackward = useCallback(() => {
-    if (!settings.enableHorizontalSwipeSkip) return;
-    triggerAccumulatedSeek("left");
-  }, [settings.enableHorizontalSwipeSkip, triggerAccumulatedSeek]);
-
-  const handleDoubleTap = useCallback(
-    (side: "left" | "right") => {
-      triggerAccumulatedSeek(side);
+  const handleHorizontalDragEnd = useCallback(
+    (deltaX: number) => {
+      if (!isHorizontalScrubActiveRef.current) return;
+      isHorizontalScrubActiveRef.current = false;
+      const durationSec = durationMs / 1000;
+      const finalTargetSec =
+        Number.isFinite(durationSec) && durationSec > 0
+          ? calculateHorizontalSwipeSeek({
+              startPositionSec: horizontalScrubStartSecRef.current,
+              deltaX,
+              containerWidth: windowWidth,
+              durationSec,
+            }).targetSec
+          : horizontalScrubTargetSecRef.current;
+      onHorizontalScrubEnd?.(finalTargetSec * 1000);
+      hideDragFeedback();
     },
-    [triggerAccumulatedSeek],
+    [durationMs, windowWidth, onHorizontalScrubEnd, hideDragFeedback],
   );
+
+  const handleHorizontalDragCancel = useCallback(() => {
+    if (!isHorizontalScrubActiveRef.current) return;
+    isHorizontalScrubActiveRef.current = false;
+    onHorizontalScrubCancel?.();
+    hideDragFeedback();
+  }, [onHorizontalScrubCancel, hideDragFeedback]);
+
+  const handleDoubleTap = useCallback(() => {
+    if (!onTogglePlay) return;
+    const nextWillPlay = !isPlaying;
+    onTogglePlay();
+    showFeedback(nextWillPlay ? "play" : "pause", "", { variant: "icon" });
+  }, [onTogglePlay, isPlaying, showFeedback]);
 
   const handleHoldSpeedStart = useCallback(() => {
     if (!settings.enableHoldToSpeed) return;
@@ -280,7 +320,7 @@ export const GestureOverlay = ({
       }).start();
       showFeedback("play-forward", `${settings.holdToSpeedRate}×`, {
         isDuringDrag: true,
-        placement: "top",
+        variant: "top",
       });
     });
   }, [
@@ -309,7 +349,12 @@ export const GestureOverlay = ({
 
   // A hold must not survive the overlay being removed, since entering
   // picture in picture unmounts the controls mid-gesture
-  useEffect(() => handleHoldSpeedEnd, [handleHoldSpeedEnd]);
+  useEffect(() => {
+    return () => {
+      handleHoldSpeedEnd();
+      handleHorizontalDragCancel();
+    };
+  }, [handleHoldSpeedEnd, handleHorizontalDragCancel]);
 
   const handleVerticalDragStart = useCallback(
     (side: "left" | "right", startY: number) => {
@@ -374,13 +419,15 @@ export const GestureOverlay = ({
     handleTouchEnd,
     handleTouchCancel,
   } = useGestureDetection({
-    onSwipeLeft: handleSkipBackward,
-    onSwipeRight: handleSkipForward,
+    onHorizontalDragStart: handleHorizontalDragStart,
+    onHorizontalDragMove: handleHorizontalDragMove,
+    onHorizontalDragEnd: handleHorizontalDragEnd,
+    onHorizontalDragCancel: handleHorizontalDragCancel,
     onVerticalDragStart: handleVerticalDragStart,
     onVerticalDragMove: handleVerticalDragMove,
     onVerticalDragEnd: handleVerticalDragEnd,
     onTap: onToggleControls,
-    onDoubleTap: handleDoubleTap,
+    onDoubleTap: onTogglePlay ? handleDoubleTap : undefined,
     onLongPressStart: holdSpeedEnabled ? handleHoldSpeedStart : undefined,
     onLongPressEnd: holdSpeedEnabled ? handleHoldSpeedEnd : undefined,
     longPressDuration: CONTROLS_CONSTANTS.HOLD_SPEED_DELAY,
@@ -388,18 +435,17 @@ export const GestureOverlay = ({
     windowHeight,
   });
 
-  const isTopFeedback = feedback.placement === "top";
+  const isTopFeedback = feedback.variant === "top";
+  const isScrubFeedback = feedback.variant === "scrub";
+  const isIconFeedback = feedback.variant === "icon";
   const topAnchor = Math.max(insets.top + 14, videoTopOffset + 10);
 
   return (
     <>
-      {/* Gesture detection area */}
+      {/* Visual scrim when controls or hold-speed dim are active */}
       {showControls ? (
-        <AnimatedPressable
-          onPress={onToggleControls}
-          onLongPress={holdSpeedEnabled ? handleHoldSpeedStart : undefined}
-          onPressOut={holdSpeedEnabled ? handleHoldSpeedEnd : undefined}
-          delayLongPress={CONTROLS_CONSTANTS.HOLD_SPEED_DELAY}
+        <Animated.View
+          pointerEvents='none'
           style={{
             position: "absolute",
             width: windowWidth,
@@ -412,26 +458,28 @@ export const GestureOverlay = ({
             opacity: scrimOpacity,
           }}
         />
-      ) : (
-        <Pressable
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-          onTouchCancel={handleTouchCancel}
-          style={{
-            position: "absolute",
-            width: windowWidth,
-            height: windowHeight,
-            backgroundColor: "transparent",
-            left: 0,
-            right: 0,
-            top: 0,
-            bottom: 0,
-          }}
-        />
-      )}
+      ) : null}
 
-      {/* Hills-style glass HUD overlay (centered top bar for volume/brightness/2x, side pills for double-tap seek) */}
+      {/* Unified gesture detection plane (works with controls shown or hidden) */}
+      <View
+        testID='gesture-overlay-surface'
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchCancel}
+        style={{
+          position: "absolute",
+          width: windowWidth,
+          height: windowHeight,
+          backgroundColor: "transparent",
+          left: 0,
+          right: 0,
+          top: 0,
+          bottom: 0,
+        }}
+      />
+
+      {/* Hills-style glass HUD overlay (top pill for volume/brightness/2x, center card for horizontal scrub, icon badge for double-tap play/pause) */}
       {feedback.visible && (
         <View
           pointerEvents='none'
@@ -442,38 +490,79 @@ export const GestureOverlay = ({
               : styles.hudCenterBand,
           ]}
         >
-          <Animated.View
-            style={[
-              styles.hudPill,
-              isTopFeedback && styles.hudTopPill,
-              !isTopFeedback && feedback.side === "left" && styles.hudLeftSeek,
-              !isTopFeedback &&
-                feedback.side === "right" &&
-                styles.hudRightSeek,
-              { opacity: fadeAnim },
-            ]}
-          >
-            <Ionicons
-              name={feedback.icon as any}
-              size={isTopFeedback ? 16 : 20}
-              color={PLAYER_THEME.TEXT_PRIMARY}
-            />
-            {typeof feedback.meterPercent === "number" && (
-              <View style={styles.meterTrack}>
-                <View
-                  style={[
-                    styles.meterFill,
-                    {
-                      width: `${Math.max(0, Math.min(100, feedback.meterPercent))}%`,
-                    },
-                  ]}
+          {isIconFeedback ? (
+            <Animated.View
+              testID='gesture-play-pause-hud'
+              style={[styles.iconBadge, { opacity: fadeAnim }]}
+            >
+              <Ionicons
+                name={feedback.icon as any}
+                size={26}
+                color={PLAYER_THEME.TEXT_PRIMARY}
+              />
+            </Animated.View>
+          ) : isScrubFeedback ? (
+            <Animated.View
+              testID='gesture-scrub-hud'
+              style={[styles.scrubCard, { opacity: fadeAnim }]}
+            >
+              <View style={styles.scrubRow}>
+                <Ionicons
+                  name={feedback.icon as any}
+                  size={16}
+                  color={PLAYER_THEME.TEXT_PRIMARY}
                 />
+                <Text style={styles.scrubPrimaryTime}>{feedback.text}</Text>
+                {feedback.secondaryText ? (
+                  <Text style={styles.scrubSecondaryTime}>
+                    {feedback.secondaryText}
+                  </Text>
+                ) : null}
+                {feedback.deltaText ? (
+                  <Text style={styles.scrubDelta}>{feedback.deltaText}</Text>
+                ) : null}
               </View>
-            )}
-            <Text style={isTopFeedback ? styles.hudTopText : styles.hudText}>
-              {feedback.text}
-            </Text>
-          </Animated.View>
+              {typeof feedback.meterPercent === "number" && (
+                <View style={styles.scrubMeterTrack}>
+                  <View
+                    style={[
+                      styles.meterFill,
+                      {
+                        width: `${Math.max(0, Math.min(100, feedback.meterPercent))}%`,
+                      },
+                    ]}
+                  />
+                </View>
+              )}
+            </Animated.View>
+          ) : (
+            <Animated.View
+              style={[
+                styles.hudPill,
+                isTopFeedback && styles.hudTopPill,
+                { opacity: fadeAnim },
+              ]}
+            >
+              <Ionicons
+                name={feedback.icon as any}
+                size={16}
+                color={PLAYER_THEME.TEXT_PRIMARY}
+              />
+              {typeof feedback.meterPercent === "number" && (
+                <View style={styles.meterTrack}>
+                  <View
+                    style={[
+                      styles.meterFill,
+                      {
+                        width: `${Math.max(0, Math.min(100, feedback.meterPercent))}%`,
+                      },
+                    ]}
+                  />
+                </View>
+              )}
+              <Text style={styles.hudTopText}>{feedback.text}</Text>
+            </Animated.View>
+          )}
         </View>
       )}
     </>
@@ -510,13 +599,57 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     gap: 10,
   },
-  hudLeftSeek: {
-    position: "absolute",
-    left: "16%",
+  iconBadge: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: PLAYER_THEME.SURFACE,
+    borderColor: PLAYER_THEME.BORDER,
+    borderWidth: 0.5,
   },
-  hudRightSeek: {
-    position: "absolute",
-    right: "16%",
+  scrubCard: {
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: PLAYER_THEME.SURFACE_STRONG,
+    borderColor: PLAYER_THEME.BORDER,
+    borderWidth: 0.5,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderRadius: 16,
+    minWidth: 196,
+  },
+  scrubRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 6,
+  },
+  scrubPrimaryTime: {
+    color: PLAYER_THEME.TEXT_PRIMARY,
+    fontSize: 16,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  scrubSecondaryTime: {
+    color: PLAYER_THEME.TEXT_SECONDARY,
+    fontSize: 13,
+    fontWeight: "500",
+    fontVariant: ["tabular-nums"],
+  },
+  scrubDelta: {
+    color: PLAYER_THEME.TEXT_PRIMARY,
+    fontSize: 13,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
+    marginLeft: 4,
+  },
+  scrubMeterTrack: {
+    width: 164,
+    height: 3.5,
+    borderRadius: 2,
+    backgroundColor: PLAYER_THEME.TRACK_BG,
+    overflow: "hidden",
   },
   meterTrack: {
     width: 96,
@@ -537,11 +670,5 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
     minWidth: 34,
     textAlign: "right",
-  },
-  hudText: {
-    color: PLAYER_THEME.TEXT_PRIMARY,
-    fontSize: 15,
-    fontWeight: "600",
-    fontVariant: ["tabular-nums"],
   },
 });

@@ -19,3 +19,36 @@ let surfaceDragEdgeInset: CGFloat = 44
 func surfaceDragStartsAtScreenEdge(startY: CGFloat, surfaceHeight: CGFloat) -> Bool {
 	startY < surfaceDragEdgeInset || startY >= surfaceHeight - surfaceDragEdgeInset
 }
+
+private let horizontalSeekMinFullWidthSpanSec: Double = 90
+private let horizontalSeekMaxFullWidthSpanSec: Double = 150
+private let horizontalSeekDurationRatio: Double = 0.08
+private let horizontalSeekMinWidthPt: CGFloat = 320
+
+/// Hills / industry-standard horizontal swipe scrub span:
+/// full-screen-width drag covers 90s..150s (capped to video duration), scaling at
+/// 8% of duration between those bounds so short clips and feature films both
+/// scrub with predictable precision.
+func resolveHorizontalSwipeFullWidthSpanSec(durationSec: Double) -> Double {
+	guard durationSec.isFinite, durationSec > 0 else { return 0 }
+	let scaled = min(
+		horizontalSeekMaxFullWidthSpanSec,
+		max(horizontalSeekMinFullWidthSpanSec, durationSec * horizontalSeekDurationRatio)
+	)
+	return min(durationSec, scaled)
+}
+
+func calculateHorizontalSwipeSeekPosition(
+	startPositionSec: Double,
+	deltaX: CGFloat,
+	containerWidth: CGFloat,
+	durationSec: Double
+) -> Double {
+	guard durationSec.isFinite, durationSec > 0 else { return 0 }
+	let safeStart = startPositionSec.isFinite ? min(max(startPositionSec, 0), durationSec) : 0
+	let safeDeltaX = deltaX.isFinite ? Double(deltaX) : 0
+	let effectiveWidth = max(Double(horizontalSeekMinWidthPt), containerWidth.isFinite ? Double(containerWidth) : 0)
+	let spanSec = resolveHorizontalSwipeFullWidthSpanSec(durationSec: durationSec)
+	let target = safeStart + (safeDeltaX / effectiveWidth) * spanSec
+	return min(max(target, 0), durationSec)
+}

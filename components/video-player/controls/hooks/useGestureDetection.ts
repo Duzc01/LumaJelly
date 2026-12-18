@@ -2,13 +2,15 @@ import { useCallback, useEffect, useRef } from "react";
 import type { GestureResponderEvent } from "react-native";
 import { CONTROLS_CONSTANTS } from "../constants";
 
+const DOUBLE_TAP_MAX_DISTANCE_PX = 80;
+
 export interface SwipeGestureOptions {
-  minDistance?: number;
-  maxDuration?: number;
   longPressDuration?: number;
   doubleTapDelay?: number;
-  onSwipeLeft?: () => void;
-  onSwipeRight?: () => void;
+  onHorizontalDragStart?: (initialX: number) => void;
+  onHorizontalDragMove?: (deltaX: number, currentX: number) => void;
+  onHorizontalDragEnd?: (deltaX: number) => void;
+  onHorizontalDragCancel?: () => void;
   onVerticalDragStart?: (side: "left" | "right", initialY: number) => void;
   onVerticalDragMove?: (
     side: "left" | "right",
@@ -17,7 +19,7 @@ export interface SwipeGestureOptions {
   ) => void;
   onVerticalDragEnd?: (side: "left" | "right") => void;
   onTap?: () => void;
-  onDoubleTap?: (side: "left" | "right") => void;
+  onDoubleTap?: () => void;
   onLongPressStart?: () => void;
   onLongPressEnd?: () => void;
   windowWidth?: number;
@@ -25,12 +27,12 @@ export interface SwipeGestureOptions {
 }
 
 export const useGestureDetection = ({
-  minDistance = 50,
-  maxDuration = 800,
   longPressDuration = CONTROLS_CONSTANTS.HOLD_SPEED_DELAY,
   doubleTapDelay = CONTROLS_CONSTANTS.DOUBLE_TAP_WINDOW_MS,
-  onSwipeLeft,
-  onSwipeRight,
+  onHorizontalDragStart,
+  onHorizontalDragMove,
+  onHorizontalDragEnd,
+  onHorizontalDragCancel,
   onVerticalDragStart,
   onVerticalDragMove,
   onVerticalDragEnd,
@@ -52,11 +54,9 @@ export const useGestureDetection = ({
   const longPressTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isLongPressing = useRef(false);
   const singleTapTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastTapRef = useRef<{ time: number; side: "left" | "right" } | null>(
+  const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(
     null,
   );
-  const chainSeekSideRef = useRef<"left" | "right" | null>(null);
-  const chainResetTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const cancelLongPressTimer = useCallback(() => {
     if (longPressTimeout.current !== null) {
@@ -72,21 +72,13 @@ export const useGestureDetection = ({
     }
   }, []);
 
-  const cancelChainResetTimer = useCallback(() => {
-    if (chainResetTimeout.current !== null) {
-      clearTimeout(chainResetTimeout.current);
-      chainResetTimeout.current = null;
-    }
-  }, []);
-
   // Clear any pending timers on unmount
   useEffect(() => {
     return () => {
       cancelLongPressTimer();
       cancelSingleTapTimer();
-      cancelChainResetTimer();
     };
-  }, [cancelLongPressTimer, cancelSingleTapTimer, cancelChainResetTimer]);
+  }, [cancelLongPressTimer, cancelSingleTapTimer]);
 
   const handleTouchStart = useCallback(
     (event: GestureResponderEvent) => {
@@ -150,21 +142,23 @@ export const useGestureDetection = ({
       const absY = Math.abs(deltaY);
       const totalDistance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
 
-      if (!hasMovedEnough.current && totalDistance > 8) {
+      if (!hasMovedEnough.current && totalDistance > 10) {
         hasMovedEnough.current = true;
         cancelLongPressTimer();
         cancelSingleTapTimer();
         lastTapRef.current = null;
 
-        if (absY > absX && absY > 5) {
+        if (absY > absX) {
           gestureType.current = "vertical";
           const side =
             touchStartPosition.current.x < windowWidth / 2 ? "left" : "right";
           isDragging.current = true;
           dragSide.current = side;
           onVerticalDragStart?.(side, touchStartPosition.current.y);
-        } else if (absX > absY && absX > 10) {
+        } else {
           gestureType.current = "horizontal";
+          isDragging.current = true;
+          onHorizontalDragStart?.(touchStartPosition.current.x);
         }
       }
 
@@ -179,11 +173,15 @@ export const useGestureDetection = ({
           deltaFromStart,
           currentPosition.y,
         );
+      } else if (isDragging.current && gestureType.current === "horizontal") {
+        onHorizontalDragMove?.(deltaX, currentPosition.x);
       }
 
       lastTouchPosition.current = currentPosition;
     },
     [
+      onHorizontalDragStart,
+      onHorizontalDragMove,
       onVerticalDragStart,
       onVerticalDragMove,
       windowWidth,
@@ -194,7 +192,6 @@ export const useGestureDetection = ({
 
   const handleTouchEnd = useCallback(
     (event: GestureResponderEvent) => {
-      const wasEdgeTouch = startedInEdgeZone.current;
       startedInEdgeZone.current = false;
 
       cancelLongPressTimer();
@@ -216,9 +213,16 @@ export const useGestureDetection = ({
       const touchDuration = touchEndTime - touchStartTime.current;
       const deltaX = touchEndPosition.x - touchStartPosition.current.x;
       const deltaY = touchEndPosition.y - touchStartPosition.current.y;
-      const absX = Math.abs(deltaX);
-      const absY = Math.abs(deltaY);
       const totalDistance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+
+      if (isDragging.current && gestureType.current === "horizontal") {
+        onHorizontalDragEnd?.(deltaX);
+        isDragging.current = false;
+        dragSide.current = null;
+        hasMovedEnough.current = false;
+        gestureType.current = "none";
+        return;
+      }
 
       if (
         isDragging.current &&
@@ -233,67 +237,40 @@ export const useGestureDetection = ({
         return;
       }
 
-      if (touchDuration > maxDuration) {
-        hasMovedEnough.current = false;
-        gestureType.current = "none";
-        return;
-      }
-
       if (
-        !wasEdgeTouch &&
-        gestureType.current === "horizontal" &&
-        hasMovedEnough.current &&
-        absX > absY &&
-        totalDistance > minDistance
-      ) {
-        if (deltaX > 0) {
-          onSwipeRight?.();
-        } else {
-          onSwipeLeft?.();
-        }
-      } else if (
         !hasMovedEnough.current &&
         touchDuration < 300 &&
         totalDistance < 10
       ) {
-        const tapSide: "left" | "right" =
-          touchEndPosition.x < windowWidth / 2 ? "left" : "right";
-
         if (!onDoubleTap) {
           onTap?.();
-        } else if (chainSeekSideRef.current === tapSide) {
-          // Consecutive tap on the same side while double-tap seek is active
-          // immediately chains another skip (Hills-style multi-tap seek).
-          cancelSingleTapTimer();
-          cancelChainResetTimer();
-          lastTapRef.current = null;
-          onDoubleTap(tapSide);
-          chainResetTimeout.current = setTimeout(() => {
-            chainSeekSideRef.current = null;
-          }, CONTROLS_CONSTANTS.DOUBLE_TAP_CHAIN_RESET_MS);
-        } else if (
-          lastTapRef.current &&
-          lastTapRef.current.side === tapSide &&
-          touchEndTime - lastTapRef.current.time <= doubleTapDelay
-        ) {
-          cancelSingleTapTimer();
-          cancelChainResetTimer();
-          lastTapRef.current = null;
-          chainSeekSideRef.current = tapSide;
-          onDoubleTap(tapSide);
-          chainResetTimeout.current = setTimeout(() => {
-            chainSeekSideRef.current = null;
-          }, CONTROLS_CONSTANTS.DOUBLE_TAP_CHAIN_RESET_MS);
         } else {
-          chainSeekSideRef.current = null;
-          cancelChainResetTimer();
-          lastTapRef.current = { time: touchEndTime, side: tapSide };
-          cancelSingleTapTimer();
-          singleTapTimeout.current = setTimeout(() => {
-            singleTapTimeout.current = null;
+          const previousTap = lastTapRef.current;
+          const isWithinDoubleTapWindow =
+            previousTap !== null &&
+            touchEndTime - previousTap.time <= doubleTapDelay &&
+            Math.hypot(
+              touchEndPosition.x - previousTap.x,
+              touchEndPosition.y - previousTap.y,
+            ) <= DOUBLE_TAP_MAX_DISTANCE_PX;
+
+          if (isWithinDoubleTapWindow) {
+            cancelSingleTapTimer();
             lastTapRef.current = null;
-            onTap?.();
-          }, doubleTapDelay);
+            onDoubleTap();
+          } else {
+            lastTapRef.current = {
+              time: touchEndTime,
+              x: touchEndPosition.x,
+              y: touchEndPosition.y,
+            };
+            cancelSingleTapTimer();
+            singleTapTimeout.current = setTimeout(() => {
+              singleTapTimeout.current = null;
+              lastTapRef.current = null;
+              onTap?.();
+            }, doubleTapDelay);
+          }
         }
       }
 
@@ -301,19 +278,14 @@ export const useGestureDetection = ({
       gestureType.current = "none";
     },
     [
-      maxDuration,
-      minDistance,
       doubleTapDelay,
-      windowWidth,
-      onSwipeLeft,
-      onSwipeRight,
+      onHorizontalDragEnd,
       onVerticalDragEnd,
       onTap,
       onDoubleTap,
       onLongPressEnd,
       cancelLongPressTimer,
       cancelSingleTapTimer,
-      cancelChainResetTimer,
     ],
   );
 
@@ -326,7 +298,9 @@ export const useGestureDetection = ({
       isLongPressing.current = false;
       onLongPressEnd?.();
     }
-    if (isDragging.current && dragSide.current) {
+    if (isDragging.current && gestureType.current === "horizontal") {
+      onHorizontalDragCancel?.();
+    } else if (isDragging.current && dragSide.current) {
       onVerticalDragEnd?.(dragSide.current);
     }
     isDragging.current = false;
@@ -338,6 +312,7 @@ export const useGestureDetection = ({
     cancelLongPressTimer,
     cancelSingleTapTimer,
     onLongPressEnd,
+    onHorizontalDragCancel,
     onVerticalDragEnd,
   ]);
 

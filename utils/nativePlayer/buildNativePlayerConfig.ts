@@ -802,8 +802,7 @@ export async function buildNativePlayerConfig(params: {
       showVolumeSlider: !Platform.isTV && !settings.hideVolumeSlider,
       showBrightnessSlider: !Platform.isTV && !settings.hideBrightnessSlider,
       // Touch gestures — no equivalent on the Siri remote.
-      horizontalSwipeSeekEnabled:
-        !Platform.isTV && settings.enableHorizontalSwipeSkip !== false,
+      horizontalSwipeSeekEnabled: !Platform.isTV,
       brightnessSwipeEnabled:
         !Platform.isTV && settings.enableLeftSideBrightnessSwipe !== false,
       volumeSwipeEnabled:
@@ -811,7 +810,7 @@ export async function buildNativePlayerConfig(params: {
       holdToSpeedEnabled: !Platform.isTV && settings.enableHoldToSpeed,
       holdToSpeedRate: settings.holdToSpeedRate,
       pinchToZoomEnabled: !Platform.isTV && settings.enablePinchToZoom,
-      doubleTapToSeekEnabled: !Platform.isTV && settings.enableDoubleTapToSeek,
+      doubleTapToSeekEnabled: false,
       confirmExitEnabled: settings.confirmBeforeStoppingPlayback,
       // Server search needs connectivity; the OpenSubtitles fallback needs
       // the network either way — offline sessions hide the entry.

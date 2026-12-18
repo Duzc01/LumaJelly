@@ -23,9 +23,9 @@ export const GestureControls: React.FC<Props> = ({ ...props }) => {
 
   const { settings, updateSettings, pluginSettings } = useSettings();
 
-  // Pinch-to-zoom and double-tap-to-seek are implemented by the native player
-  // only (iOS by default, Android opt-in) — the JS player has neither, and the
-  // Siri remote has no equivalent, so the rows stay hidden everywhere else.
+  // Pinch-to-zoom is implemented by the native player only (iOS by default,
+  // Android opt-in) — the JS player does not support it, and the Siri remote
+  // has no equivalent, so the row stays hidden everywhere else.
   const isNativeTouchPlayer = useMemo(
     () =>
       !Platform.isTV && getActiveVideoPlayer(settings) === VideoPlayer.Native,
@@ -34,13 +34,11 @@ export const GestureControls: React.FC<Props> = ({ ...props }) => {
 
   const disabled = useMemo(
     () =>
-      pluginSettings?.enableHorizontalSwipeSkip?.locked === true &&
       pluginSettings?.enableLeftSideBrightnessSwipe?.locked === true &&
       pluginSettings?.enableRightSideVolumeSwipe?.locked === true &&
       pluginSettings?.enableHoldToSpeed?.locked === true &&
       pluginSettings?.holdToSpeedRate?.locked === true &&
-      pluginSettings?.enablePinchToZoom?.locked === true &&
-      pluginSettings?.enableDoubleTapToSeek?.locked === true,
+      pluginSettings?.enablePinchToZoom?.locked === true,
     [pluginSettings],
   );
 
@@ -66,22 +64,6 @@ export const GestureControls: React.FC<Props> = ({ ...props }) => {
       <ListGroup
         title={t("home.settings.gesture_controls.gesture_controls_title")}
       >
-        <ListItem
-          title={t("home.settings.gesture_controls.horizontal_swipe_skip")}
-          subtitle={t(
-            "home.settings.gesture_controls.horizontal_swipe_skip_description",
-          )}
-          disabled={pluginSettings?.enableHorizontalSwipeSkip?.locked}
-        >
-          <SettingSwitch
-            value={settings.enableHorizontalSwipeSkip}
-            disabled={pluginSettings?.enableHorizontalSwipeSkip?.locked}
-            onValueChange={(enableHorizontalSwipeSkip) =>
-              updateSettings({ enableHorizontalSwipeSkip })
-            }
-          />
-        </ListItem>
-
         <ListItem
           title={t("home.settings.gesture_controls.left_side_brightness")}
           subtitle={t(
@@ -181,24 +163,6 @@ export const GestureControls: React.FC<Props> = ({ ...props }) => {
               disabled={pluginSettings?.enablePinchToZoom?.locked}
               onValueChange={(enablePinchToZoom) =>
                 updateSettings({ enablePinchToZoom })
-              }
-            />
-          </ListItem>
-        )}
-
-        {isNativeTouchPlayer && (
-          <ListItem
-            title={t("home.settings.gesture_controls.double_tap_to_seek")}
-            subtitle={t(
-              "home.settings.gesture_controls.double_tap_to_seek_description",
-            )}
-            disabled={pluginSettings?.enableDoubleTapToSeek?.locked}
-          >
-            <SettingSwitch
-              value={settings.enableDoubleTapToSeek}
-              disabled={pluginSettings?.enableDoubleTapToSeek?.locked}
-              onValueChange={(enableDoubleTapToSeek) =>
-                updateSettings({ enableDoubleTapToSeek })
               }
             />
           </ListItem>

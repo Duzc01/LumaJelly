@@ -66,6 +66,32 @@ enum SurfaceDragEdgeGuardTests {
             surfaceDragStartsAtScreenEdge(startY: 40, surfaceHeight: 80),
             "a surface shorter than both strips ignores every drag"
         )
+
+        // Hills-aligned horizontal swipe scrub sensitivity: 2h movie, 800pt wide,
+        // 200pt drag (25%) -> +37.5s from 600s.
+        let movieTarget = calculateHorizontalSwipeSeekPosition(
+            startPositionSec: 600,
+            deltaX: 200,
+            containerWidth: 800,
+            durationSec: 7200
+        )
+        expect(abs(movieTarget - 637.5) < 0.01, "2h movie 25% swipe should seek +37.5s")
+
+        let shortClipTarget = calculateHorizontalSwipeSeekPosition(
+            startPositionSec: 10,
+            deltaX: 400,
+            containerWidth: 800,
+            durationSec: 60
+        )
+        expect(abs(shortClipTarget - 40.0) < 0.01, "60s clip 50% swipe should seek +30s")
+
+        let clampedZero = calculateHorizontalSwipeSeekPosition(
+            startPositionSec: 5,
+            deltaX: -500,
+            containerWidth: 800,
+            durationSec: 7200
+        )
+        expect(clampedZero == 0, "negative drag should clamp at 0")
         print("SurfaceDragEdgeGuard tests passed")
     }
 }

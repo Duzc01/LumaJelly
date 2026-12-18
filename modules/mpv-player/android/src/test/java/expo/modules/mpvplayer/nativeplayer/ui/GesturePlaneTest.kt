@@ -1,6 +1,7 @@
 package expo.modules.mpvplayer.nativeplayer.ui
 
 import expo.modules.mpvplayer.nativeplayer.UIOptionsRecord
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -53,14 +54,42 @@ class GesturePlaneTest {
 
     @Test
     fun aDragWhoseGestureIsSwitchedOffIsNotAllowed() {
-        val noSeek = UIOptionsRecord().apply { horizontalSwipeSeekEnabled = false }
         val noBrightness = UIOptionsRecord().apply { brightnessSwipeEnabled = false }
         val noVolume = UIOptionsRecord().apply { volumeSwipeEnabled = false }
 
-        assertFalse(dragIsAllowed(DragAxis.HORIZONTAL, onLeftHalf = false, noSeek, isLive = false))
         assertFalse(dragIsAllowed(DragAxis.VERTICAL, onLeftHalf = true, noBrightness, isLive = false))
         assertTrue("volume is on the other half", dragIsAllowed(DragAxis.VERTICAL, onLeftHalf = false, noBrightness, isLive = false))
         assertFalse(dragIsAllowed(DragAxis.VERTICAL, onLeftHalf = false, noVolume, isLive = false))
         assertTrue("brightness is on the other half", dragIsAllowed(DragAxis.VERTICAL, onLeftHalf = true, noVolume, isLive = false))
+    }
+
+    @Test
+    fun horizontalSwipeSeekScalesAndCapsPredictably() {
+        // 2-hour movie, 800px wide: full width = 150s, 200px (25%) = +37.5s
+        val movieForward = calculateHorizontalSwipeSeekPosition(
+            startPositionSec = 600.0,
+            deltaX = 200f,
+            containerWidth = 800f,
+            durationSec = 7200.0
+        )
+        assertEquals(637.5, movieForward, 0.01)
+
+        // Short 60s clip: full width capped to 60s, half width = +30s
+        val shortClip = calculateHorizontalSwipeSeekPosition(
+            startPositionSec = 10.0,
+            deltaX = 400f,
+            containerWidth = 800f,
+            durationSec = 60.0
+        )
+        assertEquals(40.0, shortClip, 0.01)
+
+        // Clamps to [0, duration]
+        val clampedZero = calculateHorizontalSwipeSeekPosition(
+            startPositionSec = 5.0,
+            deltaX = -500f,
+            containerWidth = 800f,
+            durationSec = 7200.0
+        )
+        assertEquals(0.0, clampedZero, 0.01)
     }
 }

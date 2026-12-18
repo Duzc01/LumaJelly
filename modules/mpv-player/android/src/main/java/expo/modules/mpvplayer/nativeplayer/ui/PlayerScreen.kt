@@ -291,6 +291,19 @@ fun PlayerScreen(
             }
         }
 
+        // Layer 7b: Horizontal Swipe Scrub Preview Pill (when controls are hidden)
+        if (viewModel.isScrubbing && !viewModel.controlsVisible && viewModel.duration > 0.0) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                ScrubPreviewPill(
+                    positionSec = viewModel.scrubPosition,
+                    durationSec = viewModel.duration
+                )
+            }
+        }
+
         // Layer 8: Double-Tap Seek Feedback Pill
         viewModel.doubleTapSeekForward?.let { forward ->
             Box(

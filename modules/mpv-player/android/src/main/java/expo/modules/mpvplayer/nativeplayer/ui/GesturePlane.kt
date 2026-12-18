@@ -23,9 +23,44 @@ import expo.modules.mpvplayer.nativeplayer.PlayerConstants
 import expo.modules.mpvplayer.nativeplayer.PlayerViewModel
 import expo.modules.mpvplayer.nativeplayer.UIOptionsRecord
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 internal enum class DragAxis { HORIZONTAL, VERTICAL }
+
+private const val HORIZONTAL_SEEK_MIN_SPAN_SEC = 90.0
+private const val HORIZONTAL_SEEK_MAX_SPAN_SEC = 150.0
+private const val HORIZONTAL_SEEK_DURATION_RATIO = 0.08
+private const val HORIZONTAL_SEEK_MIN_WIDTH_PX = 320f
+
+/**
+ * Hills / industry-standard horizontal swipe seek math:
+ * a full-screen-width horizontal drag spans 90s..150s (capped to duration),
+ * scaling at 8% of duration between those bounds so short clips, episodes,
+ * and long movies all scrub predictably without jumping tens of minutes.
+ */
+internal fun resolveHorizontalSwipeFullWidthSpanSec(durationSec: Double): Double {
+    if (!durationSec.isFinite() || durationSec <= 0.0) return 0.0
+    val scaled = (durationSec * HORIZONTAL_SEEK_DURATION_RATIO)
+        .coerceIn(HORIZONTAL_SEEK_MIN_SPAN_SEC, HORIZONTAL_SEEK_MAX_SPAN_SEC)
+    return min(durationSec, scaled)
+}
+
+internal fun calculateHorizontalSwipeSeekPosition(
+    startPositionSec: Double,
+    deltaX: Float,
+    containerWidth: Float,
+    durationSec: Double
+): Double {
+    if (!durationSec.isFinite() || durationSec <= 0.0) return 0.0
+    val safeStart = if (startPositionSec.isFinite()) startPositionSec.coerceIn(0.0, durationSec) else 0.0
+    val safeDeltaX = if (deltaX.isFinite()) deltaX else 0f
+    val effectiveWidth = max(HORIZONTAL_SEEK_MIN_WIDTH_PX, if (containerWidth.isFinite()) containerWidth else 0f)
+    val spanSec = resolveHorizontalSwipeFullWidthSpanSec(durationSec)
+    val deltaSec = (safeDeltaX / effectiveWidth) * spanSec
+    return (safeStart + deltaSec).coerceIn(0.0, durationSec)
+}
 
 /**
  * Whether a touch that went down at [y] on a gesture plane [height] tall
@@ -47,7 +82,7 @@ internal fun dragIsAllowed(
     options: UIOptionsRecord,
     isLive: Boolean
 ): Boolean = when {
-    axis == DragAxis.HORIZONTAL -> options.horizontalSwipeSeekEnabled && !isLive
+    axis == DragAxis.HORIZONTAL -> !isLive
     onLeftHalf -> options.brightnessSwipeEnabled
     else -> options.volumeSwipeEnabled
 }
@@ -63,7 +98,7 @@ fun GesturePlane(
 
     var dragAxis by remember { mutableStateOf<DragAxis?>(null) }
     var dragOnLeftHalf by remember { mutableStateOf(false) }
-    var dragStartFraction by remember { mutableStateOf(0.0) }
+    var dragStartPositionSec by remember { mutableStateOf(0.0) }
     var dragStartLevel by remember { mutableStateOf(0f) }
     var dragSuppressed by remember { mutableStateOf(false) }
     var pinchFlipped by remember { mutableStateOf(false) }
@@ -76,10 +111,9 @@ fun GesturePlane(
                     onTap = {
                         viewModel.toggleControls()
                     },
-                    onDoubleTap = { offset ->
-                        if (viewModel.uiOptions.doubleTapToSeekEnabled && !viewModel.controlsLocked && !viewModel.isLive) {
-                            val isRightHalf = offset.x >= (size.width / 2)
-                            viewModel.doubleTapSeek(forward = isRightHalf)
+                    onDoubleTap = {
+                        if (!viewModel.controlsLocked && !viewModel.showStillWatching) {
+                            viewModel.togglePlayPause()
                         } else {
                             viewModel.toggleControls()
                         }
@@ -116,7 +150,7 @@ fun GesturePlane(
 
                     dragAxis = null
                     dragOnLeftHalf = down.position.x < (width / 2)
-                    dragStartFraction = if (viewModel.duration > 0) (viewModel.displayPosition / viewModel.duration) else 0.0
+                    dragStartPositionSec = viewModel.displayPosition.coerceAtLeast(0.0)
                     val supportsVolumeBoost = viewModel.capabilities.decoderSettings
                     dragStartLevel = if (dragOnLeftHalf) {
                         viewModel.brightnessController?.brightness ?: 0.5f
@@ -205,8 +239,12 @@ fun GesturePlane(
                         // Apply locked drag
                         when (dragAxis) {
                             DragAxis.HORIZONTAL -> {
-                                val deltaFraction = (totalPanX / width) * 0.8f
-                                val newPos = ((dragStartFraction + deltaFraction).coerceIn(0.0, 1.0)) * viewModel.duration
+                                val newPos = calculateHorizontalSwipeSeekPosition(
+                                    startPositionSec = dragStartPositionSec,
+                                    deltaX = totalPanX,
+                                    containerWidth = width,
+                                    durationSec = viewModel.duration
+                                )
                                 viewModel.updateScrub(newPos)
                                 pointers.forEach { it.consume() }
                             }

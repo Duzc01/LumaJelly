@@ -15,16 +15,20 @@ const doubleTapCondition = /if ([\s\S]*?)\{\s*surface\.gesture\(/.exec(
 )?.[1];
 
 describe("iOS player surface tap", () => {
-  test("composes the double tap before the single tap where it can seek", () => {
-    expect(doubleTapCondition).toContain("viewModel.doubleTapToSeekEnabled");
+  test("composes double-tap play/pause before single-tap chrome toggle when unlocked", () => {
+    expect(doubleTapCondition).toContain("!viewModel.controlsLocked");
+    expect(tapSurface).toContain("viewModel.togglePlayPause()");
     expect(tapSurface).toMatch(
-      /SpatialTapGesture\(count: 2\)[\s\S]*\.exclusively\(\s*before: TapGesture\(\)/,
+      /TapGesture\(count: 2\)[\s\S]*\.exclusively\(\s*before: TapGesture\(\)/,
     );
   });
 
-  // doubleTapSeek does nothing on a channel, and composed, every single tap
-  // waited out the double-tap window before the chrome toggled.
-  test("toggles the chrome at once on a live stream", () => {
-    expect(doubleTapCondition).toContain("!viewModel.isLive");
+  // When locked, taps must immediately reveal the unlock pill without waiting
+  // for a double-tap window.
+  test("keeps single tap immediate while controls are locked", () => {
+    expect(doubleTapCondition).toContain("!viewModel.controlsLocked");
+    expect(doubleTapCondition).not.toContain(
+      "viewModel.doubleTapToSeekEnabled",
+    );
   });
 });

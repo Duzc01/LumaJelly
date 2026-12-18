@@ -276,6 +276,40 @@ export const Controls: FC<Props> = ({
     onHoldSpeedEnd?.();
   }, [showControls, controlsOpacity, onHoldSpeedEnd]);
 
+  const horizontalScrubOriginMsRef = useRef(0);
+  const horizontalScrubWasPlayingRef = useRef(false);
+
+  const handleHorizontalScrubStart = useCallback(() => {
+    horizontalScrubOriginMsRef.current = progress.value;
+    horizontalScrubWasPlayingRef.current = isPlaying;
+    isSeeking.value = true;
+  }, [progress, isPlaying, isSeeking]);
+
+  const handleHorizontalScrubMove = useCallback(
+    (targetMs: number) => {
+      progress.value = Math.max(0, targetMs);
+    },
+    [progress],
+  );
+
+  const handleHorizontalScrubEnd = useCallback(
+    (targetMs: number) => {
+      const seekValue = Math.max(0, Math.floor(targetMs));
+      isSeeking.value = false;
+      progress.value = seekValue;
+      seek(seekValue);
+      if (horizontalScrubWasPlayingRef.current) {
+        play();
+      }
+    },
+    [isSeeking, progress, seek, play],
+  );
+
+  const handleHorizontalScrubCancel = useCallback(() => {
+    isSeeking.value = false;
+    progress.value = horizontalScrubOriginMsRef.current;
+  }, [isSeeking, progress]);
+
   // Top edge of the rendered video, so overlays sit inside the frame
   // instead of in the letterbox bars
   const videoTopOffset = useMemo(() => {
@@ -887,8 +921,13 @@ export const Controls: FC<Props> = ({
         <GestureOverlay
           showControls={showControls}
           onToggleControls={toggleControls}
-          onSkipForward={handleSkipForward}
-          onSkipBackward={handleSkipBackward}
+          onTogglePlay={togglePlay}
+          progress={progress}
+          durationMs={item.Type === "TvChannel" ? 0 : maxMs}
+          onHorizontalScrubStart={handleHorizontalScrubStart}
+          onHorizontalScrubMove={handleHorizontalScrubMove}
+          onHorizontalScrubEnd={handleHorizontalScrubEnd}
+          onHorizontalScrubCancel={handleHorizontalScrubCancel}
           onHoldSpeedStart={handleHoldSpeedStart}
           onHoldSpeedEnd={handleHoldSpeedEnd}
           isPlaying={isPlaying}
