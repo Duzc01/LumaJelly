@@ -819,6 +819,7 @@ class NativePlayerSession(
             mainHandler.postDelayed({ syncSurfaceSize() }, 100)
             mainHandler.postDelayed({ syncSurfaceSize() }, 500)
         } else {
+            hostActivity?.let { ImmersiveModeController.reapply(it) }
             mainHandler.postDelayed({ syncSurfaceSize() }, 100)
         }
         emit("onPictureInPictureChange", mapOf("isActive" to isInPiP))

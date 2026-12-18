@@ -3305,12 +3305,13 @@ const NativePlayerProviderInner: React.FC<{
   return (
     <NativePlayerContext.Provider value={contextValue}>
       {children}
-      {/* The Android player overlays the current screen without navigating,
-          so the layouts' <SystemBars hidden={false} /> stays mounted and
-          react-native-edge-to-edge re-shows the bars on every bar-style
-          re-apply, undoing NativePlayerSession's native hide(). Winning the
-          SystemBars stack for the session's lifetime keeps them hidden. */}
-      {isActive && Platform.OS === "android" && <SystemBars hidden />}
+      {/* Android TV overlays the player directly on MainActivity without navigating,
+          so winning the SystemBars stack keeps system bars hidden there.
+          Android phone/tablet uses a dedicated NativePlayerActivity that owns its
+          own immersive window directly. */}
+      {isActive && Platform.OS === "android" && Platform.isTV && (
+        <SystemBars hidden />
+      )}
     </NativePlayerContext.Provider>
   );
 };

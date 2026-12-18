@@ -1,5 +1,6 @@
 package expo.modules.mpvplayer.nativeplayer
 
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -29,6 +30,28 @@ open class NativePlayerActivity : AppCompatActivity() {
         ImmersiveModeController.enable(this)
         attachedSession = session
         session.attachDedicatedActivity(this)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        reapplyImmersiveIfFullscreen()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            reapplyImmersiveIfFullscreen()
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        reapplyImmersiveIfFullscreen()
+    }
+
+    private fun reapplyImmersiveIfFullscreen() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isInPictureInPictureMode) return
+        ImmersiveModeController.reapply(this)
     }
 
     override fun onUserLeaveHint() {

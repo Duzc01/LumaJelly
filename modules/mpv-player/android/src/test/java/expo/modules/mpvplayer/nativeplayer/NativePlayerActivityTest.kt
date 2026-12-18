@@ -3,6 +3,7 @@ package expo.modules.mpvplayer.nativeplayer
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import expo.modules.kotlin.Promise
 import org.junit.After
@@ -112,6 +113,12 @@ class NativePlayerActivityTest {
         assertEquals(1, resolved)
         assertEquals(emptyList<String?>(), rejections)
         assertFalse(playerActivity.isFinishing)
+        assertEquals(
+            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS,
+            playerActivity.window.attributes.layoutInDisplayCutoutMode,
+        )
+        playerActivity.onWindowFocusChanged(true)
+        playerActivity.onConfigurationChanged(playerActivity.resources.configuration)
 
         // Manual rotate button updates NativePlayerActivity directly without rotating MainActivity via JS.
         playerActivity.resources.configuration.orientation = Configuration.ORIENTATION_LANDSCAPE
