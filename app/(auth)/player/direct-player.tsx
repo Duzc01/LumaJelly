@@ -186,7 +186,10 @@ export default function DirectPlayerPage() {
     isPlaybackStoppedRef.current = true;
     setIsPlaybackStopped(true);
   }, []);
-  const [showControls, _setShowControls] = useState(true);
+  // Start with mobile player chrome hidden so entering and rotating to
+  // landscape stays clean until the user taps the video; TV keeps focusable
+  // controls visible on entry.
+  const [showControls, _setShowControls] = useState(() => Platform.isTV);
   const [isPipMode, setIsPipMode] = useState(false);
   const [aspectRatio] = useState<"default" | "16:9" | "4:3" | "1:1" | "21:9">(
     "default",

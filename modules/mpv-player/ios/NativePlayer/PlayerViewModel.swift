@@ -51,6 +51,13 @@ final class PlayerViewModel: NSObject, ObservableObject {
 			canChangeSpeed: engine?.canChangeSpeed ?? true,
 			allowCast: allowCast
 		)
+		#if os(tvOS)
+		controlsVisible = true
+		#else
+		if !capabilities.autoHide {
+			controlsVisible = true
+		}
+		#endif
 	}
 
 	// MARK: - Cast hand-off
@@ -181,7 +188,11 @@ final class PlayerViewModel: NSObject, ObservableObject {
 
 	// MARK: - UI state
 
+	#if os(tvOS)
 	@Published var controlsVisible = true
+	#else
+	@Published var controlsVisible = false
+	#endif
 	/// VLC-style lock mode: chrome hidden and taps ignored except for a
 	/// transient unlock pill. Survives episode changes on purpose — it's a
 	/// hands-off viewing mode.
@@ -651,7 +662,16 @@ final class PlayerViewModel: NSObject, ObservableObject {
 		position = config.stream.startPositionSec ?? 0
 		displayPosition = position
 		hasAuthoritativePosition = false
+		#if os(tvOS)
 		showControls()
+		#else
+		if !capabilities.autoHide {
+			showControls()
+		} else {
+			controlsVisible = false
+			autoHideTask?.cancel()
+		}
+		#endif
 	}
 
 	/// Reset transient state before an in-place stream swap (re-negotiation
@@ -1945,8 +1965,12 @@ extension PlayerViewModel: PlayerEngineDelegate {
 			syncPlayAction("pause")
 		}
 		if isPaused {
-			// Paused: keep the controls up.
-			showControls()
+			// Paused: keep the controls up once playback has started (or on
+			// remote/TV chrome), without popping chrome over initial buffering
+			// and enter rotation.
+			if hasAuthoritativePosition || !capabilities.autoHide {
+				showControls()
+			}
 			autoHideTask?.cancel()
 		} else {
 			scheduleAutoHide()

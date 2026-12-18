@@ -116,6 +116,9 @@ class PlayerViewModel : PlayerEngine.Delegate {
             canChangeSpeed = held?.canChangeSpeed ?: true,
             allowCast = allowCast,
         )
+        if (!capabilities.autoHide || isTvChrome) {
+            controlsVisible = true
+        }
     }
 
     // MARK: - Cast hand-off
@@ -271,7 +274,7 @@ class PlayerViewModel : PlayerEngine.Delegate {
     var monoAudioEnabled by mutableStateOf(false)
 
     // MARK: - UI State
-    var controlsVisible by mutableStateOf(true)
+    var controlsVisible by mutableStateOf(false)
     var controlsLocked by mutableStateOf(false)
     var unlockButtonRevealed by mutableStateOf(false)
     var volumeSliderRevealed by mutableStateOf(false)
@@ -574,7 +577,12 @@ class PlayerViewModel : PlayerEngine.Delegate {
         hasAuthoritativePosition = false
         onMetadataSync?.invoke()
         onPlaybackStateSync?.invoke()
-        showControls()
+        if (!capabilities.autoHide || isTvChrome) {
+            showControls()
+        } else {
+            controlsVisible = false
+            autoHideJob?.cancel()
+        }
     }
 
     fun prepareForReload() {
@@ -1721,6 +1729,8 @@ class PlayerViewModel : PlayerEngine.Delegate {
     override fun onError(message: String) {
         if (isTearingDown) return
         errorMessage = message
+        showControls()
+        autoHideJob?.cancel()
         emit?.invoke("onError", mapOf("error" to message))
     }
 

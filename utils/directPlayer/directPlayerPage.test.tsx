@@ -94,6 +94,8 @@ let mockPlayerMounts = 0;
 type ControlsProps = {
   progress: { get: () => number; set: (ms: number) => void };
   seek: (ms: number) => void;
+  showControls?: boolean;
+  setShowControls?: (shown: boolean) => void;
   onBitrateChange?: (bitrate: number | string | undefined) => void;
   onAudioIndexChange?: (index: number) => void;
   onRefreshSubtitleTracks?: () => Promise<unknown>;
@@ -2023,5 +2025,27 @@ describe("player entry orientation timing", () => {
     });
 
     expect(mockLockOrientation).toHaveBeenCalledTimes(1);
+  });
+
+  test("starts with mobile controls hidden and reveals them on manual toggle", async () => {
+    await render(<DirectPlayerPage />);
+    await waitFor(() => expect(mockControlsProps).not.toBeNull());
+
+    expect(mockControlsProps?.showControls).toBe(false);
+
+    await act(async () => {
+      mockControlsProps?.setShowControls?.(true);
+    });
+
+    expect(mockControlsProps?.showControls).toBe(true);
+  });
+
+  test("keeps TV controls visible on entry", async () => {
+    stubReactNative({ isTV: true });
+
+    await render(<DirectPlayerPage />);
+    await waitFor(() => expect(mockControlsProps).not.toBeNull());
+
+    expect(mockControlsProps?.showControls).toBe(true);
   });
 });
