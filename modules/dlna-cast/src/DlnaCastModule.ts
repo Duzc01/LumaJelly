@@ -11,7 +11,9 @@ export declare class DlnaCastNativeModule extends NativeModule<DlnaNativeEvents>
   startDiscovery(): Promise<void>;
   stopDiscovery(): Promise<void>;
   getDevices(): DlnaDevice[];
-  loadMedia(options: DlnaLoadMediaOptions): Promise<void>;
+  loadMedia(
+    options: DlnaLoadMediaOptions & { omitMetadata?: boolean },
+  ): Promise<void>;
   play(deviceId: string): Promise<void>;
   pause(deviceId: string): Promise<void>;
   stop(deviceId: string): Promise<void>;

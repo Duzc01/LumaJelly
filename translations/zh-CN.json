@@ -1875,6 +1875,7 @@
     "temp_hidden_toast": "「{{name}}」已恢复隐藏"
   },
   "dlna": {
+    "load_failed": "电视无法播放，请检查网络连接和视频格式。",
     "title": "DLNA 投屏",
     "searching": "正在搜索局域网电视…",
     "no_devices": "未发现 DLNA 投屏设备",

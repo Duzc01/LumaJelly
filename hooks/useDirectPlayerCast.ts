@@ -177,7 +177,12 @@ export function useDirectPlayerCast({
           .then(() => {
             if (mountedRef.current) controller.openRemoteSheet();
           })
-          .catch(() => {});
+          .catch(() => {
+            if (mountedRef.current) {
+              const { t } = latestRef.current;
+              Alert.alert(t("dlna.title"), t("dlna.load_failed"));
+            }
+          });
         return;
       }
 

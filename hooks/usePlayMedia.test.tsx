@@ -374,6 +374,29 @@ describe("usePlayMedia", () => {
     );
   });
 
+  test("series play with an explicit start uses the native episode entry", async () => {
+    mockNativeChromeActive = true;
+    mockPresentFromRequest.mockResolvedValue(true);
+    const { result } = await renderHook(() => usePlayMedia());
+    const request = {
+      itemId: "episode-1",
+      offline: false,
+      playbackPositionTicks: 0,
+    };
+    await act(async () => {
+      await result.current(request, {
+        item: { Id: request.itemId, Type: "Episode" },
+      });
+    });
+    expect(mockPresentFromRequest).toHaveBeenCalledWith(
+      request,
+      expect.objectContaining({
+        seriesEpisode: true,
+        item: undefined,
+      }),
+    );
+  });
+
   // A list's item carries only some fields: the player looks the item up itself.
   test("leaves the native player its own lookup for a partial item", async () => {
     mockNativeChromeActive = true;

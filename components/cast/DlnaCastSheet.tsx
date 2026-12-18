@@ -334,7 +334,7 @@ export const DlnaCastSheet: React.FC<DlnaCastSheetProps> = ({
                     <Pressable
                       key={device.id}
                       disabled={Boolean(castingDeviceId)}
-                      onPress={() => void castToDevice(device)}
+                      onPress={() => void castToDevice(device).catch(() => {})}
                       style={({ pressed }) => [
                         styles.deviceRow,
                         isActive && styles.deviceRowActive,

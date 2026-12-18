@@ -1867,6 +1867,7 @@
     "temp_hidden_toast": "{{name}} hidden again"
   },
   "dlna": {
+    "load_failed": "Couldn’t start playback on the TV. Check the connection and media format.",
     "title": "DLNA Cast",
     "searching": "Searching for LAN TVs…",
     "no_devices": "No DLNA devices found",

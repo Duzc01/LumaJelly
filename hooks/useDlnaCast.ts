@@ -4,6 +4,7 @@ import type {
   MediaSourceInfo,
 } from "@jellyfin/sdk/lib/generated-client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Platform } from "react-native";
 import {
   type DlnaDevice,
@@ -79,6 +80,7 @@ export function useDlnaCast({
   pause,
   setPlaying,
 }: UseDlnaCastParams): DlnaCastController {
+  const { t } = useTranslation();
   const syncPlay = useSyncPlay();
   const resolvedUrl = useMemo(
     () => resolveDlnaStreamUrl(streamUrl, api),
@@ -216,7 +218,11 @@ export function useDlnaCast({
 
   const castToDevice = useCallback(
     async (device: DlnaDevice) => {
-      if (!resolvedUrl) return;
+      if (!resolvedUrl || !canDlna) {
+        const message = t("dlna.load_failed");
+        if (mountedRef.current) setError(message);
+        throw new Error(message);
+      }
       setError(null);
       setCastingDeviceId(device.id);
       const startPositionSec =
@@ -229,7 +235,7 @@ export function useDlnaCast({
           url: resolvedUrl,
           title: item?.Name || "Video",
           mimeType,
-          durationSec: durationSec > 0 ? durationSec : undefined,
+          ...(durationSec > 0 ? { durationSec } : {}),
           startPositionSec,
         });
         if (!mountedRef.current) return;
@@ -246,10 +252,10 @@ export function useDlnaCast({
         });
         stopDiscovery();
         void pollStatus(device.id);
-      } catch (err) {
-        if (mountedRef.current) {
-          setError(err instanceof Error ? err.message : String(err));
-        }
+      } catch (cause) {
+        const message = t("dlna.load_failed");
+        if (mountedRef.current) setError(message);
+        throw new Error(message, { cause });
       } finally {
         if (mountedRef.current) {
           setCastingDeviceId(null);
@@ -257,6 +263,8 @@ export function useDlnaCast({
       }
     },
     [
+      canDlna,
+      t,
       resolvedUrl,
       item?.Type,
       item?.Name,

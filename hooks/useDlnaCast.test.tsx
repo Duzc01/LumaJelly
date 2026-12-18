@@ -137,6 +137,33 @@ test("gates canDlna on availability, offline mode, SyncPlay, and HTTP stream URL
   expect(mockStopDiscovery).toHaveBeenCalled();
 });
 
+test("a rejected load leaves playback local and reports failure to the picker", async () => {
+  const pause = jest.fn();
+  mockLoadMedia.mockRejectedValueOnce(
+    new Error("Call to function 'LumaDlnaCast.loadMedia' has been rejected"),
+  );
+  const { result } = await renderHook(() =>
+    useDlnaCast({
+      api: mockApi,
+      item: mockItem,
+      streamUrl: "http://server/video.mp4",
+      mediaSource: mockMediaSource,
+      offline: false,
+      getSessionPositionTicks: () => 0,
+      pause,
+      setPlaying: jest.fn(),
+    }),
+  );
+  await act(async () => {
+    await expect(result.current.castToDevice(mockTv)).rejects.toThrow(
+      "dlna.load_failed",
+    );
+  });
+  expect(result.current.error).toBe("dlna.load_failed");
+  expect(result.current.activeDevice).toBeNull();
+  expect(pause).not.toHaveBeenCalled();
+});
+
 test("discovers devices, casts from live ticks, controls remote playback, and disconnects", async () => {
   const pause = jest.fn();
   const setPlaying = jest.fn();

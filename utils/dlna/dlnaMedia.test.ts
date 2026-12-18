@@ -38,6 +38,16 @@ describe("resolveDlnaStreamUrl", () => {
     );
   });
 
+  test("adds the negotiated container to Jellyfin direct-play URLs for DLNA renderers", () => {
+    const url = resolveDlnaStreamUrl(
+      "http://192.168.1.10:8096/Videos/abc/stream?static=true&container=mkv&ApiKey=token",
+      api,
+    );
+    expect(url).toBe(
+      "http://192.168.1.10:8096/Videos/abc/stream.mkv?static=true&container=mkv&ApiKey=token",
+    );
+  });
+
   test("leaves external HTTP URLs untouched without leaking ApiKey", () => {
     const url = resolveDlnaStreamUrl(
       "https://cdn.example.com/videos/demo.mp4",

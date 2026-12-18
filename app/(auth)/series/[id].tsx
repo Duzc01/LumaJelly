@@ -1,4 +1,5 @@
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
+import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useNavigation } from "expo-router";
 import { useAtom } from "jotai";
 import type React from "react";
@@ -42,13 +43,14 @@ import { usePlayMedia } from "@/hooks/usePlayMedia";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { playableQueueItems, useShuffleQueue } from "@/hooks/useShuffleQueue";
 import { useDownload } from "@/providers/DownloadProvider";
-import { apiAtom } from "@/providers/JellyfinProvider";
+import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import { OfflineModeProvider } from "@/providers/OfflineModeProvider";
-import { useSettings } from "@/utils/atoms/settings";
+import { isNativeChromeActive, useSettings } from "@/utils/atoms/settings";
 import { toBitrateRequest } from "@/utils/bitrate";
 import { getDefaultPlaySettings } from "@/utils/jellyfin/getDefaultPlaySettings";
 import { getItemImageUrl } from "@/utils/jellyfin/image/getItemImageUrl";
 import { storage } from "@/utils/mmkv";
+import { episodePlaybackQuery } from "@/utils/nativePlayer/episodePlaybackQuery";
 import { getSeriesPlaybackTarget } from "@/utils/seriesPlaybackTarget";
 
 // Height of the backdrop header, in layout points.
@@ -80,6 +82,8 @@ const page: React.FC = () => {
   }, [seasonIndex]);
 
   const [api] = useAtom(apiAtom);
+  const [user] = useAtom(userAtom);
+  const queryClient = useQueryClient();
   const { startShuffle } = useShuffleQueue();
   const playMedia = usePlayMedia();
   const { settings } = useSettings();
@@ -172,6 +176,16 @@ const page: React.FC = () => {
     }
     return playbackTarget;
   }, [allEpisodes, playbackTarget, selectedEpisodeId]);
+
+  const episodeId = activeEpisode?.Id;
+  const prefetchEpisode =
+    !Platform.isTV && !isOffline && isNativeChromeActive(settings);
+  useEffect(() => {
+    if (!prefetchEpisode || !api || !user?.Id || !episodeId) return;
+    void queryClient.prefetchQuery(
+      episodePlaybackQuery(api, user.Id, episodeId),
+    );
+  }, [api, user?.Id, episodeId, prefetchEpisode, queryClient]);
 
   const handleSelectEpisode = useCallback((episode: BaseItemDto) => {
     if (!episode.Id) return;

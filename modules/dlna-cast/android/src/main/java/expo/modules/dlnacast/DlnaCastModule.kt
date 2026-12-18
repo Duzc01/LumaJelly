@@ -90,7 +90,11 @@ class DlnaCastModule : Module() {
         )
       }
 
-      val didl = DlnaProtocol.buildDidlLite(url, title, mimeType, durationSec)
+      val didl = if (options["omitMetadata"] == true) {
+        ""
+      } else {
+        DlnaProtocol.buildDidlLite(url, title, mimeType, durationSec)
+      }
       val setUriBody = buildString {
         append("<InstanceID>0</InstanceID>")
         append("<CurrentURI>${DlnaProtocol.escapeXml(url)}</CurrentURI>")

@@ -47,6 +47,24 @@ export function resolveDlnaStreamUrl(
     if (!hasApiKey) {
       targetUrl.searchParams.set("ApiKey", api.accessToken);
     }
+    if (
+      /\/Videos\/[^/]+\/stream$/.test(targetUrl.pathname) &&
+      targetUrl.searchParams.get("static")?.toLowerCase() === "true"
+    ) {
+      const container = targetUrl.searchParams
+        .get("container")
+        ?.split(",")[0]
+        ?.trim()
+        .toLowerCase();
+      if (
+        container &&
+        container !== "hls" &&
+        container !== "m3u8" &&
+        /^[a-z0-9]{2,5}$/.test(container)
+      ) {
+        targetUrl.pathname = `${targetUrl.pathname}.${container}`;
+      }
+    }
     return targetUrl.toString();
   } catch {
     return trimmed;

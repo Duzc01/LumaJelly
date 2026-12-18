@@ -3,7 +3,10 @@
 // file under app/ into a route. Whether the page draws is under test: the
 // sections it holds are stubbed, and useSeriesQueries has its own spec.
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
-import { act, render, screen } from "@testing-library/react-native";
+import { act, render, screen, waitFor } from "@testing-library/react-native";
+import { getDefaultStore } from "jotai";
+import { apiAtom } from "@/providers/JellyfinProvider";
+import type { makeApi } from "@/test-utils/jellyfinApi";
 import { JotaiQueryWrapper } from "@/test-utils/queryWrapper";
 
 const mockItem: { current: BaseItemDto | null } = { current: null };
@@ -11,6 +14,7 @@ const mockEpisodes: { current: BaseItemDto[] | undefined } = { current: [] };
 const mockRenderedSources: (string | undefined)[] = [];
 const mockPlayMedia = jest.fn();
 const mockRouterPush = jest.fn();
+let mockNativeChrome = false;
 let capturedSeasonPickerProps: {
   selectedEpisodeId?: string | null;
   onSelectEpisode?: (episode: BaseItemDto) => void;
@@ -42,9 +46,10 @@ jest.mock("@/providers/DownloadProvider", () => ({
     getDownloadedItemById: () => undefined,
   }),
 }));
-jest.mock("@/utils/atoms/settings", () =>
-  jest.requireActual("@/test-utils/settings").makeSettingsModule(),
-);
+jest.mock("@/utils/atoms/settings", () => ({
+  ...jest.requireActual("@/test-utils/settings").makeSettingsModule(),
+  isNativeChromeActive: () => mockNativeChrome,
+}));
 jest.mock("@gorhom/bottom-sheet", () => ({
   BottomSheetModal: () => null,
   BottomSheetBackdrop: () => null,
@@ -170,6 +175,10 @@ const renderPage = async (
 };
 
 describe("series page", () => {
+  afterEach(() => {
+    mockNativeChrome = false;
+  });
+
   // getItemImageUrl answers null for a series without artwork, where the old
   // helper built an untagged URL; the page hid itself, episodes included.
   test("shows a series that has no artwork", async () => {
@@ -281,5 +290,27 @@ describe("series page", () => {
       { item: ep2 },
     );
     expect(mockRouterPush).not.toHaveBeenCalled();
+  });
+
+  test("prefetches the full active episode for the native player", async () => {
+    mockNativeChrome = true;
+    const api = getDefaultStore().get(apiAtom) as ReturnType<typeof makeApi>;
+    api.mock.reset();
+    api.mock.onGet(/\/Items\/ep-1\?/).reply(200, {
+      Id: "ep-1",
+      Type: "Episode",
+      Name: "Pilot",
+    });
+    await renderPage({ Id: "series-1", Name: "A Show", Type: "Series" }, [
+      { Id: "ep-1", Type: "Episode", Name: "Pilot" },
+    ]);
+
+    await waitFor(() => {
+      expect(
+        api.mock.history.get.some((request) =>
+          /\/Items\/ep-1\?/.test(request.url ?? ""),
+        ),
+      ).toBe(true);
+    });
   });
 });

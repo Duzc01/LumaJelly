@@ -4,7 +4,7 @@ import type {
   PlaybackProgressInfo,
 } from "@jellyfin/sdk/lib/generated-client";
 import { getSessionApi } from "@jellyfin/sdk/lib/utils/api";
-import { act, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import type { NativePlayerEvents } from "@/modules/mpv-player";
 import {
   type CastDoubleState,
@@ -671,6 +671,49 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.restoreAllMocks();
+});
+
+test("an episode opens a cancellable player while playback info is pending", async () => {
+  const view = await mount();
+  holdNegotiations();
+  const { done } = await start(() =>
+    player.presentFromRequest(
+      { itemId: "episode", offline: false },
+      { seriesEpisode: true },
+    ),
+  );
+  expect(view.getByTestId("native-player-opening")).toBeOnTheScreen();
+  await fireEvent.press(view.getByLabelText("common.back"));
+  expect(view.queryByTestId("native-player-opening")).toBeNull();
+  await releaseNegotiations();
+  await expect(done).resolves.toBe(true);
+  expect(mockNative.presented).toEqual([]);
+});
+
+test("an older opening cannot hide a newer one or replace the active player", async () => {
+  const view = await mount();
+  const episode = (itemId: string) =>
+    player.presentFromRequest(
+      { itemId, offline: false },
+      { seriesEpisode: true },
+    );
+  holdNegotiations();
+  const first = await start(() => episode("first"));
+  const second = await start(() => episode("second"));
+  await act(async () => {
+    mockNegotiation.waiting.shift()?.();
+    await first.done;
+  });
+  expect(view.getByTestId("native-player-opening")).toBeOnTheScreen();
+  await releaseNegotiations();
+  await second.done;
+  expect(view.queryByTestId("native-player-opening")).toBeNull();
+  expect(mockNative.presented).toEqual([expect.stringContaining("/second/")]);
+  holdNegotiations();
+  const swap = await start(() => episode("third"));
+  expect(view.queryByTestId("native-player-opening")).toBeNull();
+  await releaseNegotiations();
+  await swap.done;
 });
 
 // Sentry REACT-NATIVE-BR: every event carried replace: true, so each was a

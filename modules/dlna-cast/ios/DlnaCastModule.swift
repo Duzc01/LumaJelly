@@ -6,6 +6,7 @@ private enum DlnaSoapError: LocalizedError {
   case invalidArguments(String)
   case unsupportedService(String)
   case soapFailed(String)
+  case rejected(String, String)
 
   var errorDescription: String? {
     switch self {
@@ -17,6 +18,8 @@ private enum DlnaSoapError: LocalizedError {
       return msg
     case .soapFailed(let msg):
       return msg
+    case .rejected(let action, let detail):
+      return "DLNA \(action) failed: \(detail)"
     }
   }
 }
@@ -91,11 +94,12 @@ public final class DlnaCastModule: Module {
       throw DlnaSoapError.soapFailed("DLNA \(action) failed: \(resultError.localizedDescription)")
     }
     let text = resultData.flatMap { String(data: $0, encoding: .utf8) } ?? ""
-    if let http = resultResponse as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+    if let http = resultResponse as? HTTPURLResponse,
+       !(200..<300).contains(http.statusCode) || DlnaProtocol.extractXmlTagValue(xml: text, tagName: "Fault") != nil {
       let detail = DlnaProtocol.extractXmlTagValue(xml: text, tagName: "errorDescription")
         ?? DlnaProtocol.extractXmlTagValue(xml: text, tagName: "faultstring")
         ?? "HTTP \(http.statusCode)"
-      throw DlnaSoapError.soapFailed("DLNA \(action) failed: \(detail)")
+      throw DlnaSoapError.rejected(action, detail)
     }
     return text
   }
@@ -150,12 +154,14 @@ public final class DlnaCastModule: Module {
             action: "Stop",
             bodyXml: "<InstanceID>0</InstanceID>"
           )
-          let didl = DlnaProtocol.buildDidlLite(
-            mediaUrl: url,
-            title: title,
-            mimeType: mimeType,
-            durationSec: durationSec
-          )
+          let didl = options["omitMetadata"] as? Bool == true
+            ? ""
+            : DlnaProtocol.buildDidlLite(
+              mediaUrl: url,
+              title: title,
+              mimeType: mimeType,
+              durationSec: durationSec
+            )
           let setUriBody = "<InstanceID>0</InstanceID>"
             + "<CurrentURI>\(DlnaProtocol.escapeXml(url))</CurrentURI>"
             + "<CurrentURIMetaData>\(DlnaProtocol.escapeXml(didl))</CurrentURIMetaData>"
@@ -191,6 +197,17 @@ public final class DlnaCastModule: Module {
             }
           }
           promise.resolve(nil)
+        } catch DlnaSoapError.rejected(let action, let detail) {
+          let code: String
+          switch action {
+          case "SetAVTransportURI":
+            code = "ERR_DLNA_SET_URI"
+          case "Play":
+            code = "ERR_DLNA_PLAY"
+          default:
+            code = "ERR_DLNA_SOAP"
+          }
+          promise.reject(code, "DLNA \(action) failed: \(detail)")
         } catch {
           promise.reject("ERR_DLNA_LOAD", error.localizedDescription)
         }

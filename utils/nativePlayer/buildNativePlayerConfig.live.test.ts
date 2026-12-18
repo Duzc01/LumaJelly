@@ -1,6 +1,8 @@
+import { QueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { makeApi } from "@/test-utils/jellyfinApi";
 import { stubReactNative } from "@/test-utils/reactNative";
+import { episodePlaybackQuery } from "./episodePlaybackQuery";
 
 // BitrateSelector is a React component module; only the BITRATES table matters.
 jest.mock("@/components/BitrateSelector", () => ({
@@ -97,6 +99,52 @@ const build = async (
   });
   return { result, request: api.mock.history.post[0] };
 };
+
+test("series playback joins the selected episode lookup, never another account's", async () => {
+  const api = makeApi();
+  const client = new QueryClient();
+  const episode = {
+    Id: "episode-1",
+    Type: "Episode",
+    Name: "Pilot",
+    Chapters: [{ StartPositionTicks: 0 }],
+  };
+  api.mock.onGet(/\/Items\/episode-1\?userId=user-1$/).reply(200, episode);
+  api.mock.onPost(/\/Items\/episode-1\/PlaybackInfo/).reply(200, {
+    PlaySessionId: "session-1",
+    MediaSources: [fileSource],
+  });
+  const query = episodePlaybackQuery(api, "user-1", episode.Id);
+  const warm = client.prefetchQuery(query);
+  const result = await buildNativePlayerConfig({
+    api,
+    userId: "user-1",
+    episodeQueryClient: client,
+    settings: defaultValues,
+    req: {
+      itemId: episode.Id,
+      offline: false,
+      playbackPositionTicks: 30_000_000,
+      bitrateValue: "max",
+    },
+    getDownloadedItemById: () => undefined,
+    strings,
+    originalLabel: "Original",
+    qualityLabel: (bitrate) => bitrate.key,
+    trackTags: { forced: "Forced", default: "Default", external: "External" },
+  });
+  await warm;
+  expect(result?.seed.item.Chapters).toEqual(episode.Chapters);
+  expect(result?.seed.startTicks).toBe(30_000_000);
+  expect(api.mock.history.get).toHaveLength(1);
+  expect(api.mock.history.post).toHaveLength(1);
+  expect(
+    client.getQueryData(
+      episodePlaybackQuery(api, "user-2", episode.Id).queryKey,
+    ),
+  ).toBeUndefined();
+  client.clear();
+});
 
 // The native chrome never sees the item, only this flag. Without it a channel
 // opened as a film: a bar over the few seconds read so far, an end time, and

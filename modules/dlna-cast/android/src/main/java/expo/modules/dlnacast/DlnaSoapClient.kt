@@ -1,5 +1,6 @@
 package expo.modules.dlnacast
 
+import expo.modules.kotlin.exception.CodedException
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -38,11 +39,16 @@ object DlnaSoapClient {
       val statusCode = connection.responseCode
       val stream = if (statusCode in 200..299) connection.inputStream else connection.errorStream
       val responseBody = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }.orEmpty()
-      if (statusCode !in 200..299) {
+      if (statusCode !in 200..299 || DlnaProtocol.extractXmlTagValue(responseBody, "Fault") != null) {
         val errorDesc = DlnaProtocol.extractXmlTagValue(responseBody, "errorDescription")
           ?: DlnaProtocol.extractXmlTagValue(responseBody, "faultstring")
           ?: "HTTP $statusCode"
-        throw IOException("DLNA $action failed: $errorDesc")
+        val code = when (action) {
+          "SetAVTransportURI" -> "ERR_DLNA_SET_URI"
+          "Play" -> "ERR_DLNA_PLAY"
+          else -> "ERR_DLNA_SOAP"
+        }
+        throw CodedException(code, "DLNA $action failed: $errorDesc", null)
       }
       responseBody
     } finally {

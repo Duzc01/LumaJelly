@@ -95,6 +95,67 @@ test("reports availability and forwards discovery and playback calls", async () 
   expect(mockNativeModule?.setMute).toHaveBeenCalledWith(mockDevice.id, true);
 });
 
+const media = {
+  deviceId: mockDevice.id,
+  url: "http://192.168.1.10:8096/stream.mp4",
+  title: "Demo",
+  startPositionSec: 42,
+};
+
+test("retries a rejected URI without the optional DIDL metadata", async () => {
+  mockNativeModule?.loadMedia.mockRejectedValueOnce(
+    Object.assign(
+      new Error(
+        "Call to function 'LumaDlnaCast.loadMedia' has been rejected.\n→ Caused by: java.io.IOException: DLNA SetAVTransportURI failed: Invalid Args",
+      ),
+      { code: "ERR_DLNA_LOAD" },
+    ),
+  );
+  await loadDlnaMedia(media);
+  expect(mockNativeModule?.loadMedia).toHaveBeenCalledTimes(2);
+  expect(mockNativeModule?.loadMedia).toHaveBeenLastCalledWith({
+    ...media,
+    omitMetadata: true,
+  });
+});
+
+test("does not repeat a transport failure or keep retrying a rejected URI", async () => {
+  const failure = new Error("DLNA device not found: uuid:tv-1");
+  mockNativeModule?.loadMedia.mockRejectedValueOnce(failure);
+  await expect(loadDlnaMedia(media)).rejects.toBe(failure);
+  expect(mockNativeModule?.loadMedia).toHaveBeenCalledTimes(1);
+  const rejected = { code: "ERR_DLNA_SET_URI" };
+  mockNativeModule?.loadMedia.mockRejectedValue(rejected);
+  await expect(loadDlnaMedia(media)).rejects.toBe(rejected);
+  expect(mockNativeModule?.loadMedia).toHaveBeenCalledTimes(3);
+});
+
+test("accepts a renderer that auto-started before Play", async () => {
+  mockNativeModule?.loadMedia.mockRejectedValueOnce(
+    new Error("DLNA Play failed: Transition not available"),
+  );
+  await loadDlnaMedia(media);
+  expect(mockNativeModule?.loadMedia).toHaveBeenCalledTimes(1);
+  expect(mockNativeModule?.play).not.toHaveBeenCalled();
+  expect(mockNativeModule?.seek).toHaveBeenCalledWith(mockDevice.id, 42);
+});
+
+test("retries Play alone when the renderer was still transitioning", async () => {
+  mockNativeModule?.loadMedia.mockRejectedValueOnce(
+    new Error("DLNA Play failed: Transition not available"),
+  );
+  mockNativeModule?.getPlaybackStatus.mockResolvedValueOnce({
+    transportState: "TRANSITIONING",
+    positionSec: 0,
+    durationSec: 0,
+    muted: null,
+    volume: null,
+  });
+  await loadDlnaMedia(media);
+  expect(mockNativeModule?.loadMedia).toHaveBeenCalledTimes(1);
+  expect(mockNativeModule?.play).toHaveBeenCalledWith(mockDevice.id);
+});
+
 test("clamps seek positions and volume values before calling native", async () => {
   await seekDlna(mockDevice.id, -15.8);
   await seekDlna(mockDevice.id, 99.9);

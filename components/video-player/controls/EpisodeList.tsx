@@ -1,9 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
 import { getShowApi } from "@jellyfin/sdk/lib/utils/api";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { atom, useAtom } from "jotai";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { buildItemCards } from "@/components/cards/CardData";
@@ -21,7 +21,6 @@ import {
   getDownloadedEpisodesForSeason,
   getDownloadedSeasonNumbers,
 } from "@/utils/downloads/offline-series";
-import { getUserItemData } from "@/utils/jellyfin/user-library/getUserItemData";
 import { runtimeTicksToSeconds } from "@/utils/time";
 import { PLAYER_THEME } from "./constants";
 import { PlayerSideDrawer } from "./PlayerSideDrawer";
@@ -149,32 +148,13 @@ export const EpisodeList: React.FC<Props> = ({ item, close, goToItem }) => {
     }));
   }, [episodes, api, item.Id, episodeById]);
 
-  const queryClient = useQueryClient();
-  useEffect(() => {
-    // Don't prefetch when offline - data is already local
-    if (isOffline) return;
-
-    for (const e of episodes || []) {
-      queryClient.prefetchQuery({
-        queryKey: ["item", e.Id],
-        queryFn: async () => {
-          if (!e.Id) return;
-          const res = await getUserItemData({
-            api,
-            userId: user?.Id,
-            itemId: e.Id,
-          });
-          return res;
-        },
-        staleTime: 60 * 5 * 1000,
-      });
-    }
-  }, [episodes, isOffline]);
+  const dragged = useRef(false);
 
   return (
     <PlayerSideDrawer
       title={t("common.episodes")}
       onClose={close}
+      fillHeight
       headerLeft={
         seasons && seasons.length > 0 && !episodesLoading && episodes ? (
           <SeasonDropdown
@@ -197,6 +177,12 @@ export const EpisodeList: React.FC<Props> = ({ item, close, goToItem }) => {
         </View>
       ) : (
         <FlatList
+          testID='player-episode-list'
+          style={styles.list}
+          nestedScrollEnabled
+          onScrollBeginDrag={() => {
+            dragged.current = true;
+          }}
           data={episodeCards}
           keyExtractor={(card) => card.id}
           contentContainerStyle={styles.listContent}
@@ -213,8 +199,13 @@ export const EpisodeList: React.FC<Props> = ({ item, close, goToItem }) => {
 
             return (
               <Pressable
+                cancelable
+                unstable_pressDelay={100}
+                onTouchStart={() => {
+                  dragged.current = false;
+                }}
                 onPress={() => {
-                  if (episode) goToItem(episode);
+                  if (episode && !dragged.current) goToItem(episode);
                 }}
                 style={({ pressed }) => [
                   styles.row,
@@ -307,6 +298,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     minHeight: 160,
+  },
+  list: {
+    flex: 1,
   },
   listContent: {
     padding: 10,

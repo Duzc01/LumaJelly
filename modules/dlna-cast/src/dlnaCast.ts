@@ -21,10 +21,42 @@ export const startDlnaDiscovery = (): Promise<void> =>
 export const stopDlnaDiscovery = (): Promise<void> =>
   native()?.stopDiscovery() ?? Promise.resolve();
 
-export const loadDlnaMedia = (options: DlnaLoadMediaOptions): Promise<void> => {
+const rejectedAction = (error: unknown) => {
+  const code = (error as { code?: string } | null)?.code;
+  const message =
+    typeof error === "string"
+      ? error
+      : error instanceof Error
+        ? error.message
+        : "";
+  if (
+    code === "ERR_DLNA_SET_URI" ||
+    message.includes("DLNA SetAVTransportURI failed:")
+  )
+    return "uri";
+  if (code === "ERR_DLNA_PLAY" || message.includes("DLNA Play failed:"))
+    return "play";
+  return null;
+};
+
+export const loadDlnaMedia = async (
+  options: DlnaLoadMediaOptions,
+): Promise<void> => {
   const mod = native();
-  if (!mod) return Promise.reject(new Error(UNAVAILABLE));
-  return mod.loadMedia(options);
+  if (!mod) throw new Error(UNAVAILABLE);
+  try {
+    await mod.loadMedia(options).catch((error) => {
+      if (rejectedAction(error) !== "uri") throw error;
+      return mod.loadMedia({ ...options, omitMetadata: true });
+    });
+  } catch (error) {
+    if (rejectedAction(error) !== "play") throw error;
+    const { deviceId, startPositionSec = 0 } = options;
+    const status = await mod.getPlaybackStatus(deviceId).catch(() => null);
+    if (status?.transportState !== "PLAYING") await mod.play(deviceId);
+    if (startPositionSec > 2)
+      await mod.seek(deviceId, startPositionSec).catch(() => {});
+  }
 };
 
 export const playDlna = (deviceId: string): Promise<void> => {

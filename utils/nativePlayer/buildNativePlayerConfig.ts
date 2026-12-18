@@ -5,6 +5,7 @@ import type {
   MediaStream,
 } from "@jellyfin/sdk/lib/generated-client";
 import { getLibraryApi } from "@jellyfin/sdk/lib/utils/api";
+import type { QueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { Platform } from "react-native";
 import type { Bitrate } from "@/constants/Playback";
@@ -77,6 +78,7 @@ import {
   resolveVideoOrientationLock,
   toNativeOrientationLock,
 } from "@/utils/videoOrientation";
+import { episodePlaybackQuery } from "./episodePlaybackQuery";
 import { linkCachedSubtitleDeliveryUrls } from "./externalSubtitles";
 import type { PlayRequest } from "./playRequest";
 import { resolveTrackIndexes } from "./resolveTrackIndexes";
@@ -484,6 +486,8 @@ export async function buildNativePlayerConfig(params: {
   trackTags: TrackTags;
   /** Skip the item refetch when the caller already has it (episode switch). */
   item?: BaseItemDto;
+  episodeQueryClient?: QueryClient;
+  isCancelled?: () => boolean;
   /** The output sheet's texts, for the player's Cast button. */
   outputPickerStrings?: Partial<OutputPickerStrings>;
   /**
@@ -513,13 +517,15 @@ export async function buildNativePlayerConfig(params: {
     if (!downloadedItem) return null;
   } else if (!item) {
     if (!api) return null;
-    const res = await getLibraryApi(api).getItem({
-      itemId: req.itemId,
-      userId,
-    });
-    item = res.data;
+    item =
+      params.episodeQueryClient && userId
+        ? await params.episodeQueryClient.fetchQuery(
+            episodePlaybackQuery(api, userId, req.itemId),
+          )
+        : (await getLibraryApi(api).getItem({ itemId: req.itemId, userId }))
+            .data;
   }
-  if (!item?.Id) return null;
+  if (!item?.Id || params.isCancelled?.()) return null;
 
   const startTicks = resolveStartTicks(
     req.playbackPositionTicks,
@@ -576,6 +582,7 @@ export async function buildNativePlayerConfig(params: {
           autoBitrateOptions(settings),
           { linkInUse: params.linkInUse === true },
         );
+    if (params.isCancelled?.()) return null;
     const res = await getStreamUrl({
       api,
       item,

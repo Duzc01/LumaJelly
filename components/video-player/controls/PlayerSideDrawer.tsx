@@ -21,6 +21,7 @@ interface PlayerSideDrawerProps {
   title?: string;
   headerLeft?: ReactNode;
   onClose: () => void;
+  fillHeight?: boolean;
   children: ReactNode;
 }
 
@@ -28,6 +29,7 @@ export const PlayerSideDrawer: FC<PlayerSideDrawerProps> = ({
   title,
   headerLeft,
   onClose,
+  fillHeight = false,
   children,
 }) => {
   const { width, height } = useWindowDimensions();
@@ -95,7 +97,9 @@ export const PlayerSideDrawer: FC<PlayerSideDrawerProps> = ({
                 left: PLAYER_EDGE_INSETS.HORIZONTAL_MIN,
                 right: PLAYER_EDGE_INSETS.HORIZONTAL_MIN,
                 bottom: edgeBottom,
-                maxHeight: Math.round(height * 0.68),
+                ...(fillHeight
+                  ? { height: Math.round(height * 0.68) }
+                  : { maxHeight: Math.round(height * 0.68) }),
               },
         ]}
       >
@@ -132,7 +136,8 @@ export const PlayerSideDrawer: FC<PlayerSideDrawerProps> = ({
 
 const styles = StyleSheet.create({
   root: {
-    zIndex: 30,
+    zIndex: 40,
+    elevation: 40,
   },
   backdrop: {
     backgroundColor: "rgba(4, 7, 12, 0.42)",

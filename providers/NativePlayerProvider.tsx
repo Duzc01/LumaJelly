@@ -9,6 +9,7 @@ import {
   getSessionApi,
   getShowApi,
 } from "@jellyfin/sdk/lib/utils/api";
+import { QueryClientContext } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useAtomValue, useStore } from "jotai";
 import type React from "react";
@@ -29,6 +30,7 @@ import {
   PlaybackSpeedScope,
   updatePlaybackSpeedSettings,
 } from "@/components/video-player/controls/utils/playback-speed-settings";
+import { NativePlayerOpening } from "@/components/video-player/NativePlayerOpening";
 import {
   ADAPTIVE_CACHE_TARGET_SECONDS,
   ADAPTIVE_STALL_CHECK_MS,
@@ -341,7 +343,11 @@ interface NativePlayerContextValue {
   presentFromRequest: (
     req: PlayRequest,
     /** `item`: the server's whole answer for the item, which the player then does not fetch again. */
-    options?: { isCurrent?: () => boolean; item?: BaseItemDto },
+    options?: {
+      isCurrent?: () => boolean;
+      item?: BaseItemDto;
+      seriesEpisode?: boolean;
+    },
   ) => Promise<boolean>;
   isActive: boolean;
 }
@@ -596,6 +602,15 @@ const NativePlayerProviderInner: React.FC<{
   // round trip, so overlapping play requests (double-fired next-episode, WS
   // Play mid-swap, fast taps) can interleave — only the newest may commit.
   const playRequestTokenRef = useRef(0);
+  const queryClient = useContext(QueryClientContext);
+  const [openingToken, setOpeningToken] = useState<number | null>(null);
+  const cancelOpening = useCallback(() => {
+    if (openingToken === null || openingToken !== playRequestTokenRef.current)
+      return;
+    ++playRequestTokenRef.current;
+    setOpeningToken(null);
+    if (sessionRef.current) void dismissNativePlayer();
+  }, [openingToken]);
   const [activeItem, setActiveItem] = useState<BaseItemDto | null>(null);
   const [activeDlnaContext, setActiveDlnaContext] = useState<{
     item: BaseItemDto | null;
@@ -720,13 +735,17 @@ const NativePlayerProviderInner: React.FC<{
       },
       stop: async () => {
         ++playRequestTokenRef.current;
+        setOpeningToken(null);
         await dismissNativePlayer();
       },
       cancelScheduledCommands: () => {
         void cancelNativePlayerSyncPlayCommands().catch(() => {});
       },
       scheduleCommand: async (command, executeAtMs) => {
-        if (command.Command === "Stop") ++playRequestTokenRef.current;
+        if (command.Command === "Stop") {
+          ++playRequestTokenRef.current;
+          setOpeningToken(null);
+        }
         if (command.Command === "Stop" && !sessionRef.current) return;
         const applied = await applyNativePlayerSyncPlayCommand({
           commandId: String(++commandId),
@@ -1360,6 +1379,7 @@ const NativePlayerProviderInner: React.FC<{
       options: {
         item?: BaseItemDto;
         replace: boolean;
+        seriesEpisode?: boolean;
         /** The session a swap is for, when the caller holds it. */
         over?: NativeSession;
         isCurrent?: () => boolean;
@@ -1386,6 +1406,12 @@ const NativePlayerProviderInner: React.FC<{
       }
       syncBufferingReporter.reset();
       const token = ++playRequestTokenRef.current;
+      const opening =
+        options.seriesEpisode &&
+        !options.replace &&
+        !req.offline &&
+        !Platform.isTV;
+      setOpeningToken(opening ? token : null);
       // The session a swap is meant for: the caller's, or the one on screen
       // when it was asked for.
       const requestedOver = options.over ?? sessionRef.current;
@@ -1415,6 +1441,10 @@ const NativePlayerProviderInner: React.FC<{
         qualityLabel: (bitrate) => bitrateLabel(t, bitrate),
         trackTags: trackTagLabels(t),
         item: options.item,
+        episodeQueryClient: options.seriesEpisode ? queryClient : undefined,
+        isCancelled: opening
+          ? () => token !== playRequestTokenRef.current
+          : undefined,
         maxStreamingBitrate: options.maxStreamingBitrate,
         // The stream on screen goes on downloading while this one is asked,
         // unless its cache already holds it to the end.
@@ -1809,13 +1839,18 @@ const NativePlayerProviderInner: React.FC<{
       buildNextEpisodePayload,
       syncBufferingReporter,
       deliverPendingSubtitles,
+      queryClient,
     ],
   );
 
   const presentFromRequest = useCallback(
     async (
       req: PlayRequest,
-      options?: { isCurrent?: () => boolean; item?: BaseItemDto },
+      options?: {
+        isCurrent?: () => boolean;
+        item?: BaseItemDto;
+        seriesEpisode?: boolean;
+      },
     ): Promise<boolean> => {
       // Present while a session is active (e.g. WS Play command) swaps in
       // place; beginSession closes the old server session once the new
@@ -1825,11 +1860,18 @@ const NativePlayerProviderInner: React.FC<{
         clearSubtitlePrefetchCache();
         warmedSubtitleItemIdsRef.current.clear();
       }
-      return beginSession(req, {
+      const result = beginSession(req, {
         item: options?.item,
         replace: sessionRef.current !== null,
         isCurrent: options?.isCurrent,
+        seriesEpisode: options?.seriesEpisode,
       });
+      const token = playRequestTokenRef.current;
+      try {
+        return await result;
+      } finally {
+        setOpeningToken((current) => (current === token ? null : current));
+      }
     },
     [beginSession],
   );
@@ -3159,7 +3201,6 @@ const NativePlayerProviderInner: React.FC<{
           void controller
             .castToDevice(device)
             .then(() => {
-              dlnaPositionOverrideTicksRef.current = null;
               if (
                 sessionRef.current !== session ||
                 token !== playRequestTokenRef.current ||
@@ -3167,6 +3208,7 @@ const NativePlayerProviderInner: React.FC<{
               ) {
                 return;
               }
+              dlnaPositionOverrideTicksRef.current = null;
               void dismissNativePlayer()
                 .catch(() => {})
                 .then(() => {
@@ -3179,16 +3221,16 @@ const NativePlayerProviderInner: React.FC<{
                   controller.openRemoteSheet();
                 });
             })
-            .catch((error) => {
+            .catch(() => {
+              if (
+                sessionRef.current !== session ||
+                token !== playRequestTokenRef.current ||
+                !isLatestPlayChoice(choice)
+              )
+                return;
               dlnaPositionOverrideTicksRef.current = null;
-              const message =
-                error instanceof Error
-                  ? error.message
-                  : t("player.dlna.load_failed");
-              void nativePlayerShowNotice(message);
-              if (wasPlaying && sessionRef.current === session) {
-                void nativePlayerPlay();
-              }
+              void nativePlayerShowNotice(t("dlna.load_failed"));
+              if (wasPlaying) void nativePlayerPlay();
             });
         },
       ),
@@ -3303,7 +3345,10 @@ const NativePlayerProviderInner: React.FC<{
       if (!command) return;
       // A play still on its way gives way to a Stop sent after it: one waiting for a closing player, and one still
       // negotiating while the Stop closes the player it found.
-      if (command === "Stop") ++playRequestTokenRef.current;
+      if (command === "Stop") {
+        ++playRequestTokenRef.current;
+        setOpeningToken(null);
+      }
       const session = sessionRef.current;
       if (!session) return;
 
@@ -3457,6 +3502,7 @@ const NativePlayerProviderInner: React.FC<{
   return (
     <NativePlayerContext.Provider value={contextValue}>
       {children}
+      {openingToken !== null && <NativePlayerOpening onBack={cancelOpening} />}
       {/* Android TV overlays the player directly on MainActivity without navigating,
           so winning the SystemBars stack keeps system bars hidden there.
           Android phone/tablet uses a dedicated NativePlayerActivity that owns its
