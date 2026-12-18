@@ -5,6 +5,7 @@ import type {
   CastNativeEvents,
   CastSessionInfo,
   CastStateValue,
+  DlnaPickerDevice,
   OutputPickerOptions,
   PlayServicesStateValue,
   ReceiverPlayRequest,
@@ -58,6 +59,8 @@ export declare class CastNativeModule extends NativeModule<CastNativeEvents> {
   /** The output sheet: true once on screen, false on a TV or a Mac, which have none. */
   presentOutputPicker(options: OutputPickerOptions): Promise<boolean>;
   dismissOutputPicker(): Promise<void>;
+  /** Refreshes the DLNA section of an already presented output sheet. */
+  updateOutputPickerDlnaDevices(devices: DlnaPickerDevice[]): Promise<void>;
   addChannel(
     namespace: string,
   ): Promise<{ namespace: string; connected: boolean }>;

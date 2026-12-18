@@ -12,12 +12,22 @@ import kotlin.math.abs
  * What the sheet hands back to the platform: AirPlay's picker, Play Services' dialog, the remote, closing, the
  * player's video handed off to the receiver, and the receiver's video taken over on this device.
  */
-enum class OutputSheetOutput { OPEN_AIRPLAY, RESOLVE_PLAY_SERVICES, REMOTE, DISMISS, HAND_OFF, PLAY_HERE }
+sealed interface OutputSheetOutput {
+    data object OPEN_AIRPLAY : OutputSheetOutput
+    data object RESOLVE_PLAY_SERVICES : OutputSheetOutput
+    data object REMOTE : OutputSheetOutput
+    data object DISMISS : OutputSheetOutput
+    data object HAND_OFF : OutputSheetOutput
+    data object PLAY_HERE : OutputSheetOutput
+    data class DLNA_CAST(val deviceId: String) : OutputSheetOutput
+    data class DLNA_REMOTE(val deviceId: String) : OutputSheetOutput
+}
 
 /** What the screen that opened the sheet knows, and the hub does not. */
 data class OutputSheetEnvironment(
     val playServices: PlayServicesStatus = PlayServicesStatus.AVAILABLE,
     val airPlay: AirPlayInput? = null,
+    val dlnaDevices: List<DlnaPickerDevice> = emptyList(),
     val thisDevice: ThisDeviceKind = ThisDeviceKind.PHONE,
     val playingHere: String? = null,
     val receiverTitle: String? = null,
@@ -136,6 +146,11 @@ class OutputSheetController(
                 onOutput?.invoke(OutputSheetOutput.DISMISS)
             }
             is OutputRow.AirPlay -> onOutput?.invoke(OutputSheetOutput.OPEN_AIRPLAY)
+            is OutputRow.Dlna ->
+                onOutput?.invoke(
+                    if (row.connected) OutputSheetOutput.DLNA_REMOTE(row.id) else OutputSheetOutput.DLNA_CAST(row.id),
+                )
+            is OutputRow.DlnaHeader -> Unit
             is OutputRow.Status ->
                 if (row.status == SheetStatus.PLAY_SERVICES_MISSING || row.status == SheetStatus.PLAY_SERVICES_UPDATE) {
                     onOutput?.invoke(OutputSheetOutput.RESOLVE_PLAY_SERVICES)
@@ -265,6 +280,7 @@ class OutputSheetController(
         OutputSheetInput(
             snapshot = hub.snapshot,
             devices = hub.devices,
+            dlnaDevices = environment.dlnaDevices,
             discovering = open,
             searchTimedOut = searchTimedOut,
             playServices = environment.playServices,

@@ -211,18 +211,28 @@ public class CastModule: Module {
         self.appContext?.findView(withTag: $0.intValue, ofType: UIView.self)
       }
       let handOff = (options["handOff"] as? Bool) == true
+      let dlnaDevices = parseDlnaPickerDevices(options["dlnaDevices"])
       let onHandOff: (() -> Void)? =
         handOff ? { self.sendEvent("onOutputPickerAction", ["action": "handOff"]) } : nil
       // JS leaves this device out (a SyncPlay member): it only stops the receiver then.
       let onPlayHere: (() -> Void)? =
         (handOff || (options["playHere"] as? Bool) == false)
           ? nil : { self.sendEvent("onOutputPickerAction", ["action": "playHere"]) }
+      let onDlnaCast: (String) -> Void = { deviceId in
+        self.sendEvent("onOutputPickerAction", ["action": "dlnaCast", "deviceId": deviceId])
+      }
+      let onDlnaRemote: (String) -> Void = { deviceId in
+        self.sendEvent("onOutputPickerAction", ["action": "dlnaRemote", "deviceId": deviceId])
+      }
       // Held by the presenter only while the sheet is up.
       return presenter.present(
         anchor: Self.anchorRect(options["anchor"]), anchorView: anchorView,
         playingHere: options["playingHere"] as? String,
+        dlnaDevices: dlnaDevices,
         onHandOff: onHandOff,
-        onPlayHere: onPlayHere
+        onPlayHere: onPlayHere,
+        onDlnaCast: onDlnaCast,
+        onDlnaRemote: onDlnaRemote
       ) {
         self.sendEvent("onOutputPickerAction", ["action": "remote"])
       }
@@ -230,6 +240,11 @@ public class CastModule: Module {
 
     AsyncFunction("dismissOutputPicker") {
       OutputPickerPresenter.shared.dismiss()
+    }.runOnQueue(.main)
+
+    // Live DLNA discovery updates for an already presented output sheet.
+    AsyncFunction("updateOutputPickerDlnaDevices") { (devices: [[String: Any]]) in
+      OutputPickerPresenter.shared.updateDlnaDevices(parseDlnaPickerDevices(devices))
     }.runOnQueue(.main)
 
     // The hub adds the namespace's channel to every session it is given, a resume included, so
@@ -584,6 +599,7 @@ public class CastModule: Module {
     // No sheet on a TV or a Mac: the JS side keeps its button hidden there.
     AsyncFunction("presentOutputPicker") { (_: [String: Any]) -> Bool in false }
     AsyncFunction("dismissOutputPicker") {}
+    AsyncFunction("updateOutputPickerDlnaDevices") { (_: [[String: Any]]) in }
   }
 }
 #endif

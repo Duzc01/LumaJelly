@@ -22,6 +22,7 @@ import {
   isCastAvailable,
   onCastSessionEvent,
   onOutputPickerAction,
+  onOutputPickerDismissed,
   onRemoteTargetChanged,
   playServicesState,
   presentOutputPicker,
@@ -30,6 +31,7 @@ import {
   setRemoteTargetVolume,
   showExpandedControls,
   showPlayServicesErrorDialog,
+  updateOutputPickerDlnaDevices,
 } from "./cast";
 
 let mockCast: CastDoubleState = createCastDoubleState();
@@ -505,6 +507,48 @@ test("presentOutputPicker forwards handOff and onOutputPickerAction relays handO
   subscription.remove();
 
   expect(seen).toEqual(["handOff"]);
+});
+
+test("updateOutputPickerDlnaDevices forwards devices and onOutputPickerAction relays deviceId", () => {
+  const seen: Array<{ action: string; deviceId?: string }> = [];
+  const subscription = onOutputPickerAction((action, deviceId) =>
+    seen.push({ action, deviceId }),
+  );
+
+  void updateOutputPickerDlnaDevices([
+    { id: "dlna-1", name: "Living Room TV", connected: false },
+  ]);
+  emitCastEvent(mockCast, "onOutputPickerAction", {
+    action: "dlnaCast",
+    deviceId: "dlna-1",
+  });
+  emitCastEvent(mockCast, "onOutputPickerAction", {
+    action: "dlnaRemote",
+    deviceId: "dlna-1",
+  });
+  subscription.remove();
+
+  expect(mockCast.dlnaUpdateCalls).toEqual([
+    [{ id: "dlna-1", name: "Living Room TV", connected: false }],
+  ]);
+  expect(seen).toEqual([
+    { action: "dlnaCast", deviceId: "dlna-1" },
+    { action: "dlnaRemote", deviceId: "dlna-1" },
+  ]);
+});
+
+test("onOutputPickerDismissed relays dismissal and releases its listener", () => {
+  let dismissed = 0;
+  const subscription = onOutputPickerDismissed(() => {
+    dismissed += 1;
+  });
+
+  emitCastEvent(mockCast, "onOutputPickerDismissed", {});
+  subscription.remove();
+  emitCastEvent(mockCast, "onOutputPickerDismissed", {});
+
+  expect(dismissed).toBe(1);
+  expect(mockCast.listeners.onOutputPickerDismissed).toHaveLength(0);
 });
 
 test("onRemoteTargetChanged hands each state the module publishes", () => {

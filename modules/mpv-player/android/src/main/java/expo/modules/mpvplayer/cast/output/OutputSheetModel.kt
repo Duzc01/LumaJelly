@@ -20,9 +20,24 @@ enum class ThisDeviceKind { PHONE, TABLET }
 /** The AirPlay row of iOS, with the name of the route in use when there is one. */
 data class AirPlayInput(val activeRoute: String?)
 
+/** A DLNA/UPnP renderer supplied by JS discovery for the shared "Play on" list. */
+data class DlnaPickerDevice(val id: String, val name: String, val connected: Boolean = false)
+
+/** Parses `dlnaDevices` from the output-picker options or the live-update call. */
+fun parseDlnaPickerDevices(raw: Any?): List<DlnaPickerDevice> {
+    val list = raw as? List<*> ?: return emptyList()
+    return list.mapNotNull { item ->
+        val map = item as? Map<*, *> ?: return@mapNotNull null
+        val id = (map["id"] as? String)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        val name = (map["name"] as? String)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        DlnaPickerDevice(id = id, name = name, connected = map["connected"] == true)
+    }
+}
+
 data class OutputSheetInput(
     val snapshot: RemoteTargetSnapshot,
     val devices: List<TargetDevice>,
+    val dlnaDevices: List<DlnaPickerDevice> = emptyList(),
     val discovering: Boolean,
     val searchTimedOut: Boolean,
     val playServices: PlayServicesStatus,
@@ -83,6 +98,14 @@ sealed interface OutputRow {
 
     data class AirPlay(val activeRoute: String?) : OutputRow {
         override val key get() = "airplay"
+    }
+
+    data object DlnaHeader : OutputRow {
+        override val key get() = "dlna-header"
+    }
+
+    data class Dlna(val id: String, val name: String, val connected: Boolean) : OutputRow {
+        override val key get() = "dlna:$id"
     }
 
     data class Status(val status: SheetStatus) : OutputRow {
@@ -208,7 +231,7 @@ fun outputSheetState(input: OutputSheetInput): OutputSheetState {
         PlayServicesStatus.UPDATE_REQUIRED -> rows += OutputRow.Status(SheetStatus.PLAY_SERVICES_UPDATE)
         PlayServicesStatus.AVAILABLE -> {
             val devices = withTargets(input.devices, snapshot)
-            if (devices.isEmpty()) {
+            if (devices.isEmpty() && input.dlnaDevices.isEmpty()) {
                 rows += OutputRow.Status(if (input.searchTimedOut) SheetStatus.NO_DEVICES else SheetStatus.SEARCHING)
             }
             // The local order, case left out.
@@ -219,6 +242,15 @@ fun outputSheetState(input: OutputSheetInput): OutputSheetState {
         }
     }
     input.airPlay?.let { rows += OutputRow.AirPlay(it.activeRoute) }
+    if (input.dlnaDevices.isNotEmpty()) {
+        rows += OutputRow.DlnaHeader
+        val collator = Collator.getInstance().apply { strength = Collator.SECONDARY }
+        input.dlnaDevices
+            .sortedWith { a, b -> collator.compare(a.name, b.name) }
+            .forEach { device ->
+                rows += OutputRow.Dlna(device.id, device.name, device.connected)
+            }
+    }
     return OutputSheetState.List(rows)
 }
 

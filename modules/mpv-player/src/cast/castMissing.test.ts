@@ -8,12 +8,14 @@ import {
   disconnectRemoteTarget,
   isCastAvailable,
   onCastSessionEvent,
+  onOutputPickerDismissed,
   onRemoteTargetChanged,
   presentOutputPicker,
   remoteTarget,
   setRemoteTargetMuted,
   setRemoteTargetVolume,
   showExpandedControls,
+  updateOutputPickerDlnaDevices,
 } from "./cast";
 
 // A bundle without the native module (web, a build that left it out): the
@@ -54,4 +56,11 @@ test("setRemoteTargetVolume and setRemoteTargetMuted both do nothing without the
 
 test("presentOutputPicker resolves false without the module", async () => {
   await expect(presentOutputPicker({ strings: {} })).resolves.toBe(false);
+});
+
+test("DLNA output picker helpers no-op without the module", async () => {
+  await expect(
+    updateOutputPickerDlnaDevices([{ id: "a", name: "TV" }]),
+  ).resolves.toBeUndefined();
+  expect(onOutputPickerDismissed(() => {}).remove).toBeInstanceOf(Function);
 });

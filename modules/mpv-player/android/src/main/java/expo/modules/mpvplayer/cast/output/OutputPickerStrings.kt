@@ -51,6 +51,8 @@ class OutputPickerStrings(private val strings: Map<String, String> = emptyMap())
                 "failed" to "The connection failed",
                 "airPlay" to "AirPlay…",
                 "airPlayCaption" to "System picker",
+                "dlna" to "DLNA",
+                "dlnaConnected" to "Connected",
             )
     }
 }

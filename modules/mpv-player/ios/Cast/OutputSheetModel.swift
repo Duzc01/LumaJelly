@@ -18,9 +18,28 @@ struct AirPlayInput: Equatable {
   let activeRoute: String?
 }
 
+/// A DLNA/UPnP renderer supplied by JS discovery for the shared "Play on" list.
+struct DlnaPickerDevice: Equatable {
+  let id: String
+  let name: String
+  let connected: Bool
+}
+
+/// Parses `dlnaDevices` from the output-picker options or the live-update call.
+func parseDlnaPickerDevices(_ raw: Any?) -> [DlnaPickerDevice] {
+  guard let list = raw as? [[String: Any]] else { return [] }
+  return list.compactMap { item in
+    guard let id = item["id"] as? String, !id.isEmpty,
+      let name = item["name"] as? String, !name.isEmpty
+    else { return nil }
+    return DlnaPickerDevice(id: id, name: name, connected: (item["connected"] as? Bool) == true)
+  }
+}
+
 struct OutputSheetInput {
   var snapshot: RemoteTargetSnapshot
   var devices: [TargetDevice]
+  var dlnaDevices: [DlnaPickerDevice] = []
   var discovering: Bool
   var searchTimedOut: Bool
   var playServices: PlayServicesStatus
@@ -63,6 +82,8 @@ enum OutputRow: Equatable {
   case thisDevice(kind: ThisDeviceKind, playing: String?, continueHere: Bool = false)
   case device(id: String, name: String, videoOut: Bool, status: DeviceStatus)
   case airPlay(activeRoute: String?)
+  case dlnaHeader
+  case dlna(id: String, name: String, connected: Bool)
   case status(SheetStatus)
 
   /// What the row is, whatever its place: discovery reorders the list while a finger is on it.
@@ -71,6 +92,8 @@ enum OutputRow: Equatable {
     case .thisDevice: return "this-device"
     case let .device(id, _, _, _): return "device:" + id
     case .airPlay: return "airplay"
+    case .dlnaHeader: return "dlna-header"
+    case let .dlna(id, _, _): return "dlna:" + id
     case let .status(status): return "status:" + String(describing: status)
     }
   }
@@ -176,13 +199,21 @@ func outputSheetState(_ input: OutputSheetInput) -> OutputSheetState {
     rows.append(.status(.playServicesUpdate))
   case .available:
     let devices = withTargets(input.devices, snapshot)
-    if devices.isEmpty { rows.append(.status(input.searchTimedOut ? .noDevices : .searching)) }
+    if devices.isEmpty, input.dlnaDevices.isEmpty {
+      rows.append(.status(input.searchTimedOut ? .noDevices : .searching))
+    }
     // The local order, case left out.
     for device in devices.sorted(by: { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }) {
       rows.append(.device(id: device.id, name: device.name, videoOut: device.videoOut, status: status(of: device, input)))
     }
   }
   if let airPlay = input.airPlay { rows.append(.airPlay(activeRoute: airPlay.activeRoute)) }
+  if !input.dlnaDevices.isEmpty {
+    rows.append(.dlnaHeader)
+    for device in input.dlnaDevices.sorted(by: { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }) {
+      rows.append(.dlna(id: device.id, name: device.name, connected: device.connected))
+    }
+  }
   return .list(rows)
 }
 

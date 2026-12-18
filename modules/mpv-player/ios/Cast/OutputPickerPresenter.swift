@@ -26,6 +26,8 @@ final class OutputPickerPresenter: NSObject, UIPopoverPresentationControllerDele
   private var onRemote: (() -> Void)?
   private var onHandOff: (() -> Void)?
   private var onPlayHere: (() -> Void)?
+  private var onDlnaCast: ((String) -> Void)?
+  private var onDlnaRemote: ((String) -> Void)?
   private var anchored = false
   private var removeTargetWatch: (() -> Void)?
   // A hand-off whose sheet closed before its receiver connected: it goes once the receiver is connected.
@@ -42,7 +44,10 @@ final class OutputPickerPresenter: NSObject, UIPopoverPresentationControllerDele
   @discardableResult
   func present(
     anchor: CGRect?, anchorView: UIView? = nil, playingHere: String?,
-    onHandOff: (() -> Void)? = nil, onPlayHere: (() -> Void)? = nil, onRemote: @escaping () -> Void
+    dlnaDevices: [DlnaPickerDevice] = [],
+    onHandOff: (() -> Void)? = nil, onPlayHere: (() -> Void)? = nil,
+    onDlnaCast: ((String) -> Void)? = nil, onDlnaRemote: ((String) -> Void)? = nil,
+    onRemote: @escaping () -> Void
   ) -> Bool {
     // A new sheet takes over a hand-off the last one left waiting.
     stopHandOffWatch()
@@ -53,8 +58,11 @@ final class OutputPickerPresenter: NSObject, UIPopoverPresentationControllerDele
       self.onRemote = onRemote
       self.onHandOff = onHandOff
       self.onPlayHere = onPlayHere
+      self.onDlnaCast = onDlnaCast
+      self.onDlnaRemote = onDlnaRemote
       controller.environment.handOff = handOff
       controller.environment.playingHere = playingHere
+      controller.environment.dlnaDevices = dlnaDevices
       controller.environment.receiverTitle = receiverTitle()
       controller.environment.receiverPlaying = receiverPlaying()
       controller.environment.receiverGoesOnHere = goesOnHere()
@@ -65,10 +73,13 @@ final class OutputPickerPresenter: NSObject, UIPopoverPresentationControllerDele
     self.onRemote = onRemote
     self.onHandOff = onHandOff
     self.onPlayHere = onPlayHere
+    self.onDlnaCast = onDlnaCast
+    self.onDlnaRemote = onDlnaRemote
     let sheet = OutputSheetController(hub: .shared, schedule: mainQueueSchedule)
     sheet.environment = OutputSheetEnvironment(
       playServices: .available,
       airPlay: AirPlayInput(activeRoute: airPlayRoute.activeRoute),
+      dlnaDevices: dlnaDevices,
       thisDevice: UIDevice.current.userInterfaceIdiom == .pad ? .tablet : .phone,
       playingHere: playingHere,
       receiverTitle: receiverTitle(),
@@ -121,6 +132,11 @@ final class OutputPickerPresenter: NSObject, UIPopoverPresentationControllerDele
     controller?.environment.receiverTitle = receiverTitle()
     controller?.environment.receiverPlaying = receiverPlaying()
     controller?.environment.receiverGoesOnHere = goesOnHere()
+  }
+
+  /// Live DLNA discovery updates while the sheet is already on screen.
+  func updateDlnaDevices(_ devices: [DlnaPickerDevice]) {
+    controller?.environment.dlnaDevices = devices
   }
 
   // Continue here needs someone to take the video over: a sheet opened without onPlayHere (the probe, a SyncPlay
@@ -199,6 +215,8 @@ final class OutputPickerPresenter: NSObject, UIPopoverPresentationControllerDele
     onRemote = nil
     onHandOff = nil
     onPlayHere = nil
+    onDlnaCast = nil
+    onDlnaRemote = nil
     airPlayRoute.stop()
     onDismissed?()
     if let awaited, let handOff { followHandOff(awaited, handOff) }
@@ -235,6 +253,12 @@ final class OutputPickerPresenter: NSObject, UIPopoverPresentationControllerDele
       dismiss(then: onPlayHere)
     case .dismiss:
       dismiss()
+    case let .dlnaCast(deviceId):
+      let callback = onDlnaCast
+      dismiss(then: { callback?(deviceId) })
+    case let .dlnaRemote(deviceId):
+      let callback = onDlnaRemote
+      dismiss(then: { callback?(deviceId) })
     case .openAirPlay, .resolvePlayServices:
       // AirPlay's own button takes its tap, and Play Services are Android's.
       break

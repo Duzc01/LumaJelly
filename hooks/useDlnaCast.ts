@@ -64,6 +64,9 @@ export interface DlnaCastController {
   stopAndDisconnect: () => Promise<void>;
   showDeviceList: () => void;
   showingList: boolean;
+  startDiscovery: () => void;
+  stopDiscovery: () => void;
+  openRemoteSheet: () => void;
 }
 
 export function useDlnaCast({
@@ -151,6 +154,15 @@ export function useDlnaCast({
     });
   }, [canDlna]);
 
+  const stopDiscovery = useCallback(() => {
+    setDiscovering(false);
+    if (spinnerTimerRef.current) {
+      clearTimeout(spinnerTimerRef.current);
+      spinnerTimerRef.current = null;
+    }
+    void stopDlnaDiscovery().catch(() => {});
+  }, []);
+
   const openSheet = useCallback(() => {
     if (!canDlna) return;
     setSheetOpen(true);
@@ -164,12 +176,12 @@ export function useDlnaCast({
 
   const closeSheet = useCallback(() => {
     setSheetOpen(false);
-    setDiscovering(false);
-    if (spinnerTimerRef.current) {
-      clearTimeout(spinnerTimerRef.current);
-      spinnerTimerRef.current = null;
-    }
-    void stopDlnaDiscovery().catch(() => {});
+    stopDiscovery();
+  }, [stopDiscovery]);
+
+  const openRemoteSheet = useCallback(() => {
+    setSheetOpen(true);
+    setShowingList(false);
   }, []);
 
   const refreshDiscovery = useCallback(() => {
@@ -232,7 +244,7 @@ export function useDlnaCast({
           volume: null,
           muted: null,
         });
-        void stopDlnaDiscovery().catch(() => {});
+        stopDiscovery();
         void pollStatus(device.id);
       } catch (err) {
         if (mountedRef.current) {
@@ -254,6 +266,7 @@ export function useDlnaCast({
       setPlaying,
       pause,
       pollStatus,
+      stopDiscovery,
     ],
   );
 
@@ -370,5 +383,8 @@ export function useDlnaCast({
     stopAndDisconnect,
     showDeviceList,
     showingList,
+    startDiscovery: beginDiscovery,
+    stopDiscovery,
+    openRemoteSheet,
   };
 }

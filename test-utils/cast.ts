@@ -20,6 +20,7 @@ import {
   type CastSessionEvent,
   type CastSessionInfo,
   type CastStateValue,
+  type DlnaPickerDevice,
   NO_REMOTE_PLAYBACK,
   NO_REMOTE_TARGET,
   type OutputPickerOptions,
@@ -102,6 +103,8 @@ export interface CastDoubleState {
   trackCalls: { kind: "audio" | "subtitle"; index: number }[];
   /** Options handed to `presentOutputPicker`, in order. */
   outputPickerCalls: OutputPickerOptions[];
+  /** DLNA device lists handed to `updateOutputPickerDlnaDevices`, in order. */
+  dlnaUpdateCalls: DlnaPickerDevice[][];
   /** What `presentOutputPicker` answers: false is a TV or a Mac. */
   outputPickerAnswer: boolean;
   /** Listeners registered through `addListener`, by event. */
@@ -151,6 +154,7 @@ export const createCastDoubleState = (): CastDoubleState => ({
   skipCalls: [],
   trackCalls: [],
   outputPickerCalls: [],
+  dlnaUpdateCalls: [],
   outputPickerAnswer: true,
   listeners: {
     onCastStateChanged: [],
@@ -161,6 +165,7 @@ export const createCastDoubleState = (): CastDoubleState => ({
     onRemoteTargetChanged: [],
     onRemotePlaybackChanged: [],
     onOutputPickerAction: [],
+    onOutputPickerDismissed: [],
   },
 });
 
@@ -361,6 +366,11 @@ export const castDoubleModule = (state: () => CastDoubleState) => ({
     return state().outputPickerAnswer;
   }),
   dismissOutputPicker: jest.fn(async () => {}),
+  updateOutputPickerDlnaDevices: jest.fn(
+    async (devices: DlnaPickerDevice[]) => {
+      state().dlnaUpdateCalls.push(devices);
+    },
+  ),
   addChannel: jest.fn(async (namespace: string) => {
     const current = state();
     if (current.holdAdd) await current.holdAdd;

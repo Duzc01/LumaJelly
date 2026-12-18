@@ -601,4 +601,32 @@ class OutputSheetControllerTest {
         assertEquals(0, scheduler.pending)
     }
 
+    // The DLNA rows are JS's to find and cast: the sheet only asks, as it does for a Cast receiver.
+    @Test
+    fun dlnaTapsAskForCastOrRemoteAndTheHeaderDoesNothing() {
+        val port = port()
+        val sheet = sheet(hubWith(port))
+        sheet.environment =
+            sheet.environment.copy(
+                dlnaDevices =
+                    listOf(
+                        DlnaPickerDevice("dlna-tv", "Xiaomi TV", connected = false),
+                        DlnaPickerDevice("dlna-active", "Living Room TV", connected = true),
+                    ),
+            )
+        val rows = rows(sheet)
+
+        sheet.tap(rows.first { it is OutputRow.DlnaHeader })
+        sheet.tap(rows.first { it is OutputRow.Dlna && it.id == "dlna-tv" })
+        sheet.tap(rows.first { it is OutputRow.Dlna && it.id == "dlna-active" })
+
+        assertEquals(
+            listOf(
+                OutputSheetOutput.DLNA_CAST("dlna-tv"),
+                OutputSheetOutput.DLNA_REMOTE("dlna-active"),
+            ),
+            outputs,
+        )
+    }
+
 }

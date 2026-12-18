@@ -37,8 +37,6 @@ interface HeaderControlsProps {
   castConnected?: boolean;
   castConnecting?: boolean;
   castDeviceName?: string | null;
-  onOpenDlna?: () => void;
-  dlnaDeviceName?: string | null;
   switchOnEpisodeMode: () => void;
   goToPreviousItem: () => void;
   goToNextItem: (options: { isAutoPlay?: boolean }) => void;
@@ -98,8 +96,6 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
   castConnected = false,
   castConnecting = false,
   castDeviceName = null,
-  onOpenDlna,
-  dlnaDeviceName = null,
   switchOnEpisodeMode: _switchOnEpisodeMode,
   goToPreviousItem: _goToPreviousItem,
   goToNextItem: _goToNextItem,
@@ -298,8 +294,6 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
                 castConnected={castConnected}
                 castConnecting={castConnecting}
                 castDeviceName={castDeviceName}
-                onOpenDlna={!Platform.isTV ? onOpenDlna : undefined}
-                dlnaDeviceName={dlnaDeviceName}
               />
             </View>
           )}

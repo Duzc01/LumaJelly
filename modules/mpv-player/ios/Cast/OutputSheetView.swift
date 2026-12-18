@@ -85,6 +85,25 @@ private struct OutputListView: View {
         // The system picker's own button takes the tap: AirPlay routes are not listed by any API.
         SheetRow(icon: "airplayvideo", title: strings.get("airPlay"), caption: activeRoute ?? strings.get("airPlayCaption"))
           .overlay(AirPlayPickerButton())
+      case .dlnaHeader:
+        Text(strings.get("dlna"))
+          .font(.footnote.weight(.semibold))
+          .foregroundStyle(captionColor)
+          .padding(.leading, 4)
+          .padding(.top, 6)
+          .accessibilityAddTraits(.isHeader)
+      case let .dlna(_, name, connected):
+        SheetRow(
+          icon: "tv",
+          title: name,
+          caption: connected ? strings.get("dlnaConnected") : nil,
+          selected: connected,
+          action: { controller.tap(row) }
+        ) {
+          if connected {
+            Image(systemName: "checkmark").foregroundStyle(accent)
+          }
+        }
       case let .status(status):
         StatusRowView(row: row, status: status, strings: strings, controller: controller)
       }

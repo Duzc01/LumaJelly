@@ -19,6 +19,7 @@ class OutputSheetModelTest {
     private fun input(
         snapshot: RemoteTargetSnapshot = RemoteTargetSnapshot.NONE,
         devices: List<TargetDevice> = listOf(livingRoom, bedroom, attic),
+        dlnaDevices: List<DlnaPickerDevice> = emptyList(),
         searchTimedOut: Boolean = false,
         playServices: PlayServicesStatus = PlayServicesStatus.AVAILABLE,
         airPlay: AirPlayInput? = null,
@@ -31,6 +32,7 @@ class OutputSheetModelTest {
     ) = OutputSheetInput(
         snapshot = snapshot,
         devices = devices,
+        dlnaDevices = dlnaDevices,
         discovering = true,
         searchTimedOut = searchTimedOut,
         playServices = playServices,
@@ -347,5 +349,80 @@ class OutputSheetModelTest {
     fun theLayoutIsAPopoverFrom600dp() {
         assertEquals(OutputLayout.SHEET, outputLayout(599))
         assertEquals(OutputLayout.POPOVER, outputLayout(600))
+    }
+
+    @Test
+    fun dlnaDevicesAppearAfterAirPlayUnderTheirSection() {
+        val rows =
+            rows(
+                outputSheetState(
+                    input(
+                        devices = listOf(livingRoom),
+                        airPlay = AirPlayInput(activeRoute = null),
+                        dlnaDevices =
+                            listOf(
+                                DlnaPickerDevice("dlna-b", "Xiaomi TV", connected = false),
+                                DlnaPickerDevice("dlna-a", "Sony TV", connected = true),
+                            ),
+                    ),
+                ),
+            )
+
+        assertEquals(
+            listOf(
+                OutputRow.ThisDevice(ThisDeviceKind.PHONE, playing = null),
+                OutputRow.Device("device-a", "Living room", videoOut = true, status = DeviceStatus.Idle),
+                OutputRow.AirPlay(activeRoute = null),
+                OutputRow.DlnaHeader,
+                OutputRow.Dlna("dlna-a", "Sony TV", connected = true),
+                OutputRow.Dlna("dlna-b", "Xiaomi TV", connected = false),
+            ),
+            rows,
+        )
+    }
+
+    // A DLNA device is a device found: the list does not also say no Cast device was found.
+    @Test
+    fun dlnaDevicesSuppressTheEmptyCastStatusRow() {
+        val rows =
+            rows(
+                outputSheetState(
+                    input(
+                        devices = emptyList(),
+                        dlnaDevices = listOf(DlnaPickerDevice("dlna-a", "Sony TV")),
+                    ),
+                ),
+            )
+
+        assertEquals(
+            listOf(
+                OutputRow.ThisDevice(ThisDeviceKind.PHONE, playing = null),
+                OutputRow.DlnaHeader,
+                OutputRow.Dlna("dlna-a", "Sony TV", connected = false),
+            ),
+            rows,
+        )
+    }
+
+    @Test
+    fun parseDlnaPickerDevicesKeepsValidEntriesAndSkipsBrokenOnes() {
+        val parsed =
+            parseDlnaPickerDevices(
+                listOf(
+                    mapOf("id" to "a", "name" to "TV A", "connected" to true),
+                    mapOf("id" to "b", "name" to "TV B"),
+                    mapOf("id" to "", "name" to "Broken"),
+                    mapOf("id" to "c"),
+                    "not-a-map",
+                ),
+            )
+
+        assertEquals(
+            listOf(
+                DlnaPickerDevice("a", "TV A", connected = true),
+                DlnaPickerDevice("b", "TV B", connected = false),
+            ),
+            parsed,
+        )
     }
 }

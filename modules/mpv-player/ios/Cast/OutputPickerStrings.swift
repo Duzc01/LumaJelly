@@ -58,5 +58,7 @@ struct OutputPickerStrings {
     "failed": "The connection failed",
     "airPlay": "AirPlay…",
     "airPlayCaption": "System picker",
+    "dlna": "DLNA",
+    "dlnaConnected": "Connected",
   ]
 }

@@ -42,5 +42,7 @@ export const buildOutputPickerStrings = (t: TFunction): OutputPickerStrings => {
     failed: t("cast.output.failed"),
     airPlay: t("cast.output.airplay"),
     airPlayCaption: t("cast.output.airplay_caption"),
+    dlna: t("dlna.title"),
+    dlnaConnected: t("dlna.state_connected"),
   };
 };

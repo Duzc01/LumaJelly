@@ -206,6 +206,28 @@ private fun OutputList(rows: List<OutputRow>, strings: OutputPickerStrings, cont
                         caption = row.activeRoute ?: strings.get("airPlayCaption"),
                         onClick = { controller.tap(row) },
                     )
+                is OutputRow.DlnaHeader ->
+                    Text(
+                        text = strings.get("dlna"),
+                        color = CaptionColor,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp),
+                    )
+                is OutputRow.Dlna ->
+                    SheetRow(
+                        icon = Icons.Filled.Tv,
+                        title = row.name,
+                        caption = if (row.connected) strings.get("dlnaConnected") else null,
+                        selected = row.connected,
+                        onClick = { controller.tap(row) },
+                        trailing = {
+                            when {
+                                row.connected -> Icon(Icons.Filled.Check, contentDescription = null, tint = PlayerAccentColor)
+                                else -> Unit
+                            }
+                        },
+                    )
                 is OutputRow.Status -> StatusRow(row, strings, controller)
             }
         }

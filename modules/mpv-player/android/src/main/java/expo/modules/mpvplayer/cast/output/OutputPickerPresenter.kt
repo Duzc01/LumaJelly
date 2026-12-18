@@ -46,6 +46,9 @@ object OutputPickerPresenter {
     private var onRemote: (() -> Unit)? = null
     private var onHandOff: (() -> Unit)? = null
     private var onPlayHere: (() -> Unit)? = null
+    private var onDlnaCast: ((String) -> Unit)? = null
+    private var onDlnaRemote: ((String) -> Unit)? = null
+    private var dlnaDevices: List<DlnaPickerDevice> = emptyList()
     private var hostLifecycle: Lifecycle? = null
     // Where the popover points, in the window's pixels; the host reads it, so a new value moves the popover.
     private val anchorBounds = mutableStateOf<IntRect?>(null)
@@ -151,6 +154,9 @@ object OutputPickerPresenter {
         anchorView: View? = null,
         onHandOff: (() -> Unit)? = null,
         onPlayHere: (() -> Unit)? = null,
+        dlnaDevices: List<DlnaPickerDevice> = emptyList(),
+        onDlnaCast: ((String) -> Unit)? = null,
+        onDlnaRemote: ((String) -> Unit)? = null,
         onRemote: () -> Unit,
     ): Boolean {
         if (DeviceKind.isTelevision(activity)) return false
@@ -160,6 +166,9 @@ object OutputPickerPresenter {
         this.onRemote = onRemote
         this.onHandOff = onHandOff
         this.onPlayHere = onPlayHere
+        this.onDlnaCast = onDlnaCast
+        this.onDlnaRemote = onDlnaRemote
+        this.dlnaDevices = dlnaDevices
         controller?.let { sheet ->
             sheet.environment =
                 sheet.environment.copy(
@@ -168,6 +177,7 @@ object OutputPickerPresenter {
                     receiverPlaying = receiverPlaying(),
                     receiverGoesOnHere = goesOnHere(),
                     handOff = handOff,
+                    dlnaDevices = dlnaDevices,
                 )
             return true
         }
@@ -181,6 +191,7 @@ object OutputPickerPresenter {
                 receiverPlaying = receiverPlaying(),
                 receiverGoesOnHere = goesOnHere(),
                 handOff = handOff,
+                dlnaDevices = dlnaDevices,
             )
         sheet.onOutput = { output -> handle(activity, output) }
         anchorBounds.value = anchorView?.let(::windowBounds) ?: anchor?.let { IntRect(it.left, it.top, it.right, it.bottom) }
@@ -207,6 +218,15 @@ object OutputPickerPresenter {
 
     @MainThread
     fun dismiss() = dismiss(keepHandOff = true)
+
+    /** Live DLNA discovery updates while the sheet is already on screen. */
+    @MainThread
+    fun updateDlnaDevices(devices: List<DlnaPickerDevice>) {
+        dlnaDevices = devices
+        controller?.let { sheet ->
+            sheet.environment = sheet.environment.copy(dlnaDevices = devices)
+        }
+    }
 
     /** The player that opened the sheet closes: its sheet goes with it, and a hand-off still waiting for a receiver. */
     @MainThread
@@ -247,6 +267,8 @@ object OutputPickerPresenter {
         onRemote = null
         onHandOff = null
         onPlayHere = null
+        onDlnaCast = null
+        onDlnaRemote = null
         anchorView?.viewTreeObserver?.removeOnGlobalLayoutListener(anchorWatcher)
         anchorView = null
         anchorBounds.value = null
@@ -336,6 +358,18 @@ object OutputPickerPresenter {
                 }
             // AirPlay is iOS only.
             OutputSheetOutput.OPEN_AIRPLAY -> Unit
+            is OutputSheetOutput.DLNA_CAST -> {
+                val callback = onDlnaCast
+                val deviceId = output.deviceId
+                dismiss()
+                callback?.invoke(deviceId)
+            }
+            is OutputSheetOutput.DLNA_REMOTE -> {
+                val callback = onDlnaRemote
+                val deviceId = output.deviceId
+                dismiss()
+                callback?.invoke(deviceId)
+            }
         }
     }
 

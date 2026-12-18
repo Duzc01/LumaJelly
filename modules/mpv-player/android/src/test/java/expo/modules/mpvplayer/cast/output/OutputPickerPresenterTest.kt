@@ -87,6 +87,29 @@ class OutputPickerPresenterTest {
         assertFalse(OutputPickerPresenter.isPresented)
     }
 
+    // JS owns DLNA discovery: the sheet follows its updates and asks for the picked renderer once it is gone.
+    @Test
+    fun theDlnaSectionFollowsLiveDiscoveryAndEmitsThePickedDevice() {
+        val screen = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val picked = mutableListOf<String>()
+        OutputPickerPresenter.present(
+            screen.get(),
+            anchor = null,
+            playingHere = null,
+            dlnaDevices = listOf(DlnaPickerDevice("dlna-a", "Xiaomi TV")),
+            onDlnaCast = { picked += it },
+        ) {}
+
+        OutputPickerPresenter.updateDlnaDevices(listOf(DlnaPickerDevice("dlna-b", "Sony TV")))
+        val updated = OutputPickerPresenter.presentedController?.environment?.dlnaDevices
+        OutputPickerPresenter.presentedController?.onOutput?.invoke(OutputSheetOutput.DLNA_CAST("dlna-b"))
+        shadowOf(getMainLooper()).idle()
+
+        assertEquals(listOf(DlnaPickerDevice("dlna-b", "Sony TV")), updated)
+        assertEquals(listOf("dlna-b"), picked)
+        assertFalse(OutputPickerPresenter.isPresented)
+    }
+
     @Test
     fun aRemoteOpensRightAwayWithNoSheet() {
         var opened = 0

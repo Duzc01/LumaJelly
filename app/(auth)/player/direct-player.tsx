@@ -1471,6 +1471,17 @@ export default function DirectPlayerPage() {
     videoRef.current?.pause?.();
   }, []);
 
+  const dlnaCast = useDlnaCast({
+    api,
+    item,
+    streamUrl: stream?.url,
+    mediaSource: stream?.mediaSource,
+    offline,
+    getSessionPositionTicks,
+    pause,
+    setPlaying,
+  });
+
   const {
     canCast,
     castConnected,
@@ -1490,17 +1501,7 @@ export default function DirectPlayerPage() {
     play,
     pause,
     setPlaying,
-  });
-
-  const dlnaCast = useDlnaCast({
-    api,
-    item,
-    streamUrl: stream?.url,
-    mediaSource: stream?.mediaSource,
-    offline,
-    getSessionPositionTicks,
-    pause,
-    setPlaying,
+    dlna: dlnaCast,
   });
 
   const seek = useCallback(
@@ -2335,8 +2336,6 @@ export default function DirectPlayerPage() {
                   castConnected={castConnected}
                   castConnecting={castConnecting}
                   castDeviceName={castDeviceName}
-                  onOpenDlna={dlnaCast.canDlna ? dlnaCast.openSheet : undefined}
-                  dlnaDeviceName={dlnaCast.activeDevice?.name ?? null}
                   play={play}
                   pause={pause}
                   seek={seek}

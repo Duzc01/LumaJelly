@@ -25,6 +25,7 @@ import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.mpvplayer.cast.output.LastHeardStatus
 import expo.modules.mpvplayer.cast.output.OutputPickerPresenter
 import expo.modules.mpvplayer.cast.output.OutputPickerStrings
+import expo.modules.mpvplayer.cast.output.parseDlnaPickerDevices
 import expo.modules.mpvplayer.cast.playback.ReceiverPlayRequestRecord
 import expo.modules.mpvplayer.cast.playback.ReceiverServerRecord
 import expo.modules.mpvplayer.cast.playback.RemotePlayback
@@ -330,6 +331,7 @@ class CastModule : Module() {
             // The button's own view, which the popover follows across a rotation; its frame is the fallback.
             val anchorView = (options["anchorTag"] as? Number)?.let { tag -> appContext.findView<View>(tag.toInt()) }
             val handOff = options["handOff"] == true
+            val dlnaDevices = parseDlnaPickerDevices(options["dlnaDevices"])
             OutputPickerPresenter.present(
                 activity,
                 anchorRect(options["anchor"], activity),
@@ -348,6 +350,17 @@ class CastModule : Module() {
                     } else {
                         { if (!destroyed) sendEvent("onOutputPickerAction", mapOf("action" to "playHere")) }
                     },
+                dlnaDevices = dlnaDevices,
+                onDlnaCast = { deviceId ->
+                    if (!destroyed) {
+                        sendEvent("onOutputPickerAction", mapOf("action" to "dlnaCast", "deviceId" to deviceId))
+                    }
+                },
+                onDlnaRemote = { deviceId ->
+                    if (!destroyed) {
+                        sendEvent("onOutputPickerAction", mapOf("action" to "dlnaRemote", "deviceId" to deviceId))
+                    }
+                },
             ) {
                 if (!destroyed) sendEvent("onOutputPickerAction", mapOf("action" to "remote"))
             }
@@ -355,6 +368,11 @@ class CastModule : Module() {
 
         AsyncFunction("dismissOutputPicker") {
             OutputPickerPresenter.dismiss()
+        }.runOnQueue(Queues.MAIN)
+
+        // Live DLNA discovery updates for an already presented output sheet.
+        AsyncFunction("updateOutputPickerDlnaDevices") { devices: List<Map<String, Any?>> ->
+            OutputPickerPresenter.updateDlnaDevices(parseDlnaPickerDevices(devices))
         }.runOnQueue(Queues.MAIN)
 
         AsyncFunction("showExpandedControls") {

@@ -8,6 +8,7 @@ import type {
   CastSessionInfo,
   CastStateValue,
   CastSubscription,
+  DlnaPickerDevice,
   OutputPickerAction,
   OutputPickerOptions,
   PlayServicesStateValue,
@@ -106,6 +107,11 @@ export const presentOutputPicker = (
 export const dismissOutputPicker = (): Promise<void> =>
   CastNative?.dismissOutputPicker?.() ?? Promise.resolve();
 
+export const updateOutputPickerDlnaDevices = (
+  devices: DlnaPickerDevice[],
+): Promise<void> =>
+  CastNative?.updateOutputPickerDlnaDevices?.(devices) ?? Promise.resolve();
+
 type EventName = keyof CastNativeEvents;
 type Listener<K extends EventName> = CastNativeEvents[K];
 
@@ -118,6 +124,7 @@ const listeners: { [K in EventName]: Set<Listener<K>> } = {
   onRemoteTargetChanged: new Set(),
   onRemotePlaybackChanged: new Set(),
   onOutputPickerAction: new Set(),
+  onOutputPickerDismissed: new Set(),
 };
 const nativeSubscriptions: Partial<Record<EventName, CastSubscription>> = {};
 
@@ -192,9 +199,18 @@ export const onRemoteTargetChanged = (
  * plays (Continue here). The sheet has closed by then.
  */
 export const onOutputPickerAction = (
-  listener: (action: OutputPickerAction) => void,
+  listener: (action: OutputPickerAction, deviceId?: string) => void,
 ): CastSubscription =>
-  subscribe("onOutputPickerAction", ({ action }) => listener(action));
+  subscribe("onOutputPickerAction", ({ action, deviceId }) =>
+    listener(action, deviceId),
+  );
+
+export const onOutputPickerDismissed = (
+  listener: () => void,
+): CastSubscription =>
+  subscribe("onOutputPickerDismissed", () => {
+    listener();
+  });
 
 /**
  * Opens a custom channel on the current session and hands every message the

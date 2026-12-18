@@ -4,12 +4,14 @@ import Foundation
 /// player's video handed off to the receiver, and the receiver's video going on here.
 enum OutputSheetOutput: Equatable {
   case openAirPlay, resolvePlayServices, remote, dismiss, handOff, playHere
+  case dlnaCast(String), dlnaRemote(String)
 }
 
 /// What the screen that opened the sheet knows, and the hub does not.
 struct OutputSheetEnvironment {
   var playServices: PlayServicesStatus = .available
   var airPlay: AirPlayInput?
+  var dlnaDevices: [DlnaPickerDevice] = []
   var thisDevice: ThisDeviceKind = .phone
   var playingHere: String?
   var receiverTitle: String?
@@ -109,6 +111,10 @@ final class OutputSheetController: RemoteTargetListener {
       onOutput?(.dismiss)
     case .airPlay:
       onOutput?(.openAirPlay)
+    case let .dlna(id, _, connected):
+      onOutput?(connected ? .dlnaRemote(id) : .dlnaCast(id))
+    case .dlnaHeader:
+      break
     case let .status(status):
       if status == .playServicesMissing || status == .playServicesUpdate { onOutput?(.resolvePlayServices) }
     }
@@ -243,7 +249,8 @@ final class OutputSheetController: RemoteTargetListener {
 
   private func input() -> OutputSheetInput {
     OutputSheetInput(
-      snapshot: hub.snapshot, devices: hub.devices, discovering: isOpen, searchTimedOut: searchTimedOut,
+      snapshot: hub.snapshot, devices: hub.devices, dlnaDevices: environment.dlnaDevices, discovering: isOpen,
+      searchTimedOut: searchTimedOut,
       playServices: environment.playServices, airPlay: environment.airPlay, thisDevice: environment.thisDevice,
       playingHere: environment.playingHere, receiverTitle: environment.receiverTitle,
       receiverPlaying: environment.receiverPlaying, receiverGoesOnHere: environment.receiverGoesOnHere,

@@ -5,13 +5,16 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Platform } from "react-native";
 import useRouter from "@/hooks/useAppRouter";
+import type { DlnaCastController } from "@/hooks/useDlnaCast";
 import {
   castClientFor,
   dismissOutputPicker,
   onOutputPickerAction,
+  onOutputPickerDismissed,
   presentOutputPicker,
   remoteTarget,
   showExpandedControls,
+  updateOutputPickerDlnaDevices,
   useRemoteTarget,
 } from "@/modules/mpv-player/src/cast";
 import { useSyncPlay } from "@/providers/SyncPlayProvider";
@@ -37,6 +40,7 @@ interface UseDirectPlayerCastParams {
   play: () => void;
   pause: () => void;
   setPlaying: (playing: boolean) => void;
+  dlna?: DlnaCastController;
 }
 
 export interface DirectPlayerCastState {
@@ -64,6 +68,7 @@ export function useDirectPlayerCast({
   play,
   pause,
   setPlaying,
+  dlna,
 }: UseDirectPlayerCastParams): DirectPlayerCastState {
   const { t } = useTranslation();
   const store = useStore();
@@ -73,13 +78,14 @@ export function useDirectPlayerCast({
 
   const isMac = Platform.OS === "ios" && Platform.isMacCatalyst;
   const canCast =
-    !Platform.isTV &&
-    !isMac &&
-    !offline &&
-    Boolean(api) &&
-    Boolean(userId) &&
-    !syncPlay.enabled &&
-    Boolean(item?.Id);
+    (!Platform.isTV &&
+      !isMac &&
+      !offline &&
+      Boolean(api) &&
+      Boolean(userId) &&
+      !syncPlay.enabled &&
+      Boolean(item?.Id)) ||
+    (!isMac && Boolean(dlna?.canDlna));
 
   const mountedRef = useRef(true);
   const handOffPendingRef = useRef(false);
@@ -101,6 +107,7 @@ export function useDirectPlayerCast({
     setPlaying,
     router,
     t,
+    dlna,
   });
   useLayoutEffect(() => {
     latestRef.current = {
@@ -118,6 +125,7 @@ export function useDirectPlayerCast({
       setPlaying,
       router,
       t,
+      dlna,
     };
   }, [
     api,
@@ -134,6 +142,7 @@ export function useDirectPlayerCast({
     setPlaying,
     router,
     t,
+    dlna,
   ]);
 
   useEffect(() => {
@@ -149,14 +158,30 @@ export function useDirectPlayerCast({
   }, []);
 
   useEffect(() => {
-    const subscription = onOutputPickerAction((action) => {
-      if (
-        action !== "handOff" ||
-        !mountedRef.current ||
-        !handOffPendingRef.current
-      ) {
+    const subscription = onOutputPickerAction((action, deviceId) => {
+      if (!mountedRef.current) return;
+
+      if (action === "dlnaCast" || action === "dlnaRemote") {
+        const controller = latestRef.current.dlna;
+        if (!controller) return;
+        if (action === "dlnaRemote") {
+          controller.openRemoteSheet();
+          return;
+        }
+        const device = deviceId
+          ? controller.devices.find((candidate) => candidate.id === deviceId)
+          : undefined;
+        if (!device) return;
+        void controller
+          .castToDevice(device)
+          .then(() => {
+            if (mountedRef.current) controller.openRemoteSheet();
+          })
+          .catch(() => {});
         return;
       }
+
+      if (action !== "handOff" || !handOffPendingRef.current) return;
       handOffPendingRef.current = false;
 
       const latest = latestRef.current;
@@ -271,18 +296,59 @@ export function useDirectPlayerCast({
     return () => subscription.remove();
   }, [isPlayingRef, store]);
 
+  useEffect(() => {
+    const subscription = onOutputPickerDismissed(() => {
+      sheetOpenedRef.current = false;
+      handOffPendingRef.current = false;
+      latestRef.current.dlna?.stopDiscovery();
+    });
+    return () => subscription.remove();
+  }, []);
+
+  const dlnaDevices = dlna?.devices;
+  const dlnaActiveId = dlna?.activeDevice?.id ?? null;
+  useEffect(() => {
+    if (!sheetOpenedRef.current || !dlnaDevices) return;
+    void updateOutputPickerDlnaDevices(
+      dlnaDevices.map((device) => ({
+        id: device.id,
+        name: device.name,
+        connected: device.id === dlnaActiveId,
+      })),
+    ).catch(() => {});
+  }, [dlnaDevices, dlnaActiveId]);
+
   const openCastPicker = useCallback(async () => {
     if (!canCast) return;
+    const controller = latestRef.current.dlna;
+    if (controller?.canDlna) controller.startDiscovery();
     try {
       const opened = await presentOutputPicker({
         strings: buildOutputPickerStrings(t),
         playingHere: item?.Name ?? null,
         playHere: false,
         handOff: true,
+        dlnaDevices: controller?.canDlna
+          ? controller.devices.map((device) => ({
+              id: device.id,
+              name: device.name,
+              connected: device.id === controller.activeDevice?.id,
+            }))
+          : undefined,
       });
       if (opened && mountedRef.current) {
         sheetOpenedRef.current = true;
         handOffPendingRef.current = true;
+        const current = latestRef.current.dlna;
+        if (current?.canDlna) {
+          void updateOutputPickerDlnaDevices(
+            current.devices.map((device) => ({
+              id: device.id,
+              name: device.name,
+              connected: device.id === current.activeDevice?.id,
+            })),
+          ).catch(() => {});
+        }
       }
     } catch (error) {
       logAndCaptureError("The output sheet failed to open", error);
@@ -291,9 +357,11 @@ export function useDirectPlayerCast({
 
   return {
     canCast,
-    castConnected: targetState.state === "connected",
+    castConnected:
+      targetState.state === "connected" || Boolean(dlna?.activeDevice),
     castConnecting: targetState.state === "connecting",
-    castDeviceName: targetState.target?.name ?? null,
+    castDeviceName:
+      dlna?.activeDevice?.name ?? targetState.target?.name ?? null,
     openCastPicker,
   };
 }

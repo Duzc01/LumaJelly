@@ -372,7 +372,9 @@ export type OutputPickerStringKey =
   | "network"
   | "failed"
   | "airPlay"
-  | "airPlayCaption";
+  | "airPlayCaption"
+  | "dlna"
+  | "dlnaConnected";
 
 export type OutputPickerStrings = Record<OutputPickerStringKey, string>;
 
@@ -382,6 +384,13 @@ export interface OutputPickerAnchor {
   y: number;
   width: number;
   height: number;
+}
+
+/** A DLNA/UPnP renderer returned by JS discovery for the shared "Play on" list. */
+export interface DlnaPickerDevice {
+  id: string;
+  name: string;
+  connected?: boolean;
 }
 
 export interface OutputPickerOptions {
@@ -406,13 +415,20 @@ export interface OutputPickerOptions {
    * ("Play on" / automatic hand-off once connected). Emits `"handOff"` on `onOutputPickerAction`.
    */
   handOff?: boolean;
+  /** DLNA/UPnP renderers found by JS discovery, shown in the same list below Cast/AirPlay. */
+  dlnaDevices?: DlnaPickerDevice[];
 }
 
 /**
  * Asked from the sheet, after it has closed: the panel's remote, or this device chosen while the receiver plays,
  * which takes the receiver's video over here.
  */
-export type OutputPickerAction = "remote" | "playHere" | "handOff";
+export type OutputPickerAction =
+  | "remote"
+  | "playHere"
+  | "handOff"
+  | "dlnaCast"
+  | "dlnaRemote";
 
 export type CastNativeEvents = {
   onCastStateChanged: (payload: { state: CastStateValue }) => void;
@@ -428,5 +444,9 @@ export type CastNativeEvents = {
   onRemoteTargetChanged: (payload: RemoteTargetState) => void;
   /** Carries the new state, sent on each change but the position; remotePlayback() reads the present. */
   onRemotePlaybackChanged: (payload: RemotePlaybackState) => void;
-  onOutputPickerAction: (payload: { action: OutputPickerAction }) => void;
+  onOutputPickerAction: (payload: {
+    action: OutputPickerAction;
+    deviceId?: string;
+  }) => void;
+  onOutputPickerDismissed: (payload: Record<string, never>) => void;
 };
