@@ -198,6 +198,8 @@ class UIOptionsRecord : Record {
 class PlayerPresentConfigRecord : Record {
     @Field var stream: StreamConfigRecord = StreamConfigRecord()
     @Field var metadata: MetadataRecord? = null
+    /** Custom proxy auth headers for thumbnails the player loads itself. */
+    @Field var imageHeaders: Map<String, String>? = null
     @Field var chapters: List<ChapterRecord> = emptyList()
     @Field var segments: List<MediaSegmentRecord> = emptyList()
     @Field var skipIntroOutro: SkipIntroOutroRecord? = null
@@ -263,6 +265,7 @@ class RemotePlayerConfigRecord : Record {
         val remote = this
         return PlayerPresentConfigRecord().apply {
             metadata = remote.metadata
+            imageHeaders = remote.imageHeaders
             chapters = remote.chapters
             segments = remote.segments
             trickplay = remote.trickplay

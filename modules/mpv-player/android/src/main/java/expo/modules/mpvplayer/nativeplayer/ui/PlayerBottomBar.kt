@@ -448,7 +448,7 @@ private fun BottomTrackActions(viewModel: PlayerViewModel) {
                         viewModel.scheduleAutoHide()
                     }
                 ) {
-                    val activeIdx = viewModel.chapters.lastIndex { viewModel.displayPosition >= it.startSec }
+                    val activeIdx = viewModel.chapters.indexOfLast { viewModel.displayPosition >= it.startSec }
                     viewModel.chapters.forEachIndexed { index, chapter ->
                         PopoverActionRow(
                             label = chapter.name ?: "${index + 1}",

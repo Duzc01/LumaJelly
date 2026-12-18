@@ -324,9 +324,11 @@ class PlayerViewModel : PlayerEngine.Delegate {
 
     // MARK: - Content State
     var metadata by mutableStateOf<MetadataRecord?>(null)
+    var imageHeaders by mutableStateOf<Map<String, String>?>(null)
     /** The stream being played; a local file needs no Wi-Fi lock in the background. */
     var sourceUrl: String = ""
     var playMethod by mutableStateOf<String?>(null)
+    var transcodeReasons by mutableStateOf<List<String>>(emptyList())
     var chapters by mutableStateOf<List<ChapterRecord>>(emptyList())
     var segments by mutableStateOf<List<MediaSegmentRecord>>(emptyList())
     var skipIntroOutro by mutableStateOf(SkipIntroOutroRecord())
@@ -555,9 +557,11 @@ class PlayerViewModel : PlayerEngine.Delegate {
         }
         currentItemId = newItemId
         metadata = config.metadata
+        imageHeaders = config.imageHeaders
         val previousUrl = sourceUrl
         sourceUrl = config.stream.url
         playMethod = config.stream.playMethod
+        transcodeReasons = config.stream.transcodeReasons
         chapters = config.chapters.sortedBy { it.startSec }
         segments = config.segments
         config.skipIntroOutro?.let { incoming ->
