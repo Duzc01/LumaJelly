@@ -15,14 +15,33 @@ interface TrackQuickPickersProps {
   subtitleDelay?: number;
   onSubtitleDelayChange?: (seconds: number) => void;
   onOpenSubtitleScale?: () => void;
+  onOpenSubtitleSearch?: () => void;
+  audioDelay?: number;
+  onAudioDelayChange?: (seconds: number) => void;
+  volumeBoostPercent?: number;
+  onVolumeBoostChange?: (percent: number) => void;
+  dialogueBoostEnabled?: boolean;
+  onToggleDialogueBoost?: () => void;
+  monoAudioEnabled?: boolean;
+  onToggleMonoAudio?: () => void;
 }
 
 const SUBTITLE_SYNC_OFFSETS = [-5, -2, -1, -0.5, -0.25, 0, 0.25, 0.5, 1, 2, 5];
+const VOLUME_BOOST_PRESETS = [100, 125, 150, 175, 200];
 
 export const TrackQuickPickers: FC<TrackQuickPickersProps> = ({
   subtitleDelay = 0,
   onSubtitleDelayChange,
   onOpenSubtitleScale,
+  onOpenSubtitleSearch,
+  audioDelay = 0,
+  onAudioDelayChange,
+  volumeBoostPercent = 100,
+  onVolumeBoostChange,
+  dialogueBoostEnabled = false,
+  onToggleDialogueBoost,
+  monoAudioEnabled = false,
+  onToggleMonoAudio,
 }) => {
   const { t } = useTranslation();
   const { subtitleTracks, audioTracks } = useVideoContext();
@@ -42,19 +61,95 @@ export const TrackQuickPickers: FC<TrackQuickPickersProps> = ({
   });
 
   const audioItems = useMemo<PlayerPopoverItem[]>(() => {
-    if (!audioTracks || audioTracks.length === 0) return [];
-    return audioTracks.map((track) => ({
+    const items: PlayerPopoverItem[] = (audioTracks ?? []).map((track) => ({
       type: "action" as const,
       id: `audio-${track.index}`,
       label: track.name,
       selected: selected.audioIndex === track.index,
       onPress: () => track.setTrack(),
     }));
-  }, [audioTracks, selected.audioIndex]);
+
+    const hasAudioTools =
+      Boolean(onAudioDelayChange) ||
+      Boolean(onVolumeBoostChange) ||
+      Boolean(onToggleDialogueBoost) ||
+      Boolean(onToggleMonoAudio);
+
+    if (items.length > 0 && hasAudioTools) {
+      items.push({ type: "divider", id: "audio-tools-divider" });
+    }
+    if (onAudioDelayChange) {
+      items.push({
+        type: "submenu",
+        id: "audio-sync",
+        label: t("player.audio_sync"),
+        value: `${audioDelay > 0 ? "+" : ""}${audioDelay} s`,
+        icon: "time-outline",
+        items: SUBTITLE_SYNC_OFFSETS.map((seconds) => ({
+          type: "action" as const,
+          id: `audio-delay-${seconds}`,
+          label: `${seconds > 0 ? "+" : ""}${seconds} s`,
+          selected: audioDelay === seconds,
+          onPress: () => onAudioDelayChange(seconds),
+        })),
+      });
+    }
+    if (onVolumeBoostChange) {
+      items.push({
+        type: "submenu",
+        id: "volume-boost",
+        label: t("player.volume_boost"),
+        value:
+          volumeBoostPercent > 100 ? `${volumeBoostPercent}%` : t("player.off"),
+        icon: "volume-high-outline",
+        items: VOLUME_BOOST_PRESETS.map((percent) => ({
+          type: "action" as const,
+          id: `volume-boost-${percent}`,
+          label: percent === 100 ? t("player.off") : `${percent}%`,
+          selected: volumeBoostPercent === percent,
+          onPress: () => onVolumeBoostChange(percent),
+        })),
+      });
+    }
+    if (onToggleDialogueBoost) {
+      items.push({
+        type: "action",
+        id: "dialogue-boost",
+        label: t("player.dialogue_boost"),
+        icon: "chatbubble-ellipses-outline",
+        selected: dialogueBoostEnabled,
+        onPress: onToggleDialogueBoost,
+      });
+    }
+    if (onToggleMonoAudio) {
+      items.push({
+        type: "action",
+        id: "mono-audio",
+        label: t("player.mono_audio"),
+        icon: "ear-outline",
+        selected: monoAudioEnabled,
+        onPress: onToggleMonoAudio,
+      });
+    }
+    return items;
+  }, [
+    audioTracks,
+    selected.audioIndex,
+    onAudioDelayChange,
+    audioDelay,
+    onVolumeBoostChange,
+    volumeBoostPercent,
+    onToggleDialogueBoost,
+    dialogueBoostEnabled,
+    onToggleMonoAudio,
+    monoAudioEnabled,
+    t,
+  ]);
 
   const subtitleItems = useMemo<PlayerPopoverItem[]>(() => {
-    if (!subtitleTracks || subtitleTracks.length === 0) return [];
-    const items: PlayerPopoverItem[] = subtitleTracks.map((sub) => ({
+    const tracks = subtitleTracks ?? [];
+    if (tracks.length === 0 && !onOpenSubtitleSearch) return [];
+    const items: PlayerPopoverItem[] = tracks.map((sub) => ({
       type: "action" as const,
       id: `sub-${sub.index}`,
       label: sub.name,
@@ -62,7 +157,10 @@ export const TrackQuickPickers: FC<TrackQuickPickersProps> = ({
       onPress: () => sub.setTrack(),
     }));
 
-    if (onOpenSubtitleScale || onSubtitleDelayChange) {
+    if (
+      items.length > 0 &&
+      (onOpenSubtitleScale || onSubtitleDelayChange || onOpenSubtitleSearch)
+    ) {
       items.push({ type: "divider", id: "sub-tools-divider" });
     }
     if (onOpenSubtitleScale) {
@@ -92,6 +190,15 @@ export const TrackQuickPickers: FC<TrackQuickPickersProps> = ({
         })),
       });
     }
+    if (onOpenSubtitleSearch) {
+      items.push({
+        type: "action",
+        id: "sub-search",
+        label: t("player.search_subtitles"),
+        icon: "search-outline",
+        onPress: onOpenSubtitleSearch,
+      });
+    }
     return items;
   }, [
     subtitleTracks,
@@ -101,6 +208,7 @@ export const TrackQuickPickers: FC<TrackQuickPickersProps> = ({
     pluginSettings?.subtitleSize?.locked,
     onSubtitleDelayChange,
     subtitleDelay,
+    onOpenSubtitleSearch,
     t,
   ]);
 

@@ -1,5 +1,8 @@
 import ExpoModulesCore
 import CoreMedia
+#if os(iOS)
+import UIKit
+#endif
 import VideoToolbox
 
 public class MpvPlayerModule: Module {
@@ -47,6 +50,28 @@ public class MpvPlayerModule: Module {
     // Defines a JavaScript synchronous function that runs the native code on the JavaScript thread.
     Function("hello") {
       return "Hello from MPV Player! 👋"
+    }
+
+    Function("getBatteryStatus") { () -> [String: Any]? in
+      #if os(iOS) && !targetEnvironment(macCatalyst)
+      let readStatus = { () -> [String: Any]? in
+        let device = UIDevice.current
+        if !device.isBatteryMonitoringEnabled {
+          device.isBatteryMonitoringEnabled = true
+        }
+        let level = device.batteryLevel
+        guard level >= 0 else { return nil }
+        let percent = max(0, min(100, Int((level * 100).rounded())))
+        let isCharging = device.batteryState == .charging || device.batteryState == .full
+        return ["percent": percent, "isCharging": isCharging]
+      }
+      if Thread.isMainThread {
+        return readStatus()
+      }
+      return DispatchQueue.main.sync(execute: readStatus)
+      #else
+      return nil
+      #endif
     }
 
     /// Whether this device has a hardware AV1 decoder.
@@ -292,6 +317,22 @@ public class MpvPlayerModule: Module {
       
       AsyncFunction("getCurrentAudioTrack") { (view: MpvPlayerView, promise: Promise) in
         view.getCurrentAudioTrack { promise.resolve($0) }
+      }
+
+      AsyncFunction("setAudioDelay") { (view: MpvPlayerView, seconds: Double) in
+        view.setAudioDelay(seconds)
+      }
+
+      AsyncFunction("setVolumeBoost") { (view: MpvPlayerView, percent: Int) in
+        view.setVolumeBoost(percent)
+      }
+
+      AsyncFunction("setDialogueBoost") { (view: MpvPlayerView, enabled: Bool) in
+        view.setDialogueBoost(enabled)
+      }
+
+      AsyncFunction("setMonoDownmix") { (view: MpvPlayerView, enabled: Bool) in
+        view.setMonoDownmix(enabled)
       }
 
       // Video scaling functions

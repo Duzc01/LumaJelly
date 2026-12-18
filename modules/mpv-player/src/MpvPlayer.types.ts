@@ -193,6 +193,14 @@ export interface MpvPlayerViewRef {
   getAudioTracks: () => Promise<AudioTrack[]>;
   setAudioTrack: (trackId: number) => Promise<void>;
   getCurrentAudioTrack: () => Promise<number>;
+  /** MPV-only audio timing offset in seconds; positive delays audio. */
+  setAudioDelay?: (seconds: number) => Promise<void>;
+  /** Soft volume boost in percent (100 = off, up to 200). */
+  setVolumeBoost?: (percent: number) => Promise<void>;
+  /** Dialogue / voice clarity boost filter toggle. */
+  setDialogueBoost?: (enabled: boolean) => Promise<void>;
+  /** Mono downmix toggle. */
+  setMonoDownmix?: (enabled: boolean) => Promise<void>;
   // Video scaling
   setZoomedToFill: (zoomed: boolean) => Promise<void>;
   isZoomedToFill: () => Promise<boolean>;

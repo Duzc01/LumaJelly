@@ -34,12 +34,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -154,6 +151,7 @@ fun PlayerScreen(
 
                 if (viewModel.canChangeSpeed && viewModel.capabilities.speed) {
                     HillsSpeedPill(
+                        viewModel = viewModel,
                         speed = viewModel.speed,
                         onSpeedChange = { viewModel.setSpeed(it) },
                         modifier = Modifier
@@ -299,8 +297,19 @@ fun PlayerScreen(
             ) {
                 ScrubPreviewPill(
                     positionSec = viewModel.scrubPosition,
-                    durationSec = viewModel.duration
+                    durationSec = viewModel.duration,
+                    deltaSec = viewModel.scrubPosition - viewModel.scrubStartPosition
                 )
+            }
+        }
+
+        // Layer 7c: Double-Tap Play/Pause Feedback Pill
+        viewModel.doubleTapPlayPausePlaying?.let { playing ->
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                DoubleTapPlayPausePill(playing = playing)
             }
         }
 
@@ -388,6 +397,7 @@ fun PlayerScreen(
 
 @Composable
 private fun HillsSpeedPill(
+    viewModel: PlayerViewModel,
     speed: Double,
     onSpeedChange: (Double) -> Unit,
     modifier: Modifier = Modifier,
@@ -432,7 +442,10 @@ private fun HillsSpeedPill(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .clickable { menuExpanded = true }
+                    .clickable {
+                        menuExpanded = true
+                        viewModel.menuInteractionStarted()
+                    }
                     .padding(vertical = 3.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -469,11 +482,14 @@ private fun HillsSpeedPill(
             }
         }
 
-        DropdownMenu(
+        HillsDropdownMenu(
             expanded = menuExpanded,
-            onDismissRequest = { menuExpanded = false },
-            containerColor = PlayerSurfaceDark
+            onDismissRequest = {
+                menuExpanded = false
+                viewModel.scheduleAutoHide()
+            }
         ) {
+            PopoverSectionHeader(viewModel.strings.get("speed", "Speed"))
             presets.forEach { preset ->
                 val selected = kotlin.math.abs(speed - preset) < 0.01
                 val presetLabel = if (preset % 1.0 == 0.0 || (preset * 10) % 1.0 == 0.0) {
@@ -481,30 +497,13 @@ private fun HillsSpeedPill(
                 } else {
                     String.format(Locale.US, "%.2f×", preset)
                 }
-                DropdownMenuItem(
-                    text = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = presetLabel,
-                                color = if (selected) PlayerAccentColor else PlayerTextPrimary,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-                            )
-                            if (selected) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = PlayerAccentColor,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-                    },
+                PopoverActionRow(
+                    label = presetLabel,
+                    selected = selected,
                     onClick = {
                         onSpeedChange(preset)
                         menuExpanded = false
+                        viewModel.scheduleAutoHide()
                     }
                 )
             }

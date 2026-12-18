@@ -1178,11 +1178,15 @@ class NativePlayerSession(
         viewModel.followCast()
         viewModel.onOutputSheetRequested = { anchor ->
             OutputPickerPresenter.strings = OutputPickerStrings(viewModel.uiOptions.outputPickerStrings)
+            viewModel.notifyOutputSheetOpened()
             OutputPickerPresenter.present(
                 activity,
                 anchor,
                 playingHere = viewModel.metadata?.title,
                 onHandOff = { viewModel.requestCastHandOff() },
+                dlnaDevices = OutputPickerPresenter.cachedDlnaDevices,
+                onDlnaCast = { deviceId -> viewModel.requestDlnaCast(deviceId) },
+                onDlnaRemote = { deviceId -> viewModel.requestDlnaRemote(deviceId) },
             ) {
                 activity.startActivity(
                     Intent(activity, CastExpandedControllerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

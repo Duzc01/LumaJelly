@@ -92,6 +92,7 @@ public class NativePlayerModule: Module {
 			"onEpisodeSelected", "onPlaybackEnded", "onDismiss",
 			"onSubtitleSearchRequested", "onSubtitleDownloadRequested",
 			"onSkipIntroOutroChanged", "onMuteStateChanged", "onSyncPlayAction", "onCastHandOffRequested",
+			"onOutputSheetOpened", "onDlnaAction",
 			"onPlayHereRequested", "onTechnicalInfoRequested", "onTechnicalInfoClosed"
 		)
 

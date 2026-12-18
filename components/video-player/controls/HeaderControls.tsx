@@ -3,6 +3,7 @@ import type {
   BaseItemDto,
   ChapterInfo,
 } from "@jellyfin/sdk/lib/generated-client";
+import { requireOptionalNativeModule } from "expo";
 import { type FC, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
@@ -56,6 +57,9 @@ interface HeaderControlsProps {
   onOpenSubtitleScale?: () => void;
   onOpenSkipIntroOutro?: () => void;
   skipIntroOutroBadge?: string;
+  sleepTimerMinutes?: number | null;
+  onSetSleepTimer?: (minutes: number) => void;
+  onCancelSleepTimer?: () => void;
   getTechnicalInfo?: () => Promise<TechnicalInfo>;
   fallbackBitrate?: number | null;
   playMethod?: "DirectPlay" | "DirectStream" | "Transcode";
@@ -107,12 +111,15 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
   playbackSpeed: _playbackSpeed = 1.0,
   setPlaybackSpeed: _setPlaybackSpeed,
   subtitleDelay = 0,
-  onSubtitleDelayChange,
+  onSubtitleDelayChange: _onSubtitleDelayChange,
   showTechnicalInfo = false,
   onToggleTechnicalInfo,
-  onOpenSubtitleScale,
+  onOpenSubtitleScale: _onOpenSubtitleScale,
   onOpenSkipIntroOutro,
   skipIntroOutroBadge,
+  sleepTimerMinutes = null,
+  onSetSleepTimer,
+  onCancelSleepTimer,
   getTechnicalInfo,
   fallbackBitrate,
   playMethod,
@@ -130,14 +137,39 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
   const { orientation, lockOrientation } = useOrientation();
   const [isTogglingOrientation, setIsTogglingOrientation] = useState(false);
   const [clock, setClock] = useState(formatClock);
+  const [battery, setBattery] = useState<{
+    percent: number;
+    isCharging: boolean;
+  } | null>(null);
   const [throughputText, setThroughputText] = useState<string | null>(() =>
     formatThroughput(null, fallbackBitrate),
   );
 
   useEffect(() => {
     if (!showControls) return;
+    const readBattery = () => {
+      try {
+        const mpv = requireOptionalNativeModule<{
+          getBatteryStatus?: () => {
+            percent: number;
+            isCharging: boolean;
+          } | null;
+        }>("MpvPlayer");
+        const next =
+          typeof mpv?.getBatteryStatus === "function"
+            ? (mpv.getBatteryStatus() ?? null)
+            : null;
+        setBattery(next);
+      } catch {
+        setBattery(null);
+      }
+    };
     setClock(formatClock());
-    const interval = setInterval(() => setClock(formatClock()), 15_000);
+    readBattery();
+    const interval = setInterval(() => {
+      setClock(formatClock());
+      readBattery();
+    }, 15_000);
     return () => clearInterval(interval);
   }, [showControls]);
 
@@ -226,6 +258,30 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
           {throughputText && (
             <Text style={styles.throughputText}>{throughputText}</Text>
           )}
+          {battery && (
+            <View style={styles.batteryRow} testID='header-battery-status'>
+              <Ionicons
+                name={
+                  battery.isCharging
+                    ? "battery-charging"
+                    : battery.percent <= 20
+                      ? "battery-dead"
+                      : battery.percent <= 60
+                        ? "battery-half"
+                        : "battery-full"
+                }
+                size={13}
+                color={
+                  battery.isCharging
+                    ? "#4ADE80"
+                    : battery.percent <= 15
+                      ? "#F87171"
+                      : "rgba(245, 247, 250, 0.82)"
+                }
+              />
+              <Text style={styles.batteryText}>{battery.percent}%</Text>
+            </View>
+          )}
         </View>
       </View>
       <View style={styles.barRow}>
@@ -280,13 +336,13 @@ export const HeaderControls: FC<HeaderControlsProps> = ({
           {showMoreMenu && (
             <View pointerEvents='auto'>
               <DropdownView
-                subtitleDelay={subtitleDelay}
-                onSubtitleDelayChange={onSubtitleDelayChange}
                 showTechnicalInfo={showTechnicalInfo}
                 onToggleTechnicalInfo={onToggleTechnicalInfo}
-                onOpenSubtitleScale={onOpenSubtitleScale}
                 onOpenSkipIntroOutro={onOpenSkipIntroOutro}
                 skipIntroOutroBadge={skipIntroOutroBadge}
+                sleepTimerMinutes={sleepTimerMinutes}
+                onSetSleepTimer={onSetSleepTimer}
+                onCancelSleepTimer={onCancelSleepTimer}
                 onStartPictureInPicture={
                   !Platform.isTV ? startPictureInPicture : undefined
                 }
@@ -381,6 +437,17 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   throughputText: {
+    color: "rgba(245, 247, 250, 0.78)",
+    fontSize: 11,
+    fontWeight: "500",
+    fontVariant: ["tabular-nums"],
+  },
+  batteryRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+  },
+  batteryText: {
     color: "rgba(245, 247, 250, 0.78)",
     fontSize: 11,
     fontWeight: "500",

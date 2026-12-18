@@ -19,6 +19,8 @@ declare class MpvPlayerModule extends NativeModule<MpvPlayerModuleEvents> {
    * native method is absent.
    */
   setImmersiveMode?: (enabled: boolean) => void;
+  /** Returns current device battery status on mobile, or null on TV/unsupported platforms. */
+  getBatteryStatus?: () => { percent: number; isCharging: boolean } | null;
 }
 
 // This call loads the native module object from the JSI.

@@ -137,9 +137,13 @@ final class NativePlayerSession: PresentedPlayer {
 			guard let viewModel else { return }
 			let presenter = OutputPickerPresenter.shared
 			presenter.strings = OutputPickerStrings(viewModel.outputPickerStrings)
+			viewModel.notifyOutputSheetOpened()
 			presenter.present(
 				anchor: anchor, playingHere: viewModel.metadata?.title,
-				onHandOff: { [weak viewModel] in viewModel?.requestCastHandOff() }
+				dlnaDevices: presenter.cachedDlnaDevices,
+				onHandOff: { [weak viewModel] in viewModel?.requestCastHandOff() },
+				onDlnaCast: { [weak viewModel] deviceId in viewModel?.requestDlnaCast(deviceId: deviceId) },
+				onDlnaRemote: { [weak viewModel] deviceId in viewModel?.requestDlnaRemote(deviceId: deviceId) }
 			) {
 				GCKCastContext.sharedInstance().presentDefaultExpandedMediaControls()
 			}

@@ -24,6 +24,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { AppState, BackHandler, Platform } from "react-native";
 import { SystemBars } from "react-native-edge-to-edge";
+import { DlnaCastSheet } from "@/components/cast/DlnaCastSheet";
 import {
   PlaybackSpeedScope,
   updatePlaybackSpeedSettings,
@@ -41,6 +42,7 @@ import {
   PROGRESS_REPORT_INTERVAL,
   SUBTITLE_BACKGROUND_PER_SUBTITLE_MS,
 } from "@/constants/Playback";
+import { useDlnaCast } from "@/hooks/useDlnaCast";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { useOrientation } from "@/hooks/useOrientation";
 import { usePlaybackManager } from "@/hooks/usePlaybackManager";
@@ -83,8 +85,10 @@ import {
 } from "@/modules/mpv-player";
 import {
   castClientFor,
+  onOutputPickerDismissed,
   remoteTarget,
   showExpandedControls,
+  updateOutputPickerDlnaDevices,
 } from "@/modules/mpv-player/src/cast";
 // The TV-safe wrapper, NOT expo-screen-orientation directly: the native
 // module is absent from TV binaries and a top-level import crashes on launch.
@@ -595,7 +599,61 @@ const NativePlayerProviderInner: React.FC<{
   // Play mid-swap, fast taps) can interleave — only the newest may commit.
   const playRequestTokenRef = useRef(0);
   const [activeItem, setActiveItem] = useState<BaseItemDto | null>(null);
+  const [activeDlnaContext, setActiveDlnaContext] = useState<{
+    item: BaseItemDto | null;
+    streamUrl: string | null;
+    mediaSource: NativeSession["stream"]["mediaSource"] | null;
+    offline: boolean;
+  }>({
+    item: null,
+    streamUrl: null,
+    mediaSource: null,
+    offline: false,
+  });
   const [isActive, setIsActive] = useState(false);
+  const outputSheetOpenRef = useRef(false);
+  const dlnaPositionOverrideTicksRef = useRef<number | null>(null);
+  const dlnaCast = useDlnaCast({
+    api,
+    item: activeDlnaContext.item,
+    streamUrl: activeDlnaContext.streamUrl,
+    mediaSource: activeDlnaContext.mediaSource,
+    offline: activeDlnaContext.offline,
+    getSessionPositionTicks: () => {
+      const override = dlnaPositionOverrideTicksRef.current;
+      if (override !== null) return override;
+      const session = sessionRef.current;
+      return session ? msToTicks(session.positionMs) : 0;
+    },
+    pause: () => {
+      void nativePlayerPause();
+    },
+    setPlaying: () => {},
+  });
+  const dlnaCastRef = useRef(dlnaCast);
+  dlnaCastRef.current = dlnaCast;
+
+  useEffect(() => {
+    const subscription = onOutputPickerDismissed(() => {
+      if (!outputSheetOpenRef.current) return;
+      outputSheetOpenRef.current = false;
+      dlnaCastRef.current.stopDiscovery();
+    });
+    return () => subscription.remove();
+  }, []);
+
+  const dlnaDevices = dlnaCast.devices;
+  const dlnaActiveId = dlnaCast.activeDevice?.id ?? null;
+  useEffect(() => {
+    if (!outputSheetOpenRef.current) return;
+    void updateOutputPickerDlnaDevices(
+      dlnaDevices.map((device) => ({
+        id: device.id,
+        name: device.name,
+        connected: device.id === dlnaActiveId,
+      })),
+    ).catch(() => {});
+  }, [dlnaDevices, dlnaActiveId]);
   const nativePipRef = useRef(false);
   // How the last session's player closed, for a request that was meant to
   // swap into it (beginSession).
@@ -1703,6 +1761,12 @@ const NativePlayerProviderInner: React.FC<{
       }
       session.committed = true;
       setActiveItem(session.item);
+      setActiveDlnaContext({
+        item: session.item,
+        streamUrl: session.stream.url,
+        mediaSource: session.stream.mediaSource,
+        offline: session.offline,
+      });
       setIsActive(true);
       // Empty the legacy single-slot state before playback starts: it is
       // still read by hooks/useWebsockets, and a stale coalesced "Stop" or
@@ -1875,6 +1939,10 @@ const NativePlayerProviderInner: React.FC<{
         sessionRef.current = null;
         setActiveItem(null);
         setIsActive(false);
+        if (outputSheetOpenRef.current) {
+          outputSheetOpenRef.current = false;
+          dlnaCastRef.current.stopDiscovery();
+        }
         // Not after the reports: they can wait for their timeout, and a JS
         // player that holds the count meanwhile would have it released.
         holdInactivity(false);
@@ -3040,6 +3108,94 @@ const NativePlayerProviderInner: React.FC<{
           });
         },
       ),
+      addNativePlayerListener("onOutputSheetOpened", () => {
+        const controller = dlnaCastRef.current;
+        if (!controller.canDlna) return;
+        outputSheetOpenRef.current = true;
+        controller.startDiscovery();
+        void updateOutputPickerDlnaDevices(
+          controller.devices.map((device) => ({
+            id: device.id,
+            name: device.name,
+            connected: device.id === controller.activeDevice?.id,
+          })),
+        ).catch(() => {});
+      }),
+      addNativePlayerListener(
+        "onDlnaAction",
+        ({ action, deviceId, positionSec, itemId, wasPlaying = true }) => {
+          const controller = dlnaCastRef.current;
+          const session = sessionRef.current;
+          if (!session) return;
+          if (action === "remote") {
+            const token = playRequestTokenRef.current;
+            const choice = currentPlayChoice();
+            void dismissNativePlayer()
+              .catch(() => {})
+              .then(() => {
+                if (
+                  token !== playRequestTokenRef.current ||
+                  !isLatestPlayChoice(choice)
+                ) {
+                  return;
+                }
+                controller.openRemoteSheet();
+              });
+            return;
+          }
+          if (itemId && session.item.Id !== itemId) {
+            if (wasPlaying) void nativePlayerPlay();
+            return;
+          }
+          const device = controller.devices.find(
+            (candidate) => candidate.id === deviceId,
+          );
+          if (!device || syncRef.current.enabled) {
+            if (wasPlaying) void nativePlayerPlay();
+            return;
+          }
+          dlnaPositionOverrideTicksRef.current =
+            typeof positionSec === "number" && Number.isFinite(positionSec)
+              ? msToTicks(positionSec * 1000)
+              : msToTicks(session.positionMs);
+          const token = playRequestTokenRef.current;
+          const choice = currentPlayChoice();
+          void controller
+            .castToDevice(device)
+            .then(() => {
+              dlnaPositionOverrideTicksRef.current = null;
+              if (
+                sessionRef.current !== session ||
+                token !== playRequestTokenRef.current ||
+                !isLatestPlayChoice(choice)
+              ) {
+                return;
+              }
+              void dismissNativePlayer()
+                .catch(() => {})
+                .then(() => {
+                  if (
+                    token !== playRequestTokenRef.current ||
+                    !isLatestPlayChoice(choice)
+                  ) {
+                    return;
+                  }
+                  controller.openRemoteSheet();
+                });
+            })
+            .catch((error) => {
+              dlnaPositionOverrideTicksRef.current = null;
+              const message =
+                error instanceof Error
+                  ? error.message
+                  : t("player.dlna.load_failed");
+              void nativePlayerShowNotice(message);
+              if (wasPlaying && sessionRef.current === session) {
+                void nativePlayerPlay();
+              }
+            });
+        },
+      ),
     ];
 
     // Listeners replaced while a stall lasts: the cleanup stopped looking at
@@ -3312,6 +3468,10 @@ const NativePlayerProviderInner: React.FC<{
       {isActive && Platform.OS === "android" && Platform.isTV && (
         <SystemBars hidden />
       )}
+      <DlnaCastSheet
+        controller={dlnaCast}
+        title={activeDlnaContext.item?.Name ?? ""}
+      />
     </NativePlayerContext.Provider>
   );
 };

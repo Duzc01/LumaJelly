@@ -1,7 +1,10 @@
 package expo.modules.mpvplayer
 
+import android.content.Intent
+import android.content.IntentFilter
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
+import android.os.BatteryManager
 import android.os.Build
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -40,6 +43,20 @@ class MpvPlayerModule : Module() {
             } else {
                 ImmersiveModeController.disable(activity)
             }
+        }
+
+        Function("getBatteryStatus") {
+            val context = appContext.reactContext ?: return@Function null
+            val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                ?: return@Function null
+            val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+            val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+            if (level < 0 || scale <= 0) return@Function null
+            val percent = ((level * 100f) / scale).toInt().coerceIn(0, 100)
+            val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+            val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                status == BatteryManager.BATTERY_STATUS_FULL
+            mapOf("percent" to percent, "isCharging" to isCharging)
         }
 
         // Enables the module to be used as a native view.
@@ -264,6 +281,22 @@ class MpvPlayerModule : Module() {
 
             AsyncFunction("getCurrentAudioTrack") { view: MpvPlayerView ->
                 view.getCurrentAudioTrack()
+            }
+
+            AsyncFunction("setAudioDelay") { view: MpvPlayerView, seconds: Double ->
+                view.setAudioDelay(seconds)
+            }
+
+            AsyncFunction("setVolumeBoost") { view: MpvPlayerView, percent: Int ->
+                view.setVolumeBoost(percent)
+            }
+
+            AsyncFunction("setDialogueBoost") { view: MpvPlayerView, enabled: Boolean ->
+                view.setDialogueBoost(enabled)
+            }
+
+            AsyncFunction("setMonoDownmix") { view: MpvPlayerView, enabled: Boolean ->
+                view.setMonoDownmix(enabled)
             }
 
             // Video scaling functions

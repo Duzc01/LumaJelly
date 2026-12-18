@@ -668,6 +668,22 @@ class MpvPlayerView(context: Context, appContext: AppContext) : ExpoView(context
         return renderer?.getCurrentAudioTrack() ?: 0
     }
 
+    fun setAudioDelay(seconds: Double) {
+        renderer?.setAudioDelay(seconds)
+    }
+
+    fun setVolumeBoost(percent: Int) {
+        renderer?.setVolumeBoost(percent)
+    }
+
+    fun setDialogueBoost(enabled: Boolean) {
+        renderer?.setDialogueBoost(enabled)
+    }
+
+    fun setMonoDownmix(enabled: Boolean) {
+        renderer?.setMonoDownmix(enabled)
+    }
+
     // MARK: - Video Scaling
 
     private var _isZoomedToFill: Boolean = false

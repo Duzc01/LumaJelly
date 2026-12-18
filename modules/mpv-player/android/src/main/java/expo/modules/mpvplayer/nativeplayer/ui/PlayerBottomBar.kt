@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.FormatListBulleted
@@ -78,6 +79,8 @@ import expo.modules.mpvplayer.nativeplayer.PlayerViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /** The timeline runs left to right in every language: the bar's touch reads its x from the left edge, and a
@@ -147,41 +150,86 @@ private fun BottomBarContent(
         if (showsChromeRow) {
             val title = viewModel.metadata?.title
             val subtitle = viewModel.metadata?.subtitle
-            if (!title.isNullOrBlank() || currentChapter?.name != null) {
+            val sleepEndMs = viewModel.sleepTimerEndDate
+            var sleepRemainingMin by remember(sleepEndMs) {
+                mutableStateOf(
+                    sleepEndMs?.let {
+                        ceil(((it - System.currentTimeMillis()).coerceAtLeast(0L)) / 60_000.0).toInt().coerceAtLeast(1)
+                    }
+                )
+            }
+            LaunchedEffect(sleepEndMs) {
+                if (sleepEndMs == null) {
+                    sleepRemainingMin = null
+                    return@LaunchedEffect
+                }
+                while (true) {
+                    val remainingMs = (sleepEndMs - System.currentTimeMillis()).coerceAtLeast(0L)
+                    sleepRemainingMin = ceil(remainingMs / 60_000.0).toInt().coerceAtLeast(1)
+                    if (remainingMs == 0L) break
+                    delay(15_000L)
+                }
+            }
+            if (!title.isNullOrBlank() || currentChapter?.name != null || sleepRemainingMin != null) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (!title.isNullOrBlank()) {
-                        Text(
-                            text = title,
-                            color = PlayerTextPrimary,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (!title.isNullOrBlank()) {
+                            Text(
+                                text = title,
+                                color = PlayerTextPrimary,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                        }
+                        if (!subtitle.isNullOrBlank()) {
+                            Text(
+                                text = subtitle,
+                                color = PlayerTextPrimary.copy(alpha = 0.68f),
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        currentChapter?.name?.let { chName ->
+                            Text(
+                                text = "· $chName",
+                                color = PlayerTextPrimary.copy(alpha = 0.65f),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
-                    if (!subtitle.isNullOrBlank()) {
-                        Text(
-                            text = subtitle,
-                            color = PlayerTextPrimary.copy(alpha = 0.68f),
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    currentChapter?.name?.let { chName ->
-                        Text(
-                            text = "· $chName",
-                            color = PlayerTextPrimary.copy(alpha = 0.65f),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    sleepRemainingMin?.let { mins ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Bedtime,
+                                contentDescription = null,
+                                tint = PlayerTextSecondary,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = "${mins}m",
+                                color = PlayerTextSecondary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(4.dp))
