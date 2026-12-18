@@ -199,7 +199,7 @@ const episodeListing = async (
       episodes,
       index,
       startPositionTicks: play.positionTicks,
-      autoPlayNextEpisode: settings?.autoPlayNextEpisode ?? false,
+      autoPlayNextEpisode: settings?.autoPlayNextEpisode !== false,
       preset: settings?.stillWatchingPreset,
     });
     return { episodes, queue };

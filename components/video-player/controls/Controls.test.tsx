@@ -12,13 +12,18 @@ import {
 import type { SharedValue } from "react-native-reanimated";
 import { Controls } from "@/components/video-player/controls/Controls";
 import { Controls as TVControls } from "@/components/video-player/controls/Controls.tv";
-import { JotaiQueryWrapper } from "@/test-utils/queryWrapper";
+import {
+  createPerfWrapper,
+  JotaiQueryWrapper,
+} from "@/test-utils/queryWrapper";
 import { makeSharedValue } from "@/test-utils/reanimated";
+import { settingsAtom } from "@/utils/atoms/settings";
 import { tvSubtitleModalAtom } from "@/utils/atoms/tvSubtitleModal";
 import { store } from "@/utils/store";
 
 let mockParams: Record<string, string> = {};
 const mockSetParams = jest.fn();
+const mockReplace = jest.fn();
 let mockNextItem: BaseItemDto | null = null;
 let mockHeaderProps: any = null;
 let mockOffline = true;
@@ -77,7 +82,7 @@ jest.mock("@/hooks/useAppRouter", () => ({
   __esModule: true,
   default: () => ({
     setParams: mockSetParams,
-    replace: jest.fn(),
+    replace: mockReplace,
     push: jest.fn(),
     back: jest.fn(),
   }),
@@ -231,6 +236,8 @@ beforeEach(() => {
   mockDownloadedItem = null;
   mockDownloads = {};
   mockNextItem = episode("ep2");
+  mockSetParams.mockClear();
+  mockReplace.mockClear();
 });
 
 test("TV can turn off subtitles before the track list is ready", async () => {
@@ -408,6 +415,141 @@ describe("Controls, moving to the next episode", () => {
           subtitleIndex: "4",
         }),
       );
+    });
+  });
+
+  describe("playbackEnded autoplay fallback", () => {
+    test("mobile Controls auto-advances once on playbackEnded even with >1s remaining", async () => {
+      mockParams = { itemId: "ep1", bitrateValue: "", playbackPosition: "" };
+      const rendered = await render(
+        <Controls
+          item={episode("ep1") as any}
+          mediaSource={release("ep1-source") as any}
+          isPlaying={true}
+          isBuffering={false}
+          showControls={false}
+          setShowControls={() => {}}
+          togglePlay={() => {}}
+          play={() => {}}
+          pause={() => {}}
+          seek={() => {}}
+          progress={makeSharedValue(60_000) as any}
+          isSeeking={makeSharedValue(false) as any}
+          cacheProgress={makeSharedValue(0) as any}
+          playbackEnded={true}
+        />,
+        { wrapper: JotaiQueryWrapper },
+      );
+
+      await waitFor(() => expect(mockSetParams).toHaveBeenCalledTimes(1));
+      expect(mockSetParams).toHaveBeenCalledWith(
+        expect.objectContaining({ itemId: "ep2" }),
+      );
+
+      await rendered.rerender(
+        <Controls
+          item={episode("ep1") as any}
+          mediaSource={release("ep1-source") as any}
+          isPlaying={false}
+          isBuffering={false}
+          showControls={false}
+          setShowControls={() => {}}
+          togglePlay={() => {}}
+          play={() => {}}
+          pause={() => {}}
+          seek={() => {}}
+          progress={makeSharedValue(60_000) as any}
+          isSeeking={makeSharedValue(false) as any}
+          cacheProgress={makeSharedValue(0) as any}
+          playbackEnded={true}
+        />,
+      );
+      expect(mockSetParams).toHaveBeenCalledTimes(1);
+    });
+
+    test("mobile Controls respects autoPlayNextEpisode=false on playbackEnded", async () => {
+      const { Wrapper } = createPerfWrapper((seeded) => {
+        seeded.set(settingsAtom, { autoPlayNextEpisode: false });
+      });
+      mockParams = { itemId: "ep1", bitrateValue: "", playbackPosition: "" };
+      await render(
+        <Controls
+          item={episode("ep1") as any}
+          mediaSource={release("ep1-source") as any}
+          isPlaying={true}
+          isBuffering={false}
+          showControls={false}
+          setShowControls={() => {}}
+          togglePlay={() => {}}
+          play={() => {}}
+          pause={() => {}}
+          seek={() => {}}
+          progress={makeSharedValue(60_000) as any}
+          isSeeking={makeSharedValue(false) as any}
+          cacheProgress={makeSharedValue(0) as any}
+          playbackEnded={true}
+        />,
+        { wrapper: Wrapper },
+      );
+
+      await act(async () => {});
+      expect(mockSetParams).not.toHaveBeenCalled();
+    });
+
+    test("TV Controls auto-advances on playbackEnded only when autoPlayNextEpisode is enabled", async () => {
+      const { Wrapper: EnabledWrapper } = createPerfWrapper((seeded) => {
+        seeded.set(settingsAtom, { autoPlayNextEpisode: true });
+      });
+      mockParams = { itemId: "ep1", bitrateValue: "", playbackPosition: "" };
+      await render(
+        <TVControls
+          item={episode("ep1")}
+          mediaSource={release("ep1-source")}
+          isPlaying={true}
+          showControls={false}
+          setShowControls={() => {}}
+          togglePlay={() => {}}
+          play={() => {}}
+          pause={() => {}}
+          seek={() => {}}
+          progress={makeSharedValue(60_000) as unknown as SharedValue<number>}
+          isSeeking={makeSharedValue(false) as unknown as SharedValue<boolean>}
+          cacheProgress={makeSharedValue(0) as unknown as SharedValue<number>}
+          playbackEnded={true}
+        />,
+        { wrapper: EnabledWrapper },
+      );
+
+      await waitFor(() => expect(mockReplace).toHaveBeenCalledTimes(1));
+      expect(mockReplace).toHaveBeenCalledWith(
+        expect.stringContaining("itemId=ep2"),
+      );
+
+      mockReplace.mockClear();
+      const { Wrapper: DisabledWrapper } = createPerfWrapper((seeded) => {
+        seeded.set(settingsAtom, { autoPlayNextEpisode: false });
+      });
+      await render(
+        <TVControls
+          item={episode("ep1")}
+          mediaSource={release("ep1-source")}
+          isPlaying={true}
+          showControls={false}
+          setShowControls={() => {}}
+          togglePlay={() => {}}
+          play={() => {}}
+          pause={() => {}}
+          seek={() => {}}
+          progress={makeSharedValue(60_000) as unknown as SharedValue<number>}
+          isSeeking={makeSharedValue(false) as unknown as SharedValue<boolean>}
+          cacheProgress={makeSharedValue(0) as unknown as SharedValue<number>}
+          playbackEnded={true}
+        />,
+        { wrapper: DisabledWrapper },
+      );
+
+      await act(async () => {});
+      expect(mockReplace).not.toHaveBeenCalled();
     });
   });
 });

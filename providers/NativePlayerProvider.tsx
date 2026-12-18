@@ -880,12 +880,14 @@ const NativePlayerProviderInner: React.FC<{
   const previousItemRef = useRef<BaseItemDto | null>(
     playbackManager.previousItem,
   );
+  const activeItemIdRef = useRef<string | undefined>(activeItem?.Id);
   useEffect(() => {
     saveLocalProgressRef.current = playbackManager.saveLocalPlaybackProgress;
     reportRemoteProgressRef.current =
       playbackManager.reportRemotePlaybackProgress;
     nextItemRef.current = playbackManager.nextItem;
     previousItemRef.current = playbackManager.previousItem;
+    activeItemIdRef.current = activeItem?.Id;
   });
 
   // Decides where a matched alternate version starts, see
@@ -1115,9 +1117,13 @@ const NativePlayerProviderInner: React.FC<{
   const warmedSubtitleItemIdsRef = useRef(new Set<string>());
 
   const buildNextEpisodePayload = useCallback(
-    (session: NativeSession, next: BaseItemDto): NativePlayerNextEpisode => {
+    (
+      session: NativeSession,
+      next: BaseItemDto,
+      options?: { warmSubtitles?: boolean },
+    ): NativePlayerNextEpisode => {
       const currentSettings = settingsRef.current;
-      const autoplayWanted = currentSettings?.autoPlayNextEpisode ?? false;
+      const autoplayWanted = currentSettings?.autoPlayNextEpisode !== false;
       // The swap attaches sidecars already in the cache at config time and
       // fetches the rest after the player is up; warming now means the next
       // episode's subtitle shows from its first frame instead of a few seconds
@@ -1125,6 +1131,7 @@ const NativePlayerProviderInner: React.FC<{
       const api = apiRef.current;
       // Only the ExoPlayer engine uses this cache (mpv fetches its own sidecars).
       if (
+        options?.warmSubtitles !== false &&
         api &&
         !session.offline &&
         !syncRef.current.enabled &&
@@ -1338,12 +1345,13 @@ const NativePlayerProviderInner: React.FC<{
   useEffect(() => {
     const session = sessionRef.current;
     if (!isActive || !session) return;
+    if (activeItem?.Id !== session.item.Id) return;
     if (syncRef.current.enabled) {
       void updateNativePlayerNextEpisode(null);
       return;
     }
     const next = playbackManager.nextItem;
-    if (next?.Id) {
+    if (next?.Id && next.Id !== session.item.Id) {
       void updateNativePlayerNextEpisode(
         buildNextEpisodePayload(session, next),
       );
@@ -1351,8 +1359,12 @@ const NativePlayerProviderInner: React.FC<{
       void updateNativePlayerNextEpisode(null);
     }
   }, [
+    activeItem?.Id,
     playbackManager.nextItem,
     isActive,
+    sessionVersion,
+    settings?.autoPlayNextEpisode,
+    settings?.stillWatchingPreset,
     buildNextEpisodePayload,
     syncPlay.enabled,
   ]);
@@ -2309,14 +2321,6 @@ const NativePlayerProviderInner: React.FC<{
       ) {
         void deliverPendingSubtitles(session);
       }
-      // A stream swap of the same episode reloads native, which drops the
-      // next-episode payload, and nextItem does not change to push it again.
-      const next = nextItemRef.current;
-      if (previous?.item.Id === session.item.Id && next?.Id) {
-        void updateNativePlayerNextEpisode(
-          buildNextEpisodePayload(session, next),
-        );
-      }
       return true;
     },
     [
@@ -2332,7 +2336,6 @@ const NativePlayerProviderInner: React.FC<{
       clearLastMessage,
       pushSegments,
       pushEpisodeList,
-      buildNextEpisodePayload,
       syncBufferingReporter,
       deliverPendingSubtitles,
       hydrateSessionItem,
@@ -3192,6 +3195,18 @@ const NativePlayerProviderInner: React.FC<{
           void nativePlayerAddExternalSubtitle(session.localSubtitle.path);
           pushTrackMenus(session);
         }
+        if (
+          !syncRef.current.enabled &&
+          activeItemIdRef.current === session.item.Id &&
+          nextItemRef.current?.Id &&
+          nextItemRef.current.Id !== session.item.Id
+        ) {
+          void updateNativePlayerNextEpisode(
+            buildNextEpisodePayload(session, nextItemRef.current, {
+              warmSubtitles: false,
+            }),
+          );
+        }
       }),
 
       addNativePlayerListener("onProgress", (payload) => {
@@ -3436,7 +3451,7 @@ const NativePlayerProviderInner: React.FC<{
           countdownAdvancedRef.current.add(session);
           // Native only counts down on a payload that allowed autoplay, so
           // the prompt has had its say; only autoplay itself may refuse.
-          if (!(currentSettings?.autoPlayNextEpisode ?? false)) {
+          if (currentSettings?.autoPlayNextEpisode === false) {
             void dismissNativePlayer();
             return;
           }
@@ -3910,6 +3925,7 @@ const NativePlayerProviderInner: React.FC<{
     handleMuteChanged,
     evaluateAutoSubtitle,
     playAdjacentItem,
+    buildNextEpisodePayload,
     pushTrackMenus,
     mapEpisodeListItems,
     replaceStream,

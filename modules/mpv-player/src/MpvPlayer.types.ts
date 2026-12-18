@@ -131,6 +131,7 @@ export type MpvPlayerViewProps = {
   onPictureInPictureChange?: (event: {
     nativeEvent: OnPictureInPictureChangePayload;
   }) => void;
+  onPlaybackEnded?: (event: { nativeEvent: Record<string, never> }) => void;
 };
 
 export interface SubtitleStyleConfig {

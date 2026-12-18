@@ -552,7 +552,9 @@ class PlayerViewModel : PlayerEngine.Delegate {
         isLive = config.stream.isLive
         updateSyncPlay(config.syncPlay)
         val newItemId = config.metadata?.itemId
-        if (newItemId == null || newItemId != currentItemId) {
+        val previousItemId = currentItemId ?: metadata?.itemId
+        val sameItem = newItemId != null && newItemId == previousItemId
+        if (!sameItem) {
             countdownCanceled = false
             countdownFired = false
             dismissedSegmentIds.clear()
@@ -565,6 +567,8 @@ class PlayerViewModel : PlayerEngine.Delegate {
             subtitleSearchResults = emptyList()
             subtitleSearchError = null
             downloadingResultId = null
+        }
+        if (!sameItem || currentItemId == null) {
             subtitleSearchLanguage = config.ui.subtitleSearchDefaultLanguage
         }
         currentItemId = newItemId
@@ -576,7 +580,9 @@ class PlayerViewModel : PlayerEngine.Delegate {
         playMethod = config.stream.playMethod
         transcodeReasons = config.stream.transcodeReasons
         chapters = config.chapters.sortedBy { it.startSec }
-        segments = config.segments
+        if (!sameItem || config.segments.isNotEmpty()) {
+            segments = config.segments
+        }
         config.skipIntroOutro?.let { incoming ->
             skipIntroOutro = SkipIntroOutroRecord().apply {
                 skipIntro = incoming.skipIntro
@@ -587,18 +593,24 @@ class PlayerViewModel : PlayerEngine.Delegate {
                 skipMode = if (incoming.skipMode == "auto") "auto" else "ask"
             }
         }
-        nextEpisode = config.nextEpisode
-        episodeList = config.episodeList
-        episodeSeasons = config.episodeSeasons
-        val initialSeasonId = config.episodeSeasons.firstOrNull { it.isCurrent }?.seasonId
-            ?: config.episodeSeasons.firstOrNull()?.seasonId
-        selectedEpisodeSeasonId = initialSeasonId
-        seasonEpisodesById = if (initialSeasonId != null && config.episodeList.isNotEmpty()) {
-            mapOf(initialSeasonId to config.episodeList)
-        } else {
-            emptyMap()
+        if (!sameItem || config.nextEpisode != null || syncPlayActive) {
+            nextEpisode = config.nextEpisode
         }
-        isLoadingSeasonEpisodes = false
+        if (!sameItem || config.episodeList.isNotEmpty()) {
+            episodeList = config.episodeList
+        }
+        if (!sameItem || config.episodeSeasons.isNotEmpty()) {
+            episodeSeasons = config.episodeSeasons
+            val initialSeasonId = config.episodeSeasons.firstOrNull { it.isCurrent }?.seasonId
+                ?: config.episodeSeasons.firstOrNull()?.seasonId
+            selectedEpisodeSeasonId = initialSeasonId
+            seasonEpisodesById = if (initialSeasonId != null && config.episodeList.isNotEmpty()) {
+                mapOf(initialSeasonId to config.episodeList)
+            } else {
+                emptyMap()
+            }
+            isLoadingSeasonEpisodes = false
+        }
         subtitleMenu = config.tracks?.subtitles ?: emptyList()
         audioMenu = config.tracks?.audio ?: emptyList()
         qualityMenu = config.tracks?.quality ?: emptyList()
@@ -719,7 +731,12 @@ class PlayerViewModel : PlayerEngine.Delegate {
 
     fun updateNextEpisode(next: NextEpisodeRecord?) {
         nextEpisode = next
-        checkSegmentsAndCountdown(displayPosition)
+        if (next == null || next.countdownSeconds <= 0.0) {
+            cancelCountdown()
+            countdownRemaining = null
+        } else {
+            checkSegmentsAndCountdown(displayPosition)
+        }
         // The media session offers Next from it. Published only with the next
         // pause or seek, a next episode that came mid-playback left the lock
         // screen and a headset without Next for the rest of the episode.
@@ -911,7 +928,10 @@ class PlayerViewModel : PlayerEngine.Delegate {
     }
 
     fun playLocal() {
-        isSwitchingItem = false
+        if (isSwitchingItem) {
+            isSwitchingItem = false
+            countdownFired = false
+        }
         engine?.play()
     }
 
@@ -1451,12 +1471,18 @@ class PlayerViewModel : PlayerEngine.Delegate {
 
         val remaining = duration - pos
         val countdownSecs = next.countdownSeconds
-        val shouldArm = countdownSecs > 0 && remaining <= countdownSecs && remaining > 0
+        val shouldArm = countdownSecs > 0 && duration > 0 && pos > 0 && remaining <= countdownSecs && remaining > 0
 
         if (shouldArm) {
-            if (countdownRemaining == null) {
+            val currentCountdown = countdownRemaining
+            if (currentCountdown == null) {
                 startCountdown(remaining)
+            } else if (remaining < currentCountdown) {
+                countdownRemaining = remaining
             }
+        } else if (countdownRemaining != null) {
+            cancelCountdown()
+            countdownRemaining = null
         }
     }
 
@@ -1464,13 +1490,13 @@ class PlayerViewModel : PlayerEngine.Delegate {
         countdownRemaining = initialSecs
         countdownJob?.cancel()
         countdownJob = scope.launch {
-            var rem = initialSecs
             // The countdown must survive a pause: only tick while playing,
             // but keep the loop alive so it resumes when playback does.
-            while (rem > 0) {
+            while (true) {
                 delay(500L)
                 if (isPlaying) {
-                    rem -= 0.5
+                    val current = countdownRemaining ?: break
+                    val rem = current - 0.5
                     countdownRemaining = max(0.0, rem)
                     if (rem <= 0.0) {
                         fireNextEpisode(reason = "countdown")

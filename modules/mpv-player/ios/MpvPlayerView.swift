@@ -21,6 +21,7 @@ class MpvPlayerView: ExpoView {
 	let onError = EventDispatcher()
 	let onTracksReady = EventDispatcher()
 	let onPictureInPictureChange = EventDispatcher()
+	let onPlaybackEnded = EventDispatcher()
 	#if os(tvOS)
 	private var pendingDisplayCriteria: (mode: HDRMode, fps: Float)?
 	#endif
@@ -365,9 +366,7 @@ extension MpvPlayerView: PlayerEngineDelegate {
 	}
 
 	func engineDidReachEnd(_ engine: TransportEngine) {
-		// EOF is only consumed by the presented native player (auto-advance /
-		// auto-close). The RN-embedded player's JS layer derives end-of-video
-		// from onProgress, so this is intentionally a no-op here.
+		onPlaybackEnded([:])
 	}
 }
 

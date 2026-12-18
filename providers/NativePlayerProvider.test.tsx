@@ -153,7 +153,7 @@ jest.mock("@/modules/mpv-player", () => {
     updateNativePlayerEpisodeList: done,
     updateNativePlayerEpisodeSeasons: jest.fn(async () => undefined),
     updateNativePlayerMetadata: jest.fn(async () => undefined),
-    updateNativePlayerNextEpisode: done,
+    updateNativePlayerNextEpisode: jest.fn(async () => undefined),
     updateNativePlayerSeasonEpisodes: jest.fn(async () => undefined),
     updateNativePlayerSegments: done,
     updateNativePlayerSubtitleSearch: done,
@@ -348,7 +348,10 @@ const mockPlayback = {
   nextItem: mockNextEpisode,
   previousItem: null,
 };
-const mockSettings: { autoBitrateAdapt?: boolean } = {};
+const mockSettings: {
+  autoBitrateAdapt?: boolean;
+  autoPlayNextEpisode?: boolean;
+} = {};
 let mockEngine: "mpv" | "exoplayer" = "mpv";
 const mockDefaultPlaySettings = jest.fn(
   (item: { Id?: string }, ..._rest: unknown[]) => ({
@@ -544,6 +547,7 @@ const nativePlayerMock = jest.requireMock("@/modules/mpv-player") as {
   updateNativePlayerChapters: jest.Mock;
   updateNativePlayerEpisodeSeasons: jest.Mock;
   updateNativePlayerMetadata: jest.Mock;
+  updateNativePlayerNextEpisode: jest.Mock;
   updateNativePlayerSeasonEpisodes: jest.Mock;
   updateNativePlayerTrickplay: jest.Mock;
   updateNativePlayerTrackMenus: jest.Mock;
@@ -701,9 +705,11 @@ beforeEach(() => {
   nativePlayerMock.updateNativePlayerChapters.mockClear();
   nativePlayerMock.updateNativePlayerEpisodeSeasons.mockClear();
   nativePlayerMock.updateNativePlayerMetadata.mockClear();
+  nativePlayerMock.updateNativePlayerNextEpisode.mockClear();
   nativePlayerMock.updateNativePlayerSeasonEpisodes.mockClear();
   nativePlayerMock.updateNativePlayerTrackMenus.mockClear();
   nativePlayerMock.updateNativePlayerTrickplay.mockClear();
+  delete mockSettings.autoPlayNextEpisode;
   api.mock.reset();
   api.mock.onAny().reply(200, {});
   log.logAndCaptureError.mockClear();
@@ -4032,5 +4038,81 @@ describe("immediate native opening and fast episode switches", () => {
     } finally {
       mockPlayback.nextItem = mockNextEpisode;
     }
+  });
+});
+
+describe("next-episode autoplay parity in native player", () => {
+  test("defaults undefined autoPlayNextEpisode to enabled and advances on countdown", async () => {
+    delete mockSettings.autoPlayNextEpisode;
+    await mount();
+    await open("item-1");
+
+    expect(nativePlayerMock.updateNativePlayerNextEpisode).toHaveBeenCalledWith(
+      expect.objectContaining({
+        itemId: "item-2",
+        countdownSeconds: expect.any(Number),
+      }),
+    );
+    const lastPayload =
+      nativePlayerMock.updateNativePlayerNextEpisode.mock.calls.at(-1)?.[0];
+    expect(lastPayload.countdownSeconds).toBeGreaterThan(0);
+
+    await act(async () => {
+      mockNative.emit("onNextEpisodeRequested", {
+        reason: "countdown",
+        positionSec: 120,
+      });
+    });
+    await settle();
+
+    expect(mockNative.loaded).toEqual([
+      expect.stringContaining("/Videos/item-1/"),
+      expect.stringContaining("/Videos/item-2/"),
+    ]);
+    expect(mockNative.session).not.toBeNull();
+  });
+
+  test("re-syncs nextEpisode on onLoad after stream start", async () => {
+    await mount();
+    await open("item-1");
+    nativePlayerMock.updateNativePlayerNextEpisode.mockClear();
+
+    await act(async () => {
+      mockNative.emit("onLoad", {
+        url: mockNative.loaded[mockNative.loaded.length - 1],
+      });
+    });
+    await settle();
+
+    expect(nativePlayerMock.updateNativePlayerNextEpisode).toHaveBeenCalledWith(
+      expect.objectContaining({
+        itemId: "item-2",
+      }),
+    );
+  });
+
+  test("pushes countdownSeconds=0 and dismisses when autoPlayNextEpisode is false", async () => {
+    mockSettings.autoPlayNextEpisode = false;
+    await mount();
+    await open("item-1");
+
+    const lastPayload =
+      nativePlayerMock.updateNativePlayerNextEpisode.mock.calls.at(-1)?.[0];
+    expect(lastPayload).toEqual(
+      expect.objectContaining({
+        itemId: "item-2",
+        countdownSeconds: 0,
+      }),
+    );
+
+    await act(async () => {
+      mockNative.emit("onNextEpisodeRequested", {
+        reason: "countdown",
+        positionSec: 120,
+      });
+    });
+    await settle();
+
+    expect(mockNative.session).toBeNull();
   });
 });

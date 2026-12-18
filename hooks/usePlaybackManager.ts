@@ -94,7 +94,7 @@ export const usePlaybackManager = ({
 
   // Adjacent episodes logic
   const { data: adjacentItems } = useQuery({
-    queryKey: ["adjacentItems", item?.Id, item?.SeriesId, isOffline],
+    queryKey: ["adjacentItems", item?.Id, item?.SeriesId, isOffline, user?.Id],
     queryFn: async (): Promise<BaseItemDto[] | null> => {
       if (!item?.SeriesId) {
         return null;
@@ -110,7 +110,9 @@ export const usePlaybackManager = ({
 
       const res = await getShowApi(api).getEpisodes({
         seriesId: item.SeriesId,
+        userId: user?.Id,
         adjacentTo: item.Id,
+        isMissing: false,
         limit: 3,
         fields: ["MediaSources", "MediaStreams", "ParentId"],
       });
@@ -170,8 +172,11 @@ export const usePlaybackManager = ({
       return isNavigable(candidate) ? candidate : null;
     }
     if (!adjacentItems || currentIndex <= 0) return null;
-    const candidate = adjacentItems[currentIndex - 1];
-    return isNavigable(candidate) ? candidate : null;
+    for (let index = currentIndex - 1; index >= 0; index -= 1) {
+      const candidate = adjacentItems[index];
+      if (isNavigable(candidate)) return candidate;
+    }
+    return null;
   }, [
     shuffleActive,
     shuffleQueue,
@@ -189,8 +194,15 @@ export const usePlaybackManager = ({
       return isNavigable(candidate) ? candidate : null;
     }
     if (!adjacentItems || currentIndex < 0) return null;
-    const candidate = adjacentItems[currentIndex + 1];
-    return isNavigable(candidate) ? candidate : null;
+    for (
+      let index = currentIndex + 1;
+      index < adjacentItems.length;
+      index += 1
+    ) {
+      const candidate = adjacentItems[index];
+      if (isNavigable(candidate)) return candidate;
+    }
+    return null;
   }, [
     shuffleActive,
     shuffleQueue,

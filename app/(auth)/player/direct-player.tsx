@@ -215,6 +215,9 @@ export default function DirectPlayerPage() {
   }, []);
   const [isBuffering, setIsBuffering] = useState(true);
   const [isVideoLoaded, setIsVideoLoaded] = useState(false);
+  const [playbackEndedItemId, setPlaybackEndedItemId] = useState<string | null>(
+    null,
+  );
   const [tracksReady, setTracksReady] = useState(false);
   const [hasPlaybackStarted, setHasPlaybackStarted] = useState(false);
   const [currentPlaybackSpeed, setCurrentPlaybackSpeed] = useState(1.0);
@@ -1672,6 +1675,17 @@ export default function DirectPlayerPage() {
 
   const [isMounted, setIsMounted] = useState(false);
 
+  useEffect(() => {
+    setPlaybackEndedItemId(null);
+  }, [itemId]);
+
+  const onPlaybackEnded = useCallback(() => {
+    if (isPlaybackStoppedRef.current) return;
+    if (!item?.Id || item.Id !== itemId || !stream) return;
+    if (item.Id !== currentItemIdRef.current) return;
+    setPlaybackEndedItemId(item.Id);
+  }, [item?.Id, itemId, stream]);
+
   // Add useEffect to handle mounting
   useEffect(() => {
     setIsMounted(true);
@@ -2455,7 +2469,11 @@ export default function DirectPlayerPage() {
                 onProgress={onProgress}
                 onPlaybackStateChange={onPlaybackStateChanged}
                 onPictureInPictureChange={_onPictureInPictureChange}
-                onLoad={() => setIsVideoLoaded(true)}
+                onPlaybackEnded={onPlaybackEnded}
+                onLoad={() => {
+                  setIsVideoLoaded(true);
+                  setPlaybackEndedItemId(null);
+                }}
                 onError={(e: { nativeEvent: MpvOnErrorEventPayload }) => {
                   console.error("Video Error:", e.nativeEvent);
                   Alert.alert(
@@ -2582,6 +2600,9 @@ export default function DirectPlayerPage() {
                   playMethod={playMethod}
                   transcodeReasons={transcodeReasons}
                   downloadedFiles={downloadedFiles}
+                  playbackEnded={Boolean(
+                    item?.Id && playbackEndedItemId === item.Id,
+                  )}
                 />
               ) : (
                 <Controls
@@ -2639,6 +2660,9 @@ export default function DirectPlayerPage() {
                   getTechnicalInfo={getTechnicalInfo}
                   playMethod={playMethod}
                   transcodeReasons={transcodeReasons}
+                  playbackEnded={Boolean(
+                    item?.Id && playbackEndedItemId === item.Id,
+                  )}
                 />
               ))}
             <DlnaCastSheet controller={dlnaCast} title={item?.Name ?? ""} />

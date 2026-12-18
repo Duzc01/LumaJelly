@@ -161,6 +161,7 @@ class ExoPlayerView(context: Context, appContext: AppContext) : ExpoView(context
     val onError by EventDispatcher()
     val onTracksReady by EventDispatcher()
     val onPictureInPictureChange by EventDispatcher()
+    val onPlaybackEnded by EventDispatcher()
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -331,6 +332,7 @@ class ExoPlayerView(context: Context, appContext: AppContext) : ExpoView(context
                         "isPlaying" to false,
                         "isPaused" to true
                     ))
+                    onPlaybackEnded(emptyMap<String, Any>())
                 }
                 Player.STATE_IDLE -> {
                     // no-op

@@ -75,6 +75,7 @@ class MpvPlayerView(context: Context, appContext: AppContext) : ExpoView(context
     val onError by EventDispatcher()
     val onTracksReady by EventDispatcher()
     val onPictureInPictureChange by EventDispatcher()
+    val onPlaybackEnded by EventDispatcher()
 
     private var surfaceView: SurfaceView
     private var renderer: MPVLayerRenderer? = null
@@ -760,6 +761,10 @@ class MpvPlayerView(context: Context, appContext: AppContext) : ExpoView(context
         playbackFailed = true
         mediaPlayback?.updatePlaybackState()
         onError(mapOf("error" to message))
+    }
+
+    override fun onPlaybackEnded() {
+        onPlaybackEnded(emptyMap<String, Any>())
     }
 
     // MARK: - Resume Recovery

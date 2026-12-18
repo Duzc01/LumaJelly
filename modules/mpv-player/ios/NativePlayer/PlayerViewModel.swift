@@ -630,7 +630,9 @@ final class PlayerViewModel: NSObject, ObservableObject {
 		// re-negotiation goes through load() too) and resets only when the
 		// played item actually changes.
 		let newItemId = config.metadata?.itemId
-		if newItemId == nil || newItemId != currentItemId {
+		let previousItemId = currentItemId ?? metadata?.itemId
+		let sameItem = newItemId != nil && newItemId == previousItemId
+		if !sameItem {
 			countdownCanceled = false
 			countdownFired = false
 			dismissedSegmentIds.removeAll()
@@ -647,6 +649,8 @@ final class PlayerViewModel: NSObject, ObservableObject {
 			subtitleSearchResults = []
 			subtitleSearchError = nil
 			downloadingResultId = nil
+		}
+		if !sameItem || currentItemId == nil {
 			subtitleSearchLanguage = config.ui.subtitleSearchDefaultLanguage
 		}
 		currentItemId = newItemId
@@ -654,7 +658,9 @@ final class PlayerViewModel: NSObject, ObservableObject {
 		metadata = config.metadata
 		imageHeaders = config.imageHeaders
 		chapters = config.chapters.sorted { $0.startSec < $1.startSec }
-		segments = config.segments
+		if !sameItem || !config.segments.isEmpty {
+			segments = config.segments
+		}
 		if let incomingSkip = config.skipIntroOutro {
 			var sanitized = SkipIntroOutroRecord()
 			sanitized.skipIntro = incomingSkip.skipIntro
@@ -667,18 +673,24 @@ final class PlayerViewModel: NSObject, ObservableObject {
 		} else {
 			skipIntroOutro = SkipIntroOutroRecord()
 		}
-		nextEpisode = config.nextEpisode
-		episodeList = config.episodeList
-		episodeSeasons = config.episodeSeasons
-		let initialSeasonId = config.episodeSeasons.first(where: \.isCurrent)?.seasonId
-			?? config.episodeSeasons.first?.seasonId
-		selectedEpisodeSeasonId = initialSeasonId
-		if let initialSeasonId, !config.episodeList.isEmpty {
-			seasonEpisodesById = [initialSeasonId: config.episodeList]
-		} else {
-			seasonEpisodesById = [:]
+		if !sameItem || config.nextEpisode != nil || config.syncPlay != nil {
+			nextEpisode = config.nextEpisode
 		}
-		isLoadingSeasonEpisodes = false
+		if !sameItem || !config.episodeList.isEmpty {
+			episodeList = config.episodeList
+		}
+		if !sameItem || !config.episodeSeasons.isEmpty {
+			episodeSeasons = config.episodeSeasons
+			let initialSeasonId = config.episodeSeasons.first(where: \.isCurrent)?.seasonId
+				?? config.episodeSeasons.first?.seasonId
+			selectedEpisodeSeasonId = initialSeasonId
+			if let initialSeasonId, !config.episodeList.isEmpty {
+				seasonEpisodesById = [initialSeasonId: config.episodeList]
+			} else {
+				seasonEpisodesById = [:]
+			}
+			isLoadingSeasonEpisodes = false
+		}
 		subtitleMenu = config.tracks?.subtitles ?? []
 		audioMenu = config.tracks?.audio ?? []
 		qualityMenu = config.tracks?.quality ?? []
@@ -793,6 +805,12 @@ final class PlayerViewModel: NSObject, ObservableObject {
 
 	func updateNextEpisode(_ next: NextEpisodeRecord?) {
 		nextEpisode = next
+		if next == nil || (next?.countdownSeconds ?? 0) <= 0 {
+			cancelCountdownTask()
+			countdownRemaining = nil
+		} else {
+			updateActiveSegment(for: displayPosition)
+		}
 	}
 
 	func updateChapters(_ newChapters: [ChapterRecord]) {
@@ -1719,7 +1737,10 @@ final class PlayerViewModel: NSObject, ObservableObject {
 	}
 
 	func cancelItemTransition() {
-		isSwitchingItem = false
+		if isSwitchingItem {
+			isSwitchingItem = false
+			countdownFired = false
+		}
 	}
 
 	private func beginItemTransition(title: String? = nil, subtitle: String? = nil) {

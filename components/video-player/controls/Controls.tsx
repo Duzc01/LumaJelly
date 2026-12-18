@@ -157,6 +157,7 @@ interface Props {
   playMethod?: "DirectPlay" | "DirectStream" | "Transcode";
   transcodeReasons?: string[];
   onBitrateChange?: (bitrate: string) => void;
+  playbackEnded?: boolean;
 }
 
 const CONTROLS_ANIMATION_CONFIG = {
@@ -221,6 +222,7 @@ export const Controls: FC<Props> = ({
   getTechnicalInfo,
   playMethod,
   transcodeReasons,
+  playbackEnded = false,
 }) => {
   const offline = useOfflineMode();
   const user = useAtomValue(userAtom);
@@ -735,6 +737,7 @@ export const Controls: FC<Props> = ({
   // episode switch today, so this mostly covers the mount itself.
   useEffect(() => {
     stillWatchingArmedRef.current = false;
+    autoAdvancedItemRef.current = null;
     setStillWatchingVisible(false);
   }, [item.Id]);
 
@@ -903,9 +906,45 @@ export const Controls: FC<Props> = ({
   );
 
   // Add a memoized handler for autoplay next episode
+  const autoAdvancedItemRef = useRef<string | null>(null);
   const handleNextEpisodeAutoPlay = useCallback(() => {
+    if (item.Id && autoAdvancedItemRef.current === item.Id) {
+      return;
+    }
+    autoAdvancedItemRef.current = item.Id ?? null;
     goToNextItem({ isAutoPlay: true });
-  }, [goToNextItem]);
+  }, [goToNextItem, item.Id]);
+
+  // Native embedded players emit a genuine EOF even when remainingTime stays
+  // above the 1s heuristic (metadata duration > file duration, >1x speed,
+  // iOS mpv without keep-open, or locked controls hiding the countdown pill).
+  useEffect(() => {
+    if (!playbackEnded || !item.Id) return;
+    if (!autoPlayWanted || stillWatchingVisible) return;
+    const stillWatchingAtEnd = decideStillWatchingOnce(item.Id, () =>
+      isStillWatchingDueAtEnd({
+        preset: settings.stillWatchingPreset,
+        remainingMs: 0,
+        playbackRate: playbackSpeed,
+        tracksInput: true,
+      }),
+    );
+    if (stillWatchingAtEnd) {
+      setStillWatchingVisible(true);
+      pause();
+      return;
+    }
+    handleNextEpisodeAutoPlay();
+  }, [
+    playbackEnded,
+    item.Id,
+    autoPlayWanted,
+    stillWatchingVisible,
+    settings.stillWatchingPreset,
+    playbackSpeed,
+    pause,
+    handleNextEpisodeAutoPlay,
+  ]);
 
   // Add a memoized handler for manual next episode
   const handleNextEpisodeManual = useCallback(() => {

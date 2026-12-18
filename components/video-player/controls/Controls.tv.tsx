@@ -127,6 +127,7 @@ interface Props {
   playMethod?: "DirectPlay" | "DirectStream" | "Transcode";
   transcodeReasons?: string[];
   downloadedFiles?: DownloadedItem[];
+  playbackEnded?: boolean;
 }
 
 const TV_SEEKBAR_HEIGHT = 14;
@@ -258,6 +259,7 @@ export const Controls: FC<Props> = ({
   playMethod,
   transcodeReasons,
   downloadedFiles,
+  playbackEnded = false,
 }) => {
   const typography = useScaledTVTypography();
   const insets = useSafeAreaInsets();
@@ -560,9 +562,9 @@ export const Controls: FC<Props> = ({
   const isCountdownActive = useMemo(() => {
     // An episode has a next item when the series does; anything else only
     // when a play queue holds it, and a queue continues whatever it plays.
-    if (!nextItem) return false;
+    if (!nextItem || settings?.autoPlayNextEpisode === false) return false;
     return remainingTime > 0 && remainingTime <= NEXT_EPISODE_COUNTDOWN_MS;
-  }, [nextItem, remainingTime]);
+  }, [nextItem, remainingTime, settings?.autoPlayNextEpisode]);
 
   // Simple boolean - when skip cards or countdown are visible, they have focus
   const isSkipOrCountdownVisible = useMemo(() => {
@@ -1269,10 +1271,29 @@ export const Controls: FC<Props> = ({
 
   goToNextItemRef.current = goToNextItem;
 
+  const autoAdvancedItemRef = useRef<string | null>(null);
+  useEffect(() => {
+    autoAdvancedItemRef.current = null;
+  }, [item.Id]);
+
   const handleAutoPlayFinish = useCallback(() => {
     if (exitingRef.current) return;
+    if (item.Id && autoAdvancedItemRef.current === item.Id) return;
+    autoAdvancedItemRef.current = item.Id ?? null;
     goToNextItem({ isAutoPlay: true });
-  }, [goToNextItem]);
+  }, [goToNextItem, item.Id]);
+
+  useEffect(() => {
+    if (!playbackEnded || !item.Id) return;
+    if (!nextItem || settings?.autoPlayNextEpisode === false) return;
+    handleAutoPlayFinish();
+  }, [
+    playbackEnded,
+    item.Id,
+    nextItem,
+    settings?.autoPlayNextEpisode,
+    handleAutoPlayFinish,
+  ]);
 
   const topOverlayFocusTarget = skipSegmentRef ?? nextEpisodeRef;
 
