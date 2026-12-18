@@ -71,6 +71,7 @@ jobs:
               - 'components/settings/RemotePlaybackQualitySettings.tsx'
               # The screens the flows find by their test ids.
               - 'components/login/Login.tsx'
+              - 'components/login/LoginFields.tsx'
               # The login through the server's web page, which the login flow drives.
               - 'hooks/useQuickConnect.ts'
               - 'providers/JellyfinProvider.tsx'

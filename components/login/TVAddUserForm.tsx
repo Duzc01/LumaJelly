@@ -6,7 +6,7 @@ import { Text } from "@/components/common/Text";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import { useTVBackPress } from "@/hooks/useTVBackPress";
 import { scaleSize } from "@/utils/scaleSize";
-import { TVInput } from "./TVInput";
+import { LoginFields } from "./LoginFields";
 import { TVSaveAccountToggle } from "./TVSaveAccountToggle";
 
 interface TVAddUserFormProps {
@@ -102,44 +102,17 @@ export const TVAddUserForm: React.FC<TVAddUserFormProps> = ({
           {serverAddress}
         </Text>
 
-        {/* Username Input */}
-        <View
-          style={{
-            marginBottom: scaleSize(24),
-            paddingHorizontal: scaleSize(8),
-          }}
-        >
-          <TVInput
-            placeholder={t("login.username_placeholder")}
-            value={credentials.username}
-            onChangeText={(text) =>
-              setCredentials((prev) => ({ ...prev, username: text }))
-            }
-            autoCapitalize='none'
-            autoCorrect={false}
-            textContentType='username'
-            returnKeyType='next'
-            disabled={isDisabled}
-          />
-        </View>
-
-        {/* Password Input */}
         <View
           style={{
             marginBottom: scaleSize(32),
             paddingHorizontal: scaleSize(8),
           }}
         >
-          <TVInput
-            placeholder={t("login.password_placeholder")}
-            value={credentials.password}
-            onChangeText={(text) =>
-              setCredentials((prev) => ({ ...prev, password: text }))
-            }
-            secureTextEntry
-            autoCapitalize='none'
-            textContentType='password'
-            returnKeyType='done'
+          <LoginFields
+            serverUrl={serverAddress}
+            credentials={credentials}
+            setCredentials={setCredentials}
+            gap={scaleSize(24)}
             disabled={isDisabled}
           />
         </View>

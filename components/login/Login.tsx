@@ -12,6 +12,7 @@ import {
   KeyboardAvoidingView,
   type NativeEventSubscription,
   Platform,
+  ScrollView,
   Switch,
   TouchableOpacity,
   View,
@@ -24,6 +25,7 @@ import { HeaderIcon } from "@/components/common/HeaderIcon";
 import { Input } from "@/components/common/Input";
 import { Text } from "@/components/common/Text";
 import JellyfinServerDiscovery from "@/components/JellyfinServerDiscovery";
+import { LoginFields } from "@/components/login/LoginFields";
 import { QuickConnectCodeModal } from "@/components/login/QuickConnectCodeModal";
 import { PreviousServersList } from "@/components/PreviousServersList";
 import { CustomHeaderSheet } from "@/components/settings/CustomHeaderSheet";
@@ -219,6 +221,7 @@ export const Login: React.FC = () => {
             placement='left'
             variant='text'
             onPress={() => {
+              setCredentials({ username: "", password: "" });
               removeServer();
             }}
             style={{ flexDirection: "row", gap: 4 }}
@@ -429,7 +432,10 @@ export const Login: React.FC = () => {
         style={{ flex: 1 }}
       >
         {api?.basePath ? (
-          <View className='flex flex-col flex-1 justify-center'>
+          <ScrollView
+            keyboardShouldPersistTaps='handled'
+            contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}
+          >
             <View className='px-4 w-full'>
               <View className='flex flex-col space-y-2'>
                 <Text className='text-2xl font-bold -mb-2'>
@@ -443,54 +449,14 @@ export const Login: React.FC = () => {
                   )}
                 </Text>
                 <Text className='text-xs text-neutral-400'>{api.basePath}</Text>
-                <Input
-                  testID='login-username'
-                  placeholder={t("login.username_placeholder")}
-                  onChangeText={(text) =>
-                    setCredentials((prev) => ({ ...prev, username: text }))
-                  }
-                  onEndEditing={(e) => {
-                    const newValue = e.nativeEvent.text;
-                    if (newValue && newValue !== credentials.username) {
-                      setCredentials((prev) => ({
-                        ...prev,
-                        username: newValue,
-                      }));
-                    }
-                  }}
-                  value={credentials.username}
-                  keyboardType='default'
-                  returnKeyType='done'
-                  autoCapitalize='none'
-                  autoCorrect={false}
-                  textContentType='username'
-                  clearButtonMode='while-editing'
-                  maxLength={500}
-                />
-
-                <Input
-                  testID='login-password'
-                  placeholder={t("login.password_placeholder")}
-                  onChangeText={(text) =>
-                    setCredentials((prev) => ({ ...prev, password: text }))
-                  }
-                  onEndEditing={(e) => {
-                    const newValue = e.nativeEvent.text;
-                    if (newValue && newValue !== credentials.password) {
-                      setCredentials((prev) => ({
-                        ...prev,
-                        password: newValue,
-                      }));
-                    }
-                  }}
-                  value={credentials.password}
-                  secureTextEntry
-                  keyboardType='default'
-                  returnKeyType='done'
-                  autoCapitalize='none'
-                  textContentType='password'
-                  clearButtonMode='while-editing'
-                  maxLength={500}
+                <LoginFields
+                  serverUrl={api.basePath}
+                  credentials={credentials}
+                  setCredentials={setCredentials}
+                  usernameProps={{ maxLength: 500 }}
+                  passwordProps={{ maxLength: 500 }}
+                  gap={8}
+                  disabled={loading}
                 />
                 <TouchableOpacity
                   onPress={() => setSaveAccount(!saveAccount)}
@@ -547,9 +513,7 @@ export const Login: React.FC = () => {
                 )}
               </View>
             </View>
-
-            <View className='absolute bottom-0 left-0 w-full px-4 mb-2' />
-          </View>
+          </ScrollView>
         ) : (
           <View className='flex flex-col flex-1 items-center justify-center w-full'>
             <View className='flex flex-col gap-y-2 px-4 w-full -mt-36'>

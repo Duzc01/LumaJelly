@@ -17,6 +17,7 @@ import { Button } from "@/components/Button";
 import { Input } from "@/components/common/Input";
 import { Text } from "@/components/common/Text";
 import JellyfinServerDiscovery from "@/components/JellyfinServerDiscovery";
+import { LoginFields } from "@/components/login/LoginFields";
 import { CustomHeaderSheet } from "@/components/settings/CustomHeaderSheet";
 import { HillsTheme } from "@/constants/Colors";
 import useRouter from "@/hooks/useAppRouter";
@@ -49,8 +50,11 @@ export const AddServerScreen: React.FC = () => {
     null,
   );
   const [customName, setCustomName] = useState("");
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  const [credentials, setCredentials] = useState({
+    username: "",
+    password: "",
+  });
+  const { username, password } = credentials;
   const [isConnecting, setIsConnecting] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -265,7 +269,11 @@ export const AddServerScreen: React.FC = () => {
               </View>
               <Pressable
                 testID='add-server-change-url'
-                onPress={() => setCheckedServer(null)}
+                onPress={() => {
+                  setCredentials({ username: "", password: "" });
+                  setCheckedServer(null);
+                }}
+                disabled={isSubmitting}
                 style={({ pressed }) => [
                   styles.changeBtn,
                   pressed && styles.pressed,
@@ -284,25 +292,17 @@ export const AddServerScreen: React.FC = () => {
               onChangeText={setCustomName}
             />
 
-            <Input
-              testID='add-server-username-input'
-              placeholder={t("login.username_placeholder")}
-              value={username}
-              onChangeText={setUsername}
-              autoCapitalize='none'
-              autoCorrect={false}
-            />
-
-            <Input
-              testID='add-server-password-input'
-              placeholder={t("login.password_placeholder")}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoCapitalize='none'
-              autoCorrect={false}
-              returnKeyType='done'
-              onSubmitEditing={() => void handleAuthenticate(false)}
+            <LoginFields
+              serverUrl={checkedServer.url}
+              credentials={credentials}
+              setCredentials={setCredentials}
+              usernameProps={{ testID: "add-server-username-input" }}
+              passwordProps={{
+                testID: "add-server-password-input",
+                onSubmitEditing: () => void handleAuthenticate(false),
+              }}
+              gap={styles.section.gap}
+              disabled={isSubmitting}
             />
 
             <View style={styles.actionStack}>

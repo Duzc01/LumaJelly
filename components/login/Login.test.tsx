@@ -14,6 +14,11 @@ import {
 } from "@/test-utils/reactNative";
 import { Login } from "./Login";
 
+const mockPublicUsers = jest.fn().mockResolvedValue([]);
+jest.mock("@/utils/jellyfin/publicUsers", () => ({
+  getPublicLoginUsers: (...args: unknown[]) => mockPublicUsers(...args),
+}));
+
 const mockStopPolling = jest.fn();
 const mockJellyfin = {
   setServer: jest.fn(),
@@ -449,6 +454,19 @@ describe("Login with browser", () => {
 describe("Login with a password", () => {
   beforeEach(() => {
     getDefaultStore().set(userAtom as never, null as never);
+  });
+
+  test("picks a public username but still accepts a manually edited account", async () => {
+    mockPublicUsers.mockResolvedValueOnce([{ name: "Alice" }]);
+    await render(<Login />);
+    await fireEvent.press(await screen.findByLabelText("login.select_user"));
+    await fireEvent.press(screen.getByText("Alice"));
+    await fireEvent.changeText(screen.getByDisplayValue("Alice"), "private");
+    await fireEvent.press(screen.getByText("login.login_button"));
+    expect(mockJellyfin.login.mock.calls[0].slice(0, 2)).toEqual([
+      "private",
+      "",
+    ]);
   });
 
   test("signs in only once a username is typed", async () => {

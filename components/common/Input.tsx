@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
-import { useRef, useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 import {
   Animated,
   Easing,
@@ -15,11 +15,17 @@ import { useScaledTVTypography } from "@/constants/TVTypography";
 
 interface InputProps extends TextInputProps {
   extraClassName?: string;
+  inputRef?: RefObject<TextInputInstance | null>;
 }
 
 export function Input(props: InputProps) {
-  const { style, extraClassName = "", ...otherProps } = props;
-  const inputRef = useRef<TextInputInstance>(null);
+  const internalRef = useRef<TextInputInstance>(null);
+  const {
+    style,
+    extraClassName = "",
+    inputRef = internalRef,
+    ...otherProps
+  } = props;
   const [isFocused, setIsFocused] = useState(false);
   const scale = useRef(new Animated.Value(1)).current;
   // TV-only: scales the input font with the tvTypographyScale setting.
