@@ -26,7 +26,7 @@ When asked to review a pull request or the current branch, read
 
 ### 2.2 Dual-Stack Video Player (Native Chrome vs. JS Player)
 
-Video playback has **two separate UI/chrome implementations** that share the underlying engines (`mpv` / `exoplayer`) and pure TS policy modules:
+Video playback spans **3 UI chrome stacks** across **2 playback engines (`mpv` / `exoplayer`)**, sharing pure TS policy modules:
 
 | Layer | Native Player Chrome (Default on Mobile) | JS Player (Fallback / Explicit Setting / TV) |
 | --- | --- | --- |
@@ -34,7 +34,12 @@ Video playback has **two separate UI/chrome implementations** that share the und
 | Native UI host | Android: `NativePlayerActivity.kt` + Jetpack Compose under `modules/mpv-player/android/.../nativeplayer/ui/`<br>iOS: `NativePlayerViewController.swift` + SwiftUI under `modules/mpv-player/ios/NativePlayer/` | React Native controls under `components/video-player/controls/` (`Controls.tsx`, `HeaderControls.tsx`, `BottomControls.tsx`, `CenterControls.tsx`, `GestureOverlay.tsx`, `PlayerPopoverMenu.tsx`, `PlayerSideDrawer.tsx`) |
 | Shared pure logic | `utils/nativePlayer/*`, `utils/directPlayer/*`, `utils/subtitles/*`, [utils/seriesTrackMemory.ts](utils/seriesTrackMemory.ts), [utils/autoSubtitleOnMute.ts](utils/autoSubtitleOnMute.ts), `utils/remotePlayer/*` | Same pure policy modules, consumed from JS hooks & controls |
 
-- **Parity rule**: Any user-facing playback feature or bug fix (subtitles, audio tracks, speed, gestures, skip intro/outro, quality picker, Cast/DLNA hand-off, series track memory, auto-subtitle on mute) must explicitly state whether it applies to Native Chrome, JS Player, or both—and keep both stacks aligned when applicable.
+- **Mandatory all-player parity rule (改播放器必须全套一起改)**: Whenever changing user-facing player UI, gestures, controls, menus, notices, or playback behavior (subtitles, audio tracks, speed, skip intro/outro, quality picker, Cast/DLNA hand-off, series track memory, auto-subtitle on mute, etc.), **update all applicable player stacks together in the same change**:
+  1. **Android Native Player** (Compose UI + `NativePlayerSession.kt` / `PlayerViewModel.kt` + `NativePlayerProvider.tsx`)
+  2. **iOS Native Player** (SwiftUI + `PlayerViewModel.swift` + `NativePlayerProvider.tsx`)
+  3. **JS Player** (`app/(auth)/player/direct-player.tsx` + `components/video-player/controls/*`)
+  - Also check both engines (`mpv` and `exoplayer`, including lockstep constants like `ExoPlayerView.kt` / `ExoPlayerEngine.kt`) when touching engine/playback behavior.
+  - Never patch only the JS player or only one native platform and leave the others drifted. Only skip a stack if the feature/bug strictly cannot exist there (e.g., an Android-only Activity theme or Fabric hit-test bug) or the user explicitly narrows scope—and call out the exception explicitly in the final reply.
 
 ### 2.3 Multi-Server Federation & Private Servers
 
