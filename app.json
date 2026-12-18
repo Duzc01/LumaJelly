@@ -92,6 +92,9 @@
             "./assets/fonts/OpenDyslexic-Italic.otf",
             "./assets/fonts/OpenDyslexic-Regular.otf"
           ],
+          "android": {
+            "fonts": ["./assets/fonts/subtitles/NotoSans-Regular.ttf"]
+          },
           "ios": {
             "fonts": [
               "./assets/fonts/subtitles/NotoSans-Regular.ttf",

@@ -288,24 +288,29 @@ class MPVLayerRenderer(
             // as XDG_CONFIG_HOME for fontconfig.
             val mpvDir = File(context.getExternalFilesDir(null) ?: context.filesDir, "mpv")
             if (!mpvDir.exists()) mpvDir.mkdirs()
+            val fontsDir = File(mpvDir, "fonts")
+            val fontconfigCacheDir = File(context.cacheDir, "fontconfig")
 
-            // Point fontconfig (new in libmpv 1.0) at writable app dirs so it
-            // persists its font index across runs instead of re-walking
-            // /system/fonts on every subtitle/seek event. Each rebuild costs
-            // ~1-2 s and ~10-30 MB of scudo:primary memory that scudo then
-            // holds onto. Without this we see "No usable fontconfig
-            // configuration file found, using fallback" on every re-init.
+            copyFontsToConfigDir(fontsDir)
+            val fontsConfFile = MpvFontConfig.writeTo(mpvDir, fontsDir, fontconfigCacheDir) {
+                Log.w(TAG, it)
+            }
+
+            // Point fontconfig (new in libmpv 1.0) at writable app dirs and our
+            // generated fonts.conf so it persists its font index across runs and
+            // resolves sans-serif / ASS fallback fonts deterministically instead
+            // of falling back to an un-aliased /system/fonts scan (where OEM/clock
+            // fonts on HyperOS/Android can supply zero-width ASCII spaces).
             try {
                 val cacheDir = context.cacheDir.absolutePath
                 val configDir = (context.getExternalFilesDir(null) ?: context.filesDir).absolutePath
                 Os.setenv("XDG_CACHE_HOME", cacheDir, true)
                 Os.setenv("XDG_CONFIG_HOME", configDir, true)
                 Os.setenv("HOME", configDir, true)
+                fontsConfFile?.let { Os.setenv("FONTCONFIG_FILE", it.absolutePath, true) }
             } catch (e: Exception) {
                 Log.w(TAG, "Could not set XDG/HOME env for fontconfig: ${e.message}")
             }
-
-            copyFontsToConfigDir(mpvDir)
 
             mpv?.setOptionString("config", "yes")
             mpv?.setOptionString("config-dir", mpvDir.path)
@@ -407,21 +412,21 @@ class MPVLayerRenderer(
     }
     
     /**
-     * Copies bundled custom fonts to the MPV config directory.
-     * libmpv/libass can access Android system fonts directly, but still cannot
-     * read bundled React Native assets without copying them to a filesystem path.
+     * Copies bundled subtitle/custom fonts to the MPV config directory.
+     * libmpv/libass cannot read Android APK assets directly, so fonts bundled
+     * via expo-font are copied into `<mpvDir>/fonts` once per installation.
      */
-    private fun copyFontsToConfigDir(mpvDir: File) {
-        val fontsDir = File(mpvDir, "fonts")
+    private fun copyFontsToConfigDir(fontsDir: File) {
         if (!fontsDir.exists()) fontsDir.mkdirs()
 
-        val customFonts = arrayOf(
+        val bundledFonts = arrayOf(
+            "NotoSans-Regular.ttf",
             "OpenDyslexic-Regular.otf",
             "OpenDyslexic-Bold.otf",
             "OpenDyslexic-Italic.otf",
             "OpenDyslexic-BoldItalic.otf"
         )
-        customFonts.forEach { fileName ->
+        bundledFonts.forEach { fileName ->
             val file = File(fontsDir, fileName)
             if (file.exists() && file.length() > 0) return@forEach
 

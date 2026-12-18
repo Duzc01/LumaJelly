@@ -1,11 +1,14 @@
-# Subtitle fallback fonts (iOS / tvOS)
+# Subtitle fallback fonts (iOS / tvOS & Android)
 
 These faces exist for **libass inside the MPV player**, not for the React Native UI.
-They are bundled on iOS/tvOS only (see the `expo-font` entry in `app.json`) and are
-wired into mpv by `MPVLayerRenderer.setupSubtitleFonts()`.
+All four faces are bundled on iOS/tvOS (wired into mpv by
+`MPVLayerRenderer.setupSubtitleFonts()`), and `NotoSans-Regular.ttf` is also bundled
+on Android (copied to `<mpvDir>/fonts/` and prioritized in `<mpvDir>/fonts.conf` by
+`MpvFontConfig`) so fontconfig resolves `sans-serif` and ASCII spaces deterministically
+instead of picking OEM/clock fonts from `/system/fonts/`.
 
-Android does not need them: its libmpv build ships libass with the fontconfig
-provider pointed at `/system/fonts`, so the device's own fonts are reachable.
+Android still uses system CJK/RTL faces (`/system/fonts/` and `/product/fonts/`) via
+fontconfig aliases so the APK does not need the 16 MB CJK font.
 
 ## Why they are needed
 
