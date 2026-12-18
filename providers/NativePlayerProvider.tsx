@@ -694,6 +694,7 @@ const NativePlayerProviderInner: React.FC<{
   const preparedPlaybackRef = useRef(new Map<string, PreparedNativePlayback>());
   const pendingShellRef = useRef<PendingNativeShell | null>(null);
   const episodeListItemsRef = useRef(new Map<string, BaseItemDto>());
+  const seriesSeasonsCacheRef = useRef(new Map<string, BaseItemDto[]>());
   const [activeItem, setActiveItem] = useState<BaseItemDto | null>(null);
   const [activeDlnaContext, setActiveDlnaContext] = useState<{
     item: BaseItemDto | null;
@@ -1249,96 +1250,143 @@ const NativePlayerProviderInner: React.FC<{
         ]);
         return;
       }
-      try {
-        let episodes: BaseItemDto[] = [];
-        let seasons: NativePlayerEpisodeSeason[] = [];
-        if (session.offline) {
+      const seriesId = item.SeriesId;
+      const mapOnlineSeasons = (
+        rawSeasons: BaseItemDto[],
+      ): NativePlayerEpisodeSeason[] =>
+        [...rawSeasons]
+          .sort(
+            (a, b) => Number(a.IndexNumber ?? 0) - Number(b.IndexNumber ?? 0),
+          )
+          .map((season) => {
+            const seasonId = season.Id ?? "";
+            const isCurrent = Boolean(
+              (item.SeasonId && season.Id === item.SeasonId) ||
+                (item.ParentIndexNumber != null &&
+                  season.IndexNumber === item.ParentIndexNumber),
+            );
+            return {
+              seasonId,
+              label: seasonLabel(t, season.Name, season.IndexNumber),
+              indexNumber: season.IndexNumber ?? undefined,
+              isCurrent,
+            };
+          })
+          .filter((season) => season.seasonId.length > 0);
+
+      if (session.offline) {
+        try {
           const downloaded = downloadUtils.getDownloadedItems();
           const seasonNumbers = getDownloadedSeasonNumbers(
             downloaded,
-            item.SeriesId,
+            seriesId,
           );
-          seasons = seasonNumbers.map((seasonNumber) => ({
-            seasonId: String(seasonNumber),
-            label: seasonLabel(t, undefined, seasonNumber),
-            indexNumber: seasonNumber,
-            isCurrent: item.ParentIndexNumber === seasonNumber,
-          }));
-          if (typeof item.ParentIndexNumber === "number") {
-            episodes = getDownloadedEpisodesForSeason(
-              downloaded,
-              item.SeriesId,
-              item.ParentIndexNumber,
-            );
-          } else {
-            episodes = (downloaded ?? [])
-              .filter((d) => d.item.SeriesId === item.SeriesId)
-              .map((d) => d.item as BaseItemDto)
-              .sort(
-                (a, b) =>
-                  (a.ParentIndexNumber ?? 0) - (b.ParentIndexNumber ?? 0) ||
-                  (a.IndexNumber ?? 0) - (b.IndexNumber ?? 0),
-              );
-          }
-        } else if (apiRef.current) {
-          const showApi = getShowApi(apiRef.current);
-          const [episodesRes, seasonsRes] = await Promise.all([
-            showApi.getEpisodes({
-              seriesId: item.SeriesId,
-              seasonId: item.SeasonId ?? undefined,
-              userId: userRef.current?.Id,
-              enableUserData: true,
-              fields: ["Overview", "MediaSources", "MediaStreams", "Trickplay"],
+          const seasons: NativePlayerEpisodeSeason[] = seasonNumbers.map(
+            (seasonNumber) => ({
+              seasonId: String(seasonNumber),
+              label: seasonLabel(t, undefined, seasonNumber),
+              indexNumber: seasonNumber,
+              isCurrent: item.ParentIndexNumber === seasonNumber,
             }),
-            showApi
-              .getSeasons({
-                seriesId: item.SeriesId,
-                userId: userRef.current?.Id,
-                fields: [
-                  "ItemCounts",
-                  "PrimaryImageAspectRatio",
-                  "CanDelete",
-                  "MediaSourceCount",
-                ],
-              })
-              .catch(() => null),
-          ]);
-          episodes = episodesRes.data.Items ?? [];
-          const rawSeasons = [...(seasonsRes?.data.Items ?? [])].sort(
-            (a, b) => Number(a.IndexNumber ?? 0) - Number(b.IndexNumber ?? 0),
           );
-          seasons = rawSeasons
-            .map((season) => {
-              const seasonId = season.Id ?? "";
-              const isCurrent = Boolean(
-                (item.SeasonId && season.Id === item.SeasonId) ||
-                  (item.ParentIndexNumber != null &&
-                    season.IndexNumber === item.ParentIndexNumber),
-              );
-              return {
-                seasonId,
-                label: seasonLabel(t, season.Name, season.IndexNumber),
-                indexNumber: season.IndexNumber ?? undefined,
-                isCurrent,
-              };
-            })
-            .filter((season) => season.seasonId.length > 0);
+          const episodes =
+            typeof item.ParentIndexNumber === "number"
+              ? getDownloadedEpisodesForSeason(
+                  downloaded,
+                  seriesId,
+                  item.ParentIndexNumber,
+                )
+              : (downloaded ?? [])
+                  .filter((d) => d.item.SeriesId === seriesId)
+                  .map((d) => d.item as BaseItemDto)
+                  .sort(
+                    (a, b) =>
+                      (a.ParentIndexNumber ?? 0) - (b.ParentIndexNumber ?? 0) ||
+                      (a.IndexNumber ?? 0) - (b.IndexNumber ?? 0),
+                  );
+          if (sessionRef.current !== session) return;
+          const nextEpisodeItems = new Map<string, BaseItemDto>();
+          for (const episode of episodes) {
+            if (episode.LocationType === "Virtual" || !episode.Id) continue;
+            nextEpisodeItems.set(episode.Id, episode);
+          }
+          episodeListItemsRef.current = nextEpisodeItems;
+          const mapped = mapEpisodeListItems(episodes, item.Id);
+          await updateNativePlayerEpisodeSeasons(seasons);
+          await updateNativePlayerEpisodeList(mapped);
+        } catch {
+          // Episode list is progressive enhancement.
         }
-        if (sessionRef.current !== session) return;
-        const nextEpisodeItems = new Map<string, BaseItemDto>();
-        for (const episode of episodes) {
-          if (episode.LocationType === "Virtual" || !episode.Id) continue;
-          nextEpisodeItems.set(episode.Id, episode);
-        }
-        episodeListItemsRef.current = nextEpisodeItems;
-        const mapped = mapEpisodeListItems(episodes, item.Id);
-        await updateNativePlayerEpisodeSeasons(seasons);
-        await updateNativePlayerEpisodeList(mapped);
-      } catch {
-        // Episode list is progressive enhancement.
+        return;
       }
+
+      const currentApi = apiRef.current;
+      if (!currentApi) return;
+      const showApi = getShowApi(currentApi);
+      const userId = userRef.current?.Id;
+
+      // Push current season's episodes immediately when ready without waiting on seasons.
+      const pushEpisodesTask = (async () => {
+        try {
+          const episodesRes = await showApi.getEpisodes({
+            seriesId,
+            seasonId: item.SeasonId ?? undefined,
+            userId,
+            enableUserData: true,
+            fields: ["Overview", "MediaSources", "MediaStreams", "Trickplay"],
+          });
+          if (sessionRef.current !== session) return;
+          const episodes = episodesRes.data.Items ?? [];
+          const nextEpisodeItems = new Map<string, BaseItemDto>();
+          for (const episode of episodes) {
+            if (episode.LocationType === "Virtual" || !episode.Id) continue;
+            nextEpisodeItems.set(episode.Id, episode);
+          }
+          episodeListItemsRef.current = nextEpisodeItems;
+          await updateNativePlayerEpisodeList(
+            mapEpisodeListItems(episodes, item.Id),
+          );
+        } catch {
+          // Episode list is progressive enhancement.
+        }
+      })();
+
+      // Resolve seasons independently and reuse cached series seasons across episode switches.
+      const pushSeasonsTask = (async () => {
+        try {
+          const cacheKey = `${currentApi.basePath}|${userId ?? ""}|${seriesId}`;
+          const cached =
+            seriesSeasonsCacheRef.current.get(cacheKey) ??
+            queryClient?.getQueryData<BaseItemDto[]>(["seasons", seriesId]);
+          if (cached && cached.length > 0) {
+            seriesSeasonsCacheRef.current.set(cacheKey, cached);
+            await updateNativePlayerEpisodeSeasons(mapOnlineSeasons(cached));
+            return;
+          }
+          const seasonsRes = await showApi.getSeasons({
+            seriesId,
+            userId,
+            fields: [
+              "ItemCounts",
+              "PrimaryImageAspectRatio",
+              "CanDelete",
+              "MediaSourceCount",
+            ],
+          });
+          if (sessionRef.current !== session) return;
+          const rawSeasons = seasonsRes.data.Items ?? [];
+          if (rawSeasons.length > 0) {
+            seriesSeasonsCacheRef.current.set(cacheKey, rawSeasons);
+          }
+          await updateNativePlayerEpisodeSeasons(mapOnlineSeasons(rawSeasons));
+        } catch {
+          // Season selector is progressive enhancement.
+        }
+      })();
+
+      await Promise.all([pushEpisodesTask, pushSeasonsTask]);
     },
-    [downloadUtils, mapEpisodeListItems, t],
+    [downloadUtils, mapEpisodeListItems, queryClient, t],
   );
 
   // Push the next-episode preview whenever the adjacent-items query resolves.
@@ -2537,6 +2585,7 @@ const NativePlayerProviderInner: React.FC<{
       if (sessionRef.current === session) {
         sessionRef.current = null;
         episodeListItemsRef.current.clear();
+        seriesSeasonsCacheRef.current.clear();
         setActiveItem(null);
         setIsActive(false);
         if (outputSheetOpenRef.current) {
