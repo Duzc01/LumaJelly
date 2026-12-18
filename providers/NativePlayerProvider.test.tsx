@@ -151,8 +151,10 @@ jest.mock("@/modules/mpv-player", () => {
     nativePlayerToggleMute: done,
     updateNativePlayerChapters: jest.fn(async () => undefined),
     updateNativePlayerEpisodeList: done,
+    updateNativePlayerEpisodeSeasons: jest.fn(async () => undefined),
     updateNativePlayerMetadata: jest.fn(async () => undefined),
     updateNativePlayerNextEpisode: done,
+    updateNativePlayerSeasonEpisodes: jest.fn(async () => undefined),
     updateNativePlayerSegments: done,
     updateNativePlayerSubtitleSearch: done,
     updateNativePlayerSyncPlay: done,
@@ -540,7 +542,9 @@ const nativePlayerMock = jest.requireMock("@/modules/mpv-player") as {
   nativePlayerGetSubtitleTracks: jest.Mock;
   nativePlayerSeekTo: jest.Mock;
   updateNativePlayerChapters: jest.Mock;
+  updateNativePlayerEpisodeSeasons: jest.Mock;
   updateNativePlayerMetadata: jest.Mock;
+  updateNativePlayerSeasonEpisodes: jest.Mock;
   updateNativePlayerTrickplay: jest.Mock;
   updateNativePlayerTrackMenus: jest.Mock;
 };
@@ -695,7 +699,9 @@ beforeEach(() => {
   nativePlayerMock.nativePlayerGetSubtitleTracks.mockReset();
   nativePlayerMock.nativePlayerGetSubtitleTracks.mockResolvedValue([]);
   nativePlayerMock.updateNativePlayerChapters.mockClear();
+  nativePlayerMock.updateNativePlayerEpisodeSeasons.mockClear();
   nativePlayerMock.updateNativePlayerMetadata.mockClear();
+  nativePlayerMock.updateNativePlayerSeasonEpisodes.mockClear();
   nativePlayerMock.updateNativePlayerTrackMenus.mockClear();
   nativePlayerMock.updateNativePlayerTrickplay.mockClear();
   api.mock.reset();
@@ -3869,6 +3875,114 @@ describe("immediate native opening and fast episode switches", () => {
     expect(mockNative.loaded).toEqual([
       expect.stringContaining("/Videos/item-1/"),
       expect.stringContaining("/Videos/item-2/"),
+    ]);
+  });
+
+  test("pushes sorted seasons and loads another season's episodes on onEpisodeSeasonSelected", async () => {
+    await mount();
+    api.mock.resetHandlers();
+    api.mock.onGet(/\/Shows\/series-1\/Seasons/).reply(200, {
+      Items: [
+        { Id: "season-2", Name: "Season 2", IndexNumber: 2 },
+        { Id: "season-1", Name: "Season 1", IndexNumber: 1 },
+      ],
+    });
+    api.mock.onGet(/\/Shows\/series-1\/Episodes/).reply((config) => {
+      const url = config.url ?? "";
+      const seasonId =
+        config.params?.seasonId ??
+        new URL(url, "https://jellyfin.example.com").searchParams.get(
+          "seasonId",
+        );
+      if (seasonId === "season-2") {
+        return [
+          200,
+          {
+            Items: [
+              {
+                Id: "s2e1",
+                Name: "Season 2 Premiere",
+                Type: "Episode",
+                SeriesId: "series-1",
+                SeasonId: "season-2",
+                IndexNumber: 1,
+                MediaSources: [{ Id: "source-s2e1" }],
+              },
+            ],
+          },
+        ];
+      }
+      return [
+        200,
+        {
+          Items: [
+            {
+              Id: "item-1",
+              Name: "Episode 1",
+              Type: "Episode",
+              SeriesId: "series-1",
+              SeasonId: "season-1",
+              IndexNumber: 1,
+              MediaSources: [{ Id: "source-1" }],
+            },
+          ],
+        },
+      ];
+    });
+    api.mock.onAny().reply(200, {});
+
+    await open("item-1");
+    await settle();
+
+    expect(
+      nativePlayerMock.updateNativePlayerEpisodeSeasons,
+    ).toHaveBeenCalledWith([
+      expect.objectContaining({
+        seasonId: "season-1",
+        label: "Season 1",
+        indexNumber: 1,
+      }),
+      expect.objectContaining({
+        seasonId: "season-2",
+        label: "Season 2",
+        indexNumber: 2,
+      }),
+    ]);
+
+    await act(async () => {
+      mockNative.emit("onEpisodeSeasonSelected", { seasonId: "season-2" });
+    });
+    await settle();
+
+    expect(
+      nativePlayerMock.updateNativePlayerSeasonEpisodes,
+    ).toHaveBeenCalledWith("season-2", [
+      expect.objectContaining({
+        itemId: "s2e1",
+        title: "Season 2 Premiere",
+        indexNumber: 1,
+        isCurrent: false,
+      }),
+    ]);
+
+    const itemFetchesBefore = api.mock.history.get.filter((request) =>
+      /\/Users\/.+\/Items\/s2e1/.test(request.url ?? ""),
+    ).length;
+    await act(async () => {
+      mockNative.emit("onEpisodeSelected", {
+        itemId: "s2e1",
+        positionSec: 12,
+      });
+    });
+    await settle();
+
+    const itemFetchesAfter = api.mock.history.get.filter((request) =>
+      /\/Users\/.+\/Items\/s2e1/.test(request.url ?? ""),
+    ).length;
+    expect(itemFetchesAfter).toBe(itemFetchesBefore);
+    expect(mockNative.loaded).toEqual([
+      expect.stringContaining("/Videos/item-1/"),
+      expect.stringContaining("/Videos/s2e1/"),
     ]);
   });
 

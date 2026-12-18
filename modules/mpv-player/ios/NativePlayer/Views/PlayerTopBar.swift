@@ -42,12 +42,32 @@ struct HillsCloseCircleButton: View {
 /// Floating Hills dark-glass drawer mirroring JS `PlayerSideDrawer` and Android `HillsSideDrawer`:
 /// right-aligned floating panel in landscape (44% width, 280..368pt),
 /// bottom floating rounded card in portrait (68% height, 14pt horizontal margins).
-struct HillsSideDrawer<Content: View>: View {
+struct HillsSideDrawer<HeaderLeft: View, Content: View>: View {
 	let title: String
 	let closeLabel: String
 	let onDismiss: () -> Void
 	var fillHeight = false
+	let hasHeaderLeft: Bool
+	@ViewBuilder let headerLeft: () -> HeaderLeft
 	@ViewBuilder let content: () -> Content
+
+	init(
+		title: String,
+		closeLabel: String,
+		onDismiss: @escaping () -> Void,
+		fillHeight: Bool = false,
+		hasHeaderLeft: Bool,
+		@ViewBuilder headerLeft: @escaping () -> HeaderLeft,
+		@ViewBuilder content: @escaping () -> Content
+	) {
+		self.title = title
+		self.closeLabel = closeLabel
+		self.onDismiss = onDismiss
+		self.fillHeight = fillHeight
+		self.hasHeaderLeft = hasHeaderLeft
+		self.headerLeft = headerLeft
+		self.content = content
+	}
 
 	var body: some View {
 		GeometryReader { geometry in
@@ -70,10 +90,14 @@ struct HillsSideDrawer<Content: View>: View {
 
 				VStack(spacing: 0) {
 					HStack(spacing: 8) {
-						Text(title)
-							.font(.system(size: 15, weight: .semibold))
-							.foregroundStyle(HillsPlayerChrome.textPrimary)
-							.lineLimit(1)
+						if hasHeaderLeft {
+							headerLeft()
+						} else {
+							Text(title)
+								.font(.system(size: 15, weight: .semibold))
+								.foregroundStyle(HillsPlayerChrome.textPrimary)
+								.lineLimit(1)
+						}
 						Spacer(minLength: 8)
 						HillsCloseCircleButton(accessibilityLabel: closeLabel, action: onDismiss)
 					}
@@ -116,6 +140,24 @@ struct HillsSideDrawer<Content: View>: View {
 			.ignoresSafeArea()
 		}
 		.preferredColorScheme(.dark)
+	}
+}
+
+extension HillsSideDrawer where HeaderLeft == EmptyView {
+	init(
+		title: String,
+		closeLabel: String,
+		onDismiss: @escaping () -> Void,
+		fillHeight: Bool = false,
+		@ViewBuilder content: @escaping () -> Content
+	) {
+		self.title = title
+		self.closeLabel = closeLabel
+		self.onDismiss = onDismiss
+		self.fillHeight = fillHeight
+		self.hasHeaderLeft = false
+		self.headerLeft = { EmptyView() }
+		self.content = content
 	}
 }
 

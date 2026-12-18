@@ -9,6 +9,7 @@ import type {
   NativePlayerChapter,
   NativePlayerConfig,
   NativePlayerEpisodeListItem,
+  NativePlayerEpisodeSeason,
   NativePlayerEvents,
   NativePlayerMetadata,
   NativePlayerNextEpisode,
@@ -125,6 +126,18 @@ export const updateNativePlayerEpisodeList = (
   episodes: NativePlayerEpisodeListItem[],
 ): Promise<void> =>
   NativePlayerNativeModule?.updateEpisodeList(episodes) ?? Promise.resolve();
+
+export const updateNativePlayerEpisodeSeasons = (
+  seasons: NativePlayerEpisodeSeason[],
+): Promise<void> =>
+  NativePlayerNativeModule?.updateEpisodeSeasons(seasons) ?? Promise.resolve();
+
+export const updateNativePlayerSeasonEpisodes = (
+  seasonId: string,
+  episodes: NativePlayerEpisodeListItem[],
+): Promise<void> =>
+  NativePlayerNativeModule?.updateSeasonEpisodes(seasonId, episodes) ??
+  Promise.resolve();
 
 export const updateNativePlayerSubtitleSearch = (
   state: NativePlayerSubtitleSearchState,

@@ -130,6 +130,13 @@ struct EpisodeListItemRecord: Record {
 	@Field var isCurrent: Bool = false
 }
 
+struct EpisodeSeasonRecord: Record {
+	@Field var seasonId: String = ""
+	@Field var label: String = ""
+	@Field var indexNumber: Int?
+	@Field var isCurrent: Bool = false
+}
+
 struct SubtitleSearchLanguageRecord: Record {
 	@Field var code: String = ""   // ISO 639-2 three-letter code, e.g. "eng"
 	@Field var name: String = ""   // Display name from JS i18n
@@ -254,6 +261,7 @@ struct PlayerPresentConfigRecord: Record {
 	@Field var trickplay: TrickplayRecord?
 	@Field var nextEpisode: NextEpisodeRecord?
 	@Field var episodeList: [EpisodeListItemRecord] = []
+	@Field var episodeSeasons: [EpisodeSeasonRecord] = []
 	@Field var tracks: TrackMenusRecord?
 	@Field var subtitleStyle: SubtitleStyleRecord?
 	@Field var ui: UIOptionsRecord = UIOptionsRecord()

@@ -8,6 +8,7 @@ import type {
   NativePlayerChapter,
   NativePlayerConfig,
   NativePlayerEpisodeListItem,
+  NativePlayerEpisodeSeason,
   NativePlayerEvents,
   NativePlayerMetadata,
   NativePlayerNextEpisode,
@@ -46,6 +47,11 @@ export declare class NativePlayerModuleType extends NativeModule<NativePlayerEve
   updateTrackMenus(menus: NativePlayerTrackMenus): Promise<void>;
   updateMetadata(metadata: NativePlayerMetadata): Promise<void>;
   updateEpisodeList(episodes: NativePlayerEpisodeListItem[]): Promise<void>;
+  updateEpisodeSeasons(seasons: NativePlayerEpisodeSeason[]): Promise<void>;
+  updateSeasonEpisodes(
+    seasonId: string,
+    episodes: NativePlayerEpisodeListItem[],
+  ): Promise<void>;
   updateSubtitleSearch(state: NativePlayerSubtitleSearchState): Promise<void>;
   updateSyncPlay(state: NativePlayerSyncPlayState | null): Promise<void>;
   applySyncPlayCommand(command: NativePlayerSyncPlayCommand): Promise<boolean>;

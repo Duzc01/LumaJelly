@@ -151,6 +151,7 @@ export const buildNativePlayerStrings = (
   playNow: t("common.play"),
   cancel: t("common.cancel"),
   episodes: t("common.episodes"),
+  seasons: t("item_card.seasons"),
   speed: t("player.menu.speed"),
   audio: t("player.menu.audio"),
   subtitles: t("player.menu.subtitles"),

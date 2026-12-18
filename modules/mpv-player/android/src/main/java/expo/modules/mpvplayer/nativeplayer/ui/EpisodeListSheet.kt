@@ -23,12 +23,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,13 +43,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import expo.modules.mpvplayer.nativeplayer.EpisodeListItemRecord
+import expo.modules.mpvplayer.nativeplayer.EpisodeSeasonRecord
 import expo.modules.mpvplayer.nativeplayer.PlayerViewModel
 
 private val EpisodeRowShape = RoundedCornerShape(12.dp)
 private val EpisodeThumbShape = RoundedCornerShape(10.dp)
+private val SeasonPillBackground = Color.White.copy(alpha = 0.08f)
+private val SeasonPillPressedBackground = Color.White.copy(alpha = 0.14f)
+private val SeasonPillBorder = Color.White.copy(alpha = 0.10f)
+private val SeasonPillTextColor = Color(0xFFF4F4F6)
+private val SeasonPillChevronColor = Color(0xFFA1A1AA)
 
 @Composable
 fun EpisodeListSheet(
@@ -51,11 +61,26 @@ fun EpisodeListSheet(
     onDismiss: () -> Unit
 ) {
     val listState = rememberLazyListState()
-    val currentIndex = viewModel.episodeList.indexOfFirst { it.isCurrent }
+    val episodes = viewModel.displayedEpisodeList
+    val seasons = viewModel.episodeSeasons
+    val selectedSeason = remember(seasons, viewModel.selectedEpisodeSeasonId) {
+        seasons.firstOrNull { it.seasonId == viewModel.selectedEpisodeSeasonId }
+            ?: seasons.firstOrNull { it.isCurrent }
+            ?: seasons.firstOrNull()
+    }
+    val currentIndex = episodes.indexOfFirst { it.isCurrent }
 
-    LaunchedEffect(currentIndex) {
-        if (currentIndex > 0) {
-            listState.scrollToItem((currentIndex - 1).coerceAtLeast(0))
+    LaunchedEffect(Unit) {
+        viewModel.resetEpisodeSeasonSelection()
+    }
+
+    LaunchedEffect(viewModel.selectedEpisodeSeasonId, currentIndex, viewModel.isLoadingSeasonEpisodes) {
+        if (!viewModel.isLoadingSeasonEpisodes) {
+            if (currentIndex > 0) {
+                listState.scrollToItem((currentIndex - 1).coerceAtLeast(0))
+            } else if (episodes.isNotEmpty()) {
+                listState.scrollToItem(0)
+            }
         }
     }
 
@@ -63,21 +88,113 @@ fun EpisodeListSheet(
         title = viewModel.strings.get("episodes", "Episodes"),
         closeContentDescription = viewModel.str("close", "Close"),
         onDismiss = onDismiss,
-        fillHeight = true
+        fillHeight = true,
+        headerLeft = if (selectedSeason != null) {
+            {
+                SeasonDropdownPill(
+                    seasons = seasons,
+                    selectedSeason = selectedSeason,
+                    menuTitle = viewModel.str("seasons", "Seasons"),
+                    onSelectSeason = { seasonId -> viewModel.selectEpisodeSeason(seasonId) }
+                )
+            }
+        } else {
+            null
+        }
     ) {
-        LazyColumn(
-            state = listState,
+        if (viewModel.isLoadingSeasonEpisodes) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(26.dp),
+                    color = PlayerTextPrimary,
+                    strokeWidth = 2.5.dp
+                )
+            }
+        } else {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(episodes, key = { it.itemId }) { episode ->
+                    EpisodeRow(
+                        episode = episode,
+                        imageHeaders = viewModel.imageHeaders,
+                        onClick = { viewModel.selectEpisode(episode.itemId) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeasonDropdownPill(
+    seasons: List<EpisodeSeasonRecord>,
+    selectedSeason: EpisodeSeasonRecord,
+    menuTitle: String,
+    onSelectSeason: (String) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+
+    Box {
+        Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            contentPadding = PaddingValues(10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .clip(CircleShape)
+                .background(if (pressed) SeasonPillPressedBackground else SeasonPillBackground)
+                .border(1.dp, SeasonPillBorder, CircleShape)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = { expanded = true }
+                )
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            items(viewModel.episodeList, key = { it.itemId }) { episode ->
-                EpisodeRow(
-                    episode = episode,
-                    imageHeaders = viewModel.imageHeaders,
-                    onClick = { viewModel.selectEpisode(episode.itemId) }
+            Text(
+                text = selectedSeason.label,
+                color = SeasonPillTextColor,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            if (seasons.size > 1) {
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = SeasonPillChevronColor,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+
+        HillsDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            placement = PopoverPlacement.BottomStart,
+            title = menuTitle
+        ) {
+            seasons.forEach { season ->
+                PopoverActionRow(
+                    label = season.label,
+                    selected = season.seasonId == selectedSeason.seasonId,
+                    onClick = {
+                        expanded = false
+                        onSelectSeason(season.seasonId)
+                    }
                 )
             }
         }

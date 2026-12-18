@@ -18,6 +18,7 @@ class PlayerStrings(private val strings: Map<String, String>) {
             "playNow" to "Play Now",
             "cancel" to "Cancel",
             "episodes" to "Episodes",
+            "seasons" to "Seasons",
             "speed" to "Speed",
             "audio" to "Audio",
             "subtitles" to "Subtitles",

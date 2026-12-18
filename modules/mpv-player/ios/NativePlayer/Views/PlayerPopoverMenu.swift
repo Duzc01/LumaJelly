@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Where a popover sits relative to its trigger, mirroring JS `PlayerPopoverMenu`.
 enum PlayerPopoverPlacement {
+	case bottomStart
 	case bottomEnd
 	case topEnd
 	case leftCenter

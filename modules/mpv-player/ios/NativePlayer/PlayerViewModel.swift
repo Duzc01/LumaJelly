@@ -303,6 +303,10 @@ final class PlayerViewModel: NSObject, ObservableObject {
 	/// Result id a download is in flight for (row spinner).
 	@Published var downloadingResultId: String?
 	@Published var episodeList: [EpisodeListItemRecord] = []
+	@Published var episodeSeasons: [EpisodeSeasonRecord] = []
+	@Published var selectedEpisodeSeasonId: String?
+	@Published var seasonEpisodesById: [String: [EpisodeListItemRecord]] = [:]
+	@Published var isLoadingSeasonEpisodes = false
 	/// Custom proxy auth headers for the thumbnails above (see RemoteImage).
 	@Published var imageHeaders: [String: String]?
 	@Published var trickplay: TrickplayProvider?
@@ -665,6 +669,16 @@ final class PlayerViewModel: NSObject, ObservableObject {
 		}
 		nextEpisode = config.nextEpisode
 		episodeList = config.episodeList
+		episodeSeasons = config.episodeSeasons
+		let initialSeasonId = config.episodeSeasons.first(where: \.isCurrent)?.seasonId
+			?? config.episodeSeasons.first?.seasonId
+		selectedEpisodeSeasonId = initialSeasonId
+		if let initialSeasonId, !config.episodeList.isEmpty {
+			seasonEpisodesById = [initialSeasonId: config.episodeList]
+		} else {
+			seasonEpisodesById = [:]
+		}
+		isLoadingSeasonEpisodes = false
 		subtitleMenu = config.tracks?.subtitles ?? []
 		audioMenu = config.tracks?.audio ?? []
 		qualityMenu = config.tracks?.quality ?? []
@@ -801,6 +815,54 @@ final class PlayerViewModel: NSObject, ObservableObject {
 
 	func updateEpisodeList(_ episodes: [EpisodeListItemRecord]) {
 		episodeList = episodes
+		if let currentSeasonId = episodeSeasons.first(where: \.isCurrent)?.seasonId {
+			seasonEpisodesById[currentSeasonId] = episodes
+		}
+	}
+
+	func updateEpisodeSeasons(_ seasons: [EpisodeSeasonRecord]) {
+		episodeSeasons = seasons
+		let currentSeasonId = seasons.first(where: \.isCurrent)?.seasonId ?? seasons.first?.seasonId
+		selectedEpisodeSeasonId = currentSeasonId
+		if let currentSeasonId, !episodeList.isEmpty {
+			seasonEpisodesById = [currentSeasonId: episodeList]
+		} else {
+			seasonEpisodesById = [:]
+		}
+		isLoadingSeasonEpisodes = false
+	}
+
+	func updateSeasonEpisodes(_ seasonId: String, episodes: [EpisodeListItemRecord]) {
+		seasonEpisodesById[seasonId] = episodes
+		if selectedEpisodeSeasonId == seasonId {
+			isLoadingSeasonEpisodes = false
+		}
+	}
+
+	var displayedEpisodeList: [EpisodeListItemRecord] {
+		let currentSeasonId = episodeSeasons.first(where: \.isCurrent)?.seasonId
+		guard let selectedId = selectedEpisodeSeasonId, selectedId != currentSeasonId else {
+			return episodeList
+		}
+		return seasonEpisodesById[selectedId] ?? []
+	}
+
+	func resetEpisodeSeasonSelection() {
+		selectedEpisodeSeasonId = episodeSeasons.first(where: \.isCurrent)?.seasonId
+			?? episodeSeasons.first?.seasonId
+		isLoadingSeasonEpisodes = false
+	}
+
+	func selectEpisodeSeason(_ seasonId: String) {
+		guard selectedEpisodeSeasonId != seasonId else { return }
+		selectedEpisodeSeasonId = seasonId
+		let currentSeasonId = episodeSeasons.first(where: \.isCurrent)?.seasonId
+		if seasonId == currentSeasonId || seasonEpisodesById[seasonId] != nil {
+			isLoadingSeasonEpisodes = false
+			return
+		}
+		isLoadingSeasonEpisodes = true
+		emit?("onEpisodeSeasonSelected", ["seasonId": seasonId])
 	}
 
 	// MARK: - User intents

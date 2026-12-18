@@ -89,6 +89,7 @@ private val SideDrawerShape = RoundedCornerShape(16.dp)
 private val DrawerBackdropColor = Color(0x6B04070C) // rgba(4, 7, 12, 0.42) — matches JS PlayerSideDrawer
 
 enum class PopoverPlacement {
+    BottomStart,
     BottomEnd,
     TopEnd,
     LeftCenter,
@@ -207,6 +208,11 @@ internal class HillsPopoverPositionProvider(
                 val rawTop = anchorBounds.bottom + gap
                 IntOffset(clampX(rawLeft), clampTop(rawTop))
             }
+            PopoverPlacement.BottomStart -> {
+                val rawLeft = anchorBounds.left
+                val rawTop = anchorBounds.bottom + gap
+                IntOffset(clampX(rawLeft), clampTop(rawTop))
+            }
         }
     }
 }
@@ -270,6 +276,7 @@ fun HillsSideDrawer(
     closeContentDescription: String,
     onDismiss: () -> Unit,
     fillHeight: Boolean = false,
+    headerLeft: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val layoutDirection = LocalLayoutDirection.current
@@ -320,15 +327,25 @@ fun HillsSideDrawer(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = title,
-                    color = PlayerTextPrimary,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(end = 8.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    if (headerLeft != null) {
+                        headerLeft()
+                    } else {
+                        Text(
+                            text = title,
+                            color = PlayerTextPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
                 Box(
                     modifier = Modifier
                         .size(32.dp)

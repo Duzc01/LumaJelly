@@ -89,7 +89,7 @@ public class NativePlayerModule: Module {
 			"onQualitySelected", "onSubtitleScaleChange",
 			"onOrientationChangeRequested",
 			"onNextEpisodeRequested", "onPreviousEpisodeRequested",
-			"onEpisodeSelected", "onPlaybackEnded", "onDismiss",
+			"onEpisodeSelected", "onEpisodeSeasonSelected", "onPlaybackEnded", "onDismiss",
 			"onSubtitleSearchRequested", "onSubtitleDownloadRequested",
 			"onSkipIntroOutroChanged", "onMuteStateChanged", "onSyncPlayAction", "onCastHandOffRequested",
 			"onOutputSheetOpened", "onDlnaAction",
@@ -269,6 +269,14 @@ public class NativePlayerModule: Module {
 
 		AsyncFunction("updateEpisodeList") { (episodes: [EpisodeListItemRecord]) in
 			self.presented?.viewModel.updateEpisodeList(episodes)
+		}.runOnQueue(.main)
+
+		AsyncFunction("updateEpisodeSeasons") { (seasons: [EpisodeSeasonRecord]) in
+			self.presented?.viewModel.updateEpisodeSeasons(seasons)
+		}.runOnQueue(.main)
+
+		AsyncFunction("updateSeasonEpisodes") { (seasonId: String, episodes: [EpisodeListItemRecord]) in
+			self.presented?.viewModel.updateSeasonEpisodes(seasonId, episodes: episodes)
 		}.runOnQueue(.main)
 
 		AsyncFunction("updateSubtitleSearch") { (state: SubtitleSearchStateRecord) in

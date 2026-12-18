@@ -132,6 +132,13 @@ class EpisodeListItemRecord : Record {
     @Field var isCurrent: Boolean = false
 }
 
+class EpisodeSeasonRecord : Record {
+    @Field var seasonId: String = ""
+    @Field var label: String = ""
+    @Field var indexNumber: Int? = null
+    @Field var isCurrent: Boolean = false
+}
+
 class SubtitleSearchLanguageRecord : Record {
     @Field var code: String = ""   // ISO 639-2 three-letter code, e.g. "eng"
     @Field var name: String = ""   // Display name from JS i18n
@@ -207,6 +214,7 @@ class PlayerPresentConfigRecord : Record {
     @Field var trickplay: TrickplayRecord? = null
     @Field var nextEpisode: NextEpisodeRecord? = null
     @Field var episodeList: List<EpisodeListItemRecord> = emptyList()
+    @Field var episodeSeasons: List<EpisodeSeasonRecord> = emptyList()
     @Field var tracks: TrackMenusRecord? = null
     @Field var subtitleStyle: SubtitleStyleRecord? = null
     @Field var ui: UIOptionsRecord = UIOptionsRecord()

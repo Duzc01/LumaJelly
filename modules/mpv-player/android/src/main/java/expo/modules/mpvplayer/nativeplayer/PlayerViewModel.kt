@@ -362,6 +362,10 @@ class PlayerViewModel : PlayerEngine.Delegate {
     var subtitleSearchLanguage by mutableStateOf("eng")
     var downloadingResultId by mutableStateOf<String?>(null)
     var episodeList by mutableStateOf<List<EpisodeListItemRecord>>(emptyList())
+    var episodeSeasons by mutableStateOf<List<EpisodeSeasonRecord>>(emptyList())
+    var selectedEpisodeSeasonId by mutableStateOf<String?>(null)
+    var seasonEpisodesById by mutableStateOf<Map<String, List<EpisodeListItemRecord>>>(emptyMap())
+    var isLoadingSeasonEpisodes by mutableStateOf(false)
     var trickplay by mutableStateOf<TrickplayProvider?>(null)
     var sleepTimerMinutes by mutableStateOf<Int?>(null)
     var sleepTimerEndDate by mutableStateOf<Long?>(null)
@@ -585,6 +589,16 @@ class PlayerViewModel : PlayerEngine.Delegate {
         }
         nextEpisode = config.nextEpisode
         episodeList = config.episodeList
+        episodeSeasons = config.episodeSeasons
+        val initialSeasonId = config.episodeSeasons.firstOrNull { it.isCurrent }?.seasonId
+            ?: config.episodeSeasons.firstOrNull()?.seasonId
+        selectedEpisodeSeasonId = initialSeasonId
+        seasonEpisodesById = if (initialSeasonId != null && config.episodeList.isNotEmpty()) {
+            mapOf(initialSeasonId to config.episodeList)
+        } else {
+            emptyMap()
+        }
+        isLoadingSeasonEpisodes = false
         subtitleMenu = config.tracks?.subtitles ?: emptyList()
         audioMenu = config.tracks?.audio ?: emptyList()
         qualityMenu = config.tracks?.quality ?: emptyList()
@@ -733,6 +747,60 @@ class PlayerViewModel : PlayerEngine.Delegate {
 
     fun updateEpisodeList(episodes: List<EpisodeListItemRecord>) {
         episodeList = episodes
+        val currentSeasonId = episodeSeasons.firstOrNull { it.isCurrent }?.seasonId
+        if (currentSeasonId != null) {
+            seasonEpisodesById = seasonEpisodesById + (currentSeasonId to episodes)
+        }
+    }
+
+    fun updateEpisodeSeasons(seasons: List<EpisodeSeasonRecord>) {
+        episodeSeasons = seasons
+        val currentSeasonId = seasons.firstOrNull { it.isCurrent }?.seasonId
+            ?: seasons.firstOrNull()?.seasonId
+        selectedEpisodeSeasonId = currentSeasonId
+        seasonEpisodesById = if (currentSeasonId != null && episodeList.isNotEmpty()) {
+            mapOf(currentSeasonId to episodeList)
+        } else {
+            emptyMap()
+        }
+        isLoadingSeasonEpisodes = false
+    }
+
+    fun updateSeasonEpisodes(seasonId: String, episodes: List<EpisodeListItemRecord>) {
+        seasonEpisodesById = seasonEpisodesById + (seasonId to episodes)
+        if (selectedEpisodeSeasonId == seasonId) {
+            isLoadingSeasonEpisodes = false
+        }
+    }
+
+    val displayedEpisodeList: List<EpisodeListItemRecord>
+        get() {
+            val selectedId = selectedEpisodeSeasonId
+            val currentSeasonId = episodeSeasons.firstOrNull { it.isCurrent }?.seasonId
+            if (selectedId == null || selectedId == currentSeasonId) {
+                return episodeList
+            }
+            return seasonEpisodesById[selectedId] ?: emptyList()
+        }
+
+    fun resetEpisodeSeasonSelection() {
+        val currentSeasonId = episodeSeasons.firstOrNull { it.isCurrent }?.seasonId
+            ?: episodeSeasons.firstOrNull()?.seasonId
+        selectedEpisodeSeasonId = currentSeasonId
+        isLoadingSeasonEpisodes = false
+    }
+
+    fun selectEpisodeSeason(seasonId: String) {
+        if (selectedEpisodeSeasonId == seasonId) return
+        haptic()
+        selectedEpisodeSeasonId = seasonId
+        val currentSeasonId = episodeSeasons.firstOrNull { it.isCurrent }?.seasonId
+        if (seasonId == currentSeasonId || seasonEpisodesById.containsKey(seasonId)) {
+            isLoadingSeasonEpisodes = false
+            return
+        }
+        isLoadingSeasonEpisodes = true
+        emit?.invoke("onEpisodeSeasonSelected", mapOf("seasonId" to seasonId))
     }
 
     fun updateSubtitleSearch(state: SubtitleSearchStateRecord) {
@@ -1665,7 +1733,11 @@ class PlayerViewModel : PlayerEngine.Delegate {
     // MARK: - Episode List & Subtitle Search
     fun selectEpisode(itemId: String) {
         haptic()
-        val chosen = episodeList.firstOrNull { it.itemId == itemId }
+        val chosen = displayedEpisodeList.firstOrNull { it.itemId == itemId }
+            ?: episodeList.firstOrNull { it.itemId == itemId }
+            ?: seasonEpisodesById.values.firstNotNullOfOrNull { list ->
+                list.firstOrNull { it.itemId == itemId }
+            }
         showEpisodeList = false
         if (chosen?.isCurrent == true) return
         val pos = displayPosition

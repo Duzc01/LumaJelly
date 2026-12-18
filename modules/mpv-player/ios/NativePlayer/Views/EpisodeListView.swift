@@ -6,6 +6,16 @@ import SwiftUI
 struct EpisodeListView: View {
 	@ObservedObject var viewModel: PlayerViewModel
 
+	private var selectedSeason: EpisodeSeasonRecord? {
+		viewModel.episodeSeasons.first(where: { $0.seasonId == viewModel.selectedEpisodeSeasonId })
+			?? viewModel.episodeSeasons.first(where: \.isCurrent)
+			?? viewModel.episodeSeasons.first
+	}
+
+	private var displayedEpisodes: [EpisodeListItemRecord] {
+		viewModel.displayedEpisodeList
+	}
+
 	var body: some View {
 		HillsSideDrawer(
 			title: viewModel.str("episodes", "Episodes"),
@@ -14,29 +24,95 @@ struct EpisodeListView: View {
 				viewModel.showEpisodeList = false
 				viewModel.scheduleAutoHide()
 			},
-			fillHeight: true
-		) {
-			ScrollViewReader { proxy in
-				ScrollView(showsIndicators: false) {
-					LazyVStack(spacing: 6) {
-						ForEach(Array(viewModel.episodeList.enumerated()), id: \.element.itemId) { _, episode in
-							Button {
-								viewModel.selectEpisode(episode)
-							} label: {
-								row(for: episode)
-							}
-							.buttonStyle(EpisodeRowButtonStyle(isCurrent: episode.isCurrent))
-							.id(episode.itemId)
-						}
-					}
-					.padding(10)
+			fillHeight: true,
+			hasHeaderLeft: selectedSeason != nil,
+			headerLeft: {
+				if let activeSeason = selectedSeason {
+					seasonDropdown(activeSeason: activeSeason)
 				}
-				.onAppear {
-					if let current = viewModel.episodeList.first(where: { $0.isCurrent }) {
-						proxy.scrollTo(current.itemId, anchor: .center)
+			}
+		) {
+			if viewModel.isLoadingSeasonEpisodes {
+				ProgressView()
+					.tint(.white)
+					.frame(maxWidth: .infinity, maxHeight: .infinity)
+			} else {
+				ScrollViewReader { proxy in
+					ScrollView(showsIndicators: false) {
+						LazyVStack(spacing: 6) {
+							ForEach(Array(displayedEpisodes.enumerated()), id: \.element.itemId) { _, episode in
+								Button {
+									viewModel.selectEpisode(episode)
+								} label: {
+									row(for: episode)
+								}
+								.buttonStyle(EpisodeRowButtonStyle(isCurrent: episode.isCurrent))
+								.id(episode.itemId)
+							}
+						}
+						.padding(10)
+					}
+					.onAppear {
+						scrollToRelevantEpisode(proxy: proxy)
+					}
+					.onChange(of: viewModel.selectedEpisodeSeasonId) { _ in
+						scrollToRelevantEpisode(proxy: proxy)
+					}
+					.onChange(of: displayedEpisodes.map(\.itemId)) { _ in
+						scrollToRelevantEpisode(proxy: proxy)
 					}
 				}
 			}
+		}
+		.onAppear {
+			viewModel.resetEpisodeSeasonSelection()
+		}
+	}
+
+	private func scrollToRelevantEpisode(proxy: ScrollViewProxy) {
+		if let current = displayedEpisodes.first(where: { $0.isCurrent }) {
+			proxy.scrollTo(current.itemId, anchor: .center)
+		} else if let first = displayedEpisodes.first {
+			proxy.scrollTo(first.itemId, anchor: .top)
+		}
+	}
+
+	private func seasonDropdown(activeSeason: EpisodeSeasonRecord) -> some View {
+		HillsPopoverMenu(
+			viewModel: viewModel,
+			title: viewModel.str("seasons", "Seasons"),
+			placement: .bottomStart,
+			accessibilityLabel: "\(viewModel.str("seasons", "Seasons")) \(activeSeason.label)",
+			items: {
+				viewModel.episodeSeasons.map { season in
+					PlayerPopoverItem.action(
+						id: "season-\(season.seasonId)",
+						label: season.label,
+						selected: season.seasonId == activeSeason.seasonId
+					) {
+						viewModel.selectEpisodeSeason(season.seasonId)
+					}
+				}
+			}
+		) {
+			HStack(spacing: 6) {
+				Text(activeSeason.label)
+					.font(.system(size: 14, weight: .semibold))
+					.foregroundStyle(Color(red: 244 / 255, green: 244 / 255, blue: 246 / 255))
+					.lineLimit(1)
+				if viewModel.episodeSeasons.count > 1 {
+					Image(systemName: "chevron.down")
+						.playerGlyph(inkSize: 11, weight: .semibold)
+						.foregroundStyle(Color(red: 161 / 255, green: 161 / 255, blue: 170 / 255))
+				}
+			}
+			.padding(.horizontal, 14)
+			.padding(.vertical, 8)
+			.background(Color.white.opacity(0.08), in: Capsule())
+			.overlay(
+				Capsule()
+					.stroke(Color.white.opacity(0.10), lineWidth: 1)
+			)
 		}
 	}
 

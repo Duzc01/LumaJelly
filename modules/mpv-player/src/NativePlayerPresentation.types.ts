@@ -169,6 +169,13 @@ export type NativePlayerEpisodeListItem = {
   isCurrent?: boolean;
 };
 
+export type NativePlayerEpisodeSeason = {
+  seasonId: string;
+  label: string;
+  indexNumber?: number;
+  isCurrent?: boolean;
+};
+
 /** One remote subtitle hit (display model; logic stays in the coordinator). */
 export type NativePlayerSubtitleSearchResult = {
   id: string;
@@ -233,6 +240,7 @@ export type NativePlayerStrings = Partial<
     | "playNow"
     | "cancel"
     | "episodes"
+    | "seasons"
     | "speed"
     | "audio"
     | "subtitles"
@@ -431,6 +439,7 @@ export type NativePlayerConfig = {
   trickplay?: NativePlayerTrickplay;
   nextEpisode?: NativePlayerNextEpisode;
   episodeList?: NativePlayerEpisodeListItem[];
+  episodeSeasons?: NativePlayerEpisodeSeason[];
   tracks?: NativePlayerTrackMenus;
   subtitleStyle?: NativePlayerSubtitleStyle;
   ui?: NativePlayerUIOptions;
@@ -540,6 +549,7 @@ export type NativePlayerEvents = {
   onNextEpisodeRequested: (payload: NativePlayerNextEpisodeRequest) => void;
   onPreviousEpisodeRequested: (payload: { positionSec: number }) => void;
   onEpisodeSelected: (payload: { itemId: string; positionSec: number }) => void;
+  onEpisodeSeasonSelected: (payload: { seasonId: string }) => void;
   /** EOF with no next episode configured; native auto-dismisses after this. */
   onPlaybackEnded: (payload: { positionSec: number }) => void;
   onDismiss: (payload: NativePlayerDismissPayload) => void;

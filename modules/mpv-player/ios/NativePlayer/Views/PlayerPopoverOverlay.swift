@@ -106,6 +106,9 @@ private struct PlayerPopoverLayout: Layout {
 			if placement == .topEnd {
 				return CGPoint(x: left, y: screenSize.height - max(margin, 72) - contentHeight)
 			}
+			if placement == .bottomStart {
+				return CGPoint(x: margin, y: max(margin, 56))
+			}
 			return CGPoint(x: left, y: max(margin, 56))
 		}
 
@@ -124,6 +127,10 @@ private struct PlayerPopoverLayout: Layout {
 			)
 		case .bottomEnd:
 			let rawLeft = anchor.maxX - width
+			let rawTop = anchor.maxY + gap
+			return CGPoint(x: clampX(rawLeft), y: clampTop(rawTop))
+		case .bottomStart:
+			let rawLeft = anchor.minX
 			let rawTop = anchor.maxY + gap
 			return CGPoint(x: clampX(rawLeft), y: clampTop(rawTop))
 		}
