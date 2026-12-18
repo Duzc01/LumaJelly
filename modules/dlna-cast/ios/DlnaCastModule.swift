@@ -1,0 +1,379 @@
+import ExpoModulesCore
+import Foundation
+
+private enum DlnaSoapError: LocalizedError {
+  case deviceNotFound(String)
+  case invalidArguments(String)
+  case unsupportedService(String)
+  case soapFailed(String)
+
+  var errorDescription: String? {
+    switch self {
+    case .deviceNotFound(let id):
+      return "DLNA device not found: \(id)"
+    case .invalidArguments(let msg):
+      return msg
+    case .unsupportedService(let msg):
+      return msg
+    case .soapFailed(let msg):
+      return msg
+    }
+  }
+}
+
+public final class DlnaCastModule: Module {
+  private var discovery: DlnaDiscovery?
+  private var destroyed = false
+  private let soapQueue = DispatchQueue(label: "com.lumajelly.dlna.soap", qos: .userInitiated, attributes: .concurrent)
+
+  private var isSupportedPlatform: Bool {
+    #if os(tvOS)
+    return false
+    #else
+    return true
+    #endif
+  }
+
+  private func ensureDiscovery() -> DlnaDiscovery {
+    if let existing = discovery {
+      return existing
+    }
+    let created = DlnaDiscovery { [weak self] devices in
+      guard let self, !self.destroyed else { return }
+      self.sendEvent("onDevicesChanged", [
+        "devices": devices.map { $0.toDictionary() }
+      ])
+    }
+    discovery = created
+    return created
+  }
+
+  private func requireDevice(_ deviceId: String) throws -> DlnaDeviceRecord {
+    guard let device = ensureDiscovery().findDevice(id: deviceId) else {
+      throw DlnaSoapError.deviceNotFound(deviceId)
+    }
+    return device
+  }
+
+  private func invokeSoapSync(
+    controlUrl: String,
+    serviceType: String,
+    action: String,
+    bodyXml: String
+  ) throws -> String {
+    guard let url = URL(string: controlUrl) else {
+      throw DlnaSoapError.invalidArguments("Invalid DLNA control URL: \(controlUrl)")
+    }
+    let envelope = DlnaProtocol.buildSoapEnvelope(serviceType: serviceType, action: action, bodyXml: bodyXml)
+    var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 6.0)
+    request.httpMethod = "POST"
+    request.setValue("text/xml; charset=\"utf-8\"", forHTTPHeaderField: "Content-Type")
+    request.setValue("\"\(serviceType)#\(action)\"", forHTTPHeaderField: "SOAPAction")
+    request.httpBody = envelope.data(using: .utf8)
+
+    let semaphore = DispatchSemaphore(value: 0)
+    var resultData: Data?
+    var resultResponse: URLResponse?
+    var resultError: Error?
+
+    let task = URLSession.shared.dataTask(with: request) { data, response, error in
+      resultData = data
+      resultResponse = response
+      resultError = error
+      semaphore.signal()
+    }
+    task.resume()
+    if semaphore.wait(timeout: .now() + 7.0) == .timedOut {
+      task.cancel()
+      throw DlnaSoapError.soapFailed("DLNA \(action) timed out")
+    }
+    if let resultError {
+      throw DlnaSoapError.soapFailed("DLNA \(action) failed: \(resultError.localizedDescription)")
+    }
+    let text = resultData.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+    if let http = resultResponse as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+      let detail = DlnaProtocol.extractXmlTagValue(xml: text, tagName: "errorDescription")
+        ?? DlnaProtocol.extractXmlTagValue(xml: text, tagName: "faultstring")
+        ?? "HTTP \(http.statusCode)"
+      throw DlnaSoapError.soapFailed("DLNA \(action) failed: \(detail)")
+    }
+    return text
+  }
+
+  public func definition() -> ModuleDefinition {
+    Name("LumaDlnaCast")
+
+    Events("onDevicesChanged")
+
+    OnDestroy {
+      self.destroyed = true
+      self.discovery?.stop()
+      self.discovery = nil
+    }
+
+    Function("isAvailable") { () -> Bool in
+      return self.isSupportedPlatform
+    }
+
+    Function("getDevices") { () -> [[String: Any]] in
+      guard self.isSupportedPlatform else { return [] }
+      return self.ensureDiscovery().getDevices().map { $0.toDictionary() }
+    }
+
+    AsyncFunction("startDiscovery") {
+      guard self.isSupportedPlatform else { return }
+      self.ensureDiscovery().start()
+    }
+
+    AsyncFunction("stopDiscovery") {
+      self.discovery?.stop()
+    }
+
+    AsyncFunction("loadMedia") { (options: [String: Any], promise: Promise) in
+      self.soapQueue.async {
+        do {
+          let deviceId = (options["deviceId"] as? String) ?? ""
+          let url = (options["url"] as? String) ?? ""
+          let title = (options["title"] as? String) ?? ""
+          let rawMime = (options["mimeType"] as? String) ?? ""
+          let mimeType = rawMime.isEmpty ? "video/mp4" : rawMime
+          let durationSec = (options["durationSec"] as? NSNumber)?.doubleValue
+          let startPositionSec = (options["startPositionSec"] as? NSNumber)?.doubleValue ?? 0
+
+          if deviceId.isEmpty || url.isEmpty {
+            throw DlnaSoapError.invalidArguments("Missing DLNA deviceId or media url")
+          }
+          let device = try self.requireDevice(deviceId)
+          _ = try? self.invokeSoapSync(
+            controlUrl: device.avTransportUrl,
+            serviceType: device.avTransportServiceType,
+            action: "Stop",
+            bodyXml: "<InstanceID>0</InstanceID>"
+          )
+          let didl = DlnaProtocol.buildDidlLite(
+            mediaUrl: url,
+            title: title,
+            mimeType: mimeType,
+            durationSec: durationSec
+          )
+          let setUriBody = "<InstanceID>0</InstanceID>"
+            + "<CurrentURI>\(DlnaProtocol.escapeXml(url))</CurrentURI>"
+            + "<CurrentURIMetaData>\(DlnaProtocol.escapeXml(didl))</CurrentURIMetaData>"
+          _ = try self.invokeSoapSync(
+            controlUrl: device.avTransportUrl,
+            serviceType: device.avTransportServiceType,
+            action: "SetAVTransportURI",
+            bodyXml: setUriBody
+          )
+          _ = try self.invokeSoapSync(
+            controlUrl: device.avTransportUrl,
+            serviceType: device.avTransportServiceType,
+            action: "Play",
+            bodyXml: "<InstanceID>0</InstanceID><Speed>1</Speed>"
+          )
+          if startPositionSec > 2.0 {
+            let target = DlnaProtocol.formatDuration(startPositionSec)
+            let seekBody = "<InstanceID>0</InstanceID><Unit>REL_TIME</Unit><Target>\(target)</Target>"
+            Thread.sleep(forTimeInterval: 0.5)
+            if (try? self.invokeSoapSync(
+              controlUrl: device.avTransportUrl,
+              serviceType: device.avTransportServiceType,
+              action: "Seek",
+              bodyXml: seekBody
+            )) == nil {
+              Thread.sleep(forTimeInterval: 0.8)
+              _ = try? self.invokeSoapSync(
+                controlUrl: device.avTransportUrl,
+                serviceType: device.avTransportServiceType,
+                action: "Seek",
+                bodyXml: seekBody
+              )
+            }
+          }
+          promise.resolve(nil)
+        } catch {
+          promise.reject("ERR_DLNA_LOAD", error.localizedDescription)
+        }
+      }
+    }
+
+    AsyncFunction("play") { (deviceId: String, promise: Promise) in
+      self.soapQueue.async {
+        do {
+          let device = try self.requireDevice(deviceId)
+          _ = try self.invokeSoapSync(
+            controlUrl: device.avTransportUrl,
+            serviceType: device.avTransportServiceType,
+            action: "Play",
+            bodyXml: "<InstanceID>0</InstanceID><Speed>1</Speed>"
+          )
+          promise.resolve(nil)
+        } catch {
+          promise.reject("ERR_DLNA_PLAY", error.localizedDescription)
+        }
+      }
+    }
+
+    AsyncFunction("pause") { (deviceId: String, promise: Promise) in
+      self.soapQueue.async {
+        do {
+          let device = try self.requireDevice(deviceId)
+          _ = try self.invokeSoapSync(
+            controlUrl: device.avTransportUrl,
+            serviceType: device.avTransportServiceType,
+            action: "Pause",
+            bodyXml: "<InstanceID>0</InstanceID>"
+          )
+          promise.resolve(nil)
+        } catch {
+          promise.reject("ERR_DLNA_PAUSE", error.localizedDescription)
+        }
+      }
+    }
+
+    AsyncFunction("stop") { (deviceId: String, promise: Promise) in
+      self.soapQueue.async {
+        do {
+          let device = try self.requireDevice(deviceId)
+          _ = try self.invokeSoapSync(
+            controlUrl: device.avTransportUrl,
+            serviceType: device.avTransportServiceType,
+            action: "Stop",
+            bodyXml: "<InstanceID>0</InstanceID>"
+          )
+          promise.resolve(nil)
+        } catch {
+          promise.reject("ERR_DLNA_STOP", error.localizedDescription)
+        }
+      }
+    }
+
+    AsyncFunction("seek") { (deviceId: String, positionSec: Double, promise: Promise) in
+      self.soapQueue.async {
+        do {
+          let device = try self.requireDevice(deviceId)
+          let target = DlnaProtocol.formatDuration(positionSec)
+          _ = try self.invokeSoapSync(
+            controlUrl: device.avTransportUrl,
+            serviceType: device.avTransportServiceType,
+            action: "Seek",
+            bodyXml: "<InstanceID>0</InstanceID><Unit>REL_TIME</Unit><Target>\(target)</Target>"
+          )
+          promise.resolve(nil)
+        } catch {
+          promise.reject("ERR_DLNA_SEEK", error.localizedDescription)
+        }
+      }
+    }
+
+    AsyncFunction("getPlaybackStatus") { (deviceId: String, promise: Promise) in
+      self.soapQueue.async {
+        do {
+          let device = try self.requireDevice(deviceId)
+          let transportXml = try? self.invokeSoapSync(
+            controlUrl: device.avTransportUrl,
+            serviceType: device.avTransportServiceType,
+            action: "GetTransportInfo",
+            bodyXml: "<InstanceID>0</InstanceID>"
+          )
+          let positionXml = try? self.invokeSoapSync(
+            controlUrl: device.avTransportUrl,
+            serviceType: device.avTransportServiceType,
+            action: "GetPositionInfo",
+            bodyXml: "<InstanceID>0</InstanceID>"
+          )
+          let rawState = transportXml.flatMap { DlnaProtocol.extractXmlTagValue(xml: $0, tagName: "CurrentTransportState") }?.uppercased()
+          let knownStates: Set<String> = ["PLAYING", "PAUSED_PLAYBACK", "STOPPED", "TRANSITIONING", "NO_MEDIA_PRESENT"]
+          let transportState = (rawState != nil && knownStates.contains(rawState!)) ? rawState! : "UNKNOWN"
+          let positionSec = positionXml
+            .flatMap { DlnaProtocol.extractXmlTagValue(xml: $0, tagName: "RelTime") }
+            .map { DlnaProtocol.parseTimeToSeconds($0) } ?? 0
+          let durationSec = positionXml
+            .flatMap { DlnaProtocol.extractXmlTagValue(xml: $0, tagName: "TrackDuration") }
+            .map { DlnaProtocol.parseTimeToSeconds($0) } ?? 0
+
+          var result: [String: Any] = [
+            "transportState": transportState,
+            "positionSec": positionSec,
+            "durationSec": durationSec,
+          ]
+          if let rcUrl = device.renderingControlUrl {
+            if let volXml = try? self.invokeSoapSync(
+              controlUrl: rcUrl,
+              serviceType: device.renderingControlServiceType,
+              action: "GetVolume",
+              bodyXml: "<InstanceID>0</InstanceID><Channel>Master</Channel>"
+            ),
+              let volStr = DlnaProtocol.extractXmlTagValue(xml: volXml, tagName: "CurrentVolume"),
+              let vol = Int(volStr)
+            {
+              result["volume"] = vol
+            } else {
+              result["volume"] = NSNull()
+            }
+            if let muteXml = try? self.invokeSoapSync(
+              controlUrl: rcUrl,
+              serviceType: device.renderingControlServiceType,
+              action: "GetMute",
+              bodyXml: "<InstanceID>0</InstanceID><Channel>Master</Channel>"
+            ),
+              let muteStr = DlnaProtocol.extractXmlTagValue(xml: muteXml, tagName: "CurrentMute")
+            {
+              result["muted"] = (muteStr == "1" || muteStr.caseInsensitiveCompare("true") == .orderedSame)
+            } else {
+              result["muted"] = NSNull()
+            }
+          } else {
+            result["volume"] = NSNull()
+            result["muted"] = NSNull()
+          }
+          promise.resolve(result)
+        } catch {
+          promise.reject("ERR_DLNA_STATUS", error.localizedDescription)
+        }
+      }
+    }
+
+    AsyncFunction("setVolume") { (deviceId: String, volume: Int, promise: Promise) in
+      self.soapQueue.async {
+        do {
+          let device = try self.requireDevice(deviceId)
+          guard let rcUrl = device.renderingControlUrl else {
+            throw DlnaSoapError.unsupportedService("Device does not support RenderingControl")
+          }
+          let clamped = max(0, min(100, volume))
+          _ = try self.invokeSoapSync(
+            controlUrl: rcUrl,
+            serviceType: device.renderingControlServiceType,
+            action: "SetVolume",
+            bodyXml: "<InstanceID>0</InstanceID><Channel>Master</Channel><DesiredVolume>\(clamped)</DesiredVolume>"
+          )
+          promise.resolve(nil)
+        } catch {
+          promise.reject("ERR_DLNA_VOLUME", error.localizedDescription)
+        }
+      }
+    }
+
+    AsyncFunction("setMute") { (deviceId: String, muted: Bool, promise: Promise) in
+      self.soapQueue.async {
+        do {
+          let device = try self.requireDevice(deviceId)
+          guard let rcUrl = device.renderingControlUrl else {
+            throw DlnaSoapError.unsupportedService("Device does not support RenderingControl")
+          }
+          let muteVal = muted ? "1" : "0"
+          _ = try self.invokeSoapSync(
+            controlUrl: rcUrl,
+            serviceType: device.renderingControlServiceType,
+            action: "SetMute",
+            bodyXml: "<InstanceID>0</InstanceID><Channel>Master</Channel><DesiredMute>\(muteVal)</DesiredMute>"
+          )
+          promise.resolve(nil)
+        } catch {
+          promise.reject("ERR_DLNA_MUTE", error.localizedDescription)
+        }
+      }
+    }
+  }
+}

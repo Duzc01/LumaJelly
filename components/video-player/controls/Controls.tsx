@@ -115,6 +115,8 @@ interface Props {
   castConnected?: boolean;
   castConnecting?: boolean;
   castDeviceName?: string | null;
+  onOpenDlna?: () => void;
+  dlnaDeviceName?: string | null;
   play: () => void;
   pause: () => void;
   aspectRatio?: AspectRatio;
@@ -159,6 +161,8 @@ export const Controls: FC<Props> = ({
   castConnected = false,
   castConnecting = false,
   castDeviceName = null,
+  onOpenDlna,
+  dlnaDeviceName = null,
   play,
   pause,
   togglePlay,
@@ -1069,6 +1073,8 @@ export const Controls: FC<Props> = ({
           castConnected={castConnected}
           castConnecting={castConnecting}
           castDeviceName={castDeviceName}
+          onOpenDlna={onOpenDlna}
+          dlnaDeviceName={dlnaDeviceName}
           switchOnEpisodeMode={switchOnEpisodeMode}
           goToPreviousItem={goToPreviousItem}
           goToNextItem={goToNextItem}

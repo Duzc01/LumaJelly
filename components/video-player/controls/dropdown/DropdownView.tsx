@@ -221,6 +221,8 @@ interface DropdownViewProps {
   castConnected?: boolean;
   castConnecting?: boolean;
   castDeviceName?: string | null;
+  onOpenDlna?: () => void;
+  dlnaDeviceName?: string | null;
   onMenuOpenChange?: (open: boolean) => void;
 }
 
@@ -237,6 +239,8 @@ const DropdownView = ({
   castConnected = false,
   castConnecting = false,
   castDeviceName = null,
+  onOpenDlna,
+  dlnaDeviceName = null,
   onMenuOpenChange,
 }: DropdownViewProps) => {
   const { settings, pluginSettings } = useSettings();
@@ -308,15 +312,15 @@ const DropdownView = ({
       );
     }
 
-    if (onOpenCast) {
-      const castStatusValue = castConnected
-        ? (castDeviceName ?? t("accessibility.cast_connected"))
-        : castConnecting
-          ? t("cast.output.connecting")
-          : undefined;
-      items.push(
-        { type: "divider", id: "cast-divider" },
-        {
+    if (onOpenCast || onOpenDlna) {
+      items.push({ type: "divider", id: "cast-divider" });
+      if (onOpenCast) {
+        const castStatusValue = castConnected
+          ? (castDeviceName ?? t("accessibility.cast_connected"))
+          : castConnecting
+            ? t("cast.output.connecting")
+            : undefined;
+        items.push({
           type: "action",
           id: "cast",
           label: t("cast.output.title"),
@@ -324,8 +328,19 @@ const DropdownView = ({
           icon: castConnected ? "tv" : "tv-outline",
           selected: castConnected,
           onPress: onOpenCast,
-        },
-      );
+        });
+      }
+      if (onOpenDlna) {
+        items.push({
+          type: "action",
+          id: "dlna",
+          label: t("dlna.title"),
+          value: dlnaDeviceName ?? undefined,
+          icon: dlnaDeviceName ? "radio" : "radio-outline",
+          selected: Boolean(dlnaDeviceName),
+          onPress: onOpenDlna,
+        });
+      }
     }
 
     if (onStartPictureInPicture) {
@@ -376,6 +391,8 @@ const DropdownView = ({
     castConnected,
     castConnecting,
     castDeviceName,
+    onOpenDlna,
+    dlnaDeviceName,
   ]);
 
   // Memoize the trigger to prevent re-renders

@@ -1616,5 +1616,19 @@
     "marked_public_toast": "「{{name}}」已切換為公開狀態",
     "temp_public_toast": "「{{name}}」已暫時公開，重啟應用程式後自動恢復隱藏",
     "temp_hidden_toast": "「{{name}}」已恢復隱藏"
+  },
+  "dlna": {
+    "title": "DLNA 投放",
+    "searching": "正在搜尋區域網路電視…",
+    "no_devices": "未找到 DLNA 投放裝置",
+    "same_wifi_hint": "請確認手機與電視連接在同一個 Wi-Fi 區域網路內",
+    "refresh": "重新搜尋",
+    "switch_device": "切換裝置",
+    "stop_casting": "停止 DLNA 投放",
+    "state_playing": "正在播放",
+    "state_paused": "已暫停",
+    "state_buffering": "緩衝中",
+    "state_stopped": "已停止",
+    "state_connected": "已連線"
   }
 }

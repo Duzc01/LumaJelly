@@ -58,6 +58,7 @@
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
         "android.permission.WRITE_SETTINGS",
         "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.CHANGE_WIFI_MULTICAST_STATE",
         "android.permission.REQUEST_INSTALL_PACKAGES"
       ],
       "blockedPermissions": ["android.permission.ACTIVITY_RECOGNITION"],

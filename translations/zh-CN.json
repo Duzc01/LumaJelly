@@ -1873,5 +1873,19 @@
     "marked_public_toast": "「{{name}}」已切换为公开状态",
     "temp_public_toast": "「{{name}}」已临时公开，重启应用后自动恢复隐藏",
     "temp_hidden_toast": "「{{name}}」已恢复隐藏"
+  },
+  "dlna": {
+    "title": "DLNA 投屏",
+    "searching": "正在搜索局域网电视…",
+    "no_devices": "未发现 DLNA 投屏设备",
+    "same_wifi_hint": "请确保手机与电视或投屏盒子连接在同一个 Wi-Fi 局域网内",
+    "refresh": "重新搜索",
+    "switch_device": "切换设备",
+    "stop_casting": "停止 DLNA 投屏",
+    "state_playing": "正在播放",
+    "state_paused": "已暂停",
+    "state_buffering": "缓冲中",
+    "state_stopped": "已停止",
+    "state_connected": "已连接"
   }
 }
