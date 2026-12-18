@@ -1866,5 +1866,19 @@
     "marked_public_toast": "{{name}} is now public",
     "temp_public_toast": "{{name}} temporarily revealed until app restart",
     "temp_hidden_toast": "{{name}} hidden again"
+  },
+  "dlna": {
+    "title": "DLNA Cast",
+    "searching": "Searching for LAN TVs…",
+    "no_devices": "No DLNA devices found",
+    "same_wifi_hint": "Make sure your phone and TV are on the same Wi-Fi network.",
+    "refresh": "Refresh devices",
+    "switch_device": "Switch",
+    "stop_casting": "Stop DLNA Casting",
+    "state_playing": "Playing",
+    "state_paused": "Paused",
+    "state_buffering": "Loading",
+    "state_stopped": "Stopped",
+    "state_connected": "Connected"
   }
 }

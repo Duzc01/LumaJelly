@@ -7,6 +7,29 @@ export type {
   DownloadStartedEvent,
 } from "./background-downloader";
 export { default as BackgroundDownloader } from "./background-downloader";
+// DLNA Cast (iOS + Android LAN UPnP MediaRenderer discovery & SOAP playback)
+export type {
+  DlnaDevice,
+  DlnaLoadMediaOptions,
+  DlnaPlaybackStatus,
+  DlnaSubscription,
+  DlnaTransportState,
+} from "./dlna-cast";
+export {
+  getDlnaDevices,
+  getDlnaPlaybackStatus,
+  isDlnaAvailable,
+  loadDlnaMedia,
+  onDlnaDevicesChanged,
+  pauseDlna,
+  playDlna,
+  seekDlna,
+  setDlnaMute,
+  setDlnaVolume,
+  startDlnaDiscovery,
+  stopDlna,
+  stopDlnaDiscovery,
+} from "./dlna-cast";
 // ExoPlayer (Android TV)
 export { ExoPlayerView } from "./exoplayer-player";
 // Hero Carousel (iOS + Android home tab)

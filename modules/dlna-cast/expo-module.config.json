@@ -1,0 +1,11 @@
+{
+  "name": "dlna-cast",
+  "version": "1.0.0",
+  "platforms": ["ios", "android"],
+  "ios": {
+    "modules": ["DlnaCastModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.dlnacast.DlnaCastModule"]
+  }
+}

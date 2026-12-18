@@ -90,3 +90,33 @@ test("omits cast entry when onOpenCast is not provided", async () => {
   await render(<DropdownView />);
   expect(mockItems.find((item) => item.id === "cast")).toBeUndefined();
 });
+
+test("includes DLNA entry in More menu with active device name and invokes onOpenDlna", async () => {
+  const onOpenDlna = jest.fn();
+  await render(
+    <DropdownView
+      onOpenCast={jest.fn()}
+      onOpenDlna={onOpenDlna}
+      dlnaDeviceName='Xiaomi TV'
+    />,
+  );
+
+  const dlnaItem = mockItems.find((item) => item.id === "dlna");
+  expect(dlnaItem).toBeDefined();
+  expect(dlnaItem?.type).toBe("action");
+  if (dlnaItem?.type === "action") {
+    expect(dlnaItem.selected).toBe(true);
+    expect(dlnaItem.value).toBe("Xiaomi TV");
+    expect(dlnaItem.icon).toBe("radio");
+    dlnaItem.onPress();
+  }
+  expect(onOpenDlna).toHaveBeenCalledTimes(1);
+  expect(mockItems.filter((item) => item.id === "cast-divider")).toHaveLength(
+    1,
+  );
+});
+
+test("omits DLNA entry when onOpenDlna is not provided", async () => {
+  await render(<DropdownView />);
+  expect(mockItems.find((item) => item.id === "dlna")).toBeUndefined();
+});

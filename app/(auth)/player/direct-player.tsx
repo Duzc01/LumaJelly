@@ -34,6 +34,7 @@ import {
   useAnimatedReaction,
   useSharedValue,
 } from "react-native-reanimated";
+import { DlnaCastSheet } from "@/components/cast/DlnaCastSheet";
 import { Text } from "@/components/common/Text";
 import { Loader } from "@/components/Loader";
 import { AutoSubtitleNotice } from "@/components/video-player/controls/AutoSubtitleNotice";
@@ -57,6 +58,7 @@ import { VideoPlayerView } from "@/components/video-player/VideoPlayerView";
 import { PROGRESS_REPORT_INTERVAL } from "@/constants/Playback";
 import useRouter from "@/hooks/useAppRouter";
 import { useDirectPlayerCast } from "@/hooks/useDirectPlayerCast";
+import { useDlnaCast } from "@/hooks/useDlnaCast";
 import { useHaptic } from "@/hooks/useHaptic";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { useOrientation } from "@/hooks/useOrientation";
@@ -1439,6 +1441,17 @@ export default function DirectPlayerPage() {
     setPlaying,
   });
 
+  const dlnaCast = useDlnaCast({
+    api,
+    item,
+    streamUrl: stream?.url,
+    mediaSource: stream?.mediaSource,
+    offline,
+    getSessionPositionTicks,
+    pause,
+    setPlaying,
+  });
+
   const seek = useCallback(
     (position: number) => {
       // A seek made before MPV has reported a position is where the session
@@ -2271,6 +2284,8 @@ export default function DirectPlayerPage() {
                   castConnected={castConnected}
                   castConnecting={castConnecting}
                   castDeviceName={castDeviceName}
+                  onOpenDlna={dlnaCast.canDlna ? dlnaCast.openSheet : undefined}
+                  dlnaDeviceName={dlnaCast.activeDevice?.name ?? null}
                   play={play}
                   pause={pause}
                   seek={seek}
@@ -2293,6 +2308,7 @@ export default function DirectPlayerPage() {
                   transcodeReasons={transcodeReasons}
                 />
               ))}
+            <DlnaCastSheet controller={dlnaCast} title={item?.Name ?? ""} />
           </View>
         </VideoProvider>
       </PlayerProvider>
