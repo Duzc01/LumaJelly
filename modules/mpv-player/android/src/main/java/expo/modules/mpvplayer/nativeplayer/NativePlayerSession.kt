@@ -344,7 +344,7 @@ class NativePlayerSession(
         val effectiveConfig = pendingConfig ?: config
         hostActivity = activity
         dedicatedActivityOwned = dedicated
-        currentItemId = effectiveConfig.metadata.itemId
+        currentItemId = effectiveConfig.metadata?.itemId
         currentOrientationLock = effectiveConfig.ui.orientationLock
         if (dedicated && effectiveConfig.ui.orientationLock != config.ui.orientationLock) {
             activity.requestedOrientation =
@@ -931,7 +931,7 @@ class NativePlayerSession(
         runOnMain {
             val activity = hostActivity
             val previousItemId = currentItemId
-            val nextItemId = config.metadata.itemId
+            val nextItemId = config.metadata?.itemId
             val nextOrientationLock = config.ui.orientationLock
             if (dedicatedActivityOwned &&
                 activity != null &&
