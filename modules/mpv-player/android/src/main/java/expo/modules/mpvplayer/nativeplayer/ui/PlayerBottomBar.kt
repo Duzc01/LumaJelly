@@ -221,7 +221,7 @@ private fun BottomBarContent(
                                 imageVector = Icons.Default.Bedtime,
                                 contentDescription = null,
                                 tint = PlayerTextSecondary,
-                                modifier = Modifier.size(12.dp)
+                                modifier = Modifier.size(11.dp)
                             )
                             Text(
                                 text = "${mins}m",
@@ -327,7 +327,7 @@ private fun BottomBarContent(
                             imageVector = Icons.Default.SkipPrevious,
                             contentDescription = viewModel.strings.get("previousEpisode", "Previous"),
                             tint = if (canGoPrevious) PlayerTextPrimary else PlayerIconDisabled,
-                            modifier = Modifier.size(21.dp)
+                            modifier = Modifier.size(PlayerBottomIconSize - 2.dp)
                         )
                     }
                     IconButton(
@@ -338,7 +338,7 @@ private fun BottomBarContent(
                             imageVector = if (viewModel.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                             contentDescription = viewModel.playPauseLabel,
                             tint = PlayerTextPrimary,
-                            modifier = Modifier.size(23.dp)
+                            modifier = Modifier.size(PlayerBottomIconSize + 1.dp)
                         )
                     }
                     IconButton(
@@ -350,7 +350,7 @@ private fun BottomBarContent(
                             imageVector = Icons.Default.SkipNext,
                             contentDescription = viewModel.strings.get("nextEpisode", "Next"),
                             tint = if (canGoNext) PlayerTextPrimary else PlayerIconDisabled,
-                            modifier = Modifier.size(21.dp)
+                            modifier = Modifier.size(PlayerBottomIconSize - 2.dp)
                         )
                     }
                 }
@@ -436,7 +436,7 @@ private fun BottomTrackActions(viewModel: PlayerViewModel) {
                         imageVector = Icons.Default.Bookmarks,
                         contentDescription = viewModel.strings.get("chapters", "Chapters"),
                         tint = PlayerTextPrimary,
-                        modifier = Modifier.size(19.dp)
+                        modifier = Modifier.size(PlayerBottomIconSize - 1.dp)
                     )
                 }
                 HillsDropdownMenu(
@@ -461,7 +461,7 @@ private fun BottomTrackActions(viewModel: PlayerViewModel) {
                         imageVector = Icons.Default.MusicNote,
                         contentDescription = viewModel.strings.get("audio", "Audio"),
                         tint = PlayerTextPrimary,
-                        modifier = Modifier.size(21.dp)
+                        modifier = Modifier.size(PlayerBottomIconSize)
                     )
                 }
             }
@@ -481,7 +481,7 @@ private fun BottomTrackActions(viewModel: PlayerViewModel) {
                         imageVector = Icons.Default.ClosedCaption,
                         contentDescription = viewModel.strings.get("subtitles", "Subtitles"),
                         tint = if (subtitleActive) PlayerAccentColor else PlayerTextPrimary,
-                        modifier = Modifier.size(21.dp)
+                        modifier = Modifier.size(PlayerBottomIconSize + 1.dp)
                     )
                 }
             }
@@ -507,7 +507,7 @@ private fun BottomTrackActions(viewModel: PlayerViewModel) {
                         viewModel.strings.get("episodes", "Episodes")
                     },
                     tint = if (viewModel.syncPlayActive) PlayerAccentColor else PlayerTextPrimary,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(PlayerBottomIconSize)
                 )
             }
         }

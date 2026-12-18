@@ -149,7 +149,7 @@ fun PlayerTopBar(
                             imageVector = icon,
                             contentDescription = null,
                             tint = tint,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(13.dp)
                         )
                     }
                 }
@@ -173,7 +173,8 @@ fun PlayerTopBar(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = viewModel.strings.get("close", "Close"),
-                        tint = PlayerTextPrimary
+                        tint = PlayerTextPrimary,
+                        modifier = Modifier.size(PlayerHeaderIconSize + 1.dp)
                     )
                 }
 
@@ -213,7 +214,8 @@ fun PlayerTopBar(
                         Icon(
                             imageVector = Icons.Default.AspectRatio,
                             contentDescription = viewModel.strings.get("zoomToFill", "Zoom to Fill"),
-                            tint = if (viewModel.isZoomedToFill) PlayerAccentColor else PlayerTextPrimary
+                            tint = if (viewModel.isZoomedToFill) PlayerAccentColor else PlayerTextPrimary,
+                            modifier = Modifier.size(PlayerHeaderIconSize)
                         )
                     }
                 }
@@ -226,7 +228,8 @@ fun PlayerTopBar(
                         Icon(
                             imageVector = Icons.Default.ScreenRotation,
                             contentDescription = viewModel.strings.get("rotate", "Rotate"),
-                            tint = PlayerTextPrimary
+                            tint = PlayerTextPrimary,
+                            modifier = Modifier.size(PlayerHeaderIconSize - 1.dp)
                         )
                     }
                 }
@@ -240,7 +243,8 @@ fun PlayerTopBar(
                             Icon(
                                 imageVector = Icons.Default.HighQuality,
                                 contentDescription = viewModel.strings.get("quality", "Quality"),
-                                tint = PlayerTextPrimary
+                                tint = PlayerTextPrimary,
+                                modifier = Modifier.size(PlayerHeaderIconSize + 1.dp)
                             )
                         }
                     }
@@ -269,7 +273,8 @@ fun PlayerTopBar(
                         Icon(
                             imageVector = Icons.Default.MoreVert,
                             contentDescription = "More",
-                            tint = PlayerTextPrimary
+                            tint = PlayerTextPrimary,
+                            modifier = Modifier.size(PlayerHeaderIconSize)
                         )
                     }
                 }

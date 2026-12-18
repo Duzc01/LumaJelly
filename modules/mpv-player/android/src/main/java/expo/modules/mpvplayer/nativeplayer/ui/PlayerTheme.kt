@@ -26,6 +26,9 @@ val PlayerPillRadius = 21.dp
 val PlayerPillButtonSize = 36.dp
 val PlayerPillBorderWidth = 0.75.dp
 val PlayerEdgeHorizontalMin = 14.dp
+val PlayerHeaderIconSize = 21.dp
+val PlayerBottomIconSize = 21.dp
+val PlayerFeedbackIconSize = 16.dp
 // Primary Hills white accent — keep in sync with constants/Colors.ts `primary`.
 val PlayerAccentColor = Color(0xFFFFFFFF)
 val PlayerTrackBackground = Color(0x3DFFFFFF)

@@ -58,7 +58,7 @@ struct VerticalSliderPill: View {
 				)
 
 				Image(systemName: systemImage)
-					.font(.system(size: 14, weight: .semibold))
+					.playerGlyph(inkSize: 14)
 					.foregroundStyle(Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255))
 			}
 			.padding(.vertical, 10)

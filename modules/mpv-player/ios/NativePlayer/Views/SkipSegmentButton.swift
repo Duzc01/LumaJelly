@@ -15,7 +15,7 @@ struct SkipSegmentButton: View {
 				Text(label)
 					.font(.subheadline.weight(.semibold))
 				Image(systemName: "forward.fill")
-					.font(.system(size: 12, weight: .semibold))
+					.playerGlyph(inkSize: 13)
 			}
 			.foregroundStyle(Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255))
 			.padding(.horizontal, 16)

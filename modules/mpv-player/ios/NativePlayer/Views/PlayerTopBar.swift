@@ -6,12 +6,22 @@ enum HillsPlayerChrome {
 	static let pillFill = Color(red: 28 / 255, green: 33 / 255, blue: 40 / 255, opacity: 0.66)
 	static let pillBorder = Color.white.opacity(0.12)
 	static let textPrimary = Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255)
+	static let textSecondary = Color(red: 187 / 255, green: 193 / 255, blue: 201 / 255)
 	static let iconDisabled = Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255, opacity: 0.34)
 	static let pillHeight: CGFloat = 42
 	static let pillRadius: CGFloat = 21
 	static let pillButtonSize: CGFloat = 36
 	static let pillBorderWidth: CGFloat = 0.75
 	static let horizontalEdgeMin: CGFloat = 14
+}
+
+extension Image {
+	func playerGlyph(inkSize: CGFloat, weight: Font.Weight = .semibold) -> some View {
+		resizable()
+			.scaledToFit()
+			.font(.body.weight(weight))
+			.frame(width: inkSize, height: inkSize)
+	}
 }
 
 /// Hills-aligned top bar: back arrow on left, live wall clock in center,
@@ -75,7 +85,7 @@ struct PlayerTopBar: View {
 								.font(.system(size: 11, weight: .medium).monospacedDigit())
 								.foregroundStyle(.white.opacity(0.85))
 							Image(systemName: Self.batterySymbolName(percent: batteryPercent, charging: batteryCharging))
-								.font(.system(size: 12, weight: .medium))
+								.playerGlyph(inkSize: 12, weight: .medium)
 								.foregroundStyle(Self.batteryTint(percent: batteryPercent, charging: batteryCharging))
 						}
 					}
@@ -89,7 +99,7 @@ struct PlayerTopBar: View {
 					viewModel.close()
 				} label: {
 					Image(systemName: "chevron.left")
-						.font(.system(size: 17, weight: .semibold))
+						.playerGlyph(inkSize: 15.5)
 						.foregroundStyle(HillsPlayerChrome.textPrimary)
 						.frame(width: HillsPlayerChrome.pillHeight, height: HillsPlayerChrome.pillHeight)
 						.background(HillsPlayerChrome.pillFill, in: Circle())
@@ -116,23 +126,24 @@ struct PlayerTopBar: View {
 						barButton(
 							systemName: viewModel.isZoomedToFill
 								? "arrow.down.right.and.arrow.up.left"
-								: "arrow.up.left.and.arrow.down.right"
+								: "arrow.up.left.and.arrow.down.right",
+							inkSize: 16
 						) {
 							viewModel.toggleZoomToFill()
 						}
 					}
 
-						if viewModel.capabilities.rotate {
-							barButton(systemName: "rotate.right") {
-								viewModel.requestRotate()
-							}
-							.accessibilityLabel(viewModel.str("rotate", "Rotate"))
+					if viewModel.capabilities.rotate {
+						barButton(systemName: "rotate.right", inkSize: 20) {
+							viewModel.requestRotate()
 						}
+						.accessibilityLabel(viewModel.str("rotate", "Rotate"))
+					}
 
 					if !viewModel.qualityMenu.isEmpty {
 						QualityMenu(viewModel: viewModel) {
 							Image(systemName: "slider.horizontal.3")
-								.font(.system(size: 16, weight: .semibold))
+								.playerGlyph(inkSize: 16.5)
 								.foregroundStyle(HillsPlayerChrome.textPrimary)
 								.frame(width: buttonSize, height: buttonSize)
 								.contentShape(Rectangle())
@@ -147,7 +158,7 @@ struct PlayerTopBar: View {
 						castAnchor: moreFrame
 					) {
 						Image(systemName: "ellipsis")
-							.font(.system(size: 17, weight: .semibold))
+							.playerGlyph(inkSize: 17.5)
 							.rotationEffect(.degrees(90))
 							.foregroundStyle(HillsPlayerChrome.textPrimary)
 							.frame(width: buttonSize, height: buttonSize)
@@ -233,18 +244,14 @@ struct PlayerTopBar: View {
 
 	// MARK: - Buttons
 
-	private func barButton(systemName: String, action: @escaping () -> Void) -> some View {
+	private func barButton(systemName: String, inkSize: CGFloat, action: @escaping () -> Void) -> some View {
 		Button(action: action) {
-			barIcon(systemName: systemName)
+			Image(systemName: systemName)
+				.playerGlyph(inkSize: inkSize)
+				.foregroundStyle(.white)
+				.frame(width: buttonSize, height: buttonSize)
+				.contentShape(Rectangle())
 		}
-	}
-
-	private func barIcon(systemName: String) -> some View {
-		Image(systemName: systemName)
-			.font(.system(size: 17, weight: .semibold))
-			.foregroundStyle(.white)
-			.frame(width: buttonSize, height: buttonSize)
-			.contentShape(Rectangle())
 	}
 }
 #endif

@@ -72,7 +72,7 @@ fun BrightnessSliderView(viewModel: PlayerViewModel, controller: BrightnessContr
                     imageVector = if (level > 0.5f) Icons.Default.BrightnessHigh else Icons.Default.BrightnessLow,
                     contentDescription = "Brightness",
                     tint = PlayerTextPrimary,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(PlayerFeedbackIconSize)
                 )
             }
         }
@@ -134,7 +134,7 @@ fun VolumeSliderView(viewModel: PlayerViewModel, controller: SystemVolumeControl
                     imageVector = icon,
                     contentDescription = "Volume",
                     tint = PlayerTextPrimary,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(PlayerFeedbackIconSize)
                 )
             }
         }

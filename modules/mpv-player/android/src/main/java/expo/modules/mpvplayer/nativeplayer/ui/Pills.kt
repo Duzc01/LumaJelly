@@ -70,7 +70,7 @@ fun SkipSegmentButton(viewModel: PlayerViewModel, segment: MediaSegmentRecord, e
             Icon(
                 imageVector = Icons.Default.FastForward,
                 contentDescription = null,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(14.dp)
             )
         }
     }
@@ -245,7 +245,7 @@ fun HoldSpeedPill(speedRate: Double) {
             imageVector = Icons.Default.FastForward,
             contentDescription = null,
             tint = PlayerTextPrimary,
-            modifier = Modifier.size(12.dp)
+            modifier = Modifier.size(PlayerFeedbackIconSize)
         )
     }
 }
@@ -289,7 +289,7 @@ fun UnlockControlsPill(viewModel: PlayerViewModel) {
             imageVector = Icons.Default.LockOpen,
             contentDescription = null,
             tint = PlayerTextPrimary,
-            modifier = Modifier.size(14.dp)
+            modifier = Modifier.size(16.dp)
         )
         Text(
             text = unlockLabel,
@@ -314,7 +314,7 @@ fun DoubleTapPlayPausePill(playing: Boolean) {
             imageVector = if (playing) Icons.Default.PlayArrow else Icons.Default.Pause,
             contentDescription = null,
             tint = PlayerTextPrimary,
-            modifier = Modifier.size(30.dp)
+            modifier = Modifier.size(26.dp)
         )
     }
 }
@@ -352,7 +352,7 @@ fun ScrubPreviewPill(positionSec: Double, durationSec: Double, deltaSec: Double 
                 imageVector = if (roundedDelta >= 0L) Icons.Default.FastForward else Icons.Default.FastRewind,
                 contentDescription = null,
                 tint = PlayerTextPrimary,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(PlayerFeedbackIconSize)
             )
             Text(
                 text = formatTimeSec(positionSec),

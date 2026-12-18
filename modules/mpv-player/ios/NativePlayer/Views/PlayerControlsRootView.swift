@@ -106,7 +106,7 @@ struct PlayerControlsRootView: View {
 						Text(viewModel.holdSpeedLabel)
 							.font(.footnote.weight(.bold).monospacedDigit())
 						Image(systemName: "forward.fill")
-							.font(.system(size: 11, weight: .semibold))
+							.playerGlyph(inkSize: 15)
 					}
 					.foregroundStyle(Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255))
 					.padding(.horizontal, 14)
@@ -151,7 +151,7 @@ struct PlayerControlsRootView: View {
 
 				if let playing = viewModel.doubleTapPlayPausePlaying {
 					Image(systemName: playing ? "play.fill" : "pause.fill")
-						.font(.system(size: 26, weight: .semibold))
+						.playerGlyph(inkSize: playing ? 19 : 18)
 						.foregroundStyle(HillsPlayerChrome.textPrimary)
 						.frame(width: 60, height: 60)
 						.background(HillsPlayerChrome.pillFill, in: Circle())
@@ -168,7 +168,7 @@ struct PlayerControlsRootView: View {
 					} label: {
 						HStack(spacing: 6) {
 							Image(systemName: "lock.open.fill")
-								.font(.system(size: 13, weight: .semibold))
+								.playerGlyph(inkSize: 15)
 							Text(viewModel.str("unlock", "Unlock"))
 								.font(.footnote.weight(.semibold))
 						}
@@ -327,7 +327,7 @@ struct PlayerControlsRootView: View {
 		VStack(spacing: 6) {
 			HStack(spacing: 6) {
 				Image(systemName: roundedDelta >= 0 ? "forward.fill" : "backward.fill")
-					.font(.system(size: 13, weight: .semibold))
+					.playerGlyph(inkSize: 15)
 					.foregroundStyle(HillsPlayerChrome.textPrimary)
 				Text(formatPlayerTime(positionSec))
 					.font(.callout.weight(.bold).monospacedDigit())
@@ -579,7 +579,7 @@ struct PlayerControlsRootView: View {
 					viewModel.lockControls()
 				} label: {
 					Image(systemName: "lock.open")
-						.font(.system(size: 16, weight: .semibold))
+						.playerGlyph(inkSize: 18)
 						.foregroundStyle(HillsPlayerChrome.textPrimary)
 						.frame(width: HillsPlayerChrome.pillHeight, height: HillsPlayerChrome.pillHeight)
 						.background(HillsPlayerChrome.pillFill, in: Circle())
@@ -961,7 +961,7 @@ struct PlayerBottomBar: View {
 							viewModel.playPreviousEpisode()
 						} label: {
 							Image(systemName: "backward.end.fill")
-								.font(.system(size: 15, weight: .semibold))
+								.playerGlyph(inkSize: 14.5)
 								.foregroundStyle(canGoPrevious ? HillsPlayerChrome.textPrimary : HillsPlayerChrome.iconDisabled)
 								.frame(width: HillsPlayerChrome.pillButtonSize, height: HillsPlayerChrome.pillButtonSize)
 								.contentShape(Rectangle())
@@ -973,7 +973,7 @@ struct PlayerBottomBar: View {
 							viewModel.togglePlayPause()
 						} label: {
 							Image(systemName: viewModel.isPlaying ? "pause.fill" : "play.fill")
-								.font(.system(size: 18, weight: .semibold))
+								.playerGlyph(inkSize: viewModel.isPlaying ? 15 : 16)
 								.foregroundStyle(HillsPlayerChrome.textPrimary)
 								.frame(width: HillsPlayerChrome.pillButtonSize, height: HillsPlayerChrome.pillButtonSize)
 								.contentShape(Rectangle())
@@ -984,7 +984,7 @@ struct PlayerBottomBar: View {
 							viewModel.playNextEpisode()
 						} label: {
 							Image(systemName: "forward.end.fill")
-								.font(.system(size: 15, weight: .semibold))
+								.playerGlyph(inkSize: 14.5)
 								.foregroundStyle(canGoNext ? HillsPlayerChrome.textPrimary : HillsPlayerChrome.iconDisabled)
 								.frame(width: HillsPlayerChrome.pillButtonSize, height: HillsPlayerChrome.pillButtonSize)
 								.contentShape(Rectangle())
@@ -1054,7 +1054,7 @@ struct PlayerBottomBar: View {
 				if hasChapters {
 					ChaptersMenu(viewModel: viewModel) {
 						Image(systemName: "bookmark")
-							.font(.system(size: 16, weight: .semibold))
+							.playerGlyph(inkSize: 20)
 							.foregroundStyle(HillsPlayerChrome.textPrimary)
 							.frame(width: HillsPlayerChrome.pillButtonSize, height: HillsPlayerChrome.pillButtonSize)
 							.contentShape(Rectangle())
@@ -1063,7 +1063,7 @@ struct PlayerBottomBar: View {
 				if hasAudio {
 					AudioMenu(viewModel: viewModel) {
 						Image(systemName: "music.note")
-							.font(.system(size: 17, weight: .semibold))
+							.playerGlyph(inkSize: 18.5)
 							.foregroundStyle(HillsPlayerChrome.textPrimary)
 							.frame(width: HillsPlayerChrome.pillButtonSize, height: HillsPlayerChrome.pillButtonSize)
 							.contentShape(Rectangle())
@@ -1073,7 +1073,7 @@ struct PlayerBottomBar: View {
 					let subtitleActive = viewModel.subtitleMenu.first(where: { $0.selected })?.jellyfinIndex ?? -1 >= 0
 					SubtitleMenu(viewModel: viewModel) {
 						Image(systemName: "captions.bubble")
-							.font(.system(size: 17, weight: .semibold))
+							.playerGlyph(inkSize: 16.5)
 							.foregroundStyle(HillsPlayerChrome.textPrimary)
 							.frame(width: HillsPlayerChrome.pillButtonSize, height: HillsPlayerChrome.pillButtonSize)
 							.background(subtitleActive ? Color.white.opacity(0.18) : Color.clear, in: Circle())
@@ -1090,7 +1090,7 @@ struct PlayerBottomBar: View {
 						}
 					} label: {
 						Image(systemName: "list.bullet")
-							.font(.system(size: 17, weight: .semibold))
+							.playerGlyph(inkSize: 18)
 							.foregroundStyle(HillsPlayerChrome.textPrimary)
 							.frame(width: HillsPlayerChrome.pillButtonSize, height: HillsPlayerChrome.pillButtonSize)
 							.contentShape(Rectangle())
@@ -1118,7 +1118,7 @@ struct PlayerBottomBar: View {
 			TimelineView(.periodic(from: .now, by: 1)) { context in
 				HStack(spacing: 3) {
 					Image(systemName: "moon.zzz.fill")
-						.font(.system(size: 9))
+						.playerGlyph(inkSize: 10, weight: .regular)
 					Text(formatTime(max(0, end.timeIntervalSince(context.date))))
 						.font(.system(size: 10).monospacedDigit())
 				}
@@ -1167,7 +1167,7 @@ private struct HillsSpeedPill: View {
 				onSpeedChange(next)
 			} label: {
 				Image(systemName: "plus")
-					.font(.system(size: 13, weight: .semibold))
+					.playerGlyph(inkSize: 10)
 					.foregroundStyle(speed < maxSpeed ? HillsPlayerChrome.textPrimary : HillsPlayerChrome.iconDisabled)
 					.frame(width: HillsPlayerChrome.pillButtonSize, height: 30)
 					.contentShape(Circle())
@@ -1199,7 +1199,7 @@ private struct HillsSpeedPill: View {
 				onSpeedChange(next)
 			} label: {
 				Image(systemName: "minus")
-					.font(.system(size: 13, weight: .semibold))
+					.playerGlyph(inkSize: 10)
 					.foregroundStyle(speed > minSpeed ? HillsPlayerChrome.textPrimary : HillsPlayerChrome.iconDisabled)
 					.frame(width: HillsPlayerChrome.pillButtonSize, height: 30)
 					.contentShape(Circle())
