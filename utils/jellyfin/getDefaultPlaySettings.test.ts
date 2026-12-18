@@ -12,7 +12,11 @@ jest.mock(
 );
 
 import { clearMmkv } from "@/test-utils/mmkv";
-import { rememberSeriesTrack } from "@/utils/seriesTrackMemory";
+import {
+  rememberSeriesTrack,
+  rememberSeriesTrackFromRow,
+} from "@/utils/seriesTrackMemory";
+import { buildSubtitleMenu } from "@/utils/subtitles/trackMenu";
 import {
   getAdjacentStartTicks,
   getDefaultPlaySettings,
@@ -379,6 +383,120 @@ describe("precedence", () => {
       }),
     );
     expect(result.subtitleIndex).toBe(0);
+  });
+});
+
+describe("series memory — same-language and untagged tracks", () => {
+  // Real Chinese releases routinely carry Simplified and Traditional files,
+  // both tagged "chi", and some carry no Language tag at all. Storing only
+  // the language made the pick fall back to the default Chinese track or be
+  // dropped entirely.
+  const chinesePair = (): MediaStream[] => [
+    sub(0, "eng"),
+    sub(2, "chi", {
+      Title: "简体中文",
+      DisplayTitle: "Chinese (Simplified)",
+    }),
+    sub(3, "chi", {
+      Title: "繁體中文",
+      DisplayTitle: "Chinese (Traditional)",
+      IsDefault: true,
+    }),
+  ];
+
+  test("a remembered title picks the exact track among same-language streams", () => {
+    rememberSeriesTrack("series-1", {
+      subtitleLang: "chi",
+      subtitleTitle: "简体中文",
+      subtitleIndex: 2,
+    });
+    const item = episode(source(chinesePair(), { subtitle: 3 }));
+    expect(getDefaultPlaySettings(item, settingsWith({})).subtitleIndex).toBe(
+      2,
+    );
+  });
+
+  test("a detail-page pick (menu row) survives into the next episode", () => {
+    const first = episode(source(chinesePair(), { subtitle: 3 }));
+    const rows = buildSubtitleMenu(first.MediaSources?.[0]?.MediaStreams, {
+      selectedIndex: 3,
+      offLabel: "Off",
+      isTranscoding: false,
+    });
+    const picked = rows.find((r) => r.index === 2);
+    expect(picked).toBeDefined();
+    rememberSeriesTrackFromRow({
+      item: first,
+      kind: "subtitle",
+      row: picked!,
+      settings: settingsWith({}),
+    });
+
+    const next = {
+      ...episode(source(chinesePair(), { subtitle: 3 })),
+      Id: "ep-2",
+    };
+    expect(getDefaultPlaySettings(next, settingsWith({})).subtitleIndex).toBe(
+      2,
+    );
+  });
+
+  test("a subtitle with no Language tag is remembered and matched by its title", () => {
+    rememberSeriesTrack("series-1", {
+      subtitleTitle: "简体中文",
+      subtitleIndex: 2,
+    });
+    const item = episode(
+      source(
+        [
+          { Type: "Subtitle", Index: 1, Title: "English" },
+          { Type: "Subtitle", Index: 2, Title: "简体中文" },
+        ] as MediaStream[],
+        { subtitle: 1 },
+      ),
+    );
+    expect(getDefaultPlaySettings(item, settingsWith({})).subtitleIndex).toBe(
+      2,
+    );
+  });
+
+  test("ordinal disambiguates when titles differ and indexes shifted", () => {
+    rememberSeriesTrack("series-1", {
+      subtitleLang: "chi",
+      subtitleTitle: "Episode-specific title",
+      subtitleIndex: 99,
+      subtitleOrdinal: 1,
+    });
+    const item = episode(
+      source(
+        [
+          sub(2, "chi", { Title: "简体 A", IsDefault: true }),
+          sub(3, "chi", { Title: "繁體 A" }),
+        ],
+        { subtitle: 2 },
+      ),
+    );
+    expect(getDefaultPlaySettings(item, settingsWith({})).subtitleIndex).toBe(
+      3,
+    );
+  });
+
+  test("audio with the same language also resolves by its remembered title", () => {
+    rememberSeriesTrack("series-1", {
+      audioLang: "eng",
+      audioTitle: "English 5.1",
+      audioIndex: 2,
+    });
+    const item = episode(
+      source(
+        [
+          audio(1, "eng", { Title: "English 2.0", IsDefault: true }),
+          audio(2, "eng", { Title: "English 5.1" }),
+        ],
+        { audio: 1 },
+      ),
+    );
+    expect(getDefaultPlaySettings(item, settingsWith({})).audioIndex).toBe(2);
   });
 });
 

@@ -6,14 +6,27 @@ import type { TrackMenuRow } from "@/utils/subtitles/trackMenu";
 /**
  * Per-series audio/subtitle preference, written when a track is deliberately
  * picked inside the player and read by getDefaultPlaySettings when a fresh
- * session of the same series starts. Stored by language (not stream index)
- * because indexes differ between episode files.
+ * session of the same series starts. The language is the key, with the title,
+ * index and same-language ordinal as tie-breakers: indexes differ between
+ * episode files, and one language can name several tracks.
  */
 export interface SeriesTrackMemory {
   /** ISO 639-2 code of the last audio track picked. */
   audioLang?: string;
+  /** Stream title of the last audio track picked, for same-language variants. */
+  audioTitle?: string;
+  /** The picked audio stream's index on the episode it was chosen from. */
+  audioIndex?: number;
+  /** Position among same-language audio streams, in index order. */
+  audioOrdinal?: number;
   /** ISO 639-2 code of the last subtitle picked, or "off" for subtitles off. */
   subtitleLang?: string;
+  /** Stream title of the last subtitle picked, for same-language variants. */
+  subtitleTitle?: string;
+  /** The picked subtitle stream's index on the episode it was chosen from. */
+  subtitleIndex?: number;
+  /** Position among same-language subtitle streams, in index order. */
+  subtitleOrdinal?: number;
   updatedAt: number;
 }
 
@@ -63,7 +76,10 @@ export interface RememberTrackSettings {
 export function rememberSeriesTrackFromRow(options: {
   item: BaseItemDto | null | undefined;
   kind: "audio" | "subtitle";
-  row: Pick<TrackMenuRow, "kind" | "language">;
+  row: Pick<
+    TrackMenuRow,
+    "kind" | "language" | "title" | "streamIndex" | "languageOrdinal"
+  >;
   settings: RememberTrackSettings | null | undefined;
 }): void {
   const { item, kind, row, settings } = options;
@@ -80,33 +96,53 @@ export function rememberSeriesTrackFromRow(options: {
   if (row.kind === "sidecar" || row.kind === "burnedIn") return;
 
   if (kind === "subtitle" && row.kind === "off") {
-    rememberSeriesTrack(item.SeriesId, { subtitleLang: "off" });
+    // Clear the identity hints too, or a later episode that cannot match
+    // "off" (impossible) would still consult a stale title/index.
+    rememberSeriesTrack(item.SeriesId, {
+      subtitleLang: "off",
+      subtitleTitle: undefined,
+      subtitleIndex: undefined,
+      subtitleOrdinal: undefined,
+    });
     return;
   }
   if (row.kind !== "server") return;
 
-  if (!row.language) {
-    // A stream with no Language tag can't be matched in the next episode
-    // (indexes don't carry over), so there is nothing worth storing. Logged
-    // because from the outside this is indistinguishable from "not saved".
-    writeInfoLog("Series track memory: stream has no language, not stored", {
-      seriesId: item.SeriesId,
-      kind,
-    });
+  if (!row.language && !row.title) {
+    // Neither a language nor a title: nothing that can be matched in the next
+    // episode. Logged because from the outside this is indistinguishable from
+    // "not saved".
+    writeInfoLog(
+      "Series track memory: stream has no language or title, not stored",
+      {
+        seriesId: item.SeriesId,
+        kind,
+      },
+    );
     return;
   }
 
   rememberSeriesTrack(
     item.SeriesId,
     kind === "audio"
-      ? { audioLang: row.language }
-      : { subtitleLang: row.language },
+      ? {
+          audioLang: row.language,
+          audioTitle: row.title,
+          audioIndex: row.streamIndex,
+          audioOrdinal: row.languageOrdinal,
+        }
+      : {
+          subtitleLang: row.language,
+          subtitleTitle: row.title,
+          subtitleIndex: row.streamIndex,
+          subtitleOrdinal: row.languageOrdinal,
+        },
   );
 }
 
 export function rememberSeriesTrack(
   seriesId: string,
-  patch: { audioLang?: string; subtitleLang?: string },
+  patch: Partial<Omit<SeriesTrackMemory, "updatedAt">>,
 ): void {
   const all = readAll();
   all[seriesId] = { ...all[seriesId], ...patch, updatedAt: Date.now() };

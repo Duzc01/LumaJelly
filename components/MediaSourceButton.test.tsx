@@ -9,12 +9,21 @@ import { render } from "@testing-library/react-native";
 import type React from "react";
 import { View } from "react-native";
 import { MediaSourceButton } from "@/components/MediaSourceButton";
+import type { OptionGroup } from "@/components/PlatformDropdown";
+import { clearMmkv } from "@/test-utils/mmkv";
 import { stubReactNative } from "@/test-utils/reactNative";
+import { getSeriesTrackMemory } from "@/utils/seriesTrackMemory";
 
 // What the button hands the dropdown: the native label is the part under test.
-let mockDropdownProps: { nativeLabel?: React.ReactNode } = {};
+let mockDropdownProps: {
+  nativeLabel?: React.ReactNode;
+  groups?: OptionGroup[];
+} = {};
 jest.mock("./PlatformDropdown", () => ({
-  PlatformDropdown: (props: { nativeLabel?: React.ReactNode }) => {
+  PlatformDropdown: (props: {
+    nativeLabel?: React.ReactNode;
+    groups?: OptionGroup[];
+  }) => {
     mockDropdownProps = props;
     return null;
   },
@@ -30,7 +39,9 @@ jest.mock("@expo/ui/swift-ui", () => {
   };
 });
 jest.mock("@/utils/atoms/settings", () => ({
-  useSettings: () => ({ settings: {} }),
+  useSettings: () => ({
+    settings: { rememberSubtitleSelections: true },
+  }),
 }));
 
 const MOVIE: BaseItemDto = {
@@ -54,6 +65,7 @@ const renderButton = async (item?: BaseItemDto) => {
 
 beforeEach(() => {
   mockDropdownProps = {};
+  clearMmkv();
   stubReactNative({ OS: "ios" });
 });
 
@@ -92,5 +104,63 @@ describe("MediaSourceButton", () => {
     await renderButton(MOVIE);
 
     expect(mockDropdownProps.nativeLabel).toBeUndefined();
+  });
+
+  test("pressing a subtitle option updates the pick and remembers it for the series", async () => {
+    const episode: BaseItemDto = {
+      Id: "ep-1",
+      Type: "Episode",
+      SeriesId: "series-1",
+      MediaSources: [
+        {
+          Id: "source-1",
+          MediaStreams: [
+            {
+              Type: "Subtitle",
+              Index: 2,
+              Language: "chi",
+              Title: "简体中文",
+            },
+            {
+              Type: "Subtitle",
+              Index: 3,
+              Language: "chi",
+              Title: "繁體中文",
+              IsDefault: true,
+            },
+          ],
+        },
+      ],
+    };
+    const onOptionsChange = jest.fn();
+    await render(
+      <MediaSourceButton
+        item={episode}
+        selectedOptions={
+          {
+            subtitleIndex: 3,
+            mediaSource: episode.MediaSources?.[0],
+          } as never
+        }
+        onOptionsChange={onOptionsChange}
+        colors={COLORS}
+      />,
+    );
+
+    const subtitleGroup = mockDropdownProps.groups?.find(
+      (group) => group.title === "item_card.subtitles.label",
+    );
+    const simplified = subtitleGroup?.options.find(
+      (option) => option.type === "radio" && option.value === 2,
+    );
+    expect(simplified).toBeDefined();
+    simplified?.type === "radio" && simplified.onPress();
+
+    expect(onOptionsChange).toHaveBeenCalledWith({ subtitleIndex: 2 });
+    expect(getSeriesTrackMemory("series-1")).toMatchObject({
+      subtitleLang: "chi",
+      subtitleTitle: "简体中文",
+      subtitleIndex: 2,
+    });
   });
 });

@@ -192,7 +192,7 @@ import {
   mergeSegmentsWithManualSkip,
   saveSkipIntroOutroConfig,
 } from "@/utils/seriesSkipIntroOutro";
-import { rememberSeriesTrack } from "@/utils/seriesTrackMemory";
+import { rememberSeriesTrackFromRow } from "@/utils/seriesTrackMemory";
 import {
   decideStillWatchingOnce,
   isStillWatchingDueAtEnd,
@@ -207,6 +207,7 @@ import {
   SUBTITLES_OFF,
 } from "@/utils/subtitles/subtitleIndex";
 import { mapSearchResults } from "@/utils/subtitles/subtitleSearchResults";
+import { trackRowForStream } from "@/utils/subtitles/trackMenu";
 import {
   syncPlayQueuePosterUrl,
   syncPlayQueueSubtitle,
@@ -378,24 +379,21 @@ const rememberSeriesSelection = (
   // A sidecar has no server-side stream to read a language off, so there is
   // nothing to remember for the next episode.
   if (isLocalSubtitleIndex(jellyfinIndex)) return;
-  const streams = session.stream.mediaSource.MediaStreams;
-  if (kind === "audio") {
-    if (!settings?.rememberAudioSelections) return;
-    const lang = streams?.find(
-      (s) => s.Index === jellyfinIndex && s.Type === "Audio",
-    )?.Language;
-    if (lang) rememberSeriesTrack(item.SeriesId, { audioLang: lang });
-    return;
-  }
-  if (!settings?.rememberSubtitleSelections) return;
   if (jellyfinIndex === -1) {
-    rememberSeriesTrack(item.SeriesId, { subtitleLang: "off" });
+    if (kind === "subtitle") {
+      rememberSeriesTrackFromRow({
+        item,
+        kind,
+        row: { kind: "off" },
+        settings,
+      });
+    }
     return;
   }
-  const lang = streams?.find(
-    (s) => s.Index === jellyfinIndex && s.Type === "Subtitle",
-  )?.Language;
-  if (lang) rememberSeriesTrack(item.SeriesId, { subtitleLang: lang });
+  const streams = session.stream.mediaSource.MediaStreams;
+  const row = trackRowForStream(streams, kind, jellyfinIndex);
+  if (!row) return;
+  rememberSeriesTrackFromRow({ item, kind, row, settings });
 };
 
 /**

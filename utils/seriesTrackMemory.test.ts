@@ -43,6 +43,91 @@ describe("rememberSeriesTrackFromRow", () => {
     expect(getSeriesTrackMemory("s1")?.subtitleLang).toBe("off");
   });
 
+  test("stores the subtitle title, index and ordinal for same-language tracks", () => {
+    // Simplified and Traditional Chinese both tag "chi": without these hints
+    // the next episode can only fall back to whichever Chinese track is default.
+    rememberSeriesTrackFromRow({
+      item: episode,
+      kind: "subtitle",
+      row: row({
+        language: "chi",
+        title: "Simplified",
+        streamIndex: 3,
+        languageOrdinal: 0,
+      }),
+      settings: on,
+    });
+    expect(getSeriesTrackMemory("s1")).toMatchObject({
+      subtitleLang: "chi",
+      subtitleTitle: "Simplified",
+      subtitleIndex: 3,
+      subtitleOrdinal: 0,
+    });
+  });
+
+  test("stores a subtitle with no language by its title", () => {
+    rememberSeriesTrackFromRow({
+      item: episode,
+      kind: "subtitle",
+      row: row({
+        language: undefined,
+        title: "简体中文",
+        streamIndex: 4,
+        languageOrdinal: 0,
+      }),
+      settings: on,
+    });
+    expect(getSeriesTrackMemory("s1")).toMatchObject({
+      subtitleTitle: "简体中文",
+      subtitleIndex: 4,
+    });
+  });
+
+  test("stores the audio title, index and ordinal too", () => {
+    rememberSeriesTrackFromRow({
+      item: episode,
+      kind: "audio",
+      row: row({
+        language: "eng",
+        title: "English 5.1",
+        streamIndex: 2,
+        languageOrdinal: 1,
+      }),
+      settings: on,
+    });
+    expect(getSeriesTrackMemory("s1")).toMatchObject({
+      audioLang: "eng",
+      audioTitle: "English 5.1",
+      audioIndex: 2,
+      audioOrdinal: 1,
+    });
+  });
+
+  test("switching subtitles off clears the previous track hints", () => {
+    rememberSeriesTrackFromRow({
+      item: episode,
+      kind: "subtitle",
+      row: row({
+        language: "chi",
+        title: "Simplified",
+        streamIndex: 3,
+        languageOrdinal: 0,
+      }),
+      settings: on,
+    });
+    rememberSeriesTrackFromRow({
+      item: episode,
+      kind: "subtitle",
+      row: row({ kind: "off", index: -1 }),
+      settings: on,
+    });
+    const memory = getSeriesTrackMemory("s1");
+    expect(memory?.subtitleLang).toBe("off");
+    expect(memory?.subtitleTitle).toBeUndefined();
+    expect(memory?.subtitleIndex).toBeUndefined();
+    expect(memory?.subtitleOrdinal).toBeUndefined();
+  });
+
   test("ignores a sidecar — it has no server-side identity", () => {
     rememberSeriesTrackFromRow({
       item: episode,

@@ -44,6 +44,19 @@ export interface TrackMenuRow {
    */
   language?: string;
   /**
+   * The stream's own title (never the localized menu label). Two tracks can
+   * share a language — Simplified and Traditional Chinese both tag "chi" —
+   * so a remembered pick carries this to tell them apart across episodes.
+   */
+  title?: string;
+  /** The stream's Jellyfin index on the source the row was built from. */
+  streamIndex?: number;
+  /**
+   * Position among same-language streams in index order. A hint for the next
+   * episode when titles are absent or differ and indexes have shifted.
+   */
+  languageOrdinal?: number;
+  /**
    * Selecting this row needs the server to re-process the stream rather than a
    * cheap in-player track switch.
    */
@@ -51,6 +64,31 @@ export interface TrackMenuRow {
   /** `kind: "sidecar"` only — the local file to load into the player. */
   localPath?: string;
 }
+
+const languageOrdinalKey = (language?: string | null): string =>
+  (language ?? "").trim().toLowerCase();
+
+/**
+ * Ordinals by stream index among streams that share a language tag. Computed
+ * in index order so the same file layout always produces the same ordinal.
+ */
+const buildLanguageOrdinals = (
+  streams: Array<MediaStream & { Index: number }>,
+): Map<number, number> => {
+  const counts = new Map<string, number>();
+  const ordinals = new Map<number, number>();
+  const sorted = [...streams].sort((a, b) => a.Index - b.Index);
+  for (const stream of sorted) {
+    const key = languageOrdinalKey(stream.Language);
+    const ordinal = counts.get(key) ?? 0;
+    counts.set(key, ordinal + 1);
+    ordinals.set(stream.Index, ordinal);
+  }
+  return ordinals;
+};
+
+const streamTitle = (stream: MediaStream): string | undefined =>
+  stream.Title ?? stream.DisplayTitle ?? undefined;
 
 export interface LocalSubtitleFile {
   name: string;
@@ -137,6 +175,8 @@ export const buildSubtitleMenu = (
   }
 
   const current = subtitleStreams.find((s) => s.Index === selectedIndex);
+  const sortedSubtitleStreams = [...subtitleStreams].sort(compareTracksForMenu);
+  const subtitleOrdinals = buildLanguageOrdinals(subtitleStreams);
 
   const rows: TrackMenuRow[] = [
     {
@@ -148,7 +188,7 @@ export const buildSubtitleMenu = (
     },
   ];
 
-  for (const stream of [...subtitleStreams].sort(compareTracksForMenu)) {
+  for (const stream of sortedSubtitleStreams) {
     // Image subs are not present in a transcoded download — only the one that
     // was burned in was, and that is handled above.
     if (offlineTranscoded && isImageBasedSubtitle(stream)) continue;
@@ -159,6 +199,9 @@ export const buildSubtitleMenu = (
       selected: stream.Index === selectedIndex,
       kind: "server",
       language: stream.Language ?? undefined,
+      title: streamTitle(stream),
+      streamIndex: stream.Index,
+      languageOrdinal: subtitleOrdinals.get(stream.Index),
       requiresReload:
         isTranscoding &&
         (needsReprocessing(stream) || needsReprocessing(current)),
@@ -205,27 +248,65 @@ export const buildAudioMenu = (
     originalLabel,
   } = options;
 
-  return (streams ?? [])
+  const audioStreams = (streams ?? [])
     .filter(
       (s): s is MediaStream & { Index: number } =>
         s.Type === "Audio" && typeof s.Index === "number",
     )
-    .filter((s) => !offlineTranscoded || s.Index === selectedIndex)
-    .map((stream) => ({
-      index: stream.Index,
-      // Every surface reads DisplayTitle in its own formatLabel, so the
-      // language-first version replaces it there rather than in one default.
-      label: tagOriginalAudioTrack(
-        formatLabel({ ...stream, DisplayTitle: audioDisplayTitle(stream) }),
-        stream,
-        originalLabel,
-      ),
-      selected: stream.Index === selectedIndex,
-      kind: "server" as const,
-      language: stream.Language ?? undefined,
-      // A transcoded stream carries only the encoded track, and a direct stream
-      // never carries an external audio file: either choice has to be
-      // re-negotiated with the server, which muxes the track in.
-      requiresReload: isTranscoding || stream.IsExternal === true,
-    }));
+    .filter((s) => !offlineTranscoded || s.Index === selectedIndex);
+  const audioOrdinals = buildLanguageOrdinals(audioStreams);
+
+  return audioStreams.map((stream) => ({
+    index: stream.Index,
+    // Every surface reads DisplayTitle in its own formatLabel, so the
+    // language-first version replaces it there rather than in one default.
+    label: tagOriginalAudioTrack(
+      formatLabel({ ...stream, DisplayTitle: audioDisplayTitle(stream) }),
+      stream,
+      originalLabel,
+    ),
+    selected: stream.Index === selectedIndex,
+    kind: "server" as const,
+    language: stream.Language ?? undefined,
+    title: streamTitle(stream),
+    streamIndex: stream.Index,
+    languageOrdinal: audioOrdinals.get(stream.Index),
+    // A transcoded stream carries only the encoded track, and a direct stream
+    // never carries an external audio file: either choice has to be
+    // re-negotiated with the server, which muxes the track in.
+    requiresReload: isTranscoding || stream.IsExternal === true,
+  }));
+};
+
+export type TrackMemoryRow = Pick<
+  TrackMenuRow,
+  "kind" | "language" | "title" | "streamIndex" | "languageOrdinal"
+>;
+
+/**
+ * Build the memory row for a stream chosen outside a menu (the native player
+ * and the remote player only receive the chosen index). Returns undefined when
+ * the index names no server stream — a sidecar or a burned-in track has no
+ * stable identity to carry to the next episode.
+ */
+export const trackRowForStream = (
+  streams: MediaStream[] | null | undefined,
+  kind: "audio" | "subtitle",
+  index: number,
+): TrackMemoryRow | undefined => {
+  const streamType = kind === "audio" ? "Audio" : "Subtitle";
+  const typed = (streams ?? []).filter(
+    (s): s is MediaStream & { Index: number } =>
+      s.Type === streamType && typeof s.Index === "number",
+  );
+  const stream = typed.find((s) => s.Index === index);
+  if (!stream) return undefined;
+  const ordinals = buildLanguageOrdinals(typed);
+  return {
+    kind: "server",
+    language: stream.Language ?? undefined,
+    title: streamTitle(stream),
+    streamIndex: stream.Index,
+    languageOrdinal: ordinals.get(stream.Index),
+  };
 };

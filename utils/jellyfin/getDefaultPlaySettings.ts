@@ -79,6 +79,80 @@ function findTrackByLanguage(
   return defaultTrack?.Index ?? candidates[0]?.Index;
 }
 
+const normalizeTrackTitle = (title: string | null | undefined): string =>
+  (title ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+
+const byStreamIndex = (a: MediaStream, b: MediaStream): number =>
+  (a.Index ?? Number.MAX_SAFE_INTEGER) - (b.Index ?? Number.MAX_SAFE_INTEGER);
+
+/**
+ * Resolve a track remembered for a series against the streams of a new
+ * episode.
+ *
+ * A language code alone cannot tell apart two tracks that share it — Simplified
+ * and Traditional Chinese both tag "chi", a release may carry two English
+ * tracks — and streams with no Language tag could never be remembered at all.
+ * The remembered title, index and ordinal narrow the language matches in that
+ * order, then the default/first match of the language keeps the old behaviour.
+ */
+function findRememberedTrackIndex(
+  streams: MediaStream[],
+  streamType: "Audio" | "Subtitle",
+  memory: {
+    lang?: string;
+    title?: string;
+    index?: number;
+    ordinal?: number;
+  },
+): number | undefined {
+  const typed = streams.filter((s) => s.Type === streamType);
+  if (typed.length === 0) return undefined;
+
+  // With a language stored, only tracks agreeing with it compete: falling back
+  // to any track would override a deliberate pick with an unrelated language.
+  // With no language stored (a remembered title for an untagged stream), every
+  // stream of the kind is fair game.
+  const pool = memory.lang
+    ? closestLanguageMatches(typed, memory.lang, (s) => s.Language)
+    : typed;
+  if (pool.length === 0) return undefined;
+
+  const rememberedTitle = normalizeTrackTitle(memory.title);
+  if (rememberedTitle) {
+    const titleMatch = pool.find(
+      (s) => normalizeTrackTitle(s.Title ?? s.DisplayTitle) === rememberedTitle,
+    );
+    if (titleMatch?.Index !== undefined) return titleMatch.Index;
+  }
+
+  if (memory.index !== undefined) {
+    const indexMatch = pool.find((s) => s.Index === memory.index);
+    if (indexMatch?.Index !== undefined) return indexMatch.Index;
+  }
+
+  if (memory.ordinal !== undefined) {
+    // Ordinals were recorded among streams sharing the exact language tag;
+    // prefer that narrower set when the episode still carries it.
+    const exactLanguage = memory.lang?.trim().toLowerCase();
+    const ordinalPool = exactLanguage
+      ? pool.filter(
+          (s) => (s.Language ?? "").trim().toLowerCase() === exactLanguage,
+        )
+      : [];
+    const ranked = [...(ordinalPool.length > 0 ? ordinalPool : pool)].sort(
+      byStreamIndex,
+    );
+    const ordinalMatch = ranked[memory.ordinal];
+    if (ordinalMatch?.Index !== undefined) return ordinalMatch.Index;
+  }
+
+  // No usable hint: keep the previous language-only rule — the language's
+  // default track, else its first one. A language-less memory that matched
+  // nothing here stays unmatched so the normal default resolution applies.
+  if (!memory.lang) return undefined;
+  return (pool.find((s) => s.IsDefault) ?? pool[0])?.Index;
+}
+
 /**
  * Apply subtitle mode logic to determine the final subtitle index.
  *
@@ -303,7 +377,8 @@ export function getDefaultPlaySettings(
   }
 
   // Per-series memory: a track deliberately picked in the player is stored
-  // by language per series and beats server defaults on a fresh session.
+  // per series (language, plus title/index hints to tell same-language tracks
+  // apart) and beats server defaults on a fresh session.
   // The sequential-play carry-over above is fresher and wins when it matched.
   if (item.Type === "Episode" && item.SeriesId && settings) {
     const memory = getSeriesTrackMemory(item.SeriesId);
@@ -311,9 +386,14 @@ export function getDefaultPlaySettings(
       if (
         settings.rememberAudioSelections &&
         !matchedPreviousAudio &&
-        memory.audioLang
+        (memory.audioLang || memory.audioTitle)
       ) {
-        const match = findTrackByLanguage(streams, memory.audioLang, "Audio");
+        const match = findRememberedTrackIndex(streams, "Audio", {
+          lang: memory.audioLang,
+          title: memory.audioTitle,
+          index: memory.audioIndex,
+          ordinal: memory.audioOrdinal,
+        });
         if (match !== undefined) {
           audioIndex = match;
           matchedPreviousAudio = true;
@@ -323,12 +403,13 @@ export function getDefaultPlaySettings(
         if (memory.subtitleLang === "off") {
           subtitleIndex = -1;
           matchedPreviousSubtitle = true;
-        } else if (memory.subtitleLang) {
-          const match = findTrackByLanguage(
-            streams,
-            memory.subtitleLang,
-            "Subtitle",
-          );
+        } else if (memory.subtitleLang || memory.subtitleTitle) {
+          const match = findRememberedTrackIndex(streams, "Subtitle", {
+            lang: memory.subtitleLang,
+            title: memory.subtitleTitle,
+            index: memory.subtitleIndex,
+            ordinal: memory.subtitleOrdinal,
+          });
           if (match !== undefined) {
             subtitleIndex = match;
             matchedPreviousSubtitle = true;

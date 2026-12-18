@@ -37,6 +37,7 @@ import type { ReceiverPlay } from "@/utils/cast/sendToReceiver";
 import { writeErrorLog } from "@/utils/log";
 import { rememberSeriesTrackFromRow } from "@/utils/seriesTrackMemory";
 import { SUBTITLES_OFF } from "@/utils/subtitles/subtitleIndex";
+import { trackRowForStream } from "@/utils/subtitles/trackMenu";
 import {
   buildRemoteTrackMenus,
   mediaSourceOf,
@@ -101,18 +102,18 @@ export const chooseRemoteTrack = async (
   else await setRemoteSubtitleTrack(index);
 
   if (!play) return;
-  const stream = mediaSourceOf(play)?.MediaStreams?.find(
-    (s) => s.Index === index,
-  );
-  rememberSeriesTrackFromRow({
-    item: play.item,
-    kind,
-    row:
-      kind === "subtitle" && index === SUBTITLES_OFF
-        ? { kind: "off" }
-        : { kind: "server", language: stream?.Language ?? undefined },
-    settings,
-  });
+  if (kind === "subtitle" && index === SUBTITLES_OFF) {
+    rememberSeriesTrackFromRow({
+      item: play.item,
+      kind,
+      row: { kind: "off" },
+      settings,
+    });
+    return;
+  }
+  const row = trackRowForStream(mediaSourceOf(play)?.MediaStreams, kind, index);
+  if (!row) return;
+  rememberSeriesTrackFromRow({ item: play.item, kind, row, settings });
 };
 
 /**

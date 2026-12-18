@@ -4,7 +4,11 @@ import type {
 } from "@jellyfin/sdk/lib/generated-client";
 import type { Jellyfin12MediaStream } from "@/utils/jellyfin/trackLabel";
 import { localSubtitleIndex, SUBTITLES_OFF } from "./subtitleIndex";
-import { buildAudioMenu, buildSubtitleMenu } from "./trackMenu";
+import {
+  buildAudioMenu,
+  buildSubtitleMenu,
+  trackRowForStream,
+} from "./trackMenu";
 
 const Encode = "Encode" as SubtitleDeliveryMethod;
 
@@ -49,6 +53,33 @@ describe("buildSubtitleMenu", () => {
     const rows = buildSubtitleMenu([sub(3, { Language: "swe" })], base);
     expect(rows[1].language).toBe("swe");
     expect(rows[1].kind).toBe("server");
+  });
+
+  test("carries the stream title, index and same-language ordinal for memory", () => {
+    // Two Chinese tracks share "chi": a language alone cannot tell them
+    // apart on the next episode, so the row carries the other hints too.
+    const rows = buildSubtitleMenu(
+      [
+        sub(3, { Language: "chi", Title: "Simplified" }),
+        sub(2, { Language: "chi", Title: "Traditional" }),
+        sub(4, { Language: "eng", Title: "English" }),
+      ],
+      base,
+    );
+
+    expect(rows.find((r) => r.index === 2)).toMatchObject({
+      language: "chi",
+      title: "Traditional",
+      streamIndex: 2,
+      languageOrdinal: 0,
+    });
+    expect(rows.find((r) => r.index === 3)).toMatchObject({
+      language: "chi",
+      title: "Simplified",
+      streamIndex: 3,
+      languageOrdinal: 1,
+    });
+    expect(rows.find((r) => r.index === 4)?.languageOrdinal).toBe(0);
   });
 
   test("orders like jellyfin-web: in-container first, externals last", () => {
@@ -321,5 +352,38 @@ describe("buildAudioMenu", () => {
     expect(rows.map((r) => r.label)).toEqual(["Japanese", "eng"]);
     // The series memory still keys on the ISO code.
     expect(rows[0].language).toBe("jpn");
+  });
+});
+
+describe("trackRowForStream", () => {
+  test("builds the same identity hints a menu row would carry", () => {
+    const streams: MediaStream[] = [
+      sub(5, { Language: "chi", Title: "Simplified" }),
+      sub(6, { Language: "chi", Title: "Traditional" }),
+      audio(2, { Language: "eng", DisplayTitle: "English 5.1" }),
+    ];
+
+    expect(trackRowForStream(streams, "subtitle", 5)).toMatchObject({
+      kind: "server",
+      language: "chi",
+      title: "Simplified",
+      streamIndex: 5,
+      languageOrdinal: 0,
+    });
+    expect(trackRowForStream(streams, "subtitle", 6)).toMatchObject({
+      title: "Traditional",
+      languageOrdinal: 1,
+    });
+    expect(trackRowForStream(streams, "audio", 2)).toMatchObject({
+      kind: "server",
+      language: "eng",
+      title: "English 5.1",
+      streamIndex: 2,
+    });
+  });
+
+  test("returns undefined when the index names no stream of that kind", () => {
+    expect(trackRowForStream([sub(1)], "audio", 1)).toBeUndefined();
+    expect(trackRowForStream([sub(1)], "subtitle", -1)).toBeUndefined();
   });
 });
