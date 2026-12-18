@@ -31,5 +31,36 @@
             android:theme="@style/Theme.AppCompat.NoActionBar"
             android:launchMode="singleTask"
             android:exported="false" />
+
+        <!-- Dedicated fullscreen player activities so MainActivity never rotates on playback entry. -->
+        <activity
+            android:name="expo.modules.mpvplayer.nativeplayer.NativePlayerActivity"
+            android:theme="@style/LumaNativePlayerTheme"
+            android:screenOrientation="sensorLandscape"
+            android:launchMode="singleTop"
+            android:supportsPictureInPicture="true"
+            android:resizeableActivity="true"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode|keyboard|keyboardHidden|navigation"
+            android:exported="false" />
+
+        <activity
+            android:name="expo.modules.mpvplayer.nativeplayer.NativePlayerPortraitActivity"
+            android:theme="@style/LumaNativePlayerTheme"
+            android:screenOrientation="sensorPortrait"
+            android:launchMode="singleTop"
+            android:supportsPictureInPicture="true"
+            android:resizeableActivity="true"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode|keyboard|keyboardHidden|navigation"
+            android:exported="false" />
+
+        <activity
+            android:name="expo.modules.mpvplayer.nativeplayer.NativePlayerFreeActivity"
+            android:theme="@style/LumaNativePlayerTheme"
+            android:screenOrientation="fullUser"
+            android:launchMode="singleTop"
+            android:supportsPictureInPicture="true"
+            android:resizeableActivity="true"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode|keyboard|keyboardHidden|navigation"
+            android:exported="false" />
     </application>
 </manifest>

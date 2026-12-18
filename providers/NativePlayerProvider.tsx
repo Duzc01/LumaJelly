@@ -451,9 +451,12 @@ const adaptiveAutoFor = (
   return adaptive;
 };
 
-// NativePlayerSession slides the overlay in over 240ms; add a small frame
-// buffer so the detail screen is completely covered before rotating.
-const ANDROID_PRESENT_SLIDE_MS = 280;
+// Android phone/tablet presents the native player in its own dedicated
+// NativePlayerActivity that owns orientation natively, so MainActivity must
+// never be rotated from JS. iOS shares a single UIWindow mask with
+// expo-screen-orientation, so JS keeps syncing orientation there.
+const managesNativeOrientationInJs = () =>
+  !Platform.isTV && Platform.OS !== "android";
 
 export const NativePlayerProvider: React.FC<{
   children: React.ReactNode;
@@ -510,16 +513,6 @@ const NativePlayerProviderInner: React.FC<{
   const { settings, updateSettings, pluginSettings } = useSettings();
   const { isConnected } = useNetworkStatus();
   const { lockOrientation, unlockOrientation } = useOrientation();
-  const orientationLockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null,
-  );
-  const clearPendingOrientationLock = useCallback(() => {
-    if (orientationLockTimerRef.current !== null) {
-      clearTimeout(orientationLockTimerRef.current);
-      orientationLockTimerRef.current = null;
-    }
-  }, []);
-  useEffect(() => clearPendingOrientationLock, [clearPendingOrientationLock]);
   const downloadUtils = useDownload();
   const revalidateProgressCache = useInvalidatePlaybackProgressCache();
   const { subscribe, clearLastMessage, retainInBackground } =
@@ -1562,8 +1555,10 @@ const NativePlayerProviderInner: React.FC<{
           // Switching to a different item (e.g. next/previous episode) adapts
           // orientation to the new video's aspect ratio; reloading the same
           // item for track/quality changes leaves any manual rotation intact.
-          if (!Platform.isTV && previous.item.Id !== session.item.Id) {
-            clearPendingOrientationLock();
+          if (
+            managesNativeOrientationInJs() &&
+            previous.item.Id !== session.item.Id
+          ) {
             lockOrientation(
               resolveVideoOrientationLock(
                 currentSettings.defaultVideoOrientation,
@@ -1609,9 +1604,6 @@ const NativePlayerProviderInner: React.FC<{
             releaseLiveStream(session);
             return true;
           }
-          // Present first while the underlying screen stays in portrait so the
-          // player slides in from the right before rotating the window.
-          clearPendingOrientationLock();
           sessionRef.current = session;
           session.pendingPresentation = presentNativePlayer(built.config);
           await session.pendingPresentation;
@@ -1665,7 +1657,7 @@ const NativePlayerProviderInner: React.FC<{
           setActiveItem(null);
           setIsActive(false);
           revalidateProgressCache();
-          unlockOrientation();
+          if (managesNativeOrientationInJs()) unlockOrientation();
           holdInactivity(false);
         } else if (outcome === "unpresented" || outcome === "cancelled") {
           // Only a new player goes unpresented, with no session left behind:
@@ -1674,7 +1666,7 @@ const NativePlayerProviderInner: React.FC<{
           sessionRef.current = null;
           if (hostLost && syncRef.current.enabled)
             void syncRef.current.stopWatching().catch(() => {});
-          unlockOrientation();
+          if (managesNativeOrientationInJs()) unlockOrientation();
           holdInactivity(false);
         }
         // "closed": onDismiss or a newer request already moved sessionRef and
@@ -1697,28 +1689,17 @@ const NativePlayerProviderInner: React.FC<{
       // longer exists, and a false return would send the caller to the JS
       // player for an item the user just closed.
       if (sessionRef.current !== session) return true;
-      if (!Platform.isTV && !swapIn) {
+      if (managesNativeOrientationInJs() && !swapIn) {
         const targetLock = resolveVideoOrientationLock(
           currentSettings.defaultVideoOrientation,
           session.item,
           session.stream.mediaSource,
           session.mediaSourceId,
         );
-        clearPendingOrientationLock();
-        if (Platform.OS === "android") {
-          // Match NativePlayerSession's right-to-left slide-in duration so the
-          // detail screen is fully covered before MainActivity rotates.
-          orientationLockTimerRef.current = setTimeout(() => {
-            orientationLockTimerRef.current = null;
-            if (sessionRef.current !== session) return;
-            lockOrientation(targetLock);
-          }, ANDROID_PRESENT_SLIDE_MS);
-        } else {
-          // iOS presentNativePlayer resolves after the push transition lands
-          // and the VC has requested its target orientation; sync the window
-          // mask here so expo-screen-orientation matches it.
-          lockOrientation(targetLock);
-        }
+        // iOS presentNativePlayer resolves after the push transition lands
+        // and the VC has requested its target orientation; sync the window
+        // mask here so expo-screen-orientation matches it.
+        lockOrientation(targetLock);
       }
       session.committed = true;
       setActiveItem(session.item);
@@ -1755,7 +1736,6 @@ const NativePlayerProviderInner: React.FC<{
       t,
       lockOrientation,
       unlockOrientation,
-      clearPendingOrientationLock,
       holdInactivity,
       reportPlaybackStart,
       reportPlaybackStopped,
@@ -1925,8 +1905,7 @@ const NativePlayerProviderInner: React.FC<{
       // A play request that landed during the report round trips owns the
       // player now and holds its own orientation lock.
       if (sessionRef.current === null) {
-        clearPendingOrientationLock();
-        unlockOrientation();
+        if (managesNativeOrientationInJs()) unlockOrientation();
       }
     },
     [
@@ -1936,7 +1915,6 @@ const NativePlayerProviderInner: React.FC<{
       reportPlaybackStopped,
       releaseLiveStream,
       revalidateProgressCache,
-      clearPendingOrientationLock,
       unlockOrientation,
       holdInactivity,
     ],
@@ -2894,8 +2872,7 @@ const NativePlayerProviderInner: React.FC<{
       }),
 
       addNativePlayerListener("onOrientationChangeRequested", (payload) => {
-        if (!sessionRef.current) return;
-        clearPendingOrientationLock();
+        if (!sessionRef.current || !managesNativeOrientationInJs()) return;
         // The in-player rotate button. The VC flipped its own mask, but when
         // the landscape-on-open setting armed a window-level
         // expo-screen-orientation lock, that mask outvotes the VC — re-lock
@@ -3105,7 +3082,6 @@ const NativePlayerProviderInner: React.FC<{
     downloadUtils,
     updateSettings,
     lockOrientation,
-    clearPendingOrientationLock,
     syncBufferingReporter,
     holdInactivity,
     store,

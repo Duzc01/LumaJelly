@@ -90,6 +90,21 @@ internal object ImmersiveModeController {
         }
     }
 
+    /**
+     * Release controller state for a finishing dedicated player Activity without
+     * re-showing system bars on its departing window.
+     */
+    fun detach(activity: Activity?) {
+        runOnMain {
+            val current = activeActivityRef?.get()
+            if (activity != null && current != null && current !== activity) return@runOnMain
+            active = false
+            (activity ?: current)?.let { detachFocusListener(it) }
+            activeActivityRef = null
+            savedCutoutMode = null
+        }
+    }
+
     private fun applyWindowImmersive(activity: Activity, saveCutoutMode: Boolean) {
         try {
             val window = activity.window

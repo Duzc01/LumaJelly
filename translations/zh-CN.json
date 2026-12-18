@@ -268,7 +268,7 @@
         "mpv": "MPV",
         "native": "原生（推荐）",
         "classic": "经典",
-        "native_note": "两个选项使用相同的 MPV 引擎，只是播放器控件不同。原生播放器使用 iOS 系统控件，可立即打开。如果遇到播放问题，请切换回去。",
+        "native_note": "两个选项使用相同的 MPV 引擎，只是播放器控件不同。原生播放器使用系统原生控件，可立即打开。如果遇到播放问题，请切换回去。",
         "exoplayer_note": "ExoPlayer 不支持高级 ASS/SSA 字幕样式或字幕水平对齐。如需这些功能，请切换到 MPV。",
         "mpv_note": "电视版的 MPV 目前不会将 HDR 元数据传递给显示器，因此 HDR10/HDR10+ 内容会被色调映射为 SDR。如需 HDR 输出，请切换到 ExoPlayer。",
         "native_tv": "原生播放器（实验性）",

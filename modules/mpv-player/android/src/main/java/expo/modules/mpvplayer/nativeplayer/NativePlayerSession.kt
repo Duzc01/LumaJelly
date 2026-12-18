@@ -10,6 +10,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
@@ -62,7 +63,8 @@ import java.util.concurrent.atomic.AtomicReference
 class NativePlayerSession(
     private val emit: (String, Map<String, Any?>) -> Unit,
     private val onTornDown: () -> Unit,
-    private val presenterProvider: () -> Activity?
+    private val presenterProvider: () -> Activity?,
+    private val useDedicatedActivity: Boolean = false,
 ) : SurfaceHolder.Callback, PresentedPlayer {
 
     companion object {
@@ -74,6 +76,8 @@ class NativePlayerSession(
         // Matches NativePlayerProvider's ANDROID_PRESENT_SLIDE_MS so the detail
         // screen is covered before MainActivity rotates to landscape.
         private const val ENTER_SLIDE_DURATION_MS = 240L
+        // Safety net if Android drops a dedicated Activity launch before onCreate runs.
+        private const val DEDICATED_LAUNCH_TIMEOUT_MS = 5000L
     }
 
     private enum class PresentationCancellation(val code: String) {
@@ -81,6 +85,12 @@ class NativePlayerSession(
         STOPPED("PRESENT_STOPPED"),
         HOST_LOST("PRESENT_HOST_LOST")
     }
+
+    private data class PendingDedicatedLaunch(
+        val sessionId: Long,
+        val config: PlayerPresentConfigRecord,
+        val promise: Promise,
+    )
 
     override val viewModel = PlayerViewModel()
     override val acceptsJsTransport = true
@@ -92,6 +102,11 @@ class NativePlayerSession(
     private var mediaSessionController: MediaSessionController? = null
 
     private var hostActivity: Activity? = null
+    private var dedicatedActivityOwned = false
+    private var pendingDedicatedLaunch: PendingDedicatedLaunch? = null
+    private var dedicatedLaunchTimeoutRunnable: Runnable? = null
+    private var currentItemId: String? = null
+    private var currentOrientationLock: String? = null
     private var overlayContainer: FrameLayout? = null
     private var surfaceView: SurfaceView? = null
     private var composeView: ComposeView? = null
@@ -159,10 +174,19 @@ class NativePlayerSession(
             dismiss(reason)
         }
         viewModel.onRotateRequested = {
-            val orientation = hostActivity?.resources?.configuration?.orientation
+            val activity = hostActivity
+            val orientation = activity?.resources?.configuration?.orientation
             val target =
                 if (orientation == Configuration.ORIENTATION_LANDSCAPE) "portrait" else "landscape"
-            emit("onOrientationChangeRequested", mapOf("orientation" to target))
+            if (dedicatedActivityOwned && activity != null) {
+                activity.requestedOrientation = if (target == "portrait") {
+                    ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                } else {
+                    ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                }
+            } else {
+                emit("onOrientationChangeRequested", mapOf("orientation" to target))
+            }
         }
         viewModel.onHDRModeDetected = { isHdr, fps ->
             emit("onHDRModeDetected", mapOf("isHdr" to isHdr, "fps" to fps))
@@ -200,93 +224,22 @@ class NativePlayerSession(
                     rejectCancelledPresentation(promise)
                     return@runOnMain
                 }
-                hostActivity = activity
-                registerLifecycleCallbacks()
 
                 val isTv = DeviceKind.isTelevision(activity)
                 viewModel.isTvChrome = isTv
 
-                // A remote Play can open the player over the app's sheet: the sheet goes first, as on iOS.
-                OutputPickerPresenter.dismissForPlayer()
-                val newEngine = createEngine(activity, config)
-                newEngine.delegate = viewModel
-                viewModel.engine = newEngine
-                viewModel.applyCapabilities(pictureInPictureSupported = isPiPSupported(), allowCast = config.ui.allowCast)
-                // The engine may wait for the previous renderer before it applies the config: the Cast sheet, open
-                // from now on, and the player's own texts take their strings from here.
-                viewModel.uiOptions = config.ui
-                viewModel.strings = PlayerStrings(config.ui.strings)
-                followCastIfAllowed(activity)
-                // The menus follow the engine built here: a later load never swaps it.
-                viewModel.isMpvEngine = NativeEngineKind.of(config.engine) == NativeEngineKind.MPV
-                this.engine = newEngine
-
-                // Initialize controllers
-                if (!isTv) {
-                    val volumeCtrl = SystemVolumeController(activity)
-                    val brightnessCtrl = BrightnessController(activity)
-                    viewModel.volumeController = volumeCtrl
-                    viewModel.brightnessController = brightnessCtrl
-
-                    volumeCtrl.onExternalChange = {
-                        viewModel.revealVolumeSliderTransiently()
-                    }
-                    volumeCtrl.onMuteStateChanged = { muted ->
-                        viewModel.onDeviceMuteChanged(muted)
-                    }
-                    // A player opened while the device is already muted must
-                    // start in that state: the controller only reports changes.
-                    viewModel.onDeviceMuteChanged(volumeCtrl.volume <= 0.001f, seed = true)
+                if (useDedicatedActivity && !isTv && activity !is NativePlayerActivity) {
+                    launchDedicatedActivity(activity, config, promise)
+                    return@runOnMain
                 }
 
-                // Swiped away from recents, it ends as if the user closed it:
-                // the progress is saved and a new play request can present.
-                val mediaCtrl = MediaSessionController(activity, viewModel) { dismiss("closeButton") }
-                mediaSessionController = mediaCtrl
-                mediaCtrl.start()
-
-                viewModel.onPlaybackStateSync = {
-                    mediaSessionController?.updatePlaybackState()
-                    syncKeepScreenOn()
-                    // The PiP window's play/pause button follows the decoder,
-                    // not the press: in a SyncPlay group a press is a request,
-                    // and the state changes when the group's command runs.
-                    if (viewModel.isPlaying != pipActionsPlaying) updatePiPParams(viewModel.isPlaying)
-                }
-                viewModel.onMetadataSync = {
-                    mediaSessionController?.updateMetadata()
-                }
-                viewModel.onPositionSync = {
-                    mediaSessionController?.onPositionTick()
-                }
-                viewModel.onVideoGeometrySync = { updatePiPParams(viewModel.isPlaying) }
-
-                // Setup Overlay Views on MainActivity
-                setupOverlay(activity, config, isTv)
-                // A replacement that disabled PiP must not take over a window it never asked for.
-                if (config.ui.allowPip) PendingPictureInPictureExit.cancel(activity)
-
-                newEngine.start(PlayerEngine.Owner.NATIVE_SESSION) {
-                    if (isDismissing || engine !== newEngine) return@start
-                    rendererStarted = true
-                    // The engine is the new one here: rendering is its screen, when it has one.
-                    surfaceView?.takeIf { it.holder.surface?.isValid == true }?.let { sv ->
-                        rendering?.attachSurfaceView(sv)
-                        syncSurfaceSize()
-                    }
-                    val configToLoad = pendingConfig ?: config
-                    pendingConfig = null
-                    viewModel.apply(configToLoad)
-                    followCastIfAllowed(activity)
-                    startStream(configToLoad)
-                }
-
-                if (isDismissing) {
-                    rejectCancelledPresentation(promise)
-                } else {
-                    wasPresented = true
-                    promise.resolve(null)
-                }
+                finishPresentInActivity(
+                    activity = activity,
+                    config = config,
+                    isTv = isTv,
+                    dedicated = activity is NativePlayerActivity,
+                    promise = promise,
+                )
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to present native player: ${e.message}", e)
                 if (teardownImmediately()) {
@@ -295,6 +248,189 @@ class NativePlayerSession(
                     rejectCancelledPresentation(promise)
                 }
             }
+        }
+    }
+
+    private fun launchDedicatedActivity(
+        launcherActivity: Activity,
+        config: PlayerPresentConfigRecord,
+        promise: Promise,
+    ) {
+        val sessionId = NativePlayerActivityBridge.register(this)
+        pendingDedicatedLaunch = PendingDedicatedLaunch(sessionId, config, promise)
+        val timeout = Runnable {
+            val pending = pendingDedicatedLaunch ?: return@Runnable
+            if (pending.sessionId != sessionId) return@Runnable
+            pendingDedicatedLaunch = null
+            dedicatedLaunchTimeoutRunnable = null
+            NativePlayerActivityBridge.cancel(sessionId)
+            if (teardownImmediately()) {
+                pending.promise.reject("PRESENT_FAILED", "Timed out waiting for NativePlayerActivity to start", null)
+            } else {
+                rejectCancelledPresentation(pending.promise)
+            }
+        }
+        dedicatedLaunchTimeoutRunnable = timeout
+        mainHandler.postDelayed(timeout, DEDICATED_LAUNCH_TIMEOUT_MS)
+        try {
+            val intent = NativePlayerActivityBridge.createIntent(
+                launcherActivity,
+                sessionId,
+                config.ui.orientationLock,
+            )
+            launcherActivity.startActivity(intent)
+        } catch (e: Exception) {
+            clearPendingDedicatedLaunch()
+            NativePlayerActivityBridge.cancel(sessionId)
+            throw e
+        }
+    }
+
+    internal fun attachDedicatedActivity(activity: NativePlayerActivity) {
+        runOnMain {
+            val pending = clearPendingDedicatedLaunch()
+            if (pending == null || isDismissing || activity.isDestroyed || activity.isFinishing) {
+                if (pending != null) {
+                    dismiss("closeButton", PresentationCancellation.HOST_LOST)
+                    rejectCancelledPresentation(pending.promise)
+                }
+                if (!activity.isFinishing && !activity.isDestroyed) {
+                    activity.finish()
+                }
+                return@runOnMain
+            }
+            try {
+                finishPresentInActivity(
+                    activity = activity,
+                    config = pending.config,
+                    isTv = false,
+                    dedicated = true,
+                    promise = pending.promise,
+                )
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to attach dedicated player activity: ${e.message}", e)
+                if (teardownImmediately()) {
+                    pending.promise.reject("PRESENT_FAILED", e.message, e)
+                } else {
+                    rejectCancelledPresentation(pending.promise)
+                }
+            }
+        }
+    }
+
+    internal fun onDedicatedActivityUserLeaveHint() {
+        if (isDismissing || !dedicatedActivityOwned) return
+        if (viewModel.uiOptions.allowPip && viewModel.capabilities.pictureInPicture && viewModel.isPlaying) {
+            enterPiP()
+        }
+    }
+
+    private fun clearPendingDedicatedLaunch(): PendingDedicatedLaunch? {
+        dedicatedLaunchTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+        dedicatedLaunchTimeoutRunnable = null
+        val pending = pendingDedicatedLaunch
+        pendingDedicatedLaunch = null
+        return pending
+    }
+
+    private fun finishPresentInActivity(
+        activity: Activity,
+        config: PlayerPresentConfigRecord,
+        isTv: Boolean,
+        dedicated: Boolean,
+        promise: Promise,
+    ) {
+        val effectiveConfig = pendingConfig ?: config
+        hostActivity = activity
+        dedicatedActivityOwned = dedicated
+        currentItemId = effectiveConfig.metadata.itemId
+        currentOrientationLock = effectiveConfig.ui.orientationLock
+        if (dedicated && effectiveConfig.ui.orientationLock != config.ui.orientationLock) {
+            activity.requestedOrientation =
+                NativePlayerActivityBridge.screenOrientationForLock(effectiveConfig.ui.orientationLock)
+        }
+        registerLifecycleCallbacks()
+
+        // A remote Play can open the player over the app's sheet: the sheet goes first, as on iOS.
+        OutputPickerPresenter.dismissForPlayer()
+        val newEngine = createEngine(activity, config)
+        newEngine.delegate = viewModel
+        viewModel.engine = newEngine
+        viewModel.applyCapabilities(pictureInPictureSupported = isPiPSupported(), allowCast = config.ui.allowCast)
+        // The engine may wait for the previous renderer before it applies the config: the Cast sheet, open
+        // from now on, and the player's own texts take their strings from here.
+        viewModel.uiOptions = config.ui
+        viewModel.strings = PlayerStrings(config.ui.strings)
+        followCastIfAllowed(activity)
+        // The menus follow the engine built here: a later load never swaps it.
+        viewModel.isMpvEngine = NativeEngineKind.of(config.engine) == NativeEngineKind.MPV
+        this.engine = newEngine
+
+        // Initialize controllers
+        if (!isTv) {
+            val volumeCtrl = SystemVolumeController(activity)
+            val brightnessCtrl = BrightnessController(activity)
+            viewModel.volumeController = volumeCtrl
+            viewModel.brightnessController = brightnessCtrl
+
+            volumeCtrl.onExternalChange = {
+                viewModel.revealVolumeSliderTransiently()
+            }
+            volumeCtrl.onMuteStateChanged = { muted ->
+                viewModel.onDeviceMuteChanged(muted)
+            }
+            // A player opened while the device is already muted must
+            // start in that state: the controller only reports changes.
+            viewModel.onDeviceMuteChanged(volumeCtrl.volume <= 0.001f, seed = true)
+        }
+
+        // Swiped away from recents, it ends as if the user closed it:
+        // the progress is saved and a new play request can present.
+        val mediaCtrl = MediaSessionController(activity, viewModel) { dismiss("closeButton") }
+        mediaSessionController = mediaCtrl
+        mediaCtrl.start()
+
+        viewModel.onPlaybackStateSync = {
+            mediaSessionController?.updatePlaybackState()
+            syncKeepScreenOn()
+            // The PiP window's play/pause button follows the decoder,
+            // not the press: in a SyncPlay group a press is a request,
+            // and the state changes when the group's command runs.
+            if (viewModel.isPlaying != pipActionsPlaying) updatePiPParams(viewModel.isPlaying)
+        }
+        viewModel.onMetadataSync = {
+            mediaSessionController?.updateMetadata()
+        }
+        viewModel.onPositionSync = {
+            mediaSessionController?.onPositionTick()
+        }
+        viewModel.onVideoGeometrySync = { updatePiPParams(viewModel.isPlaying) }
+
+        // Setup views on either the dedicated NativePlayerActivity or the host Activity overlay
+        setupOverlay(activity, config, isTv, dedicated)
+        // A replacement that disabled PiP must not take over a window it never asked for.
+        if (config.ui.allowPip) PendingPictureInPictureExit.cancel(activity)
+
+        newEngine.start(PlayerEngine.Owner.NATIVE_SESSION) {
+            if (isDismissing || engine !== newEngine) return@start
+            rendererStarted = true
+            // The engine is the new one here: rendering is its screen, when it has one.
+            surfaceView?.takeIf { it.holder.surface?.isValid == true }?.let { sv ->
+                rendering?.attachSurfaceView(sv)
+                syncSurfaceSize()
+            }
+            val configToLoad = pendingConfig ?: config
+            pendingConfig = null
+            viewModel.apply(configToLoad)
+            followCastIfAllowed(activity)
+            startStream(configToLoad)
+        }
+
+        if (isDismissing) {
+            rejectCancelledPresentation(promise)
+        } else {
+            wasPresented = true
+            promise.resolve(null)
         }
     }
 
@@ -311,7 +447,12 @@ class NativePlayerSession(
         }
     }
 
-    private fun setupOverlay(activity: Activity, config: PlayerPresentConfigRecord, isTv: Boolean) {
+    private fun setupOverlay(
+        activity: Activity,
+        config: PlayerPresentConfigRecord,
+        isTv: Boolean,
+        dedicated: Boolean,
+    ) {
         val container = if (isTv) {
             val keyHandler = TvRemoteKeyHandler(viewModel, onExitRequested = { dismiss("closeButton") })
             TvOverlayContainer(activity, keyHandler).apply {
@@ -434,28 +575,35 @@ class NativePlayerSession(
             Log.w(TAG, "Could not set keep-screen-on flag: ${e.message}")
         }
 
-        // Add overlay to activity window
-        accessibility.hideAppOf(activity)
-        activity.addContentView(
-            container,
-            ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
+        // Attach views to activity window: a dedicated NativePlayerActivity owns its root content view,
+        // while the TV / overlay path attaches over the host Activity and hides the app behind it.
+        if (dedicated) {
+            activity.setContentView(container)
+        } else {
+            accessibility.hideAppOf(activity)
+            activity.addContentView(
+                container,
+                ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
             )
-        )
+        }
         if (!isTv) {
-            val startX = activity.window.decorView.width
-                .takeIf { it > 0 }?.toFloat()
-                ?: activity.resources.displayMetrics.widthPixels.toFloat()
-            val animatorsEnabled = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
-                ValueAnimator.areAnimatorsEnabled()
-            if (startX > 0f && animatorsEnabled) {
-                container.translationX = startX
-                container.animate()
-                    .translationX(0f)
-                    .setDuration(ENTER_SLIDE_DURATION_MS)
-                    .setInterpolator(PathInterpolator(0.22f, 1f, 0.36f, 1f))
-                    .start()
+            if (!dedicated) {
+                val startX = activity.window.decorView.width
+                    .takeIf { it > 0 }?.toFloat()
+                    ?: activity.resources.displayMetrics.widthPixels.toFloat()
+                val animatorsEnabled = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+                    ValueAnimator.areAnimatorsEnabled()
+                if (startX > 0f && animatorsEnabled) {
+                    container.translationX = startX
+                    container.animate()
+                        .translationX(0f)
+                        .setDuration(ENTER_SLIDE_DURATION_MS)
+                        .setInterpolator(PathInterpolator(0.22f, 1f, 0.36f, 1f))
+                        .start()
+                }
             }
             container.requestFocus()
             (activity as? ComponentActivity)?.let { owner ->
@@ -777,6 +925,21 @@ class NativePlayerSession(
         // Setup and renderer startup use the same queue to assign the host and consume pendingConfig.
         runOnMain {
             val activity = hostActivity
+            val previousItemId = currentItemId
+            val nextItemId = config.metadata.itemId
+            val nextOrientationLock = config.ui.orientationLock
+            if (dedicatedActivityOwned &&
+                activity != null &&
+                !activity.isFinishing &&
+                !activity.isDestroyed &&
+                previousItemId != nextItemId &&
+                nextOrientationLock != currentOrientationLock
+            ) {
+                activity.requestedOrientation =
+                    NativePlayerActivityBridge.screenOrientationForLock(nextOrientationLock)
+                currentOrientationLock = nextOrientationLock
+            }
+            currentItemId = nextItemId
             if (!rendererStarted) {
                 pendingConfig = config
             } else {
@@ -1072,7 +1235,13 @@ class NativePlayerSession(
         }
 
         runOnMain {
+            val pending = clearPendingDedicatedLaunch()
+            if (pending != null) {
+                NativePlayerActivityBridge.cancel(pending.sessionId)
+                rejectCancelledPresentation(pending.promise)
+            }
             val activity = hostActivity
+            val finishDedicated = dedicatedActivityOwned
             viewModel.willTeardown()
             // The sheet the player opened goes with it: left over the app, its hand-off would reach a closed player.
             if (activity != null) OutputPickerPresenter.dismissPlayerSheet()
@@ -1096,9 +1265,13 @@ class NativePlayerSession(
             // Remove overlay container on main thread
             backCallback?.remove()
             backCallback = null
-            overlayContainer?.let { container ->
-                container.animate().cancel()
-                (container.parent as? ViewGroup)?.removeView(container)
+            if (!finishDedicated) {
+                overlayContainer?.let { container ->
+                    container.animate().cancel()
+                    (container.parent as? ViewGroup)?.removeView(container)
+                }
+            } else {
+                overlayContainer?.animate()?.cancel()
             }
             overlayContainer = null
             surfaceView = null
@@ -1106,8 +1279,12 @@ class NativePlayerSession(
             accessibility.restore()
 
             // Restore window state
-            ImmersiveModeController.disable(activity)
-            if (activity != null) {
+            if (finishDedicated) {
+                ImmersiveModeController.detach(activity)
+            } else {
+                ImmersiveModeController.disable(activity)
+            }
+            if (activity != null && !finishDedicated) {
                 try {
                     activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 } catch (e: Exception) {
@@ -1125,7 +1302,12 @@ class NativePlayerSession(
             unregisterLifecycleCallbacks()
             engine?.stop()
             engine = null
+            dedicatedActivityOwned = false
             hostActivity = null
+
+            if (finishDedicated && activity != null && !activity.isFinishing && !activity.isDestroyed) {
+                activity.finish()
+            }
 
             onTornDown()
             completion?.invoke()
@@ -1135,30 +1317,44 @@ class NativePlayerSession(
     override fun teardownImmediately(): Boolean {
         if (!presentationCancellation.compareAndSet(null, PresentationCancellation.CANCELLED)) return false
         runOnMain {
+            val pending = clearPendingDedicatedLaunch()
+            if (pending != null) {
+                NativePlayerActivityBridge.cancel(pending.sessionId)
+                rejectCancelledPresentation(pending.promise)
+            }
             val activity = hostActivity
+            val finishDedicated = dedicatedActivityOwned
             viewModel.willTeardown()
             // As in dismiss(): the sheet the player opened goes with it.
             if (activity != null) OutputPickerPresenter.dismissPlayerSheet()
             backCallback?.remove()
             backCallback = null
-            overlayContainer?.let { container ->
-                container.animate().cancel()
-                (container.parent as? ViewGroup)?.removeView(container)
+            if (!finishDedicated) {
+                overlayContainer?.let { container ->
+                    container.animate().cancel()
+                    (container.parent as? ViewGroup)?.removeView(container)
+                }
+            } else {
+                overlayContainer?.animate()?.cancel()
             }
             overlayContainer = null
             surfaceView = null
             composeView = null
             accessibility.restore()
             activity?.let { teardownPiP(it) }
-            ImmersiveModeController.disable(activity)
-            if (activity != null) {
+            if (finishDedicated) {
+                ImmersiveModeController.detach(activity)
+            } else {
+                ImmersiveModeController.disable(activity)
+            }
+            if (activity != null && !finishDedicated) {
                 try {
                     activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 } catch (e: Exception) {
                     // Ignored
                 }
+                restoreDisplayMode()
             }
-            restoreDisplayMode()
             viewModel.brightnessController?.restore()
             viewModel.volumeController?.unregister()
             mediaSessionController?.release()
@@ -1167,7 +1363,11 @@ class NativePlayerSession(
             unregisterLifecycleCallbacks()
             engine?.stop()
             engine = null
+            dedicatedActivityOwned = false
             hostActivity = null
+            if (finishDedicated && activity != null && !activity.isFinishing && !activity.isDestroyed) {
+                activity.finish()
+            }
             onTornDown()
         }
         return true
