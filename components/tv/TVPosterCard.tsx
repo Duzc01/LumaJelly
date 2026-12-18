@@ -302,6 +302,27 @@ const TVPosterCardContentComponent: React.FC<
       );
     }
 
+    // Season: show season name when the series name is used as title
+    if (
+      item.Type === "Season" &&
+      displayShowName &&
+      item.SeriesName &&
+      item.Name
+    ) {
+      return (
+        <Text
+          numberOfLines={1}
+          style={{
+            fontSize: resolvedCalloutFontSize,
+            color: "#9CA3AF",
+            marginTop: scaleSize(4),
+          }}
+        >
+          {item.Name}
+        </Text>
+      );
+    }
+
     // Program: channel name
     if (item.Type === "Program" && item.ChannelName) {
       return (
@@ -535,6 +556,23 @@ const TVPosterCardContentComponent: React.FC<
           }}
         >
           {title}
+        </Text>
+      );
+    }
+
+    // Season: show series name when parent-first display is enabled
+    if (item.Type === "Season" && displayShowName && item.SeriesName) {
+      return (
+        <Text
+          numberOfLines={titleLines}
+          style={{
+            fontSize: resolvedCalloutFontSize,
+            color: "#FFFFFF",
+            marginTop: scaleSize(4),
+            fontWeight: "500",
+          }}
+        >
+          {item.SeriesName}
         </Text>
       );
     }

@@ -250,6 +250,41 @@ describe("buildItemCards parent-first labels", () => {
       subtitle: "S2:E4 - Example Show",
     });
   });
+
+  test("maps aggregate watched and unplayed counts on Season cards", () => {
+    const [unplayedSeason, watchedSeason] = buildItemCards(
+      [
+        {
+          Id: "season-1",
+          Type: "Season",
+          Name: "Season 1",
+          SeriesName: "Example Show",
+          UserData: { Key: "season-1", Played: false, UnplayedItemCount: 8 },
+        },
+        {
+          Id: "season-2",
+          Type: "Season",
+          Name: "Season 2",
+          SeriesName: "Example Show",
+          UserData: { Key: "season-2", Played: true, UnplayedItemCount: 0 },
+        },
+      ],
+      { api, kind: "portrait", showParentTitle: true },
+    );
+
+    expect(unplayedSeason).toMatchObject({
+      title: "Example Show",
+      subtitle: "Season 1",
+      unplayedCount: 8,
+      watched: false,
+    });
+    expect(watchedSeason).toMatchObject({
+      title: "Example Show",
+      subtitle: "Season 2",
+      unplayedCount: 0,
+      watched: true,
+    });
+  });
 });
 
 // Jellyfin 12 sets IsLive from XMLTV (jellyfin/jellyfin#8890), so the flag is

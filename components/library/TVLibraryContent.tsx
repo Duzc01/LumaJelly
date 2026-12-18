@@ -335,6 +335,7 @@ export function TVLibraryContent({
           key={item.Id}
           item={item}
           orientation='vertical'
+          displayShowName
           onPress={handlePress}
           onLongPress={() => showItemActions(item)}
           width={posterSizes.poster}

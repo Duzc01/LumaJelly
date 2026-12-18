@@ -34,4 +34,19 @@ describe("a studio's route", () => {
       params: { personId: "person-1" },
     });
   });
+
+  test("routes a Season card directly to its series detail page at that season", () => {
+    const season: BaseItemDto = {
+      Id: "season-2",
+      Type: "Season",
+      Name: "Season 2",
+      SeriesId: "series-1",
+      IndexNumber: 2,
+    };
+    expect(getItemNavigation(season)).toEqual({
+      pathname: "/series/[id]",
+      params: { id: "series-1", seasonIndex: "2" },
+    });
+    expect(itemRouter(season)).toBe("/(auth)/series/series-1?seasonIndex=2");
+  });
 });

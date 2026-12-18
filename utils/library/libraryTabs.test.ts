@@ -7,6 +7,7 @@ import {
   getVisibleLibraryTabs,
   isLibraryTabCountQueryKey,
   LIBRARY_TAB_COUNT_KEY,
+  MIXED_LIBRARY_EXCLUDED_ITEM_TYPES,
 } from "./libraryTabs";
 
 const library = (CollectionType?: BaseItemDto["CollectionType"]) =>
@@ -96,8 +97,19 @@ describe("the request behind a tab", () => {
     });
   });
 
-  test("the items tab of a mixed library asks for every type", () => {
+  test("the items tab of a mixed library excludes nested episodes, seasons, and folders", () => {
     expect(getLibraryTabQuery("items", library(), false)).toEqual({
+      includeItemTypes: undefined,
+      excludeItemTypes: MIXED_LIBRARY_EXCLUDED_ITEM_TYPES,
+    });
+    expect(getLibraryTabQuery("items", library("unknown"), false)).toEqual({
+      includeItemTypes: undefined,
+      excludeItemTypes: MIXED_LIBRARY_EXCLUDED_ITEM_TYPES,
+    });
+  });
+
+  test("a playlist opened through the library screen keeps episodes flat", () => {
+    expect(getLibraryTabQuery("items", { Type: "Playlist" }, true)).toEqual({
       includeItemTypes: undefined,
     });
   });

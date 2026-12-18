@@ -17,6 +17,8 @@ type Options = {
   columns: number;
   kind?: CardKind;
   textPlacement?: "over" | "below";
+  /** Show a TV child's series name before its own name. */
+  showParentTitle?: boolean;
   /** Replaces the default navigation. */
   onPressItem?: (item: BaseItemDto) => void;
   /** Replaces the long-press action sheet. */
@@ -37,6 +39,7 @@ export function useCardGrid({
   columns,
   kind = "portrait",
   textPlacement = "below",
+  showParentTitle = false,
   onPressItem,
   onLongPressItem,
   enableActionSheet,
@@ -62,6 +65,7 @@ export function useCardGrid({
       items,
       kind,
       cardWidth,
+      showParentTitle,
       onPressItem,
       onLongPressItem,
       enableActionSheet,

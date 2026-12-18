@@ -171,7 +171,7 @@ export const cardSubtitle = (
 const isMovieOrEpisode = (item: BaseItemDto) =>
   item.Type === "Movie" || item.Type === "Episode";
 const isAggregate = (item: BaseItemDto) =>
-  item.Type === "Series" || item.Type === "BoxSet";
+  item.Type === "Series" || item.Type === "Season" || item.Type === "BoxSet";
 
 /** Anything that holds other items rather than being watchable itself. */
 const isContainer = (item: BaseItemDto) =>

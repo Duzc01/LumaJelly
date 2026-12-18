@@ -77,6 +77,7 @@ import { describeValueShape, isJellyfinId } from "@/utils/jellyfin/itemId";
 import { withSelectedLanguages } from "@/utils/jellyfin/languageFilters";
 import { nextStartIndex } from "@/utils/jellyfin/search";
 import { supportsNameBounds } from "@/utils/jellyfin/serverVersion";
+import { groupLibraryItems } from "@/utils/library/groupLibraryItems";
 import {
   buildLibraryItemsQuery,
   isQueueableLibrary,
@@ -566,14 +567,30 @@ const LibraryPage = () => {
     }) > 0;
   const isJumpLanding = jumpLetter !== null && isFirstFetch;
 
-  const flatData = useMemo(() => {
+  const rawFlatData = useMemo(() => {
     return (
       (data?.pages.flatMap((p) => p?.Items).filter(Boolean) as BaseItemDto[]) ||
       []
     );
   }, [data]);
 
-  const totalCount = data?.pages[0]?.TotalRecordCount;
+  const shouldGroupAllTab =
+    activeTab === "items" && library?.Type !== "Playlist";
+
+  const flatData = useMemo(
+    () => (shouldGroupAllTab ? groupLibraryItems(rawFlatData) : rawFlatData),
+    [rawFlatData, shouldGroupAllTab],
+  );
+
+  const totalCount = useMemo(() => {
+    const serverTotal = data?.pages[0]?.TotalRecordCount;
+    if (serverTotal == null) return undefined;
+    if (!shouldGroupAllTab) return serverTotal;
+    const collapsedCount = rawFlatData.length - flatData.length;
+    return collapsedCount > 0
+      ? Math.max(flatData.length, serverTotal - collapsedCount)
+      : serverTotal;
+  }, [data, flatData.length, rawFlatData.length, shouldGroupAllTab]);
 
   const generalFilters = useFilterOptions();
   // The two language filters, described once for the mobile sheet and the TV

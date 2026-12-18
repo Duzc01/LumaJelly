@@ -36,6 +36,7 @@ const mockShowModal = jest.fn();
 const mockHideModal = jest.fn();
 const mockShuffle = jest.fn();
 const mockPagerSetPage = jest.fn();
+const mockUseCardGrid = jest.fn();
 let capturedOnPageSelected:
   | ((event: { nativeEvent: { position: number } }) => void)
   | undefined;
@@ -88,6 +89,7 @@ afterEach(() => {
   mockTopInset = 0;
   mockVersion = undefined;
   capturedOnPageSelected = undefined;
+  mockUseCardGrid.mockClear();
   jest.restoreAllMocks();
 });
 
@@ -178,13 +180,16 @@ jest.mock("@/hooks/useTVLibrarySheet", () => ({
   useTVLibrarySheet: jest.fn(() => ({ openSheet: mockOpenSheet })),
 }));
 jest.mock("@/components/cards/useCardGrid", () => ({
-  useCardGrid: () => ({
-    data: [],
-    renderItem: () => null,
-    keyExtractor: () => "",
-    rowGap: 0,
-    actionSheet: null,
-  }),
+  useCardGrid: (options: unknown) => {
+    mockUseCardGrid(options);
+    return {
+      data: [],
+      renderItem: () => null,
+      keyExtractor: () => "",
+      rowGap: 0,
+      actionSheet: null,
+    };
+  },
 }));
 jest.mock("@/components/common/TouchableItemRouter", () => ({
   getItemNavigation: () => ({}),
@@ -227,8 +232,9 @@ const VALIDATION_PROBLEM = {
 };
 
 const libraryServer = (
-  items: { Id: string; Name: string }[] = [],
+  items: Record<string, unknown>[] = [],
   pageSize = 36,
+  libraryOverride: Record<string, unknown> = {},
 ) => {
   const api = makeApi();
   api.mock.onGet(/\/Items\/Filters2?\?/).reply(200, { Genres: [], Years: [] });
@@ -237,6 +243,7 @@ const libraryServer = (
     Name: "Films",
     Type: "CollectionFolder",
     CollectionType: "movies",
+    ...libraryOverride,
   });
   api.mock.onGet(/\/Items\/[^/?]+\?/).reply(400, VALIDATION_PROBLEM);
   api.mock.onGet(/\/Items\?/).reply(({ url }) => {
@@ -256,11 +263,12 @@ const libraryServer = (
 
 const renderLibrary = async (
   libraryId: unknown,
-  items: { Id: string; Name: string }[] = [],
+  items: Record<string, unknown>[] = [],
   pageSize?: number,
+  libraryOverride?: Record<string, unknown>,
 ) => {
   mockParams.current = { libraryId };
-  const api = libraryServer(items, pageSize);
+  const api = libraryServer(items, pageSize, libraryOverride);
   const errors: Error[] = [];
   // No retry, and nothing collected: either keeps Jest from exiting.
   const client = new QueryClient({
@@ -728,4 +736,78 @@ test("toggles sort order, opens unified filter sheet, and shuffles from Hills to
 
   await fireEvent.press(screen.getByTestId("library-shuffle-btn"));
   expect(mockShuffle).toHaveBeenCalledTimes(1);
+});
+
+test("mixed library All tab excludes nested episodes/seasons and collapses season+episode responses", async () => {
+  stubReactNative({ OS: "ios", isTV: false });
+  const mixedItems = [
+    {
+      Id: "season-1",
+      Type: "Season",
+      Name: "Season 1",
+      SeriesId: "series-1",
+      SeriesName: "Three-Body",
+      IndexNumber: 1,
+    },
+    {
+      Id: "ep-1",
+      Type: "Episode",
+      Name: "Episode 1",
+      SeriesId: "series-1",
+      SeasonId: "season-1",
+      ParentIndexNumber: 1,
+      IndexNumber: 1,
+    },
+    {
+      Id: "ep-2",
+      Type: "Episode",
+      Name: "Episode 2",
+      SeriesId: "series-1",
+      SeasonId: "season-1",
+      ParentIndexNumber: 1,
+      IndexNumber: 2,
+    },
+    {
+      Id: "movie-1",
+      Type: "Movie",
+      Name: "Standalone Movie",
+    },
+    {
+      Id: "ep-solo",
+      Type: "Episode",
+      Name: "Standalone Special",
+    },
+  ];
+
+  const { api } = await renderLibrary(LIBRARY_ID, mixedItems, 36, {
+    Name: "Mixed Media",
+    CollectionType: undefined,
+  });
+
+  await screen.findByTestId("hills-library-tab-all");
+  await waitFor(() =>
+    expect(
+      api.mock.history.get.some(({ url }) => url?.includes("/Items?")),
+    ).toBe(true),
+  );
+  const itemsRequest = api.mock.history.get.find(({ url }) =>
+    url?.includes("/Items?"),
+  );
+  const params = new URL(itemsRequest!.url!).searchParams;
+  expect(params.getAll("excludeItemTypes")).toEqual([
+    "Episode",
+    "Season",
+    "Folder",
+  ]);
+
+  await waitFor(() => {
+    const lastGridCall =
+      mockUseCardGrid.mock.calls[mockUseCardGrid.mock.calls.length - 1]?.[0];
+    expect(
+      (lastGridCall?.items as Array<{ Id: string }> | undefined)?.map(
+        (item) => item.Id,
+      ),
+    ).toEqual(["season-1", "movie-1", "ep-solo"]);
+    expect(lastGridCall?.showParentTitle).toBe(true);
+  });
 });

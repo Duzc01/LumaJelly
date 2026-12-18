@@ -400,6 +400,7 @@ export const HillsLibraryView: React.FC<Props> = ({
     items: flatData,
     columns: nrOfCols,
     kind: gridCardKind,
+    showParentTitle: true,
     enableActionSheet: true,
   });
 

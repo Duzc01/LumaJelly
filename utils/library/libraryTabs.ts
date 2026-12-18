@@ -11,6 +11,16 @@ export type LibraryTab = "items" | "collections" | "playlists";
 
 type Library = Pick<BaseItemDto, "Type" | "CollectionType">;
 
+// A mixed/untyped library queried with recursive: true would otherwise return
+// every nested Season, Episode, and Folder alongside each Series and standalone
+// Movie/Video. Excluding those keeps one top-level entry per show while leaving
+// standalone movies and videos flat.
+export const MIXED_LIBRARY_EXCLUDED_ITEM_TYPES: BaseItemKind[] = [
+  "Episode",
+  "Season",
+  "Folder",
+];
+
 export const LIBRARY_TAB_LABEL_KEYS: Record<LibraryTab, string> = {
   items: "library.tabs.items",
   collections: "library.tabs.collections",
@@ -78,7 +88,11 @@ export const getLibraryTabQuery = (
   tab: LibraryTab,
   library: Library,
   isTV: boolean,
-): { includeItemTypes?: BaseItemKind[]; mediaTypes?: MediaType[] } => {
+): {
+  includeItemTypes?: BaseItemKind[];
+  excludeItemTypes?: BaseItemKind[];
+  mediaTypes?: MediaType[];
+} => {
   // The items tab asks for one type when the library has one: the underlying
   // directory sometimes holds other types, and they should not show.
   const itemType: BaseItemKind | undefined =
@@ -90,8 +104,16 @@ export const getLibraryTabQuery = (
           ? ITEM_TYPE_BY_COLLECTION[library.CollectionType]
           : undefined;
 
+  // Playlists opened through the library route (on TV) directly contain
+  // individual episodes/movies and must not drop episodes.
+  const excludeItemTypes =
+    tab === "items" && !itemType && library.Type !== "Playlist"
+      ? MIXED_LIBRARY_EXCLUDED_ITEM_TYPES
+      : undefined;
+
   return {
     includeItemTypes: itemType ? [itemType] : undefined,
+    ...(excludeItemTypes ? { excludeItemTypes } : {}),
     // TV has no music playback, so it only lists video playlists.
     ...(isTV && itemType === "Playlist"
       ? { mediaTypes: ["Video"] as MediaType[] }

@@ -34,6 +34,12 @@ export const itemRouter = (item: BaseItemDto, _from?: string) => {
     return `/(auth)/series/${item.Id}`;
   }
 
+  if (item.Type === "Season" && item.SeriesId) {
+    const query =
+      item.IndexNumber != null ? `?seasonIndex=${item.IndexNumber}` : "";
+    return `/(auth)/series/${item.SeriesId}${query}`;
+  }
+
   if (item.Type === "Person") {
     return `/(auth)/persons/${item.Id}`;
   }
