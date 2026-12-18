@@ -91,6 +91,19 @@ export const TVLogin: React.FC = () => {
   // Current selected server for user selection screen
   const [currentServer, setCurrentServer] = useState<SavedServer | null>(null);
   const [serverName, setServerName] = useState<string>("");
+  const [privateModeUnlocked, setPrivateModeUnlocked] = useState(false);
+
+  const handleTogglePrivateMode = useCallback(() => {
+    setPrivateModeUnlocked((previous) => {
+      const next = !previous;
+      toast.success(
+        next
+          ? t("servers.private_mode_unlocked")
+          : t("servers.private_mode_hidden"),
+      );
+      return next;
+    });
+  }, []);
 
   // Loading states
   const [loadingServerCheck, setLoadingServerCheck] = useState<boolean>(false);
@@ -578,6 +591,8 @@ export const TVLogin: React.FC = () => {
             onAddServer={() => setCurrentScreen("add-server")}
             onDeleteServer={handleDeleteServer}
             disabled={isAnyModalOpen}
+            privateModeUnlocked={privateModeUnlocked}
+            onTogglePrivateMode={handleTogglePrivateMode}
           />
         );
 
@@ -597,6 +612,8 @@ export const TVLogin: React.FC = () => {
             }}
             onChangeServer={handleChangeServer}
             disabled={isAnyModalOpen || loading}
+            privateModeUnlocked={privateModeUnlocked}
+            onTogglePrivateMode={handleTogglePrivateMode}
           />
         );
 

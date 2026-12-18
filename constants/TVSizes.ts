@@ -99,6 +99,11 @@ export function getTVContentTop(
   );
 }
 
+export function getTVDetailContentTop(topInset: number): number {
+  if (!Platform.isTV) return topInset;
+  return topInset + scaleSize(TVPadding.vertical);
+}
+
 /**
  * Animation and interaction values.
  */

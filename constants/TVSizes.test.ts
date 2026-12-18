@@ -1,6 +1,6 @@
 import { Platform } from "react-native";
 import { scaleSize } from "@/utils/scaleSize";
-import { getTVContentTop } from "./TVSizes";
+import { getTVContentTop, getTVDetailContentTop } from "./TVSizes";
 
 afterEach(() => {
   jest.restoreAllMocks();
@@ -30,3 +30,20 @@ test.each(["ios", "android"] as const)(
     expect(getTVContentTop(47)).toBe(47);
   },
 );
+
+test.each(["ios", "android"] as const)(
+  "uses the standard vertical padding without tab-bar clearance on TV detail screens (%s)",
+  (platform) => {
+    jest.replaceProperty(Platform, "OS", platform);
+    jest.spyOn(Platform, "isTV", "get").mockReturnValue(true);
+
+    expect(getTVDetailContentTop(20)).toBe(20 + scaleSize(24));
+  },
+);
+
+test("adds no TV detail top spacing on non-TV platforms", () => {
+  jest.replaceProperty(Platform, "OS", "android");
+  jest.spyOn(Platform, "isTV", "get").mockReturnValue(false);
+
+  expect(getTVDetailContentTop(47)).toBe(47);
+});

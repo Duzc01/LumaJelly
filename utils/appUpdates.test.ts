@@ -4,6 +4,7 @@ import {
   isStableVersionNewer,
   parseDeveloperRunNumber,
   pickAndroidPhoneAsset,
+  pickAndroidTvAsset,
   resolveUpdateSource,
   selectUpdate,
 } from "./appUpdates";
@@ -79,6 +80,19 @@ describe("pickAndroidPhoneAsset", () => {
       pickAndroidPhoneAsset([{ name: "notes.md", browser_download_url: "x" }]),
     ).toBeNull();
     expect(pickAndroidPhoneAsset(undefined)).toBeNull();
+  });
+});
+
+describe("pickAndroidTvAsset", () => {
+  test("picks only the TV APK and never falls back to a phone APK", () => {
+    const picked = pickAndroidTvAsset([
+      apk("streamyfin-android-phone-apk.apk"),
+      apk("Lumafin-TV-0.56.0-dev-7-3c77653.apk"),
+    ]);
+    expect(picked?.name).toBe("Lumafin-TV-0.56.0-dev-7-3c77653.apk");
+    expect(
+      pickAndroidTvAsset([apk("Lumafin-0.56.0-dev-7-3c77653.apk")]),
+    ).toBeNull();
   });
 });
 
@@ -208,6 +222,37 @@ describe("checkForUpdate", () => {
     expect(result).toMatchObject({
       status: "available",
       update: { version: "0.57.0" },
+    });
+  });
+
+  test("Android TV developer builds query dev-tv-snapshot and pick TV APKs", async () => {
+    mockedGet.mockResolvedValue({
+      data: {
+        tag_name: "dev-tv-snapshot",
+        prerelease: true,
+        assets: [apk("Lumafin-TV-0.56.0-dev-9-3c77653.apk")],
+      },
+    } as never);
+
+    const result = await checkForUpdate(
+      {
+        ...installed,
+        updateChannel: "developer",
+        updateRepo: "Duzc01/Lumafin",
+      },
+      true,
+    );
+
+    expect(mockedGet).toHaveBeenCalledWith(
+      "https://api.github.com/repos/Duzc01/Lumafin/releases/tags/dev-tv-snapshot",
+      expect.anything(),
+    );
+    expect(result).toMatchObject({
+      status: "available",
+      update: {
+        version: "dev #9",
+        assetName: "Lumafin-TV-0.56.0-dev-9-3c77653.apk",
+      },
     });
   });
 });

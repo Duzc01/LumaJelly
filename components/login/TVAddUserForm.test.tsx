@@ -36,6 +36,30 @@ test("the remote back button closes the open list first", async () => {
   expect(onBack).not.toHaveBeenCalled();
 });
 
+test("the Apple TV menu button closes the open list first", async () => {
+  stubReactNative({ isTV: true, OS: "ios" });
+  const onBack = jest.fn();
+  const subscriptions = jest.spyOn(BackHandler, "addEventListener");
+  await render(
+    <TVAddUserForm
+      serverName='Media'
+      serverAddress='https://media.example.com'
+      onLogin={jest.fn()}
+      onBack={onBack}
+      onQuickConnect={jest.fn()}
+    />,
+  );
+  await fireEvent.press(await screen.findByLabelText("login.select_user"));
+  expect(screen.getByText("Alice")).toBeTruthy();
+  const latest = subscriptions.mock.calls.at(-1);
+  expect(latest?.[0]).toBe("hardwareBackPress");
+  await act(async () => {
+    expect(latest?.[1]({ type: "hardwareBackPress", timeStamp: 0 })).toBe(true);
+  });
+  expect(screen.queryByText("Alice")).toBeNull();
+  expect(onBack).not.toHaveBeenCalled();
+});
+
 test.each(["ios", "android"] as const)(
   "a remote can select a public user and submit on %s TV",
   async (OS) => {

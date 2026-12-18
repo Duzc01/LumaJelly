@@ -4,7 +4,7 @@ import { Loader } from "@/components/Loader";
 import { TVSeerrPosterCard } from "@/components/tv/TVSeerrPosterCard";
 import { SEERR_TV_ROW_CARD_GAP } from "@/constants/Seerr";
 import {
-  getTVContentTop,
+  getTVDetailContentTop,
   TV_GRID_LOAD_MORE_DISTANCE,
   useScaledTVSizes,
 } from "@/constants/TVSizes";
@@ -33,7 +33,7 @@ export const TVSeerrTitlesPage: React.FC<{
   return (
     <ScrollView
       contentContainerStyle={{
-        paddingTop: getTVContentTop(insets.top),
+        paddingTop: getTVDetailContentTop(insets.top),
         paddingBottom: insets.bottom + 60,
         paddingHorizontal: sizes.padding.horizontal,
       }}

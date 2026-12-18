@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Directory, Paths } from "expo-file-system";
 import { Image } from "expo-image";
 import { useAtom } from "jotai";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -15,6 +15,8 @@ import {
   View,
   type ViewInstance,
 } from "react-native";
+import { useMMKVString } from "react-native-mmkv";
+import { toast } from "sonner-native";
 import { bitrateOptions } from "@/components/BitrateSelector";
 import { Text } from "@/components/common/Text";
 import { TVPasswordEntryModal } from "@/components/login/TVPasswordEntryModal";
@@ -34,6 +36,8 @@ import {
   TVSettingsToggle,
   useTVBelowTabBarContentTop,
 } from "@/components/tv";
+import { TVAppUpdateOption } from "@/components/tv/settings/TVAppUpdateOption";
+import { TVSecretTitleTrigger } from "@/components/tv/TVSecretTitleTrigger";
 import { PERMISSION_ASKED_KEY } from "@/constants/Notifications";
 import {
   SAVED_SUBTITLES_CACHE_DIR,
@@ -50,6 +54,7 @@ import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { useTVOptionModal } from "@/hooks/useTVOptionModal";
 import { useTVUserSwitchModal } from "@/hooks/useTVUserSwitchModal";
 import { APP_LANGUAGES } from "@/i18n";
+import { clearHeroImageCache } from "@/modules/hero-carousel";
 import { clearCache as clearAudioCache } from "@/providers/AudioStorage";
 import {
   apiAtom,
@@ -58,6 +63,7 @@ import {
   userAtom,
 } from "@/providers/JellyfinProvider";
 import { useSyncPlay } from "@/providers/SyncPlayProvider";
+import { temporarilyRevealedServerKeysAtom } from "@/utils/atoms/privateServers";
 import {
   AudioTranscodeMode,
   defaultValues,
@@ -76,12 +82,19 @@ import { bitrateLabel } from "@/utils/bitrate";
 import { INTEGRATION_CONFIG_KEY_PREFIX } from "@/utils/customHeaders";
 import { ORIGINAL_LANGUAGE } from "@/utils/jellyfin/serverVersion";
 import { storage } from "@/utils/mmkv";
+import {
+  buildServerSessionKey,
+  isAccountPrivate,
+  isServerEntryHidden,
+  normalizeServerUrl,
+} from "@/utils/multiServer";
 import { requestTVFocus } from "@/utils/requestTVFocus";
 import { scaleSize } from "@/utils/scaleSize";
 import {
   getPreviousServers,
   type SavedServer,
   type SavedServerAccount,
+  updateAccountPrivacy,
 } from "@/utils/secureCredentials";
 import { coerceStillWatchingPreset } from "@/utils/stillWatching";
 import { clearTopShelfCacheSafely } from "@/utils/topshelf/cache";
@@ -143,6 +156,23 @@ export default function SettingsTV() {
 
   // Track if any modal is open to disable background focus
   const isAnyModalOpen = pinModalVisible || passwordModalVisible;
+  const [showPrivateMode, setShowPrivateMode] = useState(false);
+  const [temporarilyRevealedKeys, setTemporarilyRevealedKeys] = useAtom(
+    temporarilyRevealedServerKeysAtom,
+  );
+  const [previousServersRaw] = useMMKVString("previousServers");
+
+  const handleTogglePrivateMode = useCallback(() => {
+    setShowPrivateMode((previous) => {
+      const next = !previous;
+      toast.success(
+        next
+          ? t("servers.private_mode_unlocked")
+          : t("servers.private_mode_hidden"),
+      );
+      return next;
+    });
+  }, [t]);
 
   // The PIN and password prompts are overlays in this page: closed, they
   // leave the focus nowhere. Hand it back to the row that opened them. The
@@ -158,19 +188,140 @@ export default function SettingsTV() {
 
   // Get current server and other accounts
   const currentServer = useMemo(() => {
+    void previousServersRaw;
     if (!api?.basePath) return null;
     const servers = getPreviousServers();
-    return servers.find((s) => s.address === api.basePath) || null;
-  }, [api?.basePath]);
+    const targetUrl = normalizeServerUrl(api.basePath);
+    return (
+      servers.find((s) => normalizeServerUrl(s.address) === targetUrl) || null
+    );
+  }, [api?.basePath, previousServersRaw]);
+
+  const visibleServerAccounts = useMemo(() => {
+    if (!currentServer) return [];
+    if (showPrivateMode) return currentServer.accounts;
+    return currentServer.accounts.filter((account) => {
+      if (account.userId === user?.Id) return true;
+      const entryKey = buildServerSessionKey(
+        currentServer.address,
+        account.userId,
+      );
+      return !isServerEntryHidden(
+        entryKey,
+        isAccountPrivate(currentServer, account),
+        temporarilyRevealedKeys,
+      );
+    });
+  }, [currentServer, showPrivateMode, temporarilyRevealedKeys, user?.Id]);
 
   const otherAccounts = useMemo(() => {
-    if (!currentServer || !user?.Id) return [];
-    return currentServer.accounts.filter(
+    if (!user?.Id) return [];
+    return visibleServerAccounts.filter(
       (account) => account.userId !== user.Id,
     );
-  }, [currentServer, user?.Id]);
+  }, [visibleServerAccounts, user?.Id]);
 
   const hasOtherAccounts = otherAccounts.length > 0;
+
+  const handleManageAccountPrivacy = useCallback(
+    (account: SavedServerAccount) => {
+      if (!currentServer) return;
+      const entryKey = buildServerSessionKey(
+        currentServer.address,
+        account.userId,
+      );
+      const accountPrivate = isAccountPrivate(currentServer, account);
+      const isTempRevealed =
+        accountPrivate && temporarilyRevealedKeys.includes(entryKey);
+      const options: TVOptionItem<"togglePrivate" | "toggleTempReveal">[] = [
+        {
+          label: accountPrivate
+            ? t("servers.make_public")
+            : t("servers.make_private"),
+          value: "togglePrivate",
+          selected: accountPrivate,
+        },
+      ];
+      if (accountPrivate) {
+        options.push({
+          label: isTempRevealed
+            ? t("servers.hide_temp_public")
+            : t("servers.show_temp_public"),
+          value: "toggleTempReveal",
+          selected: isTempRevealed,
+        });
+      }
+      showOptions({
+        title: account.username,
+        options,
+        onSelect: async (action) => {
+          if (action === "togglePrivate") {
+            const nextPrivate = !accountPrivate;
+            updateAccountPrivacy(
+              currentServer.address,
+              account.userId,
+              nextPrivate,
+            );
+            const nextRevealedKeys = temporarilyRevealedKeys.filter(
+              (key) => key !== entryKey,
+            );
+            if (nextRevealedKeys.length !== temporarilyRevealedKeys.length) {
+              setTemporarilyRevealedKeys(nextRevealedKeys);
+            }
+            toast.success(
+              nextPrivate
+                ? t("servers.marked_private_toast", { name: account.username })
+                : t("servers.marked_public_toast", { name: account.username }),
+            );
+            if (nextPrivate && account.userId === user?.Id) {
+              const fallback = currentServer.accounts.find((candidate) => {
+                if (candidate.userId === account.userId) return false;
+                if (candidate.securityType !== "none") return false;
+                const candidateKey = buildServerSessionKey(
+                  currentServer.address,
+                  candidate.userId,
+                );
+                return !isServerEntryHidden(
+                  candidateKey,
+                  isAccountPrivate(currentServer, candidate),
+                  nextRevealedKeys,
+                );
+              });
+              if (fallback) {
+                try {
+                  await loginWithSavedCredential(
+                    currentServer.address,
+                    fallback.userId,
+                  );
+                } catch {
+                  // Keep current session intact if fallback switch fails.
+                }
+              }
+            }
+            return;
+          }
+          const nextRevealedKeys = isTempRevealed
+            ? temporarilyRevealedKeys.filter((key) => key !== entryKey)
+            : [...temporarilyRevealedKeys, entryKey];
+          setTemporarilyRevealedKeys(nextRevealedKeys);
+          toast.success(
+            isTempRevealed
+              ? t("servers.temp_hidden_toast", { name: account.username })
+              : t("servers.temp_public_toast", { name: account.username }),
+          );
+        },
+      });
+    },
+    [
+      currentServer,
+      loginWithSavedCredential,
+      setTemporarilyRevealedKeys,
+      showOptions,
+      t,
+      temporarilyRevealedKeys,
+      user?.Id,
+    ],
+  );
 
   // Handle account selection from modal
   const handleAccountSelect = async (account: SavedServerAccount) => {
@@ -250,9 +401,13 @@ export default function SettingsTV() {
   // Handle switch user button press
   const handleSwitchUser = () => {
     if (!currentServer || !user?.Id) return;
-    showUserSwitchModal(currentServer, user.Id, {
-      onAccountSelect: handleAccountSelect,
-    });
+    showUserSwitchModal(
+      { ...currentServer, accounts: visibleServerAccounts },
+      user.Id,
+      {
+        onAccountSelect: handleAccountSelect,
+      },
+    );
   };
 
   // Handle clearing all cache in the entire app
@@ -859,16 +1014,38 @@ export default function SettingsTV() {
           showsVerticalScrollIndicator={false}
         >
           {/* Header */}
-          <Text
-            style={{
+          <TVSecretTitleTrigger
+            testID='tv-settings-title'
+            title={t("home.settings.settings_title")}
+            onTogglePrivateMode={handleTogglePrivateMode}
+            disabled={isAnyModalOpen}
+            style={{ marginBottom: 8 }}
+            textStyle={{
               fontSize: typography.title,
               fontWeight: "bold",
               color: "#FFFFFF",
-              marginBottom: 8,
             }}
-          >
-            {t("home.settings.settings_title")}
-          </Text>
+          />
+
+          {showPrivateMode && (
+            <View style={{ marginBottom: 16 }}>
+              <Text
+                style={{
+                  fontSize: typography.callout,
+                  color: "#A78BFA",
+                  marginBottom: 8,
+                }}
+              >
+                {t("servers.private_mode_banner")}
+              </Text>
+              <TVSettingsOptionButton
+                label={t("servers.private_mode_done")}
+                value={t("servers.private_badge")}
+                onPress={handleTogglePrivateMode}
+                disabled={isAnyModalOpen}
+              />
+            </View>
+          )}
 
           {/* Account Section */}
           <TVSectionHeader title={t("home.settings.switch_user.account")} />
@@ -879,6 +1056,30 @@ export default function SettingsTV() {
             onPress={handleSwitchUser}
             disabled={!hasOtherAccounts || isAnyModalOpen}
           />
+          {showPrivateMode &&
+            currentServer?.accounts.map((account) => {
+              const entryKey = buildServerSessionKey(
+                currentServer.address,
+                account.userId,
+              );
+              const accountPrivate = isAccountPrivate(currentServer, account);
+              const isTempRevealed =
+                accountPrivate && temporarilyRevealedKeys.includes(entryKey);
+              const statusLabel = isTempRevealed
+                ? t("servers.temp_public_badge")
+                : accountPrivate
+                  ? t("servers.private_badge")
+                  : t("servers.make_private");
+              return (
+                <TVSettingsOptionButton
+                  key={account.userId}
+                  label={account.username}
+                  value={statusLabel}
+                  onPress={() => handleManageAccountPrivacy(account)}
+                  disabled={isAnyModalOpen}
+                />
+              );
+            })}
 
           {syncPlayAvailable && (
             <>
@@ -1595,6 +1796,7 @@ export default function SettingsTV() {
             value={api?.basePath || "-"}
             showChevron={false}
           />
+          <TVAppUpdateOption disabled={isAnyModalOpen} />
 
           {/* Logout Button */}
           <View style={{ marginTop: 48, alignItems: "center" }}>
@@ -1636,5 +1838,3 @@ export default function SettingsTV() {
     </View>
   );
 }
-
-import { clearHeroImageCache } from "@/modules/hero-carousel";

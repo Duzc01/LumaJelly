@@ -38,6 +38,7 @@ import {
   TV_DETAIL_OVERVIEW_MAX_WIDTH_RATIO,
   TV_DETAIL_POSTER_WIDTH_RATIO,
 } from "@/constants/TVDetailLayout";
+import { getTVDetailContentTop } from "@/constants/TVSizes";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import { BACKGROUND_IMAGE_TRANSITION } from "@/constants/Values";
 import useRouter from "@/hooks/useAppRouter";
@@ -527,7 +528,7 @@ export const TVSeerrPage: React.FC = () => {
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{
-          paddingTop: insets.top + 140,
+          paddingTop: getTVDetailContentTop(insets.top),
           paddingBottom: insets.bottom + 60,
           paddingHorizontal: insets.left + 80,
         }}

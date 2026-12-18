@@ -34,7 +34,7 @@ import { packTVRows } from "@/components/tv/packTVRows";
 import { TVGridRetry } from "@/components/tv/TVGridRetry";
 import { TVPosterCard } from "@/components/tv/TVPosterCard";
 import { useScaledTVPosterSizes } from "@/constants/TVPosterSizes";
-import { getTVContentTop } from "@/constants/TVSizes";
+import { getTVDetailContentTop } from "@/constants/TVSizes";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import useRouter from "@/hooks/useAppRouter";
 import { useFilterReset } from "@/hooks/useFilterReset";
@@ -819,7 +819,7 @@ export function TVLibraryContent({
         style={{ height: windowHeight }}
         contentInsetAdjustmentBehavior='never'
         contentContainerStyle={{
-          paddingTop: getTVContentTop(insets.top),
+          paddingTop: getTVDetailContentTop(insets.top),
           paddingBottom: insets.bottom + (isFetching ? 0 : TV_BOTTOM_PADDING),
           paddingHorizontal: tvHorizontalPadding,
         }}

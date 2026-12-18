@@ -5,7 +5,9 @@ public class HeroCarouselModule: Module {
     Name("HeroCarousel")
 
     AsyncFunction("clearImageCache") {
+      #if os(iOS)
       HeroImageLoader.shared.clearCache()
+      #endif
     }
 
     View(HeroCarouselExpoView.self) {

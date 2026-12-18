@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -68,6 +69,8 @@ export const DlnaCastSheet: React.FC<DlnaCastSheetProps> = ({
     showDeviceList,
     showingList,
   } = controller;
+
+  if (Platform.isTV) return null;
 
   const showRemote = Boolean(activeDevice) && !showingList;
   const isPlaying = status?.transportState === "PLAYING";

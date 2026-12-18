@@ -12,6 +12,9 @@ export const LUMAFIN_REPOSITORY = "Duzc01/Lumafin";
 /** Rolling prerelease tag the developer snapshot workflow keeps updated. */
 export const DEVELOPER_RELEASE_TAG = "dev-snapshot";
 
+/** Rolling prerelease tag the Android TV developer snapshot workflow updates. */
+export const DEVELOPER_TV_RELEASE_TAG = "dev-tv-snapshot";
+
 export type UpdateChannel = "stable" | "developer";
 
 /** Build-channel values written into extra.build by app.config.ts. */

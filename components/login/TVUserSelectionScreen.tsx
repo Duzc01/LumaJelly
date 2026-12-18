@@ -1,9 +1,17 @@
 import { t } from "i18next";
-import React, { useCallback } from "react";
+import { useAtomValue } from "jotai";
+import React, { useCallback, useMemo } from "react";
 import { ScrollView, View } from "react-native";
 import { Text } from "@/components/common/Text";
+import { TVSecretTitleTrigger } from "@/components/tv/TVSecretTitleTrigger";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import { useTVBackPress } from "@/hooks/useTVBackPress";
+import { temporarilyRevealedServerKeysAtom } from "@/utils/atoms/privateServers";
+import {
+  buildServerSessionKey,
+  isAccountPrivate,
+  isServerEntryHidden,
+} from "@/utils/multiServer";
 import { scaleSize } from "@/utils/scaleSize";
 import type {
   SavedServer,
@@ -19,6 +27,8 @@ interface TVUserSelectionScreenProps {
   onAddUser: () => void;
   onChangeServer: () => void;
   disabled?: boolean;
+  privateModeUnlocked?: boolean;
+  onTogglePrivateMode?: () => void;
 }
 
 export const TVUserSelectionScreen: React.FC<TVUserSelectionScreenProps> = ({
@@ -27,10 +37,27 @@ export const TVUserSelectionScreen: React.FC<TVUserSelectionScreenProps> = ({
   onAddUser,
   onChangeServer,
   disabled = false,
+  privateModeUnlocked = false,
+  onTogglePrivateMode,
 }) => {
   const typography = useScaledTVTypography();
+  const temporarilyRevealedKeys = useAtomValue(
+    temporarilyRevealedServerKeysAtom,
+  );
 
-  const accounts = server.accounts || [];
+  const accounts = useMemo(() => {
+    const allAccounts = server.accounts || [];
+    if (privateModeUnlocked) return allAccounts;
+    return allAccounts.filter((account) => {
+      const entryKey = buildServerSessionKey(server.address, account.userId);
+      const accountPrivate = isAccountPrivate(server, account);
+      return !isServerEntryHidden(
+        entryKey,
+        accountPrivate,
+        temporarilyRevealedKeys,
+      );
+    });
+  }, [privateModeUnlocked, server, temporarilyRevealedKeys]);
   const hasAccounts = accounts.length > 0;
 
   const handleBackPress = useCallback(() => {
@@ -61,17 +88,37 @@ export const TVUserSelectionScreen: React.FC<TVUserSelectionScreenProps> = ({
       >
         {/* Server Info Header */}
         <View style={{ marginBottom: scaleSize(48), alignItems: "center" }}>
-          <Text
-            style={{
-              fontSize: typography.title,
-              fontWeight: "bold",
-              color: "#FFFFFF",
-              textAlign: "center",
-              marginBottom: scaleSize(8),
-            }}
-          >
-            {server.name || server.address}
-          </Text>
+          {onTogglePrivateMode ? (
+            <TVSecretTitleTrigger
+              testID='tv-user-selection-title'
+              title={server.name || server.address}
+              onTogglePrivateMode={onTogglePrivateMode}
+              disabled={disabled}
+              style={{
+                alignSelf: "center",
+                marginLeft: 0,
+                marginBottom: scaleSize(8),
+              }}
+              textStyle={{
+                fontSize: typography.title,
+                fontWeight: "bold",
+                color: "#FFFFFF",
+                textAlign: "center",
+              }}
+            />
+          ) : (
+            <Text
+              style={{
+                fontSize: typography.title,
+                fontWeight: "bold",
+                color: "#FFFFFF",
+                textAlign: "center",
+                marginBottom: scaleSize(8),
+              }}
+            >
+              {server.name || server.address}
+            </Text>
+          )}
           {server.name && (
             <Text
               style={{

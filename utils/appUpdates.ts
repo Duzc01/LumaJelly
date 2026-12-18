@@ -1,6 +1,8 @@
 import axios from "axios";
+import { Platform } from "react-native";
 import {
   DEVELOPER_RELEASE_TAG,
+  DEVELOPER_TV_RELEASE_TAG,
   GITHUB_API_BASE,
   GITHUB_API_VERSION,
   LUMAFIN_REPOSITORY,
@@ -127,13 +129,37 @@ export function pickAndroidPhoneAsset(
   return phoneNamed ?? phones[0] ?? apks[0] ?? null;
 }
 
+/**
+ * Picks the Android TV APK from a release. Phone-only releases return null so
+ * TV builds never install a phone package by mistake.
+ */
+export function pickAndroidTvAsset(
+  assets: ReleaseAsset[] | undefined,
+): ReleaseAsset | null {
+  const apks = (assets ?? []).filter((asset) =>
+    asset.name.toLowerCase().endsWith(".apk"),
+  );
+  if (apks.length === 0) return null;
+  const tvAssets = apks.filter((asset) =>
+    /(^|[-_.])tv([-_.]|$)/i.test(asset.name),
+  );
+  return tvAssets[0] ?? null;
+}
+
+export function resolveDeveloperReleaseTag(isTV = Platform.isTV): string {
+  return isTV ? DEVELOPER_TV_RELEASE_TAG : DEVELOPER_RELEASE_TAG;
+}
+
 /** Decides whether a fetched release is a newer install than this build. */
 export function selectUpdate(
   release: GitHubRelease,
   installed: InstalledBuild,
   channel: UpdateChannel,
+  isTV = Platform.isTV,
 ): AppUpdateInfo | null {
-  const asset = pickAndroidPhoneAsset(release.assets);
+  const asset = isTV
+    ? pickAndroidTvAsset(release.assets)
+    : pickAndroidPhoneAsset(release.assets);
   if (!asset) return null;
 
   if (channel === UPDATE_CHANNEL.Developer) {
@@ -182,10 +208,11 @@ export function selectUpdate(
 export async function fetchUpdateRelease(
   channel: UpdateChannel,
   repo: string,
+  isTV = Platform.isTV,
 ): Promise<GitHubRelease> {
   const path =
     channel === UPDATE_CHANNEL.Developer
-      ? `releases/tags/${DEVELOPER_RELEASE_TAG}`
+      ? `releases/tags/${resolveDeveloperReleaseTag(isTV)}`
       : "releases/latest";
   const response = await axios.get<GitHubRelease>(
     `${GITHUB_API_BASE}/repos/${repo}/${path}`,
@@ -202,9 +229,10 @@ export async function fetchUpdateRelease(
 
 export async function checkForUpdate(
   info: UpdateMeta = getVersionInfo(),
+  isTV = Platform.isTV,
 ): Promise<UpdateCheckResult> {
   const { channel, repo } = resolveUpdateSource(info);
-  const release = await fetchUpdateRelease(channel, repo);
+  const release = await fetchUpdateRelease(channel, repo, isTV);
   const update = selectUpdate(
     release,
     {
@@ -213,6 +241,7 @@ export async function checkForUpdate(
       builtAt: info.builtAt,
     },
     channel,
+    isTV,
   );
   return update ? { status: "available", update } : { status: "up-to-date" };
 }

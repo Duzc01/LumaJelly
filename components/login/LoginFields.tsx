@@ -24,6 +24,7 @@ import { Input } from "@/components/common/Input";
 import { Text } from "@/components/common/Text";
 import { HillsTheme } from "@/constants/Colors";
 import { useScaledTVTypography } from "@/constants/TVTypography";
+import { enableTVMenuKeyInterception } from "@/hooks/useTVBackPress";
 import {
   getPublicLoginUsers,
   type LoginUser,
@@ -89,6 +90,7 @@ function ServerFields({
 
   useEffect(() => {
     if (!open) return;
+    if (tv) enableTVMenuKeyInterception();
     const subscription = BackHandler.addEventListener(
       "hardwareBackPress",
       () => {

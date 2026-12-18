@@ -1,10 +1,14 @@
 import { Image } from "expo-image";
 import { t } from "i18next";
+import { useAtomValue } from "jotai";
 import React, { useMemo } from "react";
 import { Alert, ScrollView, View } from "react-native";
 import { useMMKVString } from "react-native-mmkv";
 import { Text } from "@/components/common/Text";
+import { TVSecretTitleTrigger } from "@/components/tv/TVSecretTitleTrigger";
 import { useScaledTVTypography } from "@/constants/TVTypography";
+import { temporarilyRevealedServerKeysAtom } from "@/utils/atoms/privateServers";
+import { filterPublicServers, normalizeServerUrl } from "@/utils/multiServer";
 import { scaleSize } from "@/utils/scaleSize";
 import type { SavedServer } from "@/utils/secureCredentials";
 import { TVAddIcon } from "./TVAddIcon";
@@ -15,13 +19,25 @@ interface TVServerSelectionScreenProps {
   onAddServer: () => void;
   onDeleteServer: (server: SavedServer) => void;
   disabled?: boolean;
+  privateModeUnlocked?: boolean;
+  onTogglePrivateMode?: () => void;
 }
 
 export const TVServerSelectionScreen: React.FC<
   TVServerSelectionScreenProps
-> = ({ onServerSelect, onAddServer, onDeleteServer, disabled = false }) => {
+> = ({
+  onServerSelect,
+  onAddServer,
+  onDeleteServer,
+  disabled = false,
+  privateModeUnlocked = false,
+  onTogglePrivateMode,
+}) => {
   const typography = useScaledTVTypography();
   const [_previousServers] = useMMKVString("previousServers");
+  const temporarilyRevealedKeys = useAtomValue(
+    temporarilyRevealedServerKeysAtom,
+  );
 
   const previousServers = useMemo(() => {
     try {
@@ -31,7 +47,24 @@ export const TVServerSelectionScreen: React.FC<
     }
   }, [_previousServers]);
 
-  const hasServers = previousServers.length > 0;
+  const visibleServers = useMemo(
+    () =>
+      privateModeUnlocked
+        ? previousServers
+        : filterPublicServers(previousServers, temporarilyRevealedKeys),
+    [previousServers, privateModeUnlocked, temporarilyRevealedKeys],
+  );
+
+  const hasServers = visibleServers.length > 0;
+
+  const resolveFullServer = (server: SavedServer): SavedServer => {
+    const normalized = normalizeServerUrl(server.address);
+    return (
+      previousServers.find(
+        (candidate) => normalizeServerUrl(candidate.address) === normalized,
+      ) ?? server
+    );
+  };
 
   const handleDeleteServer = (server: SavedServer) => {
     Alert.alert(
@@ -78,17 +111,37 @@ export const TVServerSelectionScreen: React.FC<
         </View>
 
         {/* Title */}
-        <Text
-          style={{
-            fontSize: typography.title,
-            fontWeight: "bold",
-            color: "#FFFFFF",
-            textAlign: "center",
-            marginBottom: scaleSize(8),
-          }}
-        >
-          Lumafin
-        </Text>
+        {onTogglePrivateMode ? (
+          <TVSecretTitleTrigger
+            testID='tv-server-selection-title'
+            title='Lumafin'
+            onTogglePrivateMode={onTogglePrivateMode}
+            disabled={disabled}
+            style={{
+              alignSelf: "center",
+              marginLeft: 0,
+              marginBottom: scaleSize(8),
+            }}
+            textStyle={{
+              fontSize: typography.title,
+              fontWeight: "bold",
+              color: "#FFFFFF",
+              textAlign: "center",
+            }}
+          />
+        ) : (
+          <Text
+            style={{
+              fontSize: typography.title,
+              fontWeight: "bold",
+              color: "#FFFFFF",
+              textAlign: "center",
+              marginBottom: scaleSize(8),
+            }}
+          >
+            Lumafin
+          </Text>
+        )}
         <Text
           style={{
             fontSize: typography.body,
@@ -112,13 +165,13 @@ export const TVServerSelectionScreen: React.FC<
           }}
           style={{ overflow: "visible" }}
         >
-          {previousServers.map((server, index) => (
+          {visibleServers.map((server, index) => (
             <TVServerIcon
               key={server.address}
               name={server.name || ""}
               address={server.address}
-              onPress={() => onServerSelect(server)}
-              onLongPress={() => handleDeleteServer(server)}
+              onPress={() => onServerSelect(resolveFullServer(server))}
+              onLongPress={() => handleDeleteServer(resolveFullServer(server))}
               hasTVPreferredFocus={index === 0}
               disabled={disabled}
             />

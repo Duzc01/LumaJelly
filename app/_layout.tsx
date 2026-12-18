@@ -461,7 +461,7 @@ function Layout() {
                                           <Stack.Screen
                                             name='login'
                                             options={{
-                                              headerShown: true,
+                                              headerShown: !Platform.isTV,
                                               title: "",
                                               headerTransparent: true,
                                               headerStyle: {

@@ -41,6 +41,8 @@ let mockSyncPlayAvailable = true;
 let mockPinPrompt: { visible: boolean; onClose: () => void } | null = null;
 const mockShowUserSwitchModal = jest.fn();
 const mockRequestTVFocus = jest.fn();
+const mockShowOptions = jest.fn();
+const mockUpdateAccountPrivacy = jest.fn();
 
 jest.mock("@/components/login/TVPINEntryModal", () => ({
   TVPINEntryModal: (props: { visible: boolean; onClose: () => void }) => {
@@ -85,7 +87,7 @@ jest.mock("@/hooks/useMediaPreferences", () => ({
   useMediaPreferences: () => ({ cultures: [] }),
 }));
 jest.mock("@/hooks/useTVOptionModal", () => ({
-  useTVOptionModal: () => ({ showOptions: jest.fn() }),
+  useTVOptionModal: () => ({ showOptions: mockShowOptions }),
 }));
 jest.mock("@/hooks/useTVUserSwitchModal", () => ({
   useTVUserSwitchModal: () => ({
@@ -95,6 +97,8 @@ jest.mock("@/hooks/useTVUserSwitchModal", () => ({
 jest.mock("@/i18n", () => ({ APP_LANGUAGES: [] }));
 jest.mock("@/utils/secureCredentials", () => ({
   getPreviousServers: () => mockServers,
+  updateAccountPrivacy: (...args: unknown[]) =>
+    mockUpdateAccountPrivacy(...args),
 }));
 jest.mock("@/utils/topshelf/cache", () => ({
   clearTopShelfCacheSafely: jest.fn(),
@@ -146,6 +150,8 @@ beforeEach(() => {
   mockPinPrompt = null;
   mockShowUserSwitchModal.mockReset();
   mockRequestTVFocus.mockReset();
+  mockShowOptions.mockReset();
+  mockUpdateAccountPrivacy.mockReset();
 });
 
 describe("TV settings tab", () => {
@@ -207,5 +213,53 @@ describe("TV settings tab", () => {
     expect(
       textsOf(mockRequestTVFocus.mock.calls[0][0]?.props?.children),
     ).toContain("home.settings.switch_user.switch_user");
+  });
+
+  test("hides private accounts until the settings title is pressed 7 times", async () => {
+    mockServers = [
+      {
+        address: "https://jellyfin.example.com",
+        accounts: [
+          {
+            userId: "user-1",
+            username: "me",
+            securityType: "none",
+            savedAt: 1,
+          },
+          {
+            userId: "user-2",
+            username: "secret",
+            securityType: "none",
+            savedAt: 2,
+            isPrivate: true,
+          },
+        ],
+      },
+    ];
+    const { getByTestId, queryByText, getByText } = await render(
+      <SettingsTV />,
+      {
+        wrapper: QueryWrapper,
+      },
+    );
+
+    expect(queryByText("secret")).toBeNull();
+    const title = getByTestId("tv-settings-title");
+    expect(title.props.focusable).toBe(true);
+
+    for (let index = 0; index < 7; index += 1) {
+      await fireEvent.press(title);
+    }
+
+    expect(getByText("servers.private_mode_banner")).toBeTruthy();
+    expect(getByText("secret")).toBeTruthy();
+
+    await fireEvent.press(getByText("home.settings.switch_user.switch_user"));
+    expect(mockShowUserSwitchModal).toHaveBeenCalledTimes(1);
+    expect(
+      mockShowUserSwitchModal.mock.calls[0][0].accounts.map(
+        (account: { username: string }) => account.username,
+      ),
+    ).toEqual(["me", "secret"]);
   });
 });

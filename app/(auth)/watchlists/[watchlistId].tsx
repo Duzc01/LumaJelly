@@ -26,7 +26,7 @@ import { getItemNavigation } from "@/components/common/TouchableItemRouter";
 import { TVPosterCard } from "@/components/tv/TVPosterCard";
 import { DARK_REFRESH_CONTROL_PROPS } from "@/constants/Colors";
 import { useScaledTVPosterSizes } from "@/constants/TVPosterSizes";
-import { getTVContentTop } from "@/constants/TVSizes";
+import { getTVDetailContentTop } from "@/constants/TVSizes";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import useRouter from "@/hooks/useAppRouter";
 import { useOrientation } from "@/hooks/useOrientation";
@@ -277,7 +277,7 @@ export default function WatchlistDetailScreen() {
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{
-          paddingTop: getTVContentTop(insets.top),
+          paddingTop: getTVDetailContentTop(insets.top),
           paddingBottom: insets.bottom + 60,
           paddingHorizontal: insets.left + TV_HORIZONTAL_PADDING,
         }}

@@ -13,6 +13,10 @@
     <uses-feature
         android:name="android.software.picture_in_picture"
         android:required="false" />
+    <!-- NativePlayerPortraitActivity locks portrait on phones, so explicitly opt out of requiring portrait hardware on Android TV. -->
+    <uses-feature
+        android:name="android.hardware.screen.portrait"
+        android:required="false" />
 
     <application>
         <service
