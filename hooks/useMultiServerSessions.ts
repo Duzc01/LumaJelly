@@ -11,6 +11,7 @@ import {
   itemRouter,
 } from "@/components/common/TouchableItemRouter";
 import useRouter from "@/hooks/useAppRouter";
+import { usePrefetchSeriesEpisodes } from "@/hooks/usePrefetchSeriesEpisodes";
 import { apiAtom, useJellyfin, userAtom } from "@/providers/JellyfinProvider";
 import { temporarilyRevealedServerKeysAtom } from "@/utils/atoms/privateServers";
 import {
@@ -38,6 +39,7 @@ export function useMultiServerSessions() {
   const user = useAtomValue(userAtom);
   const { loginWithSavedCredential, saveCurrentAccount } = useJellyfin();
   const router = useRouter();
+  const prefetchSeriesEpisodes = usePrefetchSeriesEpisodes();
   const segments = useSegments();
   const { t } = useTranslation();
   const [previousServersJson] = useMMKVString("previousServers");
@@ -177,6 +179,7 @@ export function useMultiServerSessions() {
       };
 
       if (server.isCurrent) {
+        void prefetchSeriesEpisodes(item);
         navigate();
         return;
       }
@@ -194,7 +197,14 @@ export function useMultiServerSessions() {
         setIsSwitchingServer(false);
       }
     },
-    [ensureCurrentAccountSaved, from, loginWithSavedCredential, router, t],
+    [
+      ensureCurrentAccountSaved,
+      from,
+      loginWithSavedCredential,
+      prefetchSeriesEpisodes,
+      router,
+      t,
+    ],
   );
 
   return {

@@ -8,6 +8,7 @@ import {
   itemRouter,
 } from "@/components/common/TouchableItemRouter";
 import useRouter from "@/hooks/useAppRouter";
+import { usePrefetchSeriesEpisodes } from "@/hooks/usePrefetchSeriesEpisodes";
 import { apiAtom } from "@/providers/JellyfinProvider";
 import { buildItemCards, type CardData, type CardKind } from "./CardData";
 
@@ -56,6 +57,7 @@ export function useItemCardBehavior({
 }: Options) {
   const api = useAtomValue(apiAtom);
   const router = useRouter();
+  const prefetchSeriesEpisodes = usePrefetchSeriesEpisodes();
   const segments = useSegments();
   const [actionSheetItem, setActionSheetItem] = useState<BaseItemDto | null>(
     null,
@@ -115,9 +117,10 @@ export function useItemCardBehavior({
         return;
       }
 
+      void prefetchSeriesEpisodes(item);
       router.push(getItemNavigation(item, from) as any);
     },
-    [from, onPressId, onPressItem, router],
+    [from, onPressId, onPressItem, prefetchSeriesEpisodes, router],
   );
 
   const handleLongPress = useCallback(

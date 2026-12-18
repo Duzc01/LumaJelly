@@ -26,7 +26,10 @@ import {
   SeasonPicker,
   seasonIndexAtom,
 } from "@/components/series/SeasonPicker";
-import { SeriesActiveEpisodePanel } from "@/components/series/SeriesActiveEpisodePanel";
+import {
+  SeriesActiveEpisodePanel,
+  SeriesActiveEpisodePlaceholder,
+} from "@/components/series/SeriesActiveEpisodePanel";
 import { SeriesHeader } from "@/components/series/SeriesHeader";
 import { TVSeriesPage } from "@/components/series/TVSeriesPage";
 import { useSeriesQueries } from "@/components/series/useSeriesQueries";
@@ -209,11 +212,15 @@ const page: React.FC = () => {
   );
 
   const primaryPlayAction = useMemo(() => {
-    if (!activeEpisode?.Id) return null;
+    if (!activeEpisode?.Id) {
+      return isLoading && !isOffline ? (
+        <SeriesActiveEpisodePlaceholder />
+      ) : null;
+    }
     return (
       <SeriesActiveEpisodePanel episode={activeEpisode} isOffline={isOffline} />
     );
-  }, [activeEpisode, isOffline]);
+  }, [activeEpisode, isLoading, isOffline]);
 
   const initialSeasonIndex = useMemo(() => {
     if (requestedSeasonIndex !== undefined) return requestedSeasonIndex;

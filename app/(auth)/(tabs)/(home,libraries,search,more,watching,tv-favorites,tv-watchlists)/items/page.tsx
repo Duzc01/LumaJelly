@@ -38,9 +38,13 @@ const Page: React.FC = () => {
   ]);
 
   // Lazily preload item with full media sources in background — never cache
-  const { data: itemWithSources } = useItemQuery(id, isOffline, undefined, [], {
-    gcTime: 0,
-  });
+  const { data: itemWithSources, isLoading: isLoadingSources } = useItemQuery(
+    id,
+    isOffline,
+    undefined,
+    [],
+    { gcTime: 0 },
+  );
 
   const opacity = useSharedValue(1);
   const animatedStyle = useAnimatedStyle(() => {
@@ -72,6 +76,7 @@ const Page: React.FC = () => {
         <ItemContent
           item={item}
           itemWithSources={itemWithSources}
+          isLoadingSources={isLoadingSources}
           isLoading={isLoading}
         />
 

@@ -4,7 +4,7 @@ import type {
   MediaSourceInfo,
   MediaStream,
 } from "@jellyfin/sdk/lib/generated-client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
@@ -38,16 +38,14 @@ const { accessibilityLabel, background, frame, shapes } = Platform.isTV
 interface Props extends React.ComponentProps<typeof TouchableOpacity> {
   item?: BaseItemDto | null;
   selectedOptions: SelectedOptions;
-  setSelectedOptions: React.Dispatch<
-    React.SetStateAction<SelectedOptions | undefined>
-  >;
+  onOptionsChange: (changes: Partial<SelectedOptions>) => void;
   colors?: ThemeColors;
 }
 
 export const MediaSourceButton: React.FC<Props> = ({
   item,
   selectedOptions,
-  setSelectedOptions,
+  onOptionsChange,
   colors,
 }: Props) => {
   const { t } = useTranslation();
@@ -58,18 +56,6 @@ export const MediaSourceButton: React.FC<Props> = ({
     primary: "#7c3aed",
     text: "#000000",
   };
-
-  useEffect(() => {
-    const firstMediaSource = item?.MediaSources?.[0];
-    if (!firstMediaSource) return;
-    setSelectedOptions((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        mediaSource: firstMediaSource,
-      };
-    });
-  }, [item, setSelectedOptions]);
 
   const getMediaSourceDisplayName = useCallback((source: MediaSourceInfo) => {
     const videoStream = source.MediaStreams?.find((x) => x.Type === "Video");
@@ -117,8 +103,7 @@ export const MediaSourceButton: React.FC<Props> = ({
           label,
           value: bitrate,
           selected,
-          onPress: () =>
-            setSelectedOptions((prev) => prev && { ...prev, bitrate }),
+          onPress: () => onOptionsChange({ bitrate }),
         }),
       ),
     });
@@ -132,10 +117,7 @@ export const MediaSourceButton: React.FC<Props> = ({
           label: getMediaSourceDisplayName(source),
           value: source,
           selected: source.Id === selectedOptions.mediaSource?.Id,
-          onPress: () =>
-            setSelectedOptions(
-              (prev) => prev && { ...prev, mediaSource: source },
-            ),
+          onPress: () => onOptionsChange({ mediaSource: source }),
         })),
       });
     }
@@ -152,9 +134,7 @@ export const MediaSourceButton: React.FC<Props> = ({
           value: row.index,
           selected: row.selected,
           onPress: () => {
-            setSelectedOptions(
-              (prev) => prev && { ...prev, audioIndex: row.index },
-            );
+            onOptionsChange({ audioIndex: row.index });
             rememberSeriesTrackFromRow({
               item,
               kind: "audio",
@@ -173,9 +153,7 @@ export const MediaSourceButton: React.FC<Props> = ({
         value: row.index,
         selected: row.selected,
         onPress: () => {
-          setSelectedOptions(
-            (prev) => prev && { ...prev, subtitleIndex: row.index },
-          );
+          onOptionsChange({ subtitleIndex: row.index });
           rememberSeriesTrackFromRow({
             item,
             kind: "subtitle",
@@ -199,7 +177,7 @@ export const MediaSourceButton: React.FC<Props> = ({
     subtitleRows,
     getMediaSourceDisplayName,
     t,
-    setSelectedOptions,
+    onOptionsChange,
     settings,
   ]);
 

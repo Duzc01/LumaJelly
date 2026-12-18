@@ -1,7 +1,8 @@
-import { getShowApi } from "@jellyfin/sdk/lib/utils/api";
 import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import { Platform } from "react-native";
+import { SERIES_DETAIL_STALE_TIME_MS } from "@/constants/Query";
+import { seriesEpisodesQuery } from "@/hooks/usePrefetchSeriesEpisodes";
 import { useDownload } from "@/providers/DownloadProvider";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import {
@@ -48,42 +49,31 @@ export function useSeriesQueries(seriesId: string, isOffline: boolean) {
     // item: read as none, and fetched again on mount even while fresh.
     select: (data) => (isJellyfinItem(data) ? data : null),
     refetchOnMount: refetchUnlessItem,
-    staleTime: isOffline ? Infinity : 60 * 1000,
-    refetchInterval: !isOffline && Platform.isTV ? 60 * 1000 : undefined,
+    staleTime: isOffline ? Infinity : SERIES_DETAIL_STALE_TIME_MS,
+    refetchInterval:
+      !isOffline && Platform.isTV ? SERIES_DETAIL_STALE_TIME_MS : undefined,
     enabled: isOffline || (!!api && !!user?.Id),
   });
 
-  const episodesKey = [
-    "AllEpisodes",
-    seriesId,
-    isOffline,
-    downloadsKeyPart(isOffline, refreshKey),
-  ];
-  const { data: allEpisodes, isLoading } = useQuery({
-    queryKey: episodesKey,
-    queryFn: async () => {
-      if (isOffline) {
-        return getDownloadedEpisodesForSeries(getDownloadedItems(), seriesId);
+  const episodesQuery = isOffline
+    ? {
+        queryKey: ["AllEpisodes", seriesId, true, refreshKey],
+        queryFn: async () =>
+          getDownloadedEpisodesForSeries(getDownloadedItems(), seriesId),
+        staleTime: Infinity,
       }
-      if (!api || !user?.Id) return [];
-
-      const res = await getShowApi(api).getEpisodes({
-        seriesId: seriesId,
-        userId: user.Id,
-        enableUserData: true,
-        fields: ["MediaSources", "MediaStreams", "Overview", "Trickplay"],
-      });
-      return res?.data.Items || [];
-    },
-    placeholderData: keepThroughDownloadRefresh(episodesKey),
+    : seriesEpisodesQuery(seriesId, api, user?.Id);
+  const { data: allEpisodes, isLoading } = useQuery({
+    ...episodesQuery,
+    placeholderData: keepThroughDownloadRefresh(episodesQuery.queryKey),
     select: (data) =>
       [...(data || [])].sort(
         (a, b) =>
           (a.ParentIndexNumber ?? 0) - (b.ParentIndexNumber ?? 0) ||
           (a.IndexNumber ?? 0) - (b.IndexNumber ?? 0),
       ),
-    staleTime: isOffline ? Infinity : 60 * 1000,
-    refetchInterval: !isOffline && Platform.isTV ? 60 * 1000 : undefined,
+    refetchInterval:
+      !isOffline && Platform.isTV ? SERIES_DETAIL_STALE_TIME_MS : undefined,
     enabled: isOffline || (!!api && !!user?.Id),
   });
 

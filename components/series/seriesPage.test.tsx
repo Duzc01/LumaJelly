@@ -3,11 +3,12 @@
 // file under app/ into a route. Whether the page draws is under test: the
 // sections it holds are stubbed, and useSeriesQueries has its own spec.
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
-import { render, screen } from "@testing-library/react-native";
+import { act, render, screen } from "@testing-library/react-native";
 import { JotaiQueryWrapper } from "@/test-utils/queryWrapper";
 
 const mockItem: { current: BaseItemDto | null } = { current: null };
-const mockEpisodes: { current: BaseItemDto[] } = { current: [] };
+const mockEpisodes: { current: BaseItemDto[] | undefined } = { current: [] };
+const mockRenderedSources: (string | undefined)[] = [];
 const mockPlayMedia = jest.fn();
 const mockRouterPush = jest.fn();
 let capturedSeasonPickerProps: {
@@ -29,7 +30,7 @@ jest.mock("@/components/series/useSeriesQueries", () => ({
   useSeriesQueries: () => ({
     item: mockItem.current,
     allEpisodes: mockEpisodes.current,
-    isLoading: false,
+    isLoading: mockEpisodes.current === undefined,
   }),
 }));
 jest.mock("@/hooks/useLeaveWhenGone", () => ({ useLeaveWhenGone: () => {} }));
@@ -41,8 +42,13 @@ jest.mock("@/providers/DownloadProvider", () => ({
     getDownloadedItemById: () => undefined,
   }),
 }));
-jest.mock("@/utils/atoms/settings", () => ({
-  useSettings: () => ({ settings: {} }),
+jest.mock("@/utils/atoms/settings", () =>
+  jest.requireActual("@/test-utils/settings").makeSettingsModule(),
+);
+jest.mock("@gorhom/bottom-sheet", () => ({
+  BottomSheetModal: () => null,
+  BottomSheetBackdrop: () => null,
+  BottomSheetScrollView: () => null,
 }));
 jest.mock("@/hooks/useShuffleQueue", () => ({
   playableQueueItems: () => [],
@@ -87,14 +93,30 @@ jest.mock("@/components/series/SeriesHeader", () => {
     ),
   };
 });
-jest.mock("@/components/series/SeriesActiveEpisodePanel", () => {
+jest.mock("@/components/PlayButton", () => {
   const { Text: MockText } = jest.requireActual("react-native");
   return {
-    SeriesActiveEpisodePanel: ({ episode }: { episode: BaseItemDto }) => (
-      <MockText testID='active-episode-id'>{episode.Id}</MockText>
-    ),
+    PlayButton: ({
+      item,
+      selectedOptions,
+    }: {
+      item: BaseItemDto;
+      selectedOptions: { mediaSource?: { Id?: string | null } };
+    }) => {
+      mockRenderedSources.push(selectedOptions.mediaSource?.Id ?? undefined);
+      return <MockText testID='active-episode-id'>{item.Id}</MockText>;
+    },
   };
 });
+jest.mock("@/components/MediaSourceButton", () => ({
+  MediaSourceButton: () => null,
+}));
+jest.mock("@/components/syncplay/SyncPlayQueueButton", () => ({
+  SyncPlayQueueButton: () => null,
+}));
+jest.mock("@/hooks/useServerVersion", () => ({
+  useServerVersion: () => "12.0.0",
+}));
 jest.mock("@/components/series/SeasonPicker", () => ({
   SeasonPicker: (props: typeof capturedSeasonPickerProps) => {
     capturedSeasonPickerProps = props;
@@ -132,15 +154,20 @@ jest.mock("@/components/cast/OutputButton", () => ({
   OutputButton: () => null,
 }));
 
-const renderPage = async (item: BaseItemDto, episodes: BaseItemDto[] = []) => {
+const renderPage = async (
+  item: BaseItemDto,
+  episodes: BaseItemDto[] | null = [],
+) => {
   mockItem.current = item;
-  mockEpisodes.current = episodes;
+  mockEpisodes.current = episodes ?? undefined;
+  mockRenderedSources.length = 0;
   capturedSeasonPickerProps = {};
   mockPlayMedia.mockReset();
   mockRouterPush.mockReset();
   const Page =
     require("@/app/(auth)/(tabs)/(home,libraries,search,more,watching,tv-favorites,tv-watchlists)/series/[id]").default;
   await render(<Page />, { wrapper: JotaiQueryWrapper });
+  return Page;
 };
 
 describe("series page", () => {
@@ -151,6 +178,39 @@ describe("series page", () => {
 
     expect(await screen.findByText("A Show")).toBeTruthy();
     expect(screen.getByTestId("header")).toBeTruthy();
+    expect(screen.queryByText("item_card.video")).toBeNull();
+  });
+
+  test("shows the media card with the header while episodes load, then fills it in place", async () => {
+    const Page = await renderPage(
+      { Id: "series-1", Name: "A Show", Type: "Series" },
+      null,
+    );
+    expect(screen.getByText("A Show")).toBeOnTheScreen();
+    expect(screen.getByText("item_card.video")).toBeOnTheScreen();
+    expect(screen.getByText("item_card.audio")).toBeOnTheScreen();
+    expect(screen.queryByTestId("active-episode-id")).toBeNull();
+
+    mockEpisodes.current = [
+      {
+        Id: "ep-1",
+        Type: "Episode",
+        Name: "Pilot",
+        MediaSources: [
+          {
+            Id: "source-1",
+            Name: "Pilot.mkv",
+            MediaStreams: [
+              { Type: "Video", Codec: "hevc", Width: 3840, Height: 2160 },
+            ],
+          },
+        ],
+      },
+    ];
+    await screen.rerender(<Page />);
+    expect(screen.getByText("Pilot.mkv")).toBeOnTheScreen();
+    expect(screen.getByText("4K · HEVC")).toBeOnTheScreen();
+    expect(screen.getByTestId("active-episode-id")).toHaveTextContent("ep-1");
   });
 
   test("draws a series' backdrop in the header", async () => {
@@ -168,7 +228,6 @@ describe("series page", () => {
   });
 
   test("switches active episode in-place and plays directly without opening episode detail route", async () => {
-    const { act } = jest.requireActual("@testing-library/react-native");
     const ep1: BaseItemDto = {
       Id: "ep-1",
       Name: "Pilot",
@@ -176,6 +235,7 @@ describe("series page", () => {
       ParentIndexNumber: 1,
       IndexNumber: 1,
       Overview: "First episode summary",
+      MediaSources: [{ Id: "source-1" }],
     };
     const ep2: BaseItemDto = {
       Id: "ep-2",
@@ -184,6 +244,7 @@ describe("series page", () => {
       ParentIndexNumber: 1,
       IndexNumber: 2,
       Overview: "Second episode summary",
+      MediaSources: [{ Id: "source-2" }],
       UserData: { Key: "ep-2", PlaybackPositionTicks: 600_000_000 },
     };
     await renderPage({ Id: "series-1", Name: "A Show", Type: "Series" }, [
@@ -198,9 +259,11 @@ describe("series page", () => {
     );
 
     // Selecting ep-1 updates the page in-place with zero router navigation
+    mockRenderedSources.length = 0;
     await act(async () => {
       capturedSeasonPickerProps.onSelectEpisode?.(ep1);
     });
+    expect(mockRenderedSources[0]).toBe("source-1");
     expect(screen.getByTestId("active-episode-id").props.children).toBe("ep-1");
     expect(screen.getByTestId("series-overview").props.children).toBe(
       "First episode summary",

@@ -3,8 +3,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react-native";
 import { createStore, Provider as JotaiProvider } from "jotai";
 import type { ReactNode } from "react";
+import { usePrefetchSeriesEpisodes } from "@/hooks/usePrefetchSeriesEpisodes";
 import type { DownloadedItem } from "@/providers/Downloads/types";
 import { userAtom } from "@/providers/JellyfinProvider";
+import { OfflineModeProvider } from "@/providers/OfflineModeProvider";
 import { useSeriesQueries } from "./useSeriesQueries";
 
 let mockDownloads: DownloadedItem[] = [];
@@ -47,8 +49,7 @@ const episode = (index: number): BaseItemDto => ({
 
 const downloaded = (item: BaseItemDto) => ({ item }) as DownloadedItem;
 
-/** Renders the hook and records every answer it gave, render by render. */
-const renderSeriesQueries = async (isOffline: boolean) => {
+const createWrapper = (isOffline: boolean) => {
   // No garbage collection timer nor retry: either keeps Jest from exiting.
   const client = new QueryClient({
     defaultOptions: {
@@ -59,9 +60,21 @@ const renderSeriesQueries = async (isOffline: boolean) => {
   store.set(userAtom, { Id: "user" });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
-      <JotaiProvider store={store}>{children}</JotaiProvider>
+      <JotaiProvider store={store}>
+        <OfflineModeProvider isOffline={isOffline}>
+          {children}
+        </OfflineModeProvider>
+      </JotaiProvider>
     </QueryClientProvider>
   );
+  return wrapper;
+};
+
+/** Renders the hook and records every answer it gave, render by render. */
+const renderSeriesQueries = async (
+  isOffline: boolean,
+  wrapper = createWrapper(isOffline),
+) => {
   const seen: ReturnType<typeof useSeriesQueries>[] = [];
   const view = await renderHook(
     () => {
@@ -83,6 +96,62 @@ beforeEach(() => {
 });
 
 describe("useSeriesQueries online", () => {
+  test.each([
+    { Type: "Series", Id: SERIES_ID },
+    { Type: "Season", Id: "season-1", SeriesId: SERIES_ID },
+  ] as const)(
+    "reuses the $Type tap's episode data on the very first render",
+    async (item) => {
+      const pilot = {
+        ...episode(1),
+        MediaSources: [
+          { Name: "Pilot.mkv", MediaStreams: [{ Type: "Video" }] },
+        ],
+      };
+      mockGetUserItemData.mockResolvedValue({ Id: SERIES_ID, Name: "Show" });
+      mockGetEpisodes.mockResolvedValue({ data: { Items: [pilot] } });
+      const wrapper = createWrapper(false);
+      const press = await renderHook(usePrefetchSeriesEpisodes, { wrapper });
+      await press.result.current(item);
+      const { result, seen } = await renderSeriesQueries(false, wrapper);
+      expect(seen[0].allEpisodes).toEqual([pilot]);
+      await waitFor(() => expect(result.current.item?.Id).toBe(SERIES_ID));
+      expect(mockGetEpisodes).toHaveBeenCalledTimes(1);
+      expect(mockGetEpisodes).toHaveBeenCalledWith(
+        expect.objectContaining({
+          seriesId: SERIES_ID,
+          fields: expect.arrayContaining(["MediaSources", "MediaStreams"]),
+        }),
+      );
+    },
+  );
+
+  test("joins the tap's in-flight request without blocking the series overview", async () => {
+    let finish!: () => void;
+    mockGetEpisodes.mockReturnValue(
+      new Promise((resolve) => {
+        finish = () => resolve({ data: { Items: [episode(1)] } });
+      }),
+    );
+    mockGetUserItemData.mockResolvedValue({
+      Id: SERIES_ID,
+      Name: "Show",
+      Overview: "Summary",
+    });
+    const wrapper = createWrapper(false);
+    const press = await renderHook(usePrefetchSeriesEpisodes, { wrapper });
+    void press.result.current({ Type: "Series", Id: SERIES_ID });
+    expect(mockGetEpisodes).toHaveBeenCalledTimes(1);
+    const { result } = await renderSeriesQueries(false, wrapper);
+    await waitFor(() => expect(result.current.item?.Overview).toBe("Summary"));
+    expect(result.current.isLoading).toBe(true);
+    finish();
+    await waitFor(() =>
+      expect(result.current.allEpisodes).toEqual([episode(1)]),
+    );
+    expect(mockGetEpisodes).toHaveBeenCalledTimes(1);
+  });
+
   // Keyed on the downloads, each episode that finished downloading gave the
   // series a new key: the page went blank and was fetched again, once per
   // episode, so a series download flashed the whole screen.
@@ -105,6 +174,16 @@ describe("useSeriesQueries online", () => {
 });
 
 describe("useSeriesQueries offline", () => {
+  test("opening a downloaded series never prefetches episodes from the server", async () => {
+    mockDownloads = [downloaded(episode(1))];
+    const wrapper = createWrapper(true);
+    const press = await renderHook(usePrefetchSeriesEpisodes, { wrapper });
+    await press.result.current({ Type: "Series", Id: SERIES_ID });
+    const { result } = await renderSeriesQueries(true, wrapper);
+    await waitFor(() => expect(result.current.allEpisodes).toHaveLength(1));
+    expect(mockGetEpisodes).not.toHaveBeenCalled();
+  });
+
   // Offline the keys follow every download refresh, and closing the player is
   // one. Without the previous answer held, the series read as nothing for a
   // render: the page returned null, then mounted again from the top.

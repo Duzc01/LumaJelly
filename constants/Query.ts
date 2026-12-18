@@ -5,3 +5,5 @@
  * utils/queryRetry.ts says which failures are not tried again at all.
  */
 export const MAX_QUERY_RETRIES = 3;
+
+export const SERIES_DETAIL_STALE_TIME_MS = 60_000;

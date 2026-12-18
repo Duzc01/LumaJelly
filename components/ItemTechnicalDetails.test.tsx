@@ -23,6 +23,26 @@ const renderDetails = (videoStream: MediaStream) =>
     />,
   );
 
+test("reserves a disabled card only while waiting for missing streams", async () => {
+  await render(<ItemTechnicalDetails loading />);
+  expect(screen.getByText("item_card.more_details")).toBeDisabled();
+  expect(screen.getByText("item_card.video")).toBeOnTheScreen();
+  expect(screen.getByText("item_card.audio")).toBeOnTheScreen();
+  await screen.rerender(<ItemTechnicalDetails source={{ MediaStreams: [] }} />);
+  expect(screen.toJSON()).toBeNull();
+});
+
+test("keeps available stream details visible during a refresh", async () => {
+  await render(
+    <ItemTechnicalDetails
+      loading
+      source={{ MediaStreams: [{ Type: "Video", Height: 1080 }] }}
+    />,
+  );
+  expect(screen.getByText("1080p")).toBeOnTheScreen();
+  expect(screen.getByText("item_card.more_details")).toBeEnabled();
+});
+
 describe("ItemTechnicalDetails frame rate badge", () => {
   // The badge read AverageFrameRate, which the server reports as 1000 for
   // some files while ReferenceFrameRate carries the real rate.

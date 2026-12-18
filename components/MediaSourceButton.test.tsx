@@ -45,7 +45,7 @@ const renderButton = async (item?: BaseItemDto) => {
     <MediaSourceButton
       item={item}
       selectedOptions={{} as never}
-      setSelectedOptions={jest.fn()}
+      onOptionsChange={jest.fn()}
       colors={COLORS}
     />,
   );

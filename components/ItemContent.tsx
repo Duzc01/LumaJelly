@@ -28,7 +28,7 @@ import { SyncPlayButton } from "@/components/syncplay/SyncPlayButton";
 import { SyncPlayQueueButton } from "@/components/syncplay/SyncPlayQueueButton";
 import { FLOATING_TAB_BAR_CLEARANCE } from "@/constants/BottomNav";
 import { LOGO_HEIGHT } from "@/constants/Images";
-import useDefaultPlaySettings from "@/hooks/useDefaultPlaySettings";
+import { useDetailPlayOptions } from "@/hooks/useDetailPlayOptions";
 import { useImageColorsReturn } from "@/hooks/useImageColorsReturn";
 import { useItemAmbientPalette } from "@/hooks/useItemAmbientPalette";
 import { useOrientation } from "@/hooks/useOrientation";
@@ -71,6 +71,7 @@ export type SelectedOptions = {
 interface ItemContentProps {
   item?: BaseItemDto | null;
   itemWithSources?: BaseItemDto | null;
+  isLoadingSources?: boolean;
   isLoading?: boolean;
 }
 
@@ -78,6 +79,7 @@ interface ItemContentProps {
 const ItemContentMobile: React.FC<ItemContentProps> = ({
   item,
   itemWithSources,
+  isLoadingSources,
 }) => {
   const [api] = useAtom(apiAtom);
   const isOffline = useOfflineMode();
@@ -113,9 +115,11 @@ const ItemContentMobile: React.FC<ItemContentProps> = ({
   const headerImageHeight =
     item?.Type === "Movie" ? MOVIE_HEADER_HEIGHT : HEADER_HEIGHT;
 
-  const [selectedOptions, setSelectedOptions] = useState<
-    SelectedOptions | undefined
-  >(undefined);
+  const { selectedOptions, changeOptions } = useDetailPlayOptions(
+    itemWithSources ?? item,
+    settings,
+    downloadedTracks,
+  );
 
   // On Jellyfin 12 each version keeps its own resume point and played state.
   // A downloaded item keeps the page as it was: Play can open the download,
@@ -124,7 +128,7 @@ const ItemContentMobile: React.FC<ItemContentProps> = ({
   const { versionItem, isPending: isVersionPending } = useVersionItemState(
     item,
     itemWithSources?.MediaSources,
-    isDownloaded ? undefined : selectedOptions?.mediaSource?.Id,
+    isDownloaded ? undefined : selectedOptions.mediaSource?.Id,
   );
   const playButtonItem = useMemo(
     () =>
@@ -138,14 +142,6 @@ const ItemContentMobile: React.FC<ItemContentProps> = ({
         : item,
     [item, versionItem],
   );
-
-  // Use itemWithSources for play settings since it has MediaSources data
-  const {
-    defaultAudioIndex,
-    defaultBitrate,
-    defaultMediaSource,
-    defaultSubtitleIndex,
-  } = useDefaultPlaySettings(itemWithSources ?? item, settings);
 
   const logoUrl = useMemo(
     () =>
@@ -162,23 +158,6 @@ const ItemContentMobile: React.FC<ItemContentProps> = ({
   const loading = useMemo(() => {
     return Boolean(logoUrl && loadingLogo);
   }, [loadingLogo, logoUrl]);
-
-  // Needs to automatically change the selected to the default values for default indexes.
-  useEffect(() => {
-    setSelectedOptions(() => ({
-      bitrate: defaultBitrate,
-      mediaSource: defaultMediaSource ?? undefined,
-      subtitleIndex:
-        downloadedTracks?.subtitleStreamIndex ?? defaultSubtitleIndex ?? -1,
-      audioIndex: downloadedTracks?.audioStreamIndex ?? defaultAudioIndex,
-    }));
-  }, [
-    defaultAudioIndex,
-    defaultBitrate,
-    defaultSubtitleIndex,
-    defaultMediaSource,
-    downloadedTracks,
-  ]);
 
   useEffect(() => {
     if (!Platform.isTV && itemWithSources) {
@@ -248,7 +227,7 @@ const ItemContentMobile: React.FC<ItemContentProps> = ({
     }
   }, [item, orientation]);
 
-  if (!item || !selectedOptions) return null;
+  if (!item) return null;
 
   return (
     <View
@@ -303,15 +282,18 @@ const ItemContentMobile: React.FC<ItemContentProps> = ({
             <ItemHeader item={item} className='mb-2' />
           </View>
 
-          {!isOffline &&
-            selectedOptions.mediaSource?.MediaStreams &&
-            selectedOptions.mediaSource.MediaStreams.length > 0 && (
-              <ItemTechnicalDetails
-                source={selectedOptions.mediaSource}
-                selectedAudioIndex={selectedOptions.audioIndex}
-                selectedSubtitleIndex={selectedOptions.subtitleIndex}
-              />
-            )}
+          {!isOffline && (
+            <ItemTechnicalDetails
+              loading={
+                isLoadingSources &&
+                item.Type === "Episode" &&
+                isPlayableItem(item)
+              }
+              source={selectedOptions.mediaSource}
+              selectedAudioIndex={selectedOptions.audioIndex}
+              selectedSubtitleIndex={selectedOptions.subtitleIndex}
+            />
+          )}
 
           <View className='flex flex-col px-4 w-full mb-3 shrink'>
             {/* A Book, a Season or a folder can land on this page (home
@@ -341,7 +323,7 @@ const ItemContentMobile: React.FC<ItemContentProps> = ({
                 {!isOffline && (
                   <MediaSourceButton
                     selectedOptions={selectedOptions}
-                    setSelectedOptions={setSelectedOptions}
+                    onOptionsChange={changeOptions}
                     item={itemWithSources}
                     colors={itemColors}
                   />

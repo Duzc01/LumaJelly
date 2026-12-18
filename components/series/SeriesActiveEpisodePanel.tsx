@@ -1,16 +1,16 @@
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { Text } from "@/components/common/Text";
-import type { SelectedOptions } from "@/components/ItemContent";
 import { ItemTechnicalDetails } from "@/components/ItemTechnicalDetails";
 import { UnplayableNotice } from "@/components/item/UnplayableNotice";
 import { MediaSourceButton } from "@/components/MediaSourceButton";
 import { PlayButton } from "@/components/PlayButton";
 import { SyncPlayQueueButton } from "@/components/syncplay/SyncPlayQueueButton";
 import { HillsTheme } from "@/constants/Colors";
-import useDefaultPlaySettings from "@/hooks/useDefaultPlaySettings";
+import { MEDIA_OPTIONS_BUTTON_SIZE } from "@/constants/Values";
+import { useDetailPlayOptions } from "@/hooks/useDetailPlayOptions";
 import type { ThemeColors } from "@/hooks/useImageColorsReturn";
 import { useVersionItemState } from "@/hooks/useVersionItem";
 import { useDownload } from "@/providers/DownloadProvider";
@@ -29,6 +29,21 @@ interface Props {
   isOffline: boolean;
 }
 
+export const SeriesActiveEpisodePlaceholder = () => (
+  <View style={styles.container}>
+    <View style={styles.headingRow}>
+      <View style={styles.headingPlaceholder} />
+    </View>
+    <View style={styles.technicalWrap}>
+      <ItemTechnicalDetails loading />
+    </View>
+    <View style={styles.actionRow}>
+      <View style={[styles.buttonPlaceholder, { flex: 1 }]} />
+      <View style={styles.buttonPlaceholder} />
+    </View>
+  </View>
+);
+
 export const SeriesActiveEpisodePanel: React.FC<Props> = ({
   episode,
   isOffline,
@@ -43,38 +58,16 @@ export const SeriesActiveEpisodePanel: React.FC<Props> = ({
   const downloadedTracks = isOffline ? downloadedItem?.userData : undefined;
   const isDownloaded = Boolean(downloadedItem);
 
-  const {
-    defaultAudioIndex,
-    defaultBitrate,
-    defaultMediaSource,
-    defaultSubtitleIndex,
-  } = useDefaultPlaySettings(episode, settings);
-
-  const [selectedOptions, setSelectedOptions] = useState<
-    SelectedOptions | undefined
-  >(undefined);
-
-  useEffect(() => {
-    setSelectedOptions({
-      bitrate: defaultBitrate,
-      mediaSource: defaultMediaSource ?? undefined,
-      subtitleIndex:
-        downloadedTracks?.subtitleStreamIndex ?? defaultSubtitleIndex ?? -1,
-      audioIndex: downloadedTracks?.audioStreamIndex ?? defaultAudioIndex,
-    });
-  }, [
-    episode.Id,
-    defaultAudioIndex,
-    defaultBitrate,
-    defaultMediaSource,
-    defaultSubtitleIndex,
+  const { selectedOptions, changeOptions } = useDetailPlayOptions(
+    episode,
+    settings,
     downloadedTracks,
-  ]);
+  );
 
   const { versionItem, isPending: isVersionPending } = useVersionItemState(
     episode,
     episode.MediaSources,
-    isDownloaded ? undefined : selectedOptions?.mediaSource?.Id,
+    isDownloaded ? undefined : selectedOptions.mediaSource?.Id,
   );
 
   const playButtonItem = useMemo(
@@ -108,8 +101,6 @@ export const SeriesActiveEpisodePanel: React.FC<Props> = ({
     : null;
 
   const episodeHeading = [episodeTag, episode.Name].filter(Boolean).join(" · ");
-
-  if (!selectedOptions) return null;
 
   return (
     <View testID='series-active-episode-panel' style={styles.container}>
@@ -156,7 +147,7 @@ export const SeriesActiveEpisodePanel: React.FC<Props> = ({
           {!isOffline && (
             <MediaSourceButton
               selectedOptions={selectedOptions}
-              setSelectedOptions={setSelectedOptions}
+              onOptionsChange={changeOptions}
               item={episode}
               colors={HILLS_PLAY_COLORS}
             />
@@ -174,10 +165,23 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   headingRow: {
+    minHeight: 18,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
+  },
+  headingPlaceholder: {
+    width: "50%",
+    height: 12,
+    borderRadius: 4,
+    backgroundColor: HillsTheme.surfaceSubtle,
+  },
+  buttonPlaceholder: {
+    width: MEDIA_OPTIONS_BUTTON_SIZE,
+    height: MEDIA_OPTIONS_BUTTON_SIZE,
+    borderRadius: MEDIA_OPTIONS_BUTTON_SIZE / 2,
+    backgroundColor: HillsTheme.surfaceSubtle,
   },
   episodeHeading: {
     flex: 1,

@@ -21,6 +21,7 @@ import { Text } from "./common/Text";
 
 interface Props {
   source?: MediaSourceInfo;
+  loading?: boolean;
   selectedAudioIndex?: number;
   selectedSubtitleIndex?: number;
 }
@@ -39,6 +40,7 @@ const formatResolutionLabel = (stream?: MediaStream): string | null => {
 
 export const ItemTechnicalDetails: React.FC<Props> = ({
   source,
+  loading = false,
   selectedAudioIndex,
 }) => {
   const bottomSheetModalRef = useRef<BottomSheetModal>(null);
@@ -83,40 +85,57 @@ export const ItemTechnicalDetails: React.FC<Props> = ({
   const bitrateText = formatBitrate(source?.Bitrate ?? videoStream?.BitRate);
   const sizeText = source?.Size ? formatFileSize(source.Size) : null;
 
-  if (!source) return null;
+  const hasStreams = Boolean(source?.MediaStreams?.length);
+  const pending = loading && !hasStreams;
+  if (!pending && !hasStreams) return null;
 
   return (
     <View className='px-4 mb-3'>
       <TouchableOpacity
+        disabled={pending}
+        accessibilityState={{ busy: pending }}
         activeOpacity={0.8}
         onPress={() => bottomSheetModalRef.current?.present()}
         style={styles.card}
       >
-        {source.Name && (
+        {pending || source?.Name ? (
           <View style={styles.specRow}>
             <Text style={styles.specLabel}>Version</Text>
             <View style={styles.specValueWrap}>
-              <Text style={styles.specValue} numberOfLines={1}>
-                {source.Name}
-              </Text>
-              {(sizeText || bitrateText) && (
-                <Text style={styles.specSubValue} numberOfLines={1}>
-                  {[
-                    sizeText ? `Size: ${sizeText}` : null,
-                    bitrateText ? `Bitrate: ${bitrateText}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join("   ")}
+              {pending ? (
+                <View style={[styles.placeholder, { width: "85%" }]} />
+              ) : (
+                <Text style={styles.specValue} numberOfLines={1}>
+                  {source?.Name}
                 </Text>
+              )}
+              {pending ? (
+                <View
+                  style={[styles.placeholder, { width: "65%", height: 10 }]}
+                />
+              ) : (
+                (sizeText || bitrateText) && (
+                  <Text style={styles.specSubValue} numberOfLines={1}>
+                    {[
+                      sizeText ? `Size: ${sizeText}` : null,
+                      bitrateText ? `Bitrate: ${bitrateText}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join("   ")}
+                  </Text>
+                )
               )}
             </View>
           </View>
-        )}
+        ) : null}
 
-        {videoStream && (
+        {(pending || videoStream) && (
           <View style={styles.specRow}>
             <Text style={styles.specLabel}>{t("item_card.video")}</Text>
             <View style={styles.specChips}>
+              {pending && (
+                <View style={[styles.placeholder, { width: "58%" }]} />
+              )}
               {videoSummaryParts.length > 0 && (
                 <Text style={styles.specValue} numberOfLines={1}>
                   {videoSummaryParts.join(" · ")}
@@ -133,14 +152,18 @@ export const ItemTechnicalDetails: React.FC<Props> = ({
           </View>
         )}
 
-        {audioSummary && (
+        {pending || audioSummary ? (
           <View style={styles.specRow}>
             <Text style={styles.specLabel}>{t("item_card.audio")}</Text>
-            <Text style={styles.specValue} numberOfLines={1}>
-              {audioSummary}
-            </Text>
+            {pending ? (
+              <View style={[styles.placeholder, { width: "40%" }]} />
+            ) : (
+              <Text style={styles.specValue} numberOfLines={1}>
+                {audioSummary}
+              </Text>
+            )}
           </View>
-        )}
+        ) : null}
 
         <View style={styles.cardFooter}>
           <Text style={styles.moreDetailsText}>
@@ -153,62 +176,64 @@ export const ItemTechnicalDetails: React.FC<Props> = ({
           />
         </View>
       </TouchableOpacity>
-      <BottomSheetModal
-        ref={bottomSheetModalRef}
-        snapPoints={["80%"]}
-        handleIndicatorStyle={{
-          backgroundColor: "white",
-        }}
-        backgroundStyle={{
-          backgroundColor: "#171717",
-        }}
-        backdropComponent={(props: BottomSheetBackdropProps) => (
-          <BottomSheetBackdrop
-            {...props}
-            disappearsOnIndex={-1}
-            appearsOnIndex={0}
-          />
-        )}
-      >
-        <BottomSheetScrollView>
-          <View className='flex flex-col space-y-2 p-4 mb-4'>
-            <View>
-              <Text className='text-lg font-bold mb-4'>
-                {t("item_card.video")}
-              </Text>
-              <View className='flex flex-row space-x-2'>
-                <VideoStreamInfo source={source} />
+      {pending ? null : (
+        <BottomSheetModal
+          ref={bottomSheetModalRef}
+          snapPoints={["80%"]}
+          handleIndicatorStyle={{
+            backgroundColor: "white",
+          }}
+          backgroundStyle={{
+            backgroundColor: "#171717",
+          }}
+          backdropComponent={(props: BottomSheetBackdropProps) => (
+            <BottomSheetBackdrop
+              {...props}
+              disappearsOnIndex={-1}
+              appearsOnIndex={0}
+            />
+          )}
+        >
+          <BottomSheetScrollView>
+            <View className='flex flex-col space-y-2 p-4 mb-4'>
+              <View>
+                <Text className='text-lg font-bold mb-4'>
+                  {t("item_card.video")}
+                </Text>
+                <View className='flex flex-row space-x-2'>
+                  <VideoStreamInfo source={source} />
+                </View>
+              </View>
+
+              <View>
+                <Text className='text-lg font-bold mb-2'>
+                  {t("item_card.audio")}
+                </Text>
+                <AudioStreamInfo
+                  audioStreams={
+                    source?.MediaStreams?.filter(
+                      (stream) => stream.Type === "Audio",
+                    ) || []
+                  }
+                />
+              </View>
+
+              <View>
+                <Text className='text-lg font-bold mb-2'>
+                  {t("item_card.subtitles.label")}
+                </Text>
+                <SubtitleStreamInfo
+                  subtitleStreams={
+                    source?.MediaStreams?.filter(
+                      (stream) => stream.Type === "Subtitle",
+                    ) || []
+                  }
+                />
               </View>
             </View>
-
-            <View>
-              <Text className='text-lg font-bold mb-2'>
-                {t("item_card.audio")}
-              </Text>
-              <AudioStreamInfo
-                audioStreams={
-                  source?.MediaStreams?.filter(
-                    (stream) => stream.Type === "Audio",
-                  ) || []
-                }
-              />
-            </View>
-
-            <View>
-              <Text className='text-lg font-bold mb-2'>
-                {t("item_card.subtitles.label")}
-              </Text>
-              <SubtitleStreamInfo
-                subtitleStreams={
-                  source?.MediaStreams?.filter(
-                    (stream) => stream.Type === "Subtitle",
-                  ) || []
-                }
-              />
-            </View>
-          </View>
-        </BottomSheetScrollView>
-      </BottomSheetModal>
+          </BottomSheetScrollView>
+        </BottomSheetModal>
+      )}
     </View>
   );
 };
@@ -374,6 +399,12 @@ const formatFileSize = (bytes?: number | null) => {
 };
 
 const styles = StyleSheet.create({
+  placeholder: {
+    backgroundColor: HillsTheme.surfaceSubtle,
+    borderRadius: 4,
+    height: 12,
+    marginVertical: 2,
+  },
   card: {
     backgroundColor: "rgba(255, 255, 255, 0.06)",
     borderColor: "rgba(255, 255, 255, 0.1)",
@@ -384,6 +415,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   specRow: {
+    minHeight: 18,
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 10,

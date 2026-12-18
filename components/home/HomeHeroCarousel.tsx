@@ -22,6 +22,7 @@ import { MAX_IMAGE_SIDE_PX } from "@/constants/Images";
 import useRouter from "@/hooks/useAppRouter";
 import { useHaptic } from "@/hooks/useHaptic";
 import { useHeadersForUrl } from "@/hooks/useHeadersForUrl";
+import { usePrefetchSeriesEpisodes } from "@/hooks/usePrefetchSeriesEpisodes";
 import {
   type HeroCarouselActiveItemChangeEvent,
   type HeroCarouselItem,
@@ -269,6 +270,7 @@ export const HomeHeroCarousel = ({
   const api = useAtomValue(apiAtom);
   const user = useAtomValue(userAtom);
   const router = useRouter();
+  const prefetchSeriesEpisodes = usePrefetchSeriesEpisodes();
   const { t } = useTranslation();
   const { settings } = useSettings();
   const lightHapticFeedback = useHaptic("light");
@@ -535,9 +537,10 @@ export const HomeHeroCarousel = ({
       );
       if (!entry) return;
       lightHapticFeedback();
+      void prefetchSeriesEpisodes(entry.item);
       router.push(getItemNavigation(entry.item, from) as any);
     },
-    [entries, from, router, lightHapticFeedback],
+    [entries, from, router, lightHapticFeedback, prefetchSeriesEpisodes],
   );
 
   const handleActiveItemChange = useCallback(
