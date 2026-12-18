@@ -1,8 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import { Platform } from "react-native";
 import { SERIES_DETAIL_STALE_TIME_MS } from "@/constants/Query";
-import { seriesEpisodesQuery } from "@/hooks/usePrefetchSeriesEpisodes";
+import {
+  seriesEpisodesQuery,
+  seriesPreviewQueryKey,
+} from "@/hooks/usePrefetchSeriesEpisodes";
 import { useDownload } from "@/providers/DownloadProvider";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import {
@@ -24,6 +27,7 @@ import { getUserItemData } from "@/utils/jellyfin/user-library/getUserItemData";
 export function useSeriesQueries(seriesId: string, isOffline: boolean) {
   const api = useAtomValue(apiAtom);
   const user = useAtomValue(userAtom);
+  const queryClient = useQueryClient();
   const { getDownloadedItems, refreshKey } = useDownload();
 
   const seriesKey = [
@@ -32,6 +36,7 @@ export function useSeriesQueries(seriesId: string, isOffline: boolean) {
     isOffline,
     downloadsKeyPart(isOffline, refreshKey),
   ];
+  const keepSeriesPrevious = keepThroughDownloadRefresh(seriesKey);
   const { data: item } = useQuery({
     queryKey: seriesKey,
     queryFn: async () => {
@@ -44,7 +49,12 @@ export function useSeriesQueries(seriesId: string, isOffline: boolean) {
         itemId: seriesId,
       });
     },
-    placeholderData: keepThroughDownloadRefresh(seriesKey),
+    placeholderData: (previous, previousQuery) => {
+      const kept = keepSeriesPrevious(previous, previousQuery);
+      if (kept !== undefined) return kept;
+      if (isOffline) return undefined;
+      return queryClient.getQueryData(seriesPreviewQueryKey(seriesId));
+    },
     // A cache saved by an earlier version can hold an answer that was not an
     // item: read as none, and fetched again on mount even while fresh.
     select: (data) => (isJellyfinItem(data) ? data : null),

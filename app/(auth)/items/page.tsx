@@ -11,6 +11,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { Text } from "@/components/common/Text";
 import { ItemContent } from "@/components/ItemContent";
+import { HillsTheme } from "@/constants/Colors";
 import { useItemQuery } from "@/hooks/useItemQuery";
 import { OfflineModeProvider } from "@/providers/OfflineModeProvider";
 
@@ -84,8 +85,12 @@ const Page: React.FC = () => {
         {!item && (
           <Animated.View
             pointerEvents={"none"}
-            style={[StyleSheet.absoluteFill, animatedStyle]}
-            className='items-start z-50 bg-black'
+            style={[
+              StyleSheet.absoluteFill,
+              { backgroundColor: HillsTheme.background },
+              animatedStyle,
+            ]}
+            className='items-start z-50'
           >
             {Platform.isTV && ItemContentSkeletonTV ? (
               <ItemContentSkeletonTV />

@@ -2,6 +2,7 @@ import { Stack } from "expo-router";
 import type { TFunction } from "i18next";
 import type { ComponentProps } from "react";
 import { Platform } from "react-native";
+import { HillsTheme } from "@/constants/Colors";
 
 type ICommonScreenOptions = ComponentProps<typeof Stack.Screen>["options"];
 
@@ -38,7 +39,16 @@ export const stackScreenOptions: ICommonScreenOptions = {
   headerTintColor: "white",
   headerBackButtonDisplayMode: "minimal",
   scrollEdgeEffects: { top: "hidden" },
+  contentStyle: { backgroundColor: HillsTheme.background },
   ...transparentHeaderOptions,
+  // Android's default react-native-screens transition (API 33+) only shifts
+  // the outgoing screen by 10% and fades the incoming screen in over 83ms,
+  // which feels like an abrupt flash instead of a coordinated push/pop.
+  // `ios_from_right` matches Hills' depthSlide: incoming slides 100%->0% from
+  // the right while the outgoing screen parallax-shifts 0%->-30% underneath.
+  ...(!Platform.isTV && Platform.OS === "android"
+    ? { animation: "ios_from_right" as const }
+    : {}),
   // On TV, UINavigationController must never lay out its opaque bar: it first
   // frames the stack at the bar's 104pt height, then relayouts full-screen,
   // which is the visible upward jump on tab mount.

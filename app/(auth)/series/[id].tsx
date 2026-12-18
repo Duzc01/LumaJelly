@@ -34,6 +34,7 @@ import { SeriesHeader } from "@/components/series/SeriesHeader";
 import { TVSeriesPage } from "@/components/series/TVSeriesPage";
 import { useSeriesQueries } from "@/components/series/useSeriesQueries";
 import { SyncPlayButton } from "@/components/syncplay/SyncPlayButton";
+import { HillsTheme } from "@/constants/Colors";
 import { LOGO_HEIGHT } from "@/constants/Images";
 import { useItemAmbientPalette } from "@/hooks/useItemAmbientPalette";
 import { useLeaveWhenGone } from "@/hooks/useLeaveWhenGone";
@@ -278,7 +279,28 @@ const page: React.FC = () => {
     });
   }, [allEpisodes, isLoading, item, isOffline, startShuffle]);
 
-  if (!item) return null;
+  if (!item) {
+    if (Platform.isTV) return null;
+    return (
+      <View
+        className='flex-1'
+        style={{ backgroundColor: HillsTheme.background }}
+      >
+        <View
+          style={{
+            height: HEADER_HEIGHT,
+            backgroundColor: HillsTheme.surface,
+          }}
+        />
+        <View className='px-4 pt-5 gap-3'>
+          <View className='h-7 w-2/3 rounded-md bg-white/10' />
+          <View className='h-4 w-1/3 rounded bg-white/10' />
+          <View className='h-12 w-full rounded-xl bg-white/10 mt-2' />
+          <View className='h-20 w-full rounded-lg bg-white/5 mt-1' />
+        </View>
+      </View>
+    );
+  }
 
   // TV version
   if (Platform.isTV) {

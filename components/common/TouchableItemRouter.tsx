@@ -7,6 +7,7 @@ import {
 } from "react-native";
 import useRouter from "@/hooks/useAppRouter";
 import { useItemActionSheet } from "@/hooks/useItemActionSheet";
+import { usePrefetchSeriesEpisodes } from "@/hooks/usePrefetchSeriesEpisodes";
 
 interface Props extends TouchableOpacityProps {
   item: BaseItemDto;
@@ -192,6 +193,7 @@ export const TouchableItemRouter: React.FC<PropsWithChildren<Props>> = ({
 }) => {
   const router = useRouter();
   const showActionSheet = useItemActionSheet(item);
+  const prefetchSeriesEpisodes = usePrefetchSeriesEpisodes();
 
   const handlePress = useCallback(() => {
     // Force music libraries to navigate via the explicit string route.
@@ -204,9 +206,10 @@ export const TouchableItemRouter: React.FC<PropsWithChildren<Props>> = ({
       return;
     }
 
+    void prefetchSeriesEpisodes(item);
     const navigation = getItemNavigation(item);
     router.push(navigation as any);
-  }, [item, router]);
+  }, [item, prefetchSeriesEpisodes, router]);
 
   return (
     <TouchableOpacity

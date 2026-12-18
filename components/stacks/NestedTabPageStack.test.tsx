@@ -14,6 +14,8 @@ type ScreenProps = {
     headerStyle?: { backgroundColor?: string };
     headerShadowVisible?: boolean;
     headerBlurEffect?: string;
+    animation?: string;
+    contentStyle?: { backgroundColor?: string };
   };
 };
 
@@ -153,6 +155,14 @@ describe("transparent navigation headers", () => {
         expect(options.headerShadowVisible).toBe(false);
         expect(options.headerBlurEffect).toBe("none");
         expect(options.headerBackground).toBeUndefined();
+      }
+      expect(stackScreenOptions.contentStyle).toEqual({
+        backgroundColor: "#101114",
+      });
+      if (os === "android") {
+        expect(stackScreenOptions.animation).toBe("ios_from_right");
+      } else {
+        expect(stackScreenOptions.animation).toBeUndefined();
       }
     },
   );

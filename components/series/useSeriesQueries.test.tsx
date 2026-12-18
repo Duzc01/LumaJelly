@@ -152,6 +152,41 @@ describe("useSeriesQueries online", () => {
     expect(mockGetEpisodes).toHaveBeenCalledTimes(1);
   });
 
+  test("exposes tapped series item as first-frame placeholder before server detail resolves", async () => {
+    let finishDetail!: () => void;
+    mockGetUserItemData.mockReturnValue(
+      new Promise((resolve) => {
+        finishDetail = () =>
+          resolve({
+            Id: SERIES_ID,
+            Type: "Series",
+            Name: "Show",
+            Overview: "Full server overview",
+          });
+      }),
+    );
+    mockGetEpisodes.mockResolvedValue({ data: { Items: [episode(1)] } });
+    const wrapper = createWrapper(false);
+    const press = await renderHook(usePrefetchSeriesEpisodes, { wrapper });
+    void press.result.current({
+      Id: SERIES_ID,
+      Type: "Series",
+      Name: "Show",
+      BackdropImageTags: ["backdrop-tag"],
+    });
+
+    const { result, seen } = await renderSeriesQueries(false, wrapper);
+    expect(seen[0].item).toMatchObject({
+      Id: SERIES_ID,
+      Name: "Show",
+      BackdropImageTags: ["backdrop-tag"],
+    });
+    finishDetail();
+    await waitFor(() =>
+      expect(result.current.item?.Overview).toBe("Full server overview"),
+    );
+  });
+
   // Keyed on the downloads, each episode that finished downloading gave the
   // series a new key: the page went blank and was fetched again, once per
   // episode, so a series download flashed the whole screen.
