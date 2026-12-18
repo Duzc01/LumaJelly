@@ -15,6 +15,7 @@ import { useMusicLibraryId } from "@/components/music/MusicLibraryContext";
 import { MusicTrackItem } from "@/components/music/MusicTrackItem";
 import { PlaylistPickerSheet } from "@/components/music/PlaylistPickerSheet";
 import { TrackOptionsSheet } from "@/components/music/TrackOptionsSheet";
+import { DARK_REFRESH_CONTROL_PROPS } from "@/constants/Colors";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import { writeDebugLog } from "@/utils/log";
@@ -263,9 +264,9 @@ export default function SuggestionsScreen() {
         }}
         refreshControl={
           <RefreshControl
+            {...DARK_REFRESH_CONTROL_PROPS}
             refreshing={false}
             onRefresh={handleRefresh}
-            tintColor='#FFFFFF'
           />
         }
         renderItem={({ item: section }) => (

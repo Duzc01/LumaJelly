@@ -13,6 +13,7 @@ import { useAudiobookLibraryId } from "@/components/audiobooks/AudiobookLibraryC
 import { Text } from "@/components/common/Text";
 import { Loader } from "@/components/Loader";
 import { PlatformDropdown } from "@/components/PlatformDropdown";
+import { DARK_REFRESH_CONTROL_PROPS } from "@/constants/Colors";
 import {
   useAudiobookLibrary,
   useAudiobookProgressMap,
@@ -158,11 +159,11 @@ export default function AudiobookBooksScreen() {
         refreshControl={
           isOffline ? undefined : (
             <RefreshControl
+              {...DARK_REFRESH_CONTROL_PROPS}
               refreshing={isRefetching}
               onRefresh={() => {
                 refetch();
               }}
-              tintColor='#FFFFFF'
             />
           )
         }

@@ -8,6 +8,7 @@ import { HorizontalScroll } from "@/components/common/HorizontalScroll";
 import { Text } from "@/components/common/Text";
 import { Loader } from "@/components/Loader";
 import { AUDIOBOOK_ROW_LIMIT } from "@/constants/Audiobooks";
+import { DARK_REFRESH_CONTROL_PROPS } from "@/constants/Colors";
 import {
   useAudiobookLibrary,
   useAudiobookProgressMap,
@@ -132,11 +133,11 @@ export default function AudiobookListenNowScreen() {
         }}
         refreshControl={
           <RefreshControl
+            {...DARK_REFRESH_CONTROL_PROPS}
             refreshing={isRefetching}
             onRefresh={() => {
               refetch();
             }}
-            tintColor='#FFFFFF'
           />
         }
         renderItem={({ item: section }) => (

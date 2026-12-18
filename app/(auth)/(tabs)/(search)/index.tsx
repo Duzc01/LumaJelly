@@ -60,7 +60,7 @@ import {
 } from "@/components/seerr/SeerrIndexPage";
 import { ServerFilterChips } from "@/components/servers/ServerFilterChips";
 import { FLOATING_TAB_BAR_CLEARANCE } from "@/constants/BottomNav";
-import { HillsTheme } from "@/constants/Colors";
+import { DARK_REFRESH_CONTROL_PROPS, HillsTheme } from "@/constants/Colors";
 import { SEARCH_RESULT_LIMIT } from "@/constants/Search";
 import useRouter from "@/hooks/useAppRouter";
 import { useMultiServerSessions } from "@/hooks/useMultiServerSessions";
@@ -920,7 +920,12 @@ export default function SearchPage() {
       keyboardDismissMode='on-drag'
       contentInsetAdjustmentBehavior='automatic'
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={refresh} />
+        <RefreshControl
+          {...DARK_REFRESH_CONTROL_PROPS}
+          refreshing={refreshing}
+          onRefresh={refresh}
+          progressViewOffset={androidHeaderPadding}
+        />
       }
       contentContainerStyle={{
         paddingLeft: insets.left,

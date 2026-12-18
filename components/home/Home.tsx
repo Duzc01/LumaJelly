@@ -42,6 +42,7 @@ import { StreamystatsRecommendations } from "@/components/home/StreamystatsRecom
 import { Loader } from "@/components/Loader";
 import { MediaListSection } from "@/components/medialists/MediaListSection";
 import { FLOATING_TAB_BAR_CLEARANCE } from "@/constants/BottomNav";
+import { DARK_REFRESH_CONTROL_PROPS } from "@/constants/Colors";
 import { getHeroPosterHeight } from "@/constants/Hero";
 import { UPCOMING_HOME_PAGE_SIZE } from "@/constants/Upcoming";
 import useRouter from "@/hooks/useAppRouter";
@@ -584,11 +585,10 @@ const HomeMobile = () => {
         style={{ backgroundColor: "transparent" }}
         refreshControl={
           <RefreshControl
+            {...DARK_REFRESH_CONTROL_PROPS}
             refreshing={loading}
             onRefresh={refetch}
             progressViewOffset={headerHeight}
-            tintColor='white'
-            colors={["white"]}
           />
         }
         contentContainerStyle={{

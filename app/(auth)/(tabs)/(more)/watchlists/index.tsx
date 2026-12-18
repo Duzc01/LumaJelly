@@ -8,6 +8,7 @@ import { Button } from "@/components/Button";
 import { Text } from "@/components/common/Text";
 import { Loader } from "@/components/Loader";
 import { watchlistTypeLabel } from "@/components/watchlists/watchlistOptions";
+import { DARK_REFRESH_CONTROL_PROPS } from "@/constants/Colors";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import useRouter from "@/hooks/useAppRouter";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
@@ -286,7 +287,12 @@ export default function WatchlistsScreen() {
         paddingRight: insets.right,
       }}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
+        <RefreshControl
+          {...DARK_REFRESH_CONTROL_PROPS}
+          refreshing={refreshing}
+          onRefresh={handleRefresh}
+          progressViewOffset={androidHeaderPadding}
+        />
       }
       renderItem={({ item }) => {
         if (item.type === "header") {

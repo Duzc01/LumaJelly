@@ -9,6 +9,7 @@ import { Text } from "@/components/common/Text";
 import { Loader } from "@/components/Loader";
 import { MusicArtistCard } from "@/components/music/MusicArtistCard";
 import { useMusicLibraryId } from "@/components/music/MusicLibraryContext";
+import { DARK_REFRESH_CONTROL_PROPS } from "@/constants/Colors";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 
@@ -129,11 +130,11 @@ export default function ArtistsScreen() {
         }}
         refreshControl={
           <RefreshControl
+            {...DARK_REFRESH_CONTROL_PROPS}
             refreshing={false}
             onRefresh={() => {
               refetch();
             }}
-            tintColor='#FFFFFF'
           />
         }
         onEndReached={handleEndReached}

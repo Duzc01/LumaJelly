@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { Platform, RefreshControl, ScrollView, View } from "react-native";
 import { Favorites } from "@/components/home/Favorites";
 import { Favorites as TVFavorites } from "@/components/home/Favorites.tv";
+import { DARK_REFRESH_CONTROL_PROPS } from "@/constants/Colors";
 import { useInvalidatePlaybackProgressCache } from "@/hooks/useRevalidatePlaybackProgressCache";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { useAndroidHeaderPadding } from "@/hooks/useTransparentHeaderPadding";
@@ -27,7 +28,12 @@ export default function FavoritesPage() {
       nestedScrollEnabled
       contentInsetAdjustmentBehavior='automatic'
       refreshControl={
-        <RefreshControl refreshing={loading} onRefresh={refetch} />
+        <RefreshControl
+          {...DARK_REFRESH_CONTROL_PROPS}
+          refreshing={loading}
+          onRefresh={refetch}
+          progressViewOffset={androidHeaderPadding}
+        />
       }
       contentContainerStyle={{
         paddingLeft: insets.left,

@@ -41,6 +41,17 @@ export const HillsTheme = {
 } as const;
 
 /**
+ * Dark-theme RefreshControl colors shared across scrollable screens:
+ * crisp light indicator on an elevated dark circular backing on Android
+ * (avoiding white-on-white defaults) and light spinner tint on iOS.
+ */
+export const DARK_REFRESH_CONTROL_PROPS = {
+  tintColor: HillsTheme.textPrimary,
+  colors: [HillsTheme.textPrimary],
+  progressBackgroundColor: HillsTheme.surfaceElevated,
+};
+
+/**
  * Behind the content of a TV sheet or panel drawn over a page. Android TV does
  * not blur what is behind a BlurView, it only tints it: without a backing of
  * its own, the page shows through the sheet.

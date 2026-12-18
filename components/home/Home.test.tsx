@@ -294,6 +294,11 @@ describe("Home (mobile)", () => {
         node.type === "RCTScrollView" && Boolean(node.props.refreshControl),
     );
     expect(scrollView).toBeTruthy();
+    expect(scrollView.props.refreshControl.props.progressBackgroundColor).toBe(
+      "#202028",
+    );
+    expect(scrollView.props.refreshControl.props.colors).toEqual(["#F4F4F6"]);
+    expect(scrollView.props.refreshControl.props.tintColor).toBe("#F4F4F6");
 
     let refreshPromise!: Promise<void>;
     await act(async () => {

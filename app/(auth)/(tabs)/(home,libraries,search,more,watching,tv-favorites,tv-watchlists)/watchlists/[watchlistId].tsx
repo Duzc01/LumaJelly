@@ -24,6 +24,7 @@ import { HeaderIcon } from "@/components/common/HeaderIcon";
 import { Text } from "@/components/common/Text";
 import { getItemNavigation } from "@/components/common/TouchableItemRouter";
 import { TVPosterCard } from "@/components/tv/TVPosterCard";
+import { DARK_REFRESH_CONTROL_PROPS } from "@/constants/Colors";
 import { useScaledTVPosterSizes } from "@/constants/TVPosterSizes";
 import { getTVContentTop } from "@/constants/TVSizes";
 import { useScaledTVTypography } from "@/constants/TVTypography";
@@ -399,7 +400,12 @@ export default function WatchlistDetailScreen() {
           paddingRight: insets.right,
         }}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
+          <RefreshControl
+            {...DARK_REFRESH_CONTROL_PROPS}
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            progressViewOffset={androidHeaderPadding}
+          />
         }
         renderItem={grid.renderItem}
         ItemSeparatorComponent={() => <View style={{ height: grid.rowGap }} />}

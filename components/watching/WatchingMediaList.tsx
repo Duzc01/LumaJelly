@@ -13,7 +13,7 @@ import { buildItemCards, type CardData } from "@/components/cards/CardData";
 import { ItemActionSheetHost } from "@/components/common/ItemActionSheetHost";
 import { Text } from "@/components/common/Text";
 import { Loader } from "@/components/Loader";
-import { HillsTheme } from "@/constants/Colors";
+import { DARK_REFRESH_CONTROL_PROPS, HillsTheme } from "@/constants/Colors";
 import { useSettings } from "@/utils/atoms/settings";
 import type { FederatedItem } from "@/utils/multiServer";
 
@@ -154,6 +154,7 @@ export const WatchingMediaList: React.FC<Props> = ({
         contentInsetAdjustmentBehavior='never'
         refreshControl={
           <RefreshControl
+            {...DARK_REFRESH_CONTROL_PROPS}
             refreshing={refreshing}
             onRefresh={onRefresh}
             progressViewOffset={paddingTop}
