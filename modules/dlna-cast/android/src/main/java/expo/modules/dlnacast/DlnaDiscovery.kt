@@ -33,7 +33,10 @@ class DlnaDiscovery(
   @Volatile private var activeSocket: DatagramSocket? = null
 
   fun getDevices(): List<DlnaDeviceRecord> =
-    devicesById.values.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }.thenBy { it.id })
+    devicesById.values.sortedWith(
+      compareBy<DlnaDeviceRecord, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
+        .thenBy { it.id },
+    )
 
   fun findDevice(deviceId: String): DlnaDeviceRecord? = devicesById[deviceId]
 
