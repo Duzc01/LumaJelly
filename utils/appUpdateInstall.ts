@@ -7,7 +7,7 @@ import {
   ANDROID_FLAG_GRANT_READ_URI_PERMISSION,
   UPDATE_APK_FILE_NAME,
 } from "@/constants/AppUpdates";
-import { applyUpdateProxy } from "./appUpdateProxy";
+import { applyUpdateProxy, normalizeUpdateProxyUrl } from "./appUpdateProxy";
 import type { AppUpdateInfo } from "./appUpdates";
 
 /** Download progress as a 0..1 fraction, or null when the size is unknown. */
@@ -31,21 +31,46 @@ export async function downloadAndInstallUpdate(
     throw new Error("In-app APK installation is only supported on Android");
   }
   const destination = new File(Paths.cache, UPDATE_APK_FILE_NAME);
-  const downloadUrl = options?.proxyUrl
-    ? applyUpdateProxy(update.downloadUrl, options.proxyUrl)
-    : update.downloadUrl;
-  const downloaded = await File.downloadFileAsync(downloadUrl, destination, {
-    idempotent: true,
-    onProgress: onProgress
-      ? ({ bytesWritten, totalBytes }) => {
-          onProgress(
-            totalBytes > 0
-              ? Math.min(1, Math.max(0, bytesWritten / totalBytes))
-              : null,
-          );
-        }
-      : undefined,
-  });
+  const proxyUrl = normalizeUpdateProxyUrl(options?.proxyUrl);
+  const download = async (url: string, headers?: Record<string, string>) => {
+    try {
+      const file = await File.downloadFileAsync(
+        applyUpdateProxy(url, proxyUrl),
+        destination,
+        {
+          idempotent: true,
+          headers,
+          onProgress: onProgress
+            ? ({ bytesWritten, totalBytes }) => {
+                onProgress(
+                  totalBytes > 0
+                    ? Math.min(1, Math.max(0, bytesWritten / totalBytes))
+                    : null,
+                );
+              }
+            : undefined,
+        },
+      );
+      if (!file.size || (update.size !== null && file.size !== update.size)) {
+        throw new Error("Downloaded APK size does not match the release");
+      }
+      return file;
+    } catch (error) {
+      if (destination.exists) destination.delete();
+      throw error;
+    }
+  };
+
+  let downloaded: File;
+  try {
+    downloaded = await download(update.downloadUrl);
+  } catch (error) {
+    if (!proxyUrl || !update.assetApiUrl) throw error;
+    onProgress?.(null);
+    downloaded = await download(update.assetApiUrl, {
+      Accept: "application/octet-stream",
+    });
+  }
   if (!downloaded.contentUri) {
     throw new Error("Downloaded APK has no content URI");
   }

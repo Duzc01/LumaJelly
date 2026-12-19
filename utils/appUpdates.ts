@@ -16,6 +16,7 @@ import { getVersionInfo, type VersionInfo } from "./version";
 export interface ReleaseAsset {
   name: string;
   browser_download_url: string;
+  url?: string;
   size?: number;
   updated_at?: string;
 }
@@ -44,6 +45,7 @@ export interface AppUpdateInfo {
   channel: UpdateChannel;
   assetName: string;
   downloadUrl: string;
+  assetApiUrl?: string;
   size: number | null;
   /** Developer snapshots only: the Actions run number stamped in the asset. */
   runNumber: number | null;
@@ -239,6 +241,7 @@ export function selectUpdate(
       channel,
       assetName: asset.name,
       downloadUrl: asset.browser_download_url,
+      assetApiUrl: asset.url,
       size: asset.size ?? null,
       runNumber,
     };
@@ -254,6 +257,7 @@ export function selectUpdate(
     channel,
     assetName: asset.name,
     downloadUrl: asset.browser_download_url,
+    assetApiUrl: asset.url,
     size: asset.size ?? null,
     runNumber: null,
   };
@@ -365,11 +369,6 @@ export async function checkForUpdate(
   if (!update) return { status: "up-to-date" };
   return {
     status: "available",
-    update: proxyUrl
-      ? {
-          ...update,
-          downloadUrl: applyUpdateProxy(update.downloadUrl, proxyUrl),
-        }
-      : update,
+    update,
   };
 }

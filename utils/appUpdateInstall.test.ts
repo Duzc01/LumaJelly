@@ -4,9 +4,13 @@ import type { AppUpdateInfo } from "./appUpdates";
 
 const mockDownloadFileAsync = jest.fn();
 const mockStartActivityAsync = jest.fn();
+const mockDelete = jest.fn();
 let mockContentUri: string | undefined = "content://com.example.apk";
 
 class mockFakeFile {
+  exists = true;
+  delete = mockDelete;
+
   get contentUri() {
     return mockContentUri;
   }
@@ -31,6 +35,8 @@ const update: AppUpdateInfo = {
   channel: "developer",
   assetName: "Lumafin-0.56.0-dev-7-3c77653.apk",
   downloadUrl: "https://example.com/app.apk",
+  assetApiUrl:
+    "https://api.github.com/repos/Duzc01/Lumafin/releases/assets/123",
   size: 100,
   runNumber: 7,
 };
@@ -39,9 +45,10 @@ describe("downloadAndInstallUpdate", () => {
   beforeEach(() => {
     stubReactNative({ OS: "android" });
     mockContentUri = "content://com.example.apk";
+    mockDelete.mockClear();
     mockDownloadFileAsync
       .mockReset()
-      .mockResolvedValue({ contentUri: mockContentUri });
+      .mockResolvedValue({ contentUri: mockContentUri, size: update.size });
     mockStartActivityAsync.mockReset().mockResolvedValue({ resultCode: -1 });
   });
 
@@ -81,7 +88,10 @@ describe("downloadAndInstallUpdate", () => {
 
   test("fails when the downloaded file has no content URI", async () => {
     mockContentUri = undefined;
-    mockDownloadFileAsync.mockResolvedValue({ contentUri: undefined });
+    mockDownloadFileAsync.mockResolvedValue({
+      contentUri: undefined,
+      size: update.size,
+    });
     await expect(downloadAndInstallUpdate(update)).rejects.toThrow(
       /content URI/,
     );
@@ -104,5 +114,64 @@ describe("downloadAndInstallUpdate", () => {
       expect.anything(),
       expect.objectContaining({ idempotent: true }),
     );
+    expect(mockDownloadFileAsync).toHaveBeenCalledTimes(1);
+  });
+
+  test("retries the binary asset API through the same proxy when the APK link fails", async () => {
+    const onProgress = jest.fn();
+    mockDownloadFileAsync.mockRejectedValueOnce(new Error("timeout"));
+
+    await downloadAndInstallUpdate(update, onProgress, {
+      proxyUrl: "https://proxy.example.com/fetch?url={url}",
+    });
+
+    expect(mockDownloadFileAsync).toHaveBeenNthCalledWith(
+      1,
+      "https://proxy.example.com/fetch?url=https%3A%2F%2Fexample.com%2Fapp.apk",
+      expect.anything(),
+      expect.objectContaining({ idempotent: true }),
+    );
+    expect(mockDownloadFileAsync).toHaveBeenNthCalledWith(
+      2,
+      "https://proxy.example.com/fetch?url=https%3A%2F%2Fapi.github.com%2Frepos%2FDuzc01%2FLumafin%2Freleases%2Fassets%2F123",
+      expect.anything(),
+      expect.objectContaining({
+        idempotent: true,
+        headers: { Accept: "application/octet-stream" },
+      }),
+    );
+    expect(mockDownloadFileAsync).toHaveBeenCalledTimes(2);
+    expect(mockDelete).toHaveBeenCalledTimes(1);
+    expect(onProgress).toHaveBeenCalledWith(null);
+    expect(mockStartActivityAsync).toHaveBeenCalledTimes(1);
+  });
+
+  test("does not hand an incomplete download or a proxy error page to Android", async () => {
+    mockDownloadFileAsync.mockResolvedValue({
+      contentUri: mockContentUri,
+      size: 24,
+    });
+
+    await expect(
+      downloadAndInstallUpdate(update, undefined, {
+        proxyUrl: "https://gh-proxy.com/",
+      }),
+    ).rejects.toThrow(/APK size/);
+
+    expect(mockDownloadFileAsync).toHaveBeenCalledTimes(2);
+    expect(mockDelete).toHaveBeenCalledTimes(2);
+    expect(mockStartActivityAsync).not.toHaveBeenCalled();
+  });
+
+  test("does not retry the download when Android rejects the installer launch", async () => {
+    mockStartActivityAsync.mockRejectedValueOnce(new Error("installer"));
+
+    await expect(
+      downloadAndInstallUpdate(update, undefined, {
+        proxyUrl: "https://gh-proxy.com/",
+      }),
+    ).rejects.toThrow("installer");
+
+    expect(mockDownloadFileAsync).toHaveBeenCalledTimes(1);
   });
 });

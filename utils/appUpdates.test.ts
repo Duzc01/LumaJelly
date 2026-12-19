@@ -400,7 +400,7 @@ describe("checkForUpdate", () => {
     expect(result).toEqual({ status: "up-to-date" });
   });
 
-  test("routes release checks and APK downloads through the configured proxy", async () => {
+  test("checks releases through a proxy and keeps the original APK endpoints", async () => {
     mockedGet.mockResolvedValue({
       data: {
         tag_name: "dev-tv-snapshot",
@@ -411,6 +411,7 @@ describe("checkForUpdate", () => {
             name: "Lumafin-tv-0.56.0.apk",
             browser_download_url:
               "https://github.com/Duzc01/Lumafin/releases/download/dev-tv-snapshot/Lumafin-tv-0.56.0.apk",
+            url: "https://api.github.com/repos/Duzc01/Lumafin/releases/assets/123",
             size: 100,
           },
         ],
@@ -424,23 +425,25 @@ describe("checkForUpdate", () => {
         updateRepo: "Duzc01/Lumafin",
       },
       true,
-      { proxyUrl: "https://gh-proxy.com" },
+      { proxyUrl: "https://proxy.example.com/fetch?url={url}" },
     );
 
     expect(mockedGet).toHaveBeenCalledWith(
-      "https://gh-proxy.com/https://api.github.com/repos/Duzc01/Lumafin/releases/tags/dev-tv-snapshot",
+      "https://proxy.example.com/fetch?url=https%3A%2F%2Fapi.github.com%2Frepos%2FDuzc01%2FLumafin%2Freleases%2Ftags%2Fdev-tv-snapshot",
       expect.anything(),
     );
     expect(result).toMatchObject({
       status: "available",
       update: {
         downloadUrl:
-          "https://gh-proxy.com/https://github.com/Duzc01/Lumafin/releases/download/dev-tv-snapshot/Lumafin-tv-0.56.0.apk",
+          "https://github.com/Duzc01/Lumafin/releases/download/dev-tv-snapshot/Lumafin-tv-0.56.0.apk",
+        assetApiUrl:
+          "https://api.github.com/repos/Duzc01/Lumafin/releases/assets/123",
       },
     });
   });
 
-  test("falls back to direct GitHub API when a download-only proxy rejects api.github.com, while still proxying the APK download", async () => {
+  test("falls back to the direct GitHub API when a download-only proxy rejects metadata", async () => {
     mockedGet
       .mockRejectedValueOnce({ response: { status: 403 } })
       .mockResolvedValueOnce({
@@ -483,7 +486,7 @@ describe("checkForUpdate", () => {
       status: "available",
       update: {
         downloadUrl:
-          "https://ghfast.top/https://github.com/Duzc01/Lumafin/releases/download/dev-tv-snapshot/Lumafin-tv-0.56.0.apk",
+          "https://github.com/Duzc01/Lumafin/releases/download/dev-tv-snapshot/Lumafin-tv-0.56.0.apk",
       },
     });
   });
