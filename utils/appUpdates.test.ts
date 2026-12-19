@@ -399,4 +399,109 @@ describe("checkForUpdate", () => {
     );
     expect(result).toEqual({ status: "up-to-date" });
   });
+
+  test("routes release checks and APK downloads through the configured proxy", async () => {
+    mockedGet.mockResolvedValue({
+      data: {
+        tag_name: "dev-tv-snapshot",
+        prerelease: true,
+        body: "Developer Android TV snapshot from `3c77653` on `develop` (run [#9](https://github.com/Duzc01/Lumafin/actions/runs/2)).",
+        assets: [
+          {
+            name: "Lumafin-tv-0.56.0.apk",
+            browser_download_url:
+              "https://github.com/Duzc01/Lumafin/releases/download/dev-tv-snapshot/Lumafin-tv-0.56.0.apk",
+            size: 100,
+          },
+        ],
+      },
+    } as never);
+
+    const result = await checkForUpdate(
+      {
+        ...installed,
+        updateChannel: "developer",
+        updateRepo: "Duzc01/Lumafin",
+      },
+      true,
+      { proxyUrl: "https://gh-proxy.com" },
+    );
+
+    expect(mockedGet).toHaveBeenCalledWith(
+      "https://gh-proxy.com/https://api.github.com/repos/Duzc01/Lumafin/releases/tags/dev-tv-snapshot",
+      expect.anything(),
+    );
+    expect(result).toMatchObject({
+      status: "available",
+      update: {
+        downloadUrl:
+          "https://gh-proxy.com/https://github.com/Duzc01/Lumafin/releases/download/dev-tv-snapshot/Lumafin-tv-0.56.0.apk",
+      },
+    });
+  });
+
+  test("falls back to direct GitHub API when a download-only proxy rejects api.github.com, while still proxying the APK download", async () => {
+    mockedGet
+      .mockRejectedValueOnce({ response: { status: 403 } })
+      .mockResolvedValueOnce({
+        data: {
+          tag_name: "dev-tv-snapshot",
+          prerelease: true,
+          body: "Developer Android TV snapshot from `3c77653` on `develop` (run [#9](https://github.com/Duzc01/Lumafin/actions/runs/2)).",
+          assets: [
+            {
+              name: "Lumafin-tv-0.56.0.apk",
+              browser_download_url:
+                "https://github.com/Duzc01/Lumafin/releases/download/dev-tv-snapshot/Lumafin-tv-0.56.0.apk",
+              size: 100,
+            },
+          ],
+        },
+      } as never);
+
+    const result = await checkForUpdate(
+      {
+        ...installed,
+        updateChannel: "developer",
+        updateRepo: "Duzc01/Lumafin",
+      },
+      true,
+      { proxyUrl: "https://ghfast.top/" },
+    );
+
+    expect(mockedGet).toHaveBeenNthCalledWith(
+      1,
+      "https://ghfast.top/https://api.github.com/repos/Duzc01/Lumafin/releases/tags/dev-tv-snapshot",
+      expect.anything(),
+    );
+    expect(mockedGet).toHaveBeenNthCalledWith(
+      2,
+      "https://api.github.com/repos/Duzc01/Lumafin/releases/tags/dev-tv-snapshot",
+      expect.anything(),
+    );
+    expect(result).toMatchObject({
+      status: "available",
+      update: {
+        downloadUrl:
+          "https://ghfast.top/https://github.com/Duzc01/Lumafin/releases/download/dev-tv-snapshot/Lumafin-tv-0.56.0.apk",
+      },
+    });
+  });
+
+  test("does not silently bypass the proxy on transport errors", async () => {
+    mockedGet.mockRejectedValueOnce(new Error("ECONNREFUSED"));
+
+    await expect(
+      checkForUpdate(
+        {
+          ...installed,
+          updateChannel: "developer",
+          updateRepo: "Duzc01/Lumafin",
+        },
+        true,
+        { proxyUrl: "https://proxy.offline.example/" },
+      ),
+    ).rejects.toThrow("ECONNREFUSED");
+    expect(mockedGet).toHaveBeenCalledTimes(1);
+  });
 });

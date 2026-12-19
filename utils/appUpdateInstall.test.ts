@@ -93,4 +93,16 @@ describe("downloadAndInstallUpdate", () => {
     await expect(downloadAndInstallUpdate(update)).rejects.toThrow(/Android/);
     expect(mockDownloadFileAsync).not.toHaveBeenCalled();
   });
+
+  test("rewrites the download URL through the provided proxy", async () => {
+    await downloadAndInstallUpdate(update, undefined, {
+      proxyUrl: "https://gh-proxy.com",
+    });
+
+    expect(mockDownloadFileAsync).toHaveBeenCalledWith(
+      "https://gh-proxy.com/https://example.com/app.apk",
+      expect.anything(),
+      expect.objectContaining({ idempotent: true }),
+    );
+  });
 });

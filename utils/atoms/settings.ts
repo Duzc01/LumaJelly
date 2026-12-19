@@ -626,6 +626,9 @@ export type Settings = {
   openSubtitlesApiKey?: string;
   // TV-only: Inactivity timeout for auto-logout
   inactivityTimeout: InactivityTimeout;
+  // Optional custom reverse proxy / GitHub mirror for in-app updates
+  updateProxyEnabled: boolean;
+  updateProxyUrl?: string;
   /** Anonymous crash/error reporting via Sentry (on by default, opt-out). */
   sentryEnabled: boolean;
 };
@@ -814,6 +817,9 @@ export const defaultValues: Settings = {
   openSubtitlesEnabled: true,
   // TV-only: Inactivity timeout (disabled by default)
   inactivityTimeout: InactivityTimeout.Disabled,
+  // Optional custom proxy for in-app updates
+  updateProxyEnabled: false,
+  updateProxyUrl: "",
   // Crash reporting defaults on; the intro sheet and settings expose the opt-out
   sentryEnabled: true,
 };

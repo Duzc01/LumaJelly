@@ -52,7 +52,9 @@ export const AppUpdateItem: React.FC<ViewProps> = ({ ...props }) => {
       subtitle =
         error === "install"
           ? t("home.settings.user_info.update_install_error")
-          : t("home.settings.user_info.update_check_error");
+          : error === "invalid-proxy"
+            ? t("home.settings.user_info.update_proxy_invalid")
+            : t("home.settings.user_info.update_check_error");
       subtitleColor = "red";
       break;
   }

@@ -4,9 +4,13 @@ import { useAppUpdate } from "./useAppUpdate";
 
 const mockCheckForUpdate = jest.fn();
 const mockDownloadAndInstallUpdate = jest.fn();
+let mockSettings = {
+  updateProxyEnabled: false,
+  updateProxyUrl: "",
+};
 
 jest.mock("@/utils/appUpdates", () => ({
-  checkForUpdate: () => mockCheckForUpdate(),
+  checkForUpdate: (...args: unknown[]) => mockCheckForUpdate(...args),
   resolveUpdateSource: () => ({
     channel: "developer",
     repo: "Duzc01/Lumafin",
@@ -15,6 +19,9 @@ jest.mock("@/utils/appUpdates", () => ({
 jest.mock("@/utils/appUpdateInstall", () => ({
   downloadAndInstallUpdate: (...args: unknown[]) =>
     mockDownloadAndInstallUpdate(...args),
+}));
+jest.mock("@/utils/atoms/settings", () => ({
+  useSettings: () => ({ settings: mockSettings }),
 }));
 jest.mock("@/utils/version", () => ({
   getVersionInfo: () => ({
@@ -40,6 +47,10 @@ describe("useAppUpdate", () => {
   beforeEach(() => {
     mockCheckForUpdate.mockReset();
     mockDownloadAndInstallUpdate.mockReset();
+    mockSettings = {
+      updateProxyEnabled: false,
+      updateProxyUrl: "",
+    };
   });
 
   test("starts idle on the build's channel", async () => {
@@ -117,5 +128,68 @@ describe("useAppUpdate", () => {
     expect(result.current.status).toBe("error");
     expect(result.current.error).toBe("install");
     expect(result.current.update).toEqual(update);
+  });
+
+  test("passes the normalized proxy URL to check and install when enabled", async () => {
+    mockSettings = {
+      updateProxyEnabled: true,
+      updateProxyUrl: "https://gh-proxy.com",
+    };
+    mockCheckForUpdate.mockResolvedValue({ status: "available", update });
+    mockDownloadAndInstallUpdate.mockResolvedValue(undefined);
+
+    const { result } = await renderHook(() => useAppUpdate());
+    expect(result.current.activeProxyUrl).toBe("https://gh-proxy.com/");
+
+    await act(async () => {
+      await result.current.check();
+    });
+    expect(mockCheckForUpdate).toHaveBeenCalledWith(undefined, undefined, {
+      proxyUrl: "https://gh-proxy.com/",
+    });
+
+    await act(async () => {
+      await result.current.install();
+    });
+    expect(mockDownloadAndInstallUpdate).toHaveBeenCalledWith(
+      update,
+      expect.any(Function),
+      { proxyUrl: "https://gh-proxy.com/" },
+    );
+  });
+
+  test("reports invalid-proxy when proxy is enabled without a valid URL", async () => {
+    mockSettings = {
+      updateProxyEnabled: true,
+      updateProxyUrl: "invalid",
+    };
+    const { result } = await renderHook(() => useAppUpdate());
+
+    await act(async () => {
+      await result.current.check();
+    });
+
+    expect(result.current.status).toBe("error");
+    expect(result.current.error).toBe("invalid-proxy");
+    expect(mockCheckForUpdate).not.toHaveBeenCalled();
+  });
+
+  test("resets a stale available update when proxy settings change", async () => {
+    mockCheckForUpdate.mockResolvedValue({ status: "available", update });
+    const { result, rerender } = await renderHook(() => useAppUpdate());
+
+    await act(async () => {
+      await result.current.check();
+    });
+    expect(result.current.status).toBe("available");
+
+    mockSettings = {
+      updateProxyEnabled: true,
+      updateProxyUrl: "https://gh-proxy.com/",
+    };
+    await rerender({});
+
+    expect(result.current.status).toBe("idle");
+    expect(result.current.update).toBeNull();
   });
 });

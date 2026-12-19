@@ -10,6 +10,7 @@ import {
   UPDATE_CHECK_TIMEOUT_MS,
   type UpdateChannel,
 } from "@/constants/AppUpdates";
+import { applyUpdateProxy, normalizeUpdateProxyUrl } from "./appUpdateProxy";
 import { getVersionInfo, type VersionInfo } from "./version";
 
 export interface ReleaseAsset {
@@ -258,40 +259,97 @@ export function selectUpdate(
   };
 }
 
+function isGitHubReleasePayload(data: unknown): data is GitHubRelease {
+  return (
+    typeof data === "object" &&
+    data !== null &&
+    typeof (data as { tag_name?: unknown }).tag_name === "string"
+  );
+}
+
+function shouldFallbackFromProxiedApiError(error: unknown): boolean {
+  const maybeResponse = (error as { response?: { status?: number } } | null)
+    ?.response;
+  const status = maybeResponse?.status;
+  return (
+    status === 400 ||
+    status === 403 ||
+    status === 404 ||
+    status === 405 ||
+    status === 502
+  );
+}
+
 export async function fetchUpdateRelease(
   channel: UpdateChannel,
   repo: string,
   isTV = Platform.isTV,
   developerTag?: string,
+  proxyUrl?: string | null,
 ): Promise<GitHubRelease> {
   const path =
     channel === UPDATE_CHANNEL.Developer
       ? `releases/tags/${developerTag ?? resolveDeveloperReleaseTag(isTV)}`
       : "releases/latest";
-  const response = await axios.get<GitHubRelease>(
-    `${GITHUB_API_BASE}/repos/${repo}/${path}`,
-    {
-      headers: {
-        Accept: "application/vnd.github+json",
-        "X-GitHub-Api-Version": GITHUB_API_VERSION,
-      },
-      timeout: UPDATE_CHECK_TIMEOUT_MS,
+  const directUrl = `${GITHUB_API_BASE}/repos/${repo}/${path}`;
+  const normalizedProxy = normalizeUpdateProxyUrl(proxyUrl);
+  const requestConfig = {
+    headers: {
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": GITHUB_API_VERSION,
     },
-  );
-  return response.data;
+    timeout: UPDATE_CHECK_TIMEOUT_MS,
+  };
+
+  if (!normalizedProxy) {
+    const response = await axios.get<GitHubRelease>(directUrl, requestConfig);
+    if (!isGitHubReleasePayload(response.data)) {
+      throw new Error("Invalid GitHub release payload");
+    }
+    return response.data;
+  }
+
+  const proxiedUrl = applyUpdateProxy(directUrl, normalizedProxy);
+  try {
+    const response = await axios.get<GitHubRelease>(proxiedUrl, requestConfig);
+    if (isGitHubReleasePayload(response.data)) {
+      return response.data;
+    }
+    const fallback = await axios.get<GitHubRelease>(directUrl, requestConfig);
+    if (!isGitHubReleasePayload(fallback.data)) {
+      throw new Error("Invalid GitHub release payload");
+    }
+    return fallback.data;
+  } catch (error) {
+    if (!shouldFallbackFromProxiedApiError(error)) {
+      throw error;
+    }
+    const fallback = await axios.get<GitHubRelease>(directUrl, requestConfig);
+    if (!isGitHubReleasePayload(fallback.data)) {
+      throw new Error("Invalid GitHub release payload");
+    }
+    return fallback.data;
+  }
+}
+
+export interface CheckForUpdateOptions {
+  proxyUrl?: string | null;
 }
 
 export async function checkForUpdate(
   info: UpdateMeta = getVersionInfo(),
   isTV = Platform.isTV,
+  options?: CheckForUpdateOptions,
 ): Promise<UpdateCheckResult> {
   const { channel, repo } = resolveUpdateSource(info);
   const target = resolveUpdateTarget(info, isTV);
+  const proxyUrl = normalizeUpdateProxyUrl(options?.proxyUrl);
   const release = await fetchUpdateRelease(
     channel,
     repo,
     target.isTV,
     target.developerTag,
+    proxyUrl,
   );
   const update = selectUpdate(
     release,
@@ -304,5 +362,14 @@ export async function checkForUpdate(
     channel,
     target.isTV,
   );
-  return update ? { status: "available", update } : { status: "up-to-date" };
+  if (!update) return { status: "up-to-date" };
+  return {
+    status: "available",
+    update: proxyUrl
+      ? {
+          ...update,
+          downloadUrl: applyUpdateProxy(update.downloadUrl, proxyUrl),
+        }
+      : update,
+  };
 }

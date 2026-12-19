@@ -7,10 +7,15 @@ import {
   ANDROID_FLAG_GRANT_READ_URI_PERMISSION,
   UPDATE_APK_FILE_NAME,
 } from "@/constants/AppUpdates";
+import { applyUpdateProxy } from "./appUpdateProxy";
 import type { AppUpdateInfo } from "./appUpdates";
 
 /** Download progress as a 0..1 fraction, or null when the size is unknown. */
 export type UpdateDownloadProgress = (fraction: number | null) => void;
+
+export interface DownloadAndInstallUpdateOptions {
+  proxyUrl?: string | null;
+}
 
 /**
  * Downloads the release APK into the cache and hands its FileProvider content
@@ -20,27 +25,27 @@ export type UpdateDownloadProgress = (fraction: number | null) => void;
 export async function downloadAndInstallUpdate(
   update: AppUpdateInfo,
   onProgress?: UpdateDownloadProgress,
+  options?: DownloadAndInstallUpdateOptions,
 ): Promise<void> {
   if (Platform.OS !== "android") {
     throw new Error("In-app APK installation is only supported on Android");
   }
   const destination = new File(Paths.cache, UPDATE_APK_FILE_NAME);
-  const downloaded = await File.downloadFileAsync(
-    update.downloadUrl,
-    destination,
-    {
-      idempotent: true,
-      onProgress: onProgress
-        ? ({ bytesWritten, totalBytes }) => {
-            onProgress(
-              totalBytes > 0
-                ? Math.min(1, Math.max(0, bytesWritten / totalBytes))
-                : null,
-            );
-          }
-        : undefined,
-    },
-  );
+  const downloadUrl = options?.proxyUrl
+    ? applyUpdateProxy(update.downloadUrl, options.proxyUrl)
+    : update.downloadUrl;
+  const downloaded = await File.downloadFileAsync(downloadUrl, destination, {
+    idempotent: true,
+    onProgress: onProgress
+      ? ({ bytesWritten, totalBytes }) => {
+          onProgress(
+            totalBytes > 0
+              ? Math.min(1, Math.max(0, bytesWritten / totalBytes))
+              : null,
+          );
+        }
+      : undefined,
+  });
   if (!downloaded.contentUri) {
     throw new Error("Downloaded APK has no content URI");
   }

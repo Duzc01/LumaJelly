@@ -5,6 +5,7 @@ import {
   Pressable,
   TextInput,
   type TextInputInstance,
+  type TextInputProps,
 } from "react-native";
 import { Text } from "@/components/common/Text";
 import { useScaledTVTypography } from "@/constants/TVTypography";
@@ -17,6 +18,9 @@ export interface TVSettingsTextInputProps {
   placeholder?: string;
   onChangeText: (text: string) => void;
   onBlur?: () => void;
+  onSubmitEditing?: () => void;
+  keyboardType?: TextInputProps["keyboardType"];
+  returnKeyType?: TextInputProps["returnKeyType"];
   secureTextEntry?: boolean;
   disabled?: boolean;
   /** Locked by the Streamyfin plugin; dims the row and says so. */
@@ -29,6 +33,9 @@ export const TVSettingsTextInput: React.FC<TVSettingsTextInputProps> = ({
   placeholder,
   onChangeText,
   onBlur,
+  onSubmitEditing,
+  keyboardType,
+  returnKeyType,
   secureTextEntry,
   disabled,
   disabledByAdmin,
@@ -95,6 +102,9 @@ export const TVSettingsTextInput: React.FC<TVSettingsTextInputProps> = ({
           placeholderTextColor='#6B7280'
           onChangeText={onChangeText}
           onBlur={handleInputBlur}
+          onSubmitEditing={onSubmitEditing}
+          keyboardType={keyboardType}
+          returnKeyType={returnKeyType}
           secureTextEntry={secureTextEntry}
           autoCapitalize='none'
           autoCorrect={false}

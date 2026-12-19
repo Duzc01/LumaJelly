@@ -239,7 +239,13 @@
         "update_downloading": "Downloading update…",
         "update_downloading_progress": "Downloading update… {{progress}}%",
         "update_check_error": "Could not check for updates",
-        "update_install_error": "Download or install failed"
+        "update_install_error": "Download or install failed",
+        "update_proxy_enabled": "Use update proxy",
+        "update_proxy_url": "Update proxy URL",
+        "update_proxy_url_placeholder": "https://gh-proxy.com/",
+        "update_proxy_url_hint": "GitHub proxy prefix (e.g. https://gh-proxy.com/) or template with {url}. Used for checking and downloading updates.",
+        "update_proxy_invalid": "Invalid proxy URL",
+        "update_proxy_active": "Via proxy"
       },
       "quick_connect": {
         "quick_connect_title": "Quick Connect",

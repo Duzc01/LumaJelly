@@ -240,7 +240,13 @@
         "update_downloading": "正在下载更新…",
         "update_downloading_progress": "正在下载更新… {{progress}}%",
         "update_check_error": "检查更新失败",
-        "update_install_error": "下载或安装失败"
+        "update_install_error": "下载或安装失败",
+        "update_proxy_enabled": "使用代理更新",
+        "update_proxy_url": "自定义代理地址",
+        "update_proxy_url_placeholder": "https://gh-proxy.com/",
+        "update_proxy_url_hint": "支持 GitHub 加速前缀（如 https://gh-proxy.com/）或含 {url} 占位符的代理地址，检查更新和下载安装包均会走此代理。",
+        "update_proxy_invalid": "代理地址格式无效",
+        "update_proxy_active": "已启用代理"
       },
       "quick_connect": {
         "quick_connect_title": "快速连接",
