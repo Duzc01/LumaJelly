@@ -22,18 +22,27 @@ struct TVSubtitleSearchPanel: View {
 	@FocusState private var focusedElement: PanelFocus?
 
 	var body: some View {
-		ZStack {
-			// Unlike the shelf, this is a modal moment: dim the video fully so
-			// the panel reads as the only interactive surface.
-			Color.black.opacity(0.6).ignoresSafeArea()
-			VStack(spacing: 28) {
+		ZStack(alignment: .trailing) {
+			Color.clear.ignoresSafeArea()
+			VStack(spacing: 24) {
 				header
+				Divider()
+					.overlay(.white.opacity(0.1))
 				content
 					.frame(maxWidth: .infinity, maxHeight: .infinity)
 			}
-			.padding(44)
-			.frame(width: 1100, height: 800)
-			.glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24))
+			.padding(32)
+			.frame(width: 640)
+			.frame(maxHeight: .infinity)
+			.background(
+				RoundedRectangle(cornerRadius: 24)
+					.fill(Color(red: 22 / 255, green: 27 / 255, blue: 35 / 255).opacity(0.95))
+			)
+			.overlay {
+				RoundedRectangle(cornerRadius: 24)
+					.stroke(.white.opacity(0.14), lineWidth: 1)
+			}
+			.padding(28)
 		}
 		// Backup for the VC's always-live Menu recognizer (same pattern as
 		// the episode shelf) — whichever fires, closing twice is harmless.

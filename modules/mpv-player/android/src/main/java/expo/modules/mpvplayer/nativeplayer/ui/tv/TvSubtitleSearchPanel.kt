@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -84,15 +85,19 @@ fun TvSubtitleSearchPanel(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.7f)),
-        contentAlignment = Alignment.Center
+            .padding(
+                top = TvMetrics.PANEL_EDGE_PADDING,
+                end = TvMetrics.PANEL_EDGE_PADDING,
+                bottom = TvMetrics.PANEL_EDGE_PADDING
+            ),
+        contentAlignment = Alignment.CenterEnd
     ) {
         Column(
             modifier = Modifier
-                .size(width = 960.dp, height = 640.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xFF1A1A1A))
-                .padding(32.dp)
+                .width(520.dp)
+                .fillMaxHeight()
+                .tvGlass(RoundedCornerShape(TvMetrics.RADIUS_PANEL), strong = true)
+                .padding(24.dp)
         ) {
             // Header
             Row(
@@ -102,8 +107,8 @@ fun TvSubtitleSearchPanel(
             ) {
                 Text(
                     text = viewModel.str("searchSubtitles", "Search Subtitles"),
-                    color = Color.White,
-                    fontSize = 24.sp,
+                    color = TvPalette.OnSurface,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.Bold
                 )
 

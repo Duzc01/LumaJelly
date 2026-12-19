@@ -668,6 +668,7 @@ describe("Controls, moving to the next episode", () => {
     });
 
     test("TV Controls exposes Episodes, Chapters, Speed, Audio tools, and More options", async () => {
+      mockOffline = false;
       const { Wrapper } = createPerfWrapper((seeded) => {
         seeded.set(settingsAtom, { autoPlayNextEpisode: true });
       });
@@ -720,10 +721,14 @@ describe("Controls, moving to the next episode", () => {
           onAudioDelayChange={onAudioDelayChange}
           monoAudioEnabled={false}
           onToggleMonoAudio={onToggleMonoAudio}
+          onBitrateChange={() => {}}
         />,
         { wrapper: Wrapper },
       );
 
+      expect(screen.getByTestId("tv-controls-back")).toBeTruthy();
+      expect(screen.getByTestId("tv-controls-zoom")).toBeTruthy();
+      expect(screen.getByTestId("tv-controls-quality")).toBeTruthy();
       expect(screen.getByTestId("tv-controls-episodes")).toBeTruthy();
       expect(screen.getByTestId("tv-controls-chapters")).toBeTruthy();
       expect(screen.getByTestId("tv-controls-audio")).toBeTruthy();

@@ -2,6 +2,7 @@ package expo.modules.mpvplayer.nativeplayer.ui.tv
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -114,6 +116,14 @@ internal fun TvSkipIntroOutroMenu(viewModel: PlayerViewModel) {
         }
 
         item {
+            HorizontalDivider(
+                thickness = 0.75.dp,
+                color = TvPalette.Divider,
+                modifier = Modifier.padding(vertical = 4.dp)
+            )
+        }
+
+        item {
             TvMenuRow(
                 label = viewModel.str("skipOutro", "Skip Outro"),
                 selected = config.skipOutro,
@@ -136,29 +146,41 @@ internal fun TvSkipIntroOutroMenu(viewModel: PlayerViewModel) {
         }
 
         item {
+            HorizontalDivider(
+                thickness = 0.75.dp,
+                color = TvPalette.Divider,
+                modifier = Modifier.padding(vertical = 4.dp)
+            )
+        }
+
+        item {
             Text(
                 text = viewModel.str("skipMode", "Skip mode"),
                 color = TvPalette.OnSurfaceDim,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 2.dp)
+                modifier = Modifier.padding(start = 8.dp, top = 2.dp, bottom = 2.dp)
             )
         }
 
         item {
-            TvMenuRow(
-                label = viewModel.str("skipModeButton", "Show skip button"),
-                selected = config.skipMode != "auto",
-                onClick = { patch { skipMode = "ask" } }
-            )
-        }
-
-        item {
-            TvMenuRow(
-                label = viewModel.str("skipModeAuto", "Auto skip"),
-                selected = config.skipMode == "auto",
-                onClick = { patch { skipMode = "auto" } }
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TvSkipChipButton(
+                    label = viewModel.str("skipModeButton", "Show skip button"),
+                    selected = config.skipMode != "auto",
+                    onClick = { patch { skipMode = "ask" } },
+                    modifier = Modifier.weight(1f)
+                )
+                TvSkipChipButton(
+                    label = viewModel.str("skipModeAuto", "Auto skip"),
+                    selected = config.skipMode == "auto",
+                    onClick = { patch { skipMode = "auto" } },
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
 
         if (hasCustomConfig) {
@@ -188,6 +210,7 @@ private fun TvSkipTimeCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(TvPalette.RowFill)
+            .border(1.dp, TvPalette.Divider, RoundedCornerShape(14.dp))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -237,6 +260,7 @@ private fun TvSkipTimeCard(
 private fun TvSkipChipButton(
     label: String,
     onClick: () -> Unit,
+    selected: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Button(
@@ -244,14 +268,17 @@ private fun TvSkipChipButton(
         modifier = modifier,
         shape = ButtonDefaults.shape(shape = RoundedCornerShape(10.dp)),
         colors = ButtonDefaults.colors(
-            containerColor = Color.White.copy(alpha = 0.08f),
+            containerColor = if (selected) TvPalette.RowSelected else Color.White.copy(alpha = 0.06f),
             contentColor = TvPalette.OnSurface,
             focusedContainerColor = TvPalette.FocusFill,
             focusedContentColor = TvPalette.OnFocus
         ),
         border = ButtonDefaults.border(
             border = Border(
-                border = BorderStroke(1.dp, TvPalette.Hairline),
+                border = BorderStroke(
+                    1.dp,
+                    if (selected) Color.White.copy(alpha = 0.45f) else TvPalette.Hairline
+                ),
                 shape = RoundedCornerShape(10.dp)
             ),
             focusedBorder = Border(

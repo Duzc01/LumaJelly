@@ -23,6 +23,7 @@ import { Text } from "@/components/common/Text";
 import { Loader } from "@/components/Loader";
 import { TVPosterCard } from "@/components/tv/TVPosterCard";
 import { TVTabButton } from "@/components/tv/TVTabButton";
+import { PLAYER_THEME } from "@/components/video-player/controls/constants";
 import { HillsTheme } from "@/constants/Colors";
 import { useScaledTVSizes } from "@/constants/TVSizes";
 import { useScaledTVTypography } from "@/constants/TVTypography";
@@ -45,7 +46,6 @@ interface TVEpisodeShelfOverlayProps {
   onSelectEpisode: (episode: BaseItemDto) => void;
 }
 
-const HORIZONTAL_PADDING = scaleSize(48);
 const CARD_GAP = scaleSize(24);
 
 export const TVEpisodeShelfOverlay: React.FC<TVEpisodeShelfOverlayProps> = ({
@@ -185,25 +185,29 @@ export const TVEpisodeShelfOverlay: React.FC<TVEpisodeShelfOverlayProps> = ({
   );
 
   return (
-    <View style={styles.backdrop} testID='tv-episode-shelf-overlay'>
+    <View
+      style={[
+        styles.backdrop,
+        {
+          paddingLeft: Math.max(insets.left, scaleSize(32)),
+          paddingRight: Math.max(insets.right, scaleSize(32)),
+          paddingBottom: Math.max(insets.bottom, scaleSize(24)),
+        },
+      ]}
+      pointerEvents='box-none'
+      testID='tv-episode-shelf-overlay'
+    >
       <TVFocusGuideView
         autoFocus
         trapFocusUp
         trapFocusDown
         trapFocusLeft
         trapFocusRight
-        style={[
-          styles.sheet,
-          {
-            paddingBottom: Math.max(insets.bottom, scaleSize(36)),
-            paddingLeft: Math.max(insets.left, HORIZONTAL_PADDING),
-            paddingRight: Math.max(insets.right, HORIZONTAL_PADDING),
-          },
-        ]}
+        style={styles.sheet}
       >
         <View style={styles.headerRow}>
           <Text
-            style={[styles.title, { fontSize: typography.heading }]}
+            style={[styles.title, { fontSize: typography.title }]}
             numberOfLines={1}
           >
             {t("common.episodes")}
@@ -313,20 +317,19 @@ export const TVEpisodeShelfOverlay: React.FC<TVEpisodeShelfOverlayProps> = ({
 const styles = StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0, 0, 0, 0.62)",
+    backgroundColor: "transparent",
     justifyContent: "flex-end",
     zIndex: 40,
   },
   sheet: {
-    backgroundColor: "rgba(18, 19, 23, 0.94)",
-    borderTopLeftRadius: scaleSize(24),
-    borderTopRightRadius: scaleSize(24),
-    borderTopWidth: 1,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: HillsTheme.border,
-    paddingTop: scaleSize(28),
-    gap: scaleSize(20),
+    backgroundColor: PLAYER_THEME.POPOVER_SURFACE,
+    borderRadius: scaleSize(20),
+    borderWidth: 1,
+    borderColor: PLAYER_THEME.BORDER,
+    paddingHorizontal: scaleSize(28),
+    paddingTop: scaleSize(22),
+    paddingBottom: scaleSize(18),
+    gap: scaleSize(16),
   },
   headerRow: {
     flexDirection: "row",
@@ -334,7 +337,7 @@ const styles = StyleSheet.create({
     gap: scaleSize(20),
   },
   title: {
-    color: HillsTheme.textPrimary,
+    color: PLAYER_THEME.TEXT_PRIMARY,
     fontWeight: "700",
   },
   seasonTabs: {
@@ -345,12 +348,12 @@ const styles = StyleSheet.create({
     gap: scaleSize(12),
   },
   closeButton: {
-    width: scaleSize(52),
-    height: scaleSize(52),
-    borderRadius: scaleSize(26),
-    backgroundColor: HillsTheme.surface,
+    width: scaleSize(44),
+    height: scaleSize(44),
+    borderRadius: scaleSize(22),
+    backgroundColor: PLAYER_THEME.SURFACE,
     borderWidth: 1,
-    borderColor: HillsTheme.border,
+    borderColor: PLAYER_THEME.BORDER,
     alignItems: "center",
     justifyContent: "center",
   },

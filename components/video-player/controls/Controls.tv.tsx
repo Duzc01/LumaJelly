@@ -2,6 +2,7 @@ import type {
   BaseItemDto,
   MediaSourceInfo,
 } from "@jellyfin/sdk/lib/generated-client";
+import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams } from "expo-router";
 import { useAtomValue } from "jotai";
 import {
@@ -57,10 +58,15 @@ import { useSettings } from "@/utils/atoms/settings";
 import type { TVOptionItem } from "@/utils/atoms/tvOptionModal";
 import {
   type BitrateRequest,
+  formatBitrate,
   parseBitrateParam,
   playerQualityOptions,
 } from "@/utils/bitrate";
-import { formatChapterTime, sortedChapters } from "@/utils/chapters";
+import {
+  chapterNameAt,
+  formatChapterTime,
+  sortedChapters,
+} from "@/utils/chapters";
 import { resolveStartTicks } from "@/utils/directPlayer/sessionPosition";
 import { episodeSubtitle } from "@/utils/episodeLabel";
 import {
@@ -71,6 +77,7 @@ import { isLiveTvItem } from "@/utils/jellyfin/media/isLiveTvItem";
 import { getPlayingRunTimeTicks } from "@/utils/jellyfin/mediaSourceVersion";
 import { streamLanguageName } from "@/utils/jellyfin/trackLabel";
 import { requestTVFocus } from "@/utils/requestTVFocus";
+import { scaleSize } from "@/utils/scaleSize";
 import { useSegments } from "@/utils/segments";
 import {
   mergeSegmentsWithManualSkip,
@@ -83,8 +90,13 @@ import {
   buildSubtitleMenu,
   type TrackMenuRow,
 } from "@/utils/subtitles/trackMenu";
-import { formatTimeString, msToTicks, ticksToMs } from "@/utils/time";
-import { CONTROLS_CONSTANTS, SPEED_PRESETS } from "./constants";
+import {
+  formatPlayerTimestamp,
+  formatTimeString,
+  msToTicks,
+  ticksToMs,
+} from "@/utils/time";
+import { CONTROLS_CONSTANTS, PLAYER_THEME, SPEED_PRESETS } from "./constants";
 import { useVideoContext } from "./contexts/VideoContext";
 import { useChapterNavigation } from "./hooks/useChapterNavigation";
 import { useRemoteControl } from "./hooks/useRemoteControl";
@@ -161,6 +173,27 @@ const TV_SEEKBAR_HEIGHT = 14;
 const TV_AUTO_HIDE_TIMEOUT = 5000;
 const AUDIO_SYNC_OFFSETS = [-5, -2, -1, -0.5, -0.25, 0, 0.25, 0.5, 1, 2, 5];
 const VOLUME_BOOST_PRESETS = [100, 125, 150, 175, 200];
+
+const formatTvClock = () =>
+  new Date().toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+
+const formatTvThroughput = (
+  info?: TechnicalInfo | null,
+  fallbackBitrate?: number | null,
+): string | null => {
+  if (info?.cacheSpeed && info.cacheSpeed > 0) {
+    const mbPerSec = info.cacheSpeed / (1024 * 1024);
+    return mbPerSec >= 1
+      ? `${mbPerSec.toFixed(1)} MB/s`
+      : `${Math.round(info.cacheSpeed / 1024)} KB/s`;
+  }
+  const bitrate = info?.videoBitrate || fallbackBitrate || 0;
+  return bitrate > 0 ? formatBitrate(bitrate) : null;
+};
 
 // Trickplay bubble positioning constants
 const TV_TRICKPLAY_SCALE = 1.8;
@@ -365,6 +398,48 @@ export const Controls: FC<Props> = ({
   const [showEpisodeShelf, setShowEpisodeShelf] = useState(false);
   const [showSkipIntroOutro, setShowSkipIntroOutro] = useState(false);
   const hasActiveOverlay = showEpisodeShelf || showSkipIntroOutro;
+  const [clockText, setClockText] = useState(formatTvClock);
+  const [throughputText, setThroughputText] = useState<string | null>(() =>
+    formatTvThroughput(null, mediaSource?.Bitrate),
+  );
+
+  useEffect(() => {
+    if (!showControls) return;
+    setClockText(formatTvClock());
+    const timer = setInterval(() => {
+      setClockText(formatTvClock());
+    }, 15_000);
+    return () => clearInterval(timer);
+  }, [showControls]);
+
+  useEffect(() => {
+    if (!showControls) return;
+    let cancelled = false;
+    const updateThroughput = async () => {
+      if (getTechnicalInfo) {
+        try {
+          const info = await getTechnicalInfo();
+          if (!cancelled) {
+            setThroughputText(formatTvThroughput(info, mediaSource?.Bitrate));
+          }
+          return;
+        } catch {
+          // Fallback to mediaSource bitrate below.
+        }
+      }
+      if (!cancelled) {
+        setThroughputText(formatTvThroughput(null, mediaSource?.Bitrate));
+      }
+    };
+    void updateThroughput();
+    const timer = setInterval(() => {
+      void updateThroughput();
+    }, 2_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [showControls, getTechnicalInfo, mediaSource?.Bitrate]);
 
   // Track if play button should have focus (when showing controls via up/down D-pad)
   const [focusPlayButton, setFocusPlayButton] = useState(false);
@@ -487,7 +562,8 @@ export const Controls: FC<Props> = ({
   const max = useSharedValue(maxMs);
 
   const controlsOpacity = useSharedValue(showControls ? 1 : 0);
-  const bottomTranslateY = useSharedValue(showControls ? 0 : 50);
+  const topTranslateY = useSharedValue(showControls ? 0 : -18);
+  const bottomTranslateY = useSharedValue(showControls ? 0 : 24);
 
   useEffect(() => {
     prefetchAllTrickplayImages();
@@ -500,7 +576,8 @@ export const Controls: FC<Props> = ({
     };
 
     controlsOpacity.value = withTiming(showControls ? 1 : 0, animationConfig);
-    bottomTranslateY.value = withTiming(showControls ? 0 : 30, animationConfig);
+    topTranslateY.value = withTiming(showControls ? 0 : -18, animationConfig);
+    bottomTranslateY.value = withTiming(showControls ? 0 : 24, animationConfig);
 
     // Hide minimal seek bar immediately when normal controls show
     if (showControls) {
@@ -510,11 +587,16 @@ export const Controls: FC<Props> = ({
         minimalSeekBarTimeoutRef.current = null;
       }
     }
-  }, [showControls, controlsOpacity, bottomTranslateY]);
+  }, [showControls, controlsOpacity, topTranslateY, bottomTranslateY]);
 
   // Overlay only fades, no slide
   const overlayAnimatedStyle = useAnimatedStyle(() => ({
     opacity: controlsOpacity.value,
+  }));
+
+  const topAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: controlsOpacity.value,
+    transform: [{ translateY: topTranslateY.value }],
   }));
 
   // Bottom controls fade and slide up
@@ -1459,6 +1541,34 @@ export const Controls: FC<Props> = ({
     setLastOpenedModal(null);
   }, [setShowControls]);
 
+  const handleMenuPress = useCallback(() => {
+    if (showEpisodeShelf) {
+      setShowEpisodeShelf(false);
+      setShowControls(true);
+      controlsInteractionRef.current();
+      return;
+    }
+    if (showSkipIntroOutro) {
+      setShowSkipIntroOutro(false);
+      setShowControls(true);
+      controlsInteractionRef.current();
+      return;
+    }
+    if (showControls) {
+      hideControls();
+      return;
+    }
+    setFocusPlayButton(true);
+    setShowControls(true);
+    controlsInteractionRef.current();
+  }, [
+    showEpisodeShelf,
+    showSkipIntroOutro,
+    showControls,
+    hideControls,
+    setShowControls,
+  ]);
+
   // When controls hide (and no skip/countdown overlay is visible), move focus
   // to the invisible overlay so hidden buttons can't receive select events.
   // The control buttons are also made non-focusable while hidden (focusable=
@@ -1560,6 +1670,7 @@ export const Controls: FC<Props> = ({
     onLongSeekRightStart: handleDpadLongSeekForward,
     onLongSeekStop: stopContinuousSeeking,
     onVerticalDpad: handleVerticalDpad,
+    onMenuPress: handleMenuPress,
     onHideControls: hideControls,
     onBack: handleBack,
     onWillExit: handleWillExit,
@@ -1734,13 +1845,44 @@ export const Controls: FC<Props> = ({
   const topOverlayFocusTarget = skipSegmentRef ?? nextEpisodeRef;
   const controlsFocusable = showControls && !hasActiveOverlay;
   const hasSeriesEpisodes = Boolean(item.Type === "Episode" && item.SeriesId);
+  const currentChapterName = useMemo(
+    () => chapterNameAt(currentTime, item.Chapters),
+    [item.Chapters, currentTime],
+  );
+  const horizontalEdge = Math.max(insets.left, insets.right, scaleSize(44));
+  const playMethodBadge =
+    playMethod === "Transcode" ? "TC" : playMethod ? "HW+" : null;
+  const subtitleMeta =
+    item?.Type === "Episode"
+      ? episodeSubtitle(t, item)
+      : item?.Type === "Movie" && item?.ProductionYear
+        ? String(item.ProductionYear)
+        : undefined;
+  const metadataLine = [item?.Name, subtitleMeta, currentChapterName]
+    .filter(Boolean)
+    .join(" · ");
+  const hasTopRightActions = Boolean(
+    onZoomToggle ||
+      (onBitrateChange && !offline && !isLiveTV) ||
+      hasMoreMenuItems,
+  );
 
   return (
     <View style={styles.controlsContainer} pointerEvents='box-none'>
       <Animated.View
-        style={[styles.darkOverlay, overlayAnimatedStyle]}
+        style={[styles.scrimsLayer, overlayAnimatedStyle]}
         pointerEvents='none'
-      />
+      >
+        <LinearGradient
+          colors={[PLAYER_THEME.SCRIM_TOP, "transparent"]}
+          style={styles.topScrim}
+        />
+        <View style={styles.scrimSpacer} />
+        <LinearGradient
+          colors={["transparent", PLAYER_THEME.SCRIM_BOTTOM]}
+          style={styles.bottomScrim}
+        />
+      </Animated.View>
 
       {/* Invisible overlay that steals focus when controls are hidden.
           Prevents hidden control buttons from receiving select/enter events
@@ -1932,6 +2074,116 @@ export const Controls: FC<Props> = ({
       </Animated.View>
 
       <Animated.View
+        style={[
+          styles.topContainer,
+          topAnimatedStyle,
+          {
+            paddingTop: Math.max(insets.top, scaleSize(22)),
+            paddingLeft: horizontalEdge,
+            paddingRight: horizontalEdge,
+          },
+        ]}
+        pointerEvents={controlsFocusable ? "auto" : "none"}
+      >
+        <View style={styles.topStatusRow}>
+          <Text style={[styles.clockText, { fontSize: typography.callout }]}>
+            {clockText}
+          </Text>
+          <View style={styles.topStatusRight}>
+            {playMethodBadge && (
+              <Text
+                style={[
+                  styles.statusBadgeText,
+                  { fontSize: typography.callout },
+                ]}
+              >
+                {playMethodBadge}
+              </Text>
+            )}
+            {throughputText && (
+              <Text
+                style={[
+                  styles.statusMetaText,
+                  { fontSize: typography.callout },
+                ]}
+              >
+                {throughputText}
+              </Text>
+            )}
+          </View>
+        </View>
+
+        <View style={styles.topActionsRow}>
+          <TVControlButton
+            icon='arrow-back'
+            onPress={handleBack}
+            size={24}
+            focusable={controlsFocusable}
+            accessibilityLabel={t("common.close")}
+            testID='tv-controls-back'
+          />
+
+          <View style={styles.controlButtonsSpacer} />
+
+          {hasTopRightActions && (
+            <View style={styles.hillsPillGroup}>
+              {onZoomToggle && (
+                <TVControlButton
+                  icon='scan-outline'
+                  variant='pill'
+                  onPress={() => {
+                    onZoomToggle();
+                    controlsInteractionRef.current();
+                  }}
+                  active={isZoomedToFill}
+                  focusable={controlsFocusable}
+                  accessibilityLabel={t("player.zoom_to_fill")}
+                  testID='tv-controls-zoom'
+                  size={22}
+                />
+              )}
+
+              {onBitrateChange && !offline && !isLiveTV && (
+                <TVControlButton
+                  icon='speedometer'
+                  variant='pill'
+                  onPress={handleOpenQualitySheet}
+                  focusable={controlsFocusable}
+                  hasTVPreferredFocus={
+                    !isCountdownActive && lastOpenedModal === "quality"
+                  }
+                  accessibilityLabel={t("item_card.quality")}
+                  testID='tv-controls-quality'
+                  size={22}
+                />
+              )}
+
+              {hasMoreMenuItems && (
+                <TVControlButton
+                  icon='ellipsis-vertical'
+                  variant='pill'
+                  onPress={handleOpenMoreSheet}
+                  active={Boolean(
+                    skipIntroOutroBadge ||
+                      sleepTimerMinutes !== null ||
+                      isZoomedToFill ||
+                      showTechnicalInfo,
+                  )}
+                  focusable={controlsFocusable}
+                  hasTVPreferredFocus={
+                    !isCountdownActive && lastOpenedModal === "more"
+                  }
+                  accessibilityLabel={t("player.menu.playback_options")}
+                  testID='tv-controls-more'
+                  size={22}
+                />
+              )}
+            </View>
+          )}
+        </View>
+      </Animated.View>
+
+      <Animated.View
         style={[styles.bottomContainer, bottomAnimatedStyle]}
         pointerEvents={controlsFocusable ? "auto" : "none"}
       >
@@ -1939,26 +2191,20 @@ export const Controls: FC<Props> = ({
           style={[
             styles.bottomInner,
             {
-              paddingRight: Math.max(insets.right, 48),
-              paddingLeft: Math.max(insets.left, 48),
-              paddingBottom: Math.max(insets.bottom, 24),
+              paddingRight: horizontalEdge,
+              paddingLeft: horizontalEdge,
+              paddingBottom: Math.max(insets.bottom, scaleSize(24)),
             },
           ]}
           onTouchStart={handleControlsInteraction}
         >
-          <View style={styles.metadataContainer}>
-            {item?.Type === "Episode" && (
-              <Text
-                style={[styles.subtitleText, { fontSize: typography.body }]}
-              >
-                {episodeSubtitle(t, item)}
-              </Text>
-            )}
+          <View style={styles.metadataHeaderRow}>
             <View style={styles.titleRow}>
               <Text
-                style={[styles.titleText, { fontSize: typography.heading }]}
+                style={[styles.titleText, { fontSize: typography.body }]}
+                numberOfLines={1}
               >
-                {item?.Name}
+                {metadataLine}
               </Text>
               {isLiveTV && (
                 <View style={styles.liveBadge}>
@@ -1973,188 +2219,22 @@ export const Controls: FC<Props> = ({
                 </View>
               )}
             </View>
-            {item?.Type === "Movie" && (
-              <Text
-                style={[styles.subtitleText, { fontSize: typography.body }]}
-              >
-                {item?.ProductionYear}
-              </Text>
-            )}
-          </View>
-
-          {/* Upward: control buttons → visible skip segment or next episode card */}
-          {topOverlayFocusTarget && (
-            <TVFocusGuideView
-              destinations={[topOverlayFocusTarget]}
-              style={styles.focusGuide}
-            />
-          )}
-
-          <View style={styles.controlButtonsRow}>
-            <TVControlButton
-              icon='play-skip-back'
-              onPress={handlePreviousItem}
-              disabled={!previousItem}
-              size={28}
-              focusable={controlsFocusable}
-            />
-            {hasChapters && (
-              <TVControlButton
-                icon='play-back'
-                onPress={goToPreviousChapter}
-                disabled={!hasPreviousChapter}
-                size={24}
-                focusable={controlsFocusable}
-              />
-            )}
-            <TVControlButton
-              icon={isPlaying ? "pause" : "play"}
-              onPress={handlePlayPauseButton}
-              size={36}
-              refSetter={setPlayButtonRef}
-              focusable={controlsFocusable}
-              hasTVPreferredFocus={
-                !isCountdownActive &&
-                focusPlayButton &&
-                lastOpenedModal === null
-              }
-            />
-            {hasChapters && (
-              <TVControlButton
-                icon='play-forward'
-                onPress={goToNextChapter}
-                disabled={!hasNextChapter}
-                size={24}
-                focusable={controlsFocusable}
-              />
-            )}
-            <TVControlButton
-              icon='play-skip-forward'
-              onPress={handleNextItemButton}
-              disabled={!nextItem}
-              size={28}
-              focusable={controlsFocusable}
-            />
-
-            {/* Grouped with the transport controls rather than the track
-                selectors: it acts on playback, and the audio-track button on
-                the right already uses a speaker icon. On TV the device volume
-                belongs to the display or the AV receiver over CEC, so the app
-                cannot see it — this mutes the player itself, which is also
-                what drives the automatic subtitles. */}
-            {onToggleMute && (
-              <TVControlButton
-                icon={isMuted ? "volume-off" : "volume-medium"}
-                onPress={handleToggleMuteButton}
-                size={28}
-                focusable={controlsFocusable}
-              />
-            )}
-
-            <View style={styles.controlButtonsSpacer} />
-
-            {hasSeriesEpisodes && (
-              <TVControlButton
-                icon='albums-outline'
-                onPress={handleOpenEpisodesOverlay}
-                focusable={controlsFocusable}
-                hasTVPreferredFocus={
-                  !isCountdownActive && lastOpenedModal === "episodes"
-                }
-                accessibilityLabel={t("common.episodes")}
-                testID='tv-controls-episodes'
-                size={24}
-              />
-            )}
-
-            {hasChapters && (
-              <TVControlButton
-                icon='list-outline'
-                onPress={handleOpenChaptersSheet}
-                focusable={controlsFocusable}
-                hasTVPreferredFocus={
-                  !isCountdownActive && lastOpenedModal === "chapters"
-                }
-                accessibilityLabel={t("chapters.title")}
-                testID='tv-controls-chapters'
-                size={24}
-              />
-            )}
-
-            {onBitrateChange && !offline && !isLiveTV && (
-              <TVControlButton
-                icon='speedometer'
-                onPress={handleOpenQualitySheet}
-                focusable={controlsFocusable}
-                hasTVPreferredFocus={
-                  !isCountdownActive && lastOpenedModal === "quality"
-                }
-                accessibilityLabel={t("item_card.quality")}
-                testID='tv-controls-quality'
-                size={24}
-              />
-            )}
-
-            {(audioOptions.length > 0 || hasAudioTools) && (
-              <TVControlButton
-                icon='volume-high'
-                onPress={handleOpenAudioSheet}
-                focusable={controlsFocusable}
-                hasTVPreferredFocus={
-                  !isCountdownActive && lastOpenedModal === "audio"
-                }
-                accessibilityLabel={t("item_card.audio")}
-                testID='tv-controls-audio'
-                size={24}
-              />
-            )}
-
-            <TVControlButton
-              icon='text'
-              onPress={handleOpenSubtitleSheet}
-              focusable={controlsFocusable}
-              hasTVPreferredFocus={
-                !isCountdownActive && lastOpenedModal === "subtitle"
-              }
-              accessibilityLabel={t("player.menu.subtitles")}
-              testID='tv-controls-subtitles'
-              size={24}
-            />
-
-            {setPlaybackSpeed && (
-              <TVControlButton
-                icon='timer-outline'
-                onPress={handleOpenSpeedSheet}
-                active={Math.abs(playbackSpeed - 1) >= 0.01}
-                focusable={controlsFocusable}
-                hasTVPreferredFocus={
-                  !isCountdownActive && lastOpenedModal === "speed"
-                }
-                accessibilityLabel={t("playback_speed.title")}
-                testID='tv-controls-speed'
-                size={24}
-              />
-            )}
-
-            {hasMoreMenuItems && (
-              <TVControlButton
-                icon='ellipsis-horizontal'
-                onPress={handleOpenMoreSheet}
-                active={Boolean(
-                  skipIntroOutroBadge ||
-                    sleepTimerMinutes !== null ||
-                    isZoomedToFill ||
-                    showTechnicalInfo,
-                )}
-                focusable={controlsFocusable}
-                hasTVPreferredFocus={
-                  !isCountdownActive && lastOpenedModal === "more"
-                }
-                accessibilityLabel={t("player.menu.playback_options")}
-                testID='tv-controls-more'
-                size={24}
-              />
-            )}
+            <View style={styles.metadataRight}>
+              {sleepTimerRemainingMinutes !== null && (
+                <Text
+                  style={[styles.endsAtText, { fontSize: typography.callout }]}
+                >
+                  {`${sleepTimerRemainingMinutes}m`}
+                </Text>
+              )}
+              {!isLiveTV && maxMs > 0 && (
+                <Text
+                  style={[styles.endsAtText, { fontSize: typography.callout }]}
+                >
+                  {t("player.ends_at", { time: getFinishTime() })}
+                </Text>
+              )}
+            </View>
           </View>
 
           <View style={styles.trickplayBubbleContainer}>
@@ -2169,15 +2249,53 @@ export const Controls: FC<Props> = ({
             />
           </View>
 
-          {/* Bidirectional focus guides - stacked together per docs */}
-          {/* Downward: play button → progress bar */}
+          <View style={styles.scrubberRow}>
+            <Text
+              style={[styles.inlineTimeText, { fontSize: typography.callout }]}
+            >
+              {formatPlayerTimestamp(currentTime)}
+            </Text>
+            <View style={styles.scrubberTrackCell}>
+              <TVFocusGuideView trapFocusLeft trapFocusRight>
+                <TVFocusableProgressBar
+                  progress={effectiveProgress}
+                  max={max}
+                  cacheProgress={cacheProgress}
+                  chapterPositions={chapterPositions}
+                  onFocus={() => setIsProgressBarFocused(true)}
+                  onBlur={() => setIsProgressBarFocused(false)}
+                  refSetter={setProgressBarRef}
+                  focusable={controlsFocusable}
+                  hasTVPreferredFocus={false}
+                />
+              </TVFocusGuideView>
+            </View>
+            {!isLiveTV && (
+              <Text
+                style={[
+                  styles.inlineTimeText,
+                  styles.inlineTimeRight,
+                  { fontSize: typography.callout },
+                ]}
+              >
+                {formatPlayerTimestamp(maxMs)}
+              </Text>
+            )}
+          </View>
+
+          {/* Upward: control buttons → visible skip segment or next episode card */}
+          {topOverlayFocusTarget && (
+            <TVFocusGuideView
+              destinations={[topOverlayFocusTarget]}
+              style={styles.focusGuide}
+            />
+          )}
           {progressBarRef && (
             <TVFocusGuideView
               destinations={[progressBarRef]}
               style={styles.focusGuide}
             />
           )}
-          {/* Upward: progress bar → play button */}
           {playButtonRef && (
             <TVFocusGuideView
               destinations={[playButtonRef]}
@@ -2185,37 +2303,145 @@ export const Controls: FC<Props> = ({
             />
           )}
 
-          {/* Progress bar with focus trapping for left/right */}
-          <TVFocusGuideView trapFocusLeft trapFocusRight>
-            <TVFocusableProgressBar
-              progress={effectiveProgress}
-              max={max}
-              cacheProgress={cacheProgress}
-              chapterPositions={chapterPositions}
-              onFocus={() => setIsProgressBarFocused(true)}
-              onBlur={() => setIsProgressBarFocused(false)}
-              refSetter={setProgressBarRef}
-              focusable={controlsFocusable}
-              hasTVPreferredFocus={false}
-            />
-          </TVFocusGuideView>
+          <View style={styles.controlButtonsRow}>
+            <View style={styles.hillsPillGroup}>
+              <TVControlButton
+                icon='play-skip-back'
+                variant='pill'
+                onPress={handlePreviousItem}
+                disabled={!previousItem}
+                size={22}
+                focusable={controlsFocusable}
+              />
+              {hasChapters && (
+                <TVControlButton
+                  icon='play-back'
+                  variant='pill'
+                  onPress={goToPreviousChapter}
+                  disabled={!hasPreviousChapter}
+                  size={20}
+                  focusable={controlsFocusable}
+                />
+              )}
+              <TVControlButton
+                icon={isPlaying ? "pause" : "play"}
+                variant='pill'
+                onPress={handlePlayPauseButton}
+                size={26}
+                refSetter={setPlayButtonRef}
+                focusable={controlsFocusable}
+                hasTVPreferredFocus={
+                  !isCountdownActive &&
+                  focusPlayButton &&
+                  lastOpenedModal === null
+                }
+              />
+              {hasChapters && (
+                <TVControlButton
+                  icon='play-forward'
+                  variant='pill'
+                  onPress={goToNextChapter}
+                  disabled={!hasNextChapter}
+                  size={20}
+                  focusable={controlsFocusable}
+                />
+              )}
+              <TVControlButton
+                icon='play-skip-forward'
+                variant='pill'
+                onPress={handleNextItemButton}
+                disabled={!nextItem}
+                size={22}
+                focusable={controlsFocusable}
+              />
+              {onToggleMute && (
+                <TVControlButton
+                  icon={isMuted ? "volume-off" : "volume-medium"}
+                  variant='pill'
+                  onPress={handleToggleMuteButton}
+                  size={22}
+                  focusable={controlsFocusable}
+                />
+              )}
+            </View>
 
-          <View style={styles.timeContainer}>
-            <Text style={[styles.timeText, { fontSize: typography.body }]}>
-              {formatTimeString(currentTime, "ms")}
-            </Text>
-            {!isLiveTV && (
-              <View style={styles.timeRight}>
-                <Text style={[styles.timeText, { fontSize: typography.body }]}>
-                  -{formatTimeString(remainingTime, "ms")}
-                </Text>
-                <Text
-                  style={[styles.endsAtText, { fontSize: typography.callout }]}
-                >
-                  {t("player.ends_at", { time: getFinishTime() })}
-                </Text>
-              </View>
-            )}
+            <View style={styles.controlButtonsSpacer} />
+
+            <View style={styles.hillsPillGroup}>
+              {hasSeriesEpisodes && (
+                <TVControlButton
+                  icon='albums-outline'
+                  variant='pill'
+                  onPress={handleOpenEpisodesOverlay}
+                  focusable={controlsFocusable}
+                  hasTVPreferredFocus={
+                    !isCountdownActive && lastOpenedModal === "episodes"
+                  }
+                  accessibilityLabel={t("common.episodes")}
+                  testID='tv-controls-episodes'
+                  size={22}
+                />
+              )}
+
+              {hasChapters && (
+                <TVControlButton
+                  icon='list-outline'
+                  variant='pill'
+                  onPress={handleOpenChaptersSheet}
+                  focusable={controlsFocusable}
+                  hasTVPreferredFocus={
+                    !isCountdownActive && lastOpenedModal === "chapters"
+                  }
+                  accessibilityLabel={t("chapters.title")}
+                  testID='tv-controls-chapters'
+                  size={22}
+                />
+              )}
+
+              {(audioOptions.length > 0 || hasAudioTools) && (
+                <TVControlButton
+                  icon='volume-high'
+                  variant='pill'
+                  onPress={handleOpenAudioSheet}
+                  focusable={controlsFocusable}
+                  hasTVPreferredFocus={
+                    !isCountdownActive && lastOpenedModal === "audio"
+                  }
+                  accessibilityLabel={t("item_card.audio")}
+                  testID='tv-controls-audio'
+                  size={22}
+                />
+              )}
+
+              <TVControlButton
+                icon='text'
+                variant='pill'
+                onPress={handleOpenSubtitleSheet}
+                focusable={controlsFocusable}
+                hasTVPreferredFocus={
+                  !isCountdownActive && lastOpenedModal === "subtitle"
+                }
+                accessibilityLabel={t("player.menu.subtitles")}
+                testID='tv-controls-subtitles'
+                size={22}
+              />
+
+              {setPlaybackSpeed && (
+                <TVControlButton
+                  icon='timer-outline'
+                  variant='pill'
+                  onPress={handleOpenSpeedSheet}
+                  active={Math.abs(playbackSpeed - 1) >= 0.01}
+                  focusable={controlsFocusable}
+                  hasTVPreferredFocus={
+                    !isCountdownActive && lastOpenedModal === "speed"
+                  }
+                  accessibilityLabel={t("playback_speed.title")}
+                  testID='tv-controls-speed'
+                  size={22}
+                />
+              )}
+            </View>
           </View>
         </View>
       </Animated.View>
@@ -2244,9 +2470,69 @@ const styles = StyleSheet.create({
   controlsContainer: {
     ...StyleSheet.absoluteFill,
   },
-  darkOverlay: {
+  scrimsLayer: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(16, 17, 20, 0.56)",
+    flexDirection: "column",
+  },
+  topScrim: {
+    width: "100%",
+    height: scaleSize(160),
+  },
+  scrimSpacer: {
+    flex: 1,
+  },
+  bottomScrim: {
+    width: "100%",
+    height: scaleSize(220),
+  },
+  topContainer: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 10,
+    gap: scaleSize(8),
+  },
+  topStatusRow: {
+    width: "100%",
+    minHeight: scaleSize(24),
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  clockText: {
+    color: PLAYER_THEME.TEXT_PRIMARY,
+    fontWeight: "600",
+  },
+  topStatusRight: {
+    position: "absolute",
+    right: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: scaleSize(10),
+  },
+  statusBadgeText: {
+    color: PLAYER_THEME.TEXT_PRIMARY,
+    fontWeight: "700",
+    opacity: 0.9,
+  },
+  statusMetaText: {
+    color: PLAYER_THEME.TEXT_SECONDARY,
+    fontWeight: "500",
+  },
+  topActionsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  hillsPillGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: scaleSize(4),
+    paddingHorizontal: scaleSize(6),
+    paddingVertical: scaleSize(5),
+    borderRadius: scaleSize(999),
+    backgroundColor: PLAYER_THEME.SURFACE,
+    borderWidth: 1,
+    borderColor: PLAYER_THEME.BORDER,
   },
   focusStealingOverlay: {
     ...StyleSheet.absoluteFill,
@@ -2261,21 +2547,46 @@ const styles = StyleSheet.create({
   },
   bottomInner: {
     flexDirection: "column",
+    gap: scaleSize(8),
   },
-  metadataContainer: {
-    marginBottom: 16,
+  metadataHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: scaleSize(16),
   },
   titleRow: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
   },
-  subtitleText: {
-    color: HillsTheme.textSecondary,
+  metadataRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: scaleSize(12),
   },
   titleText: {
-    color: HillsTheme.textPrimary,
-    fontWeight: "bold",
+    flexShrink: 1,
+    color: PLAYER_THEME.TEXT_PRIMARY,
+    fontWeight: "600",
+  },
+  scrubberRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: scaleSize(14),
+  },
+  scrubberTrackCell: {
+    flex: 1,
+  },
+  inlineTimeText: {
+    color: PLAYER_THEME.TEXT_PRIMARY,
+    fontWeight: "500",
+    minWidth: scaleSize(76),
+  },
+  inlineTimeRight: {
+    textAlign: "right",
+    color: PLAYER_THEME.TEXT_SECONDARY,
   },
   liveBadge: {
     backgroundColor: "#EF4444",
@@ -2290,9 +2601,8 @@ const styles = StyleSheet.create({
   controlButtonsRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 16,
-    marginBottom: 20,
-    paddingVertical: 8,
+    gap: scaleSize(12),
+    paddingVertical: scaleSize(4),
   },
   controlButtonsSpacer: {
     flex: 1,

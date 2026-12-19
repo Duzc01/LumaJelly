@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Alert } from "react-native";
+import { Alert, Platform } from "react-native";
 import { type SharedValue, useSharedValue } from "react-native-reanimated";
 import { useTVBackPress } from "@/hooks/useTVBackPress";
 import { useTVEventHandler } from "@/hooks/useTVEventHandler";
@@ -37,6 +37,8 @@ interface UseRemoteControlProps {
   onLongSeekStop?: () => void;
   /** Callback when up/down D-pad pressed (to show controls with play button focused) */
   onVerticalDpad?: () => void;
+  /** Callback when Android TV menu/info key is pressed to toggle controls */
+  onMenuPress?: () => void;
   /** Called before the exit confirmation Alert is shown (e.g., to pause countdown) */
   onWillExit?: () => void;
   /** Called when the user cancels the exit confirmation Alert */
@@ -78,6 +80,7 @@ export function useRemoteControl({
   onLongSeekRightStart,
   onLongSeekStop,
   onVerticalDpad,
+  onMenuPress,
   onWillExit,
   onCancelExit,
 }: UseRemoteControlProps) {
@@ -166,9 +169,24 @@ export function useRemoteControl({
   useTVEventHandler((evt) => {
     if (!evt) return;
 
-    // Back/menu is handled by useTVBackPress above. Keep this handler focused
-    // on remote-control events like play/pause, D-pad, and long seek.
     if (evt.eventType === "menu") {
+      if (
+        Platform.OS === "android" &&
+        onMenuPress &&
+        (evt.eventKeyAction === 1 || evt.eventKeyAction === undefined)
+      ) {
+        onMenuPress();
+      }
+      return;
+    }
+
+    if (evt.eventType === "info") {
+      if (
+        onMenuPress &&
+        (evt.eventKeyAction === 1 || evt.eventKeyAction === undefined)
+      ) {
+        onMenuPress();
+      }
       return;
     }
 

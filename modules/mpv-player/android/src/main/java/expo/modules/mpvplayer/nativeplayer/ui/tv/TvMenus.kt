@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -80,25 +81,30 @@ fun TvMenuPanel(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.5f))
+            .padding(
+                top = TvMetrics.PANEL_EDGE_PADDING,
+                end = TvMetrics.PANEL_EDGE_PADDING,
+                bottom = TvMetrics.PANEL_EDGE_PADDING
+            )
     ) {
         Surface(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .fillMaxHeight()
-                .width(460.dp),
+                .width(400.dp),
             colors = SurfaceDefaults.colors(
                 containerColor = TvPalette.SurfaceGlassStrong
             ),
             border = Border(
-                border = BorderStroke(1.dp, TvPalette.Hairline)
+                border = BorderStroke(1.dp, TvPalette.Hairline),
+                shape = RoundedCornerShape(TvMetrics.RADIUS_PANEL)
             ),
-            shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)
+            shape = RoundedCornerShape(TvMetrics.RADIUS_PANEL)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 24.dp, vertical = 28.dp)
+                    .padding(horizontal = 20.dp, vertical = 20.dp)
             ) {
                 val headerTitle = when (currentScreen) {
                     TvMenuScreen.CHAPTERS -> viewModel.str("chapters", "Chapters")
@@ -117,13 +123,17 @@ fun TvMenuPanel(
 
                 Text(
                     text = headerTitle,
-                    color = Color.White,
-                    fontSize = 22.sp,
+                    color = TvPalette.OnSurface,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(
+                    thickness = 0.75.dp,
+                    color = TvPalette.Divider,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
 
                 when (currentScreen) {
                     TvMenuScreen.CHAPTERS -> ChaptersMenu(viewModel)
@@ -623,7 +633,7 @@ internal fun TvMenuRow(
             }
         } else null,
         colors = ListItemDefaults.colors(
-            containerColor = TvPalette.RowFill,
+            containerColor = if (selected) TvPalette.RowSelected else TvPalette.RowFill,
             focusedContainerColor = TvPalette.FocusFill,
             contentColor = TvPalette.OnSurface,
             focusedContentColor = TvPalette.OnFocus

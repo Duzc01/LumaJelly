@@ -99,20 +99,17 @@ fun TvSyncPlayPanel(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxSize()
-            // A modal moment, as the subtitle search: the video dims so the
-            // panel reads as the only interactive surface.
-            .background(Color.Black.copy(alpha = 0.7f))
+            .padding(TvMetrics.PANEL_EDGE_PADDING)
             .semantics { testTagsAsResourceId = true }
             .testTag("syncplay-native-queue"),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.CenterEnd
     ) {
         Column(
             modifier = Modifier
-                // Sized so the right column shows all of its rows at once.
-                .size(width = 1040.dp, height = 620.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xFF1A1A1A))
-                .padding(28.dp)
+                .width(760.dp)
+                .fillMaxHeight()
+                .tvGlass(RoundedCornerShape(TvMetrics.RADIUS_PANEL), strong = true)
+                .padding(24.dp)
         ) {
             if (menuEntry != null) {
                 EntryPage(

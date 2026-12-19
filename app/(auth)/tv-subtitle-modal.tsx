@@ -22,8 +22,8 @@ import {
 } from "react-native";
 import { Text } from "@/components/common/Text";
 import { TVTabButton, useTVFocusAnimation } from "@/components/tv";
+import { PLAYER_THEME } from "@/components/video-player/controls/constants";
 import type { Track } from "@/components/video-player/controls/types";
-import { HillsTheme } from "@/constants/Colors";
 import { TVSheetTiming } from "@/constants/TVSheet";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import useRouter from "@/hooks/useAppRouter";
@@ -1181,55 +1181,54 @@ export default function TVSubtitleModal() {
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    backgroundColor: "transparent",
     justifyContent: "flex-end",
+    paddingHorizontal: scaleSize(36),
+    paddingBottom: scaleSize(24),
   },
   sheetContainer: {
-    maxHeight: "70%",
+    maxHeight: "56%",
   },
   blurContainer: {
-    borderTopLeftRadius: scaleSize(24),
-    borderTopRightRadius: scaleSize(24),
-    backgroundColor: "rgba(18, 19, 23, 0.92)",
-    borderTopWidth: 1,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: HillsTheme.border,
+    borderRadius: scaleSize(20),
+    backgroundColor: PLAYER_THEME.POPOVER_SURFACE,
+    borderWidth: 1,
+    borderColor: PLAYER_THEME.BORDER,
     overflow: "hidden",
   },
   content: {
-    paddingTop: scaleSize(24),
-    paddingBottom: scaleSize(48),
+    paddingTop: scaleSize(20),
+    paddingBottom: scaleSize(24),
   },
   header: {
-    paddingHorizontal: scaleSize(48),
-    marginBottom: scaleSize(20),
+    paddingHorizontal: scaleSize(32),
+    marginBottom: scaleSize(14),
   },
   title: {
     fontWeight: "600",
-    color: "#fff",
-    marginBottom: scaleSize(16),
+    color: PLAYER_THEME.TEXT_PRIMARY,
+    marginBottom: scaleSize(12),
   },
   tabRow: {
     flexDirection: "row",
-    gap: scaleSize(24),
+    gap: scaleSize(16),
   },
   section: {
-    marginBottom: scaleSize(20),
+    marginBottom: scaleSize(14),
   },
   sectionTitle: {
     fontWeight: "500",
-    color: "rgba(255,255,255,0.5)",
+    color: PLAYER_THEME.TEXT_SECONDARY,
     textTransform: "uppercase",
     letterSpacing: 1,
     marginBottom: scaleSize(12),
-    paddingHorizontal: scaleSize(48),
+    paddingHorizontal: scaleSize(32),
   },
   tracksScroll: {
     overflow: "visible",
   },
   tracksScrollContent: {
-    paddingHorizontal: scaleSize(48),
+    paddingHorizontal: scaleSize(32),
     paddingVertical: scaleSize(8),
     gap: scaleSize(12),
   },
@@ -1256,7 +1255,7 @@ const styles = StyleSheet.create({
     overflow: "visible",
   },
   languageScrollContent: {
-    paddingHorizontal: scaleSize(48),
+    paddingHorizontal: scaleSize(32),
     paddingVertical: scaleSize(8),
     gap: scaleSize(10),
   },
@@ -1385,7 +1384,7 @@ const styles = StyleSheet.create({
     maxHeight: scaleSize(300),
   },
   settingsScrollContent: {
-    paddingHorizontal: scaleSize(48),
+    paddingHorizontal: scaleSize(32),
     paddingVertical: scaleSize(8),
     gap: scaleSize(24),
   },

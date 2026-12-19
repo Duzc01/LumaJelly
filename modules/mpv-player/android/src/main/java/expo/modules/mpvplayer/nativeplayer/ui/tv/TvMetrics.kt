@@ -21,28 +21,22 @@ import androidx.compose.ui.unit.dp
  * made the chrome read as flat, mismatched stickers.
  */
 object TvPalette {
-    /** Fill for surfaces over video — translucent so the film bleeds through. */
-    val SurfaceGlass = Color(0xCC14151A)
+    val DarkScrim = Color(0x9E080C12)
+    val SurfaceGlass = Color(0xA81C2128)
+    val SurfaceGlassStrong = Color(0xF2161B23)
+    val Hairline = Color(0x22FFFFFF)
+    val Divider = Color(0x18FFFFFF)
+    val SheenTop = Color.White.copy(alpha = 0.05f)
 
-    /** Fill for surfaces that need text legibility (menus, cards, pills). */
-    val SurfaceGlassStrong = Color(0xF218181E)
+    val OnSurface = Color(0xFFF5F7FA)
+    val OnSurfaceDim = Color(0xFFBBC1C9)
+    val OnSurfaceFaint = Color(0x88F5F7FA)
 
-    /** 1dp edge catch-light on every glass surface. */
-    val Hairline = Color.White.copy(alpha = 0.16f)
-
-    /** Top of the faux top-light gradient on larger surfaces. */
-    val SheenTop = Color.White.copy(alpha = 0.06f)
-
-    val OnSurface = Color.White
-    val OnSurfaceDim = Color(0xB8FFFFFF)
-    val OnSurfaceFaint = Color(0x73FFFFFF)
-
-    /** Focus is always white fill with black content. */
     val FocusFill = Color.White
-    val OnFocus = Color.Black
+    val OnFocus = Color(0xFF10151B)
 
-    /** Unfocused row/chip fill when already sitting on a glass panel. */
-    val RowFill = Color(0xFF202028)
+    val RowFill = Color(0x0DFFFFFF)
+    val RowSelected = Color(0x1CFFFFFF)
 }
 
 /**
@@ -80,10 +74,11 @@ object TvMetrics {
     val POSTER_HEIGHT = 168.dp
     val POSTER_CORNER = 12.dp
 
-    /** One diameter for every round control, one glyph size inside it. */
-    val CONTROL_SIZE = 48.dp
+    val CONTROL_SIZE = 46.dp
+    val PILL_BUTTON_SIZE = 42.dp
     val ICON_SIZE = 22.dp
-    val RADIUS_PANEL = 18.dp
+    val RADIUS_PANEL = 20.dp
+    val PANEL_EDGE_PADDING = 24.dp
 
     val SCRIM_HEIGHT = 110.dp
     val TEXT_INSET_H = 14.dp

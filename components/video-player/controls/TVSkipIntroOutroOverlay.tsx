@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { Text } from "@/components/common/Text";
+import { PLAYER_THEME } from "@/components/video-player/controls/constants";
 import { HillsTheme } from "@/constants/Colors";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
@@ -191,29 +192,33 @@ export const TVSkipIntroOutroOverlay: React.FC<
   const setMode = (skipMode: ManualSkipMode) => updateConfig({ skipMode });
 
   return (
-    <View style={styles.backdrop} testID='tv-skip-intro-outro-overlay'>
+    <View
+      style={[
+        styles.backdrop,
+        {
+          paddingTop: Math.max(insets.top, scaleSize(24)),
+          paddingBottom: Math.max(insets.bottom, scaleSize(24)),
+          paddingRight: Math.max(insets.right, scaleSize(28)),
+        },
+      ]}
+      pointerEvents='box-none'
+      testID='tv-skip-intro-outro-overlay'
+    >
       <TVFocusGuideView
         autoFocus
         trapFocusUp
         trapFocusDown
         trapFocusLeft
         trapFocusRight
-        style={[
-          styles.panel,
-          {
-            paddingTop: Math.max(insets.top, scaleSize(32)),
-            paddingBottom: Math.max(insets.bottom, scaleSize(32)),
-            paddingRight: Math.max(insets.right, scaleSize(36)),
-          },
-        ]}
+        style={styles.panel}
       >
         <View style={styles.headerRow}>
           <Text
             style={{
               flex: 1,
-              fontSize: typography.heading,
+              fontSize: typography.title,
               fontWeight: "700",
-              color: HillsTheme.textPrimary,
+              color: PLAYER_THEME.TEXT_PRIMARY,
             }}
             numberOfLines={1}
           >
@@ -240,6 +245,8 @@ export const TVSkipIntroOutroOverlay: React.FC<
             )}
           </Pressable>
         </View>
+
+        <View style={styles.headerDivider} />
 
         <ScrollView
           showsVerticalScrollIndicator={false}
@@ -418,33 +425,39 @@ export const TVSkipIntroOutroOverlay: React.FC<
 const styles = StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0, 0, 0, 0.62)",
+    backgroundColor: "transparent",
     alignItems: "flex-end",
+    justifyContent: "center",
     zIndex: 40,
   },
   panel: {
-    width: scaleSize(680),
+    width: scaleSize(520),
     height: "100%",
-    backgroundColor: "rgba(18, 19, 23, 0.96)",
-    borderTopLeftRadius: scaleSize(24),
-    borderBottomLeftRadius: scaleSize(24),
-    borderLeftWidth: 1,
-    borderColor: HillsTheme.border,
-    paddingLeft: scaleSize(36),
-    gap: scaleSize(20),
+    backgroundColor: PLAYER_THEME.POPOVER_SURFACE,
+    borderRadius: scaleSize(20),
+    borderWidth: 1,
+    borderColor: PLAYER_THEME.BORDER,
+    paddingHorizontal: scaleSize(24),
+    paddingTop: scaleSize(20),
+    paddingBottom: scaleSize(20),
+    gap: scaleSize(14),
   },
   headerRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: scaleSize(16),
+    gap: scaleSize(12),
+  },
+  headerDivider: {
+    height: 1,
+    backgroundColor: PLAYER_THEME.POPOVER_DIVIDER,
   },
   closeButton: {
-    width: scaleSize(48),
-    height: scaleSize(48),
-    borderRadius: scaleSize(24),
-    backgroundColor: HillsTheme.surface,
+    width: scaleSize(44),
+    height: scaleSize(44),
+    borderRadius: scaleSize(22),
+    backgroundColor: PLAYER_THEME.SURFACE,
     borderWidth: 1,
-    borderColor: HillsTheme.border,
+    borderColor: PLAYER_THEME.BORDER,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -453,28 +466,28 @@ const styles = StyleSheet.create({
     borderColor: HillsTheme.accentSolid,
   },
   scrollContent: {
-    gap: scaleSize(16),
-    paddingBottom: scaleSize(36),
+    gap: scaleSize(12),
+    paddingBottom: scaleSize(24),
   },
   toggleRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: HillsTheme.surface,
+    backgroundColor: "rgba(255, 255, 255, 0.04)",
     borderWidth: 1,
-    borderColor: HillsTheme.border,
-    borderRadius: scaleSize(16),
-    paddingHorizontal: scaleSize(20),
-    paddingVertical: scaleSize(16),
-    gap: scaleSize(16),
+    borderColor: PLAYER_THEME.POPOVER_DIVIDER,
+    borderRadius: scaleSize(14),
+    paddingHorizontal: scaleSize(16),
+    paddingVertical: scaleSize(12),
+    gap: scaleSize(12),
   },
   timeCard: {
-    backgroundColor: HillsTheme.surface,
+    backgroundColor: "rgba(255, 255, 255, 0.04)",
     borderWidth: 1,
-    borderColor: HillsTheme.border,
-    borderRadius: scaleSize(16),
-    padding: scaleSize(20),
-    gap: scaleSize(14),
+    borderColor: PLAYER_THEME.POPOVER_DIVIDER,
+    borderRadius: scaleSize(14),
+    padding: scaleSize(16),
+    gap: scaleSize(12),
   },
   timeHeaderRow: {
     flexDirection: "row",
@@ -484,19 +497,19 @@ const styles = StyleSheet.create({
   stepperRow: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: scaleSize(10),
+    gap: scaleSize(8),
   },
   pillButton: {
-    paddingHorizontal: scaleSize(18),
-    paddingVertical: scaleSize(12),
-    borderRadius: scaleSize(12),
-    backgroundColor: HillsTheme.surfaceElevated,
+    paddingHorizontal: scaleSize(16),
+    paddingVertical: scaleSize(10),
+    borderRadius: scaleSize(10),
+    backgroundColor: PLAYER_THEME.SURFACE,
     borderWidth: 1,
-    borderColor: HillsTheme.border,
+    borderColor: PLAYER_THEME.BORDER,
   },
   pillButtonSelected: {
-    backgroundColor: "rgba(255, 255, 255, 0.22)",
-    borderColor: "rgba(255, 255, 255, 0.55)",
+    backgroundColor: PLAYER_THEME.POPOVER_ROW_SELECTED,
+    borderColor: "rgba(255, 255, 255, 0.42)",
   },
   pillButtonFocused: {
     backgroundColor: HillsTheme.accentSolid,

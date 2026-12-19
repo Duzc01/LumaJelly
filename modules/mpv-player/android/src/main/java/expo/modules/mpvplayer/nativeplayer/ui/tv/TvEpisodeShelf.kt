@@ -82,30 +82,30 @@ fun TvEpisodeShelf(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0x00101114),
-                        Color(0xD6101114),
-                        Color(0xFA101114)
-                    )
-                )
-            )
-            .padding(vertical = 28.dp),
+            .padding(
+                start = TvMetrics.INSET_H,
+                end = TvMetrics.INSET_H,
+                bottom = TvMetrics.INSET_V
+            ),
         contentAlignment = Alignment.BottomStart
     ) {
-        Column {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .tvGlass(RoundedCornerShape(TvMetrics.RADIUS_PANEL), strong = true)
+                .padding(vertical = 20.dp)
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = TvMetrics.INSET_H),
+                    .padding(horizontal = 24.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 Text(
                     text = viewModel.str("episodes", "Episodes"),
-                    color = Color.White,
-                    fontSize = 24.sp,
+                    color = TvPalette.OnSurface,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.Bold
                 )
 
@@ -144,7 +144,7 @@ fun TvEpisodeShelf(
                 LazyRow(
                     state = listState,
                     horizontalArrangement = Arrangement.spacedBy(24.dp),
-                    contentPadding = PaddingValues(horizontal = TvMetrics.INSET_H)
+                    contentPadding = PaddingValues(horizontal = 24.dp)
                 ) {
                     itemsIndexed(episodes, key = { _, item -> item.itemId }) { index, episode ->
                         val isNowPlaying = index == nowPlayingIndex

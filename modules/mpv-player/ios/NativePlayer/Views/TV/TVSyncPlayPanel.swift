@@ -58,26 +58,35 @@ struct TVSyncPlayPanel: View {
 	}
 
 	var body: some View {
-		ZStack {
-			// A modal moment, as the subtitle search: dim the video so the
-			// panel reads as the only interactive surface.
-			Color.black.opacity(0.6).ignoresSafeArea()
+		ZStack(alignment: .trailing) {
+			Color.clear.ignoresSafeArea()
 			if let state = viewModel.syncPlay {
-				VStack(alignment: .leading, spacing: 28) {
+				VStack(alignment: .leading, spacing: 24) {
 					header(state)
+					Divider()
+						.overlay(.white.opacity(0.1))
 					HStack(alignment: .top, spacing: 40) {
 						queue(state)
 							.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 							.focusSection()
 						options(state)
-							.frame(width: 460)
+							.frame(width: 400)
 							.frame(maxHeight: .infinity, alignment: .top)
 							.focusSection()
 					}
 				}
-				.padding(44)
-				.frame(width: 1400, height: 840)
-				.glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24))
+				.padding(32)
+				.frame(width: 1020)
+				.frame(maxHeight: .infinity)
+				.background(
+					RoundedRectangle(cornerRadius: 24)
+						.fill(Color(red: 22 / 255, green: 27 / 255, blue: 35 / 255).opacity(0.95))
+				)
+				.overlay {
+					RoundedRectangle(cornerRadius: 24)
+						.stroke(.white.opacity(0.14), lineWidth: 1)
+				}
+				.padding(28)
 			}
 		}
 		// Backup for the VC's always-live Menu recognizer — whichever fires,

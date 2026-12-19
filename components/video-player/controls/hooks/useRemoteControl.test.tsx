@@ -1,9 +1,12 @@
 import { renderHook } from "@testing-library/react-native";
-import { Alert } from "react-native";
+import { Alert, Platform } from "react-native";
 import { pressTVBack } from "@/test-utils/tvBackPress";
 import { useRemoteControl } from "./useRemoteControl";
 
 let mockConfirmBeforeStopping = true;
+let mockTVEventCallback:
+  | ((evt: { eventType: string; eventKeyAction?: number }) => void)
+  | null = null;
 
 jest.mock(
   "react-native-reanimated",
@@ -19,7 +22,11 @@ jest.mock("@/utils/atoms/settings", () => ({
   }),
 }));
 jest.mock("@/hooks/useTVEventHandler", () => ({
-  useTVEventHandler: () => undefined,
+  useTVEventHandler: (
+    callback: (evt: { eventType: string; eventKeyAction?: number }) => void,
+  ) => {
+    mockTVEventCallback = callback;
+  },
 }));
 
 const pressBack = async (props: { showControls?: boolean } = {}) => {
@@ -44,6 +51,7 @@ afterEach(() => jest.restoreAllMocks());
 
 beforeEach(() => {
   mockConfirmBeforeStopping = true;
+  mockTVEventCallback = null;
   jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
 });
 
@@ -78,5 +86,72 @@ describe("pressing back with the controls visible", () => {
     expect(onHideControls).toHaveBeenCalledTimes(1);
     expect(onBack).not.toHaveBeenCalled();
     expect(Alert.alert).not.toHaveBeenCalled();
+  });
+});
+
+describe("pressing menu or info key on TV remote", () => {
+  const originalOS = Platform.OS;
+
+  afterEach(() => {
+    Object.defineProperty(Platform, "OS", {
+      configurable: true,
+      value: originalOS,
+    });
+  });
+
+  test("toggles controls on Android TV menu key up without duplicating key down", async () => {
+    Object.defineProperty(Platform, "OS", {
+      configurable: true,
+      value: "android",
+    });
+    const onMenuPress = jest.fn();
+
+    await renderHook(() =>
+      useRemoteControl({
+        showControls: false,
+        toggleControls: jest.fn(),
+        onMenuPress,
+      }),
+    );
+
+    mockTVEventCallback?.({ eventType: "menu", eventKeyAction: 0 });
+    expect(onMenuPress).not.toHaveBeenCalled();
+
+    mockTVEventCallback?.({ eventType: "menu", eventKeyAction: 1 });
+    expect(onMenuPress).toHaveBeenCalledTimes(1);
+  });
+
+  test("triggers onMenuPress on info key", async () => {
+    const onMenuPress = jest.fn();
+
+    await renderHook(() =>
+      useRemoteControl({
+        showControls: false,
+        toggleControls: jest.fn(),
+        onMenuPress,
+      }),
+    );
+
+    mockTVEventCallback?.({ eventType: "info", eventKeyAction: 1 });
+    expect(onMenuPress).toHaveBeenCalledTimes(1);
+  });
+
+  test("does not intercept tvOS menu key so BackHandler keeps ownership", async () => {
+    Object.defineProperty(Platform, "OS", {
+      configurable: true,
+      value: "ios",
+    });
+    const onMenuPress = jest.fn();
+
+    await renderHook(() =>
+      useRemoteControl({
+        showControls: false,
+        toggleControls: jest.fn(),
+        onMenuPress,
+      }),
+    );
+
+    mockTVEventCallback?.({ eventType: "menu", eventKeyAction: 1 });
+    expect(onMenuPress).not.toHaveBeenCalled();
   });
 });

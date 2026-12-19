@@ -220,23 +220,18 @@ struct TVEpisodeShelf: View {
 		// Grouping AFTER defaultFocus — see the note in TVControlsRow.
 		.defaultFocus($focusedEpisode, defaultFocusIndex, priority: .userInitiated)
 		.focusSection()
-		.padding(.vertical, 30)
+		.padding(.vertical, 24)
 		.frame(maxWidth: .infinity, alignment: .leading)
 		.background(
-			// Darkness arrives early (75% black a third of the way down) so
-			// the cards sit on solid ground; only the top edge stays a fade.
-			LinearGradient(
-				stops: [
-					.init(color: Color(red: 16 / 255, green: 17 / 255, blue: 20 / 255).opacity(0), location: 0),
-					.init(color: Color(red: 16 / 255, green: 17 / 255, blue: 20 / 255).opacity(0.84), location: 0.35),
-					.init(color: Color(red: 16 / 255, green: 17 / 255, blue: 20 / 255).opacity(0.98), location: 1),
-				],
-				startPoint: .top, endPoint: .bottom
-			)
-			// Bleed past the tvOS overscan insets on every touched edge —
-			// .bottom alone leaves ~90pt gaps at the left/right screen edges.
-			.ignoresSafeArea()
+			RoundedRectangle(cornerRadius: 24)
+				.fill(Color(red: 22 / 255, green: 27 / 255, blue: 35 / 255).opacity(0.95))
 		)
+		.overlay {
+			RoundedRectangle(cornerRadius: 24)
+				.stroke(.white.opacity(0.14), lineWidth: 1)
+		}
+		.padding(.horizontal, TVChromeMetrics.insetH)
+		.padding(.bottom, TVChromeMetrics.insetV)
 		.onAppear {
 			viewModel.resetEpisodeSeasonSelection()
 		}

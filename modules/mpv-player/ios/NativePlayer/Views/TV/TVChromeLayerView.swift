@@ -47,10 +47,8 @@ struct TVChromeLayerView: View {
 				VStack {
 					TVMetadataHeader(viewModel: viewModel)
 					Spacer()
-					// Tight: nothing sits between the button row and the track
-					// now that the chapter label moved down under the elapsed
-					// time, so the row can sit close to the bar it drives.
 					VStack(alignment: .leading, spacing: 16) {
+						TVTransportBar(viewModel: viewModel, time: viewModel.time)
 						if viewModel.controlsVisible, !viewModel.isScrubbing {
 							TVControlsRow(
 								viewModel: viewModel,
@@ -58,7 +56,6 @@ struct TVChromeLayerView: View {
 								focusCoordinator: focusCoordinator
 							)
 						}
-						TVTransportBar(viewModel: viewModel, time: viewModel.time)
 					}
 				}
 				.padding(.horizontal, TVChromeMetrics.insetH)
@@ -77,49 +74,78 @@ struct TVChromeLayerView: View {
 	private var scrims: some View {
 		VStack(spacing: 0) {
 			LinearGradient(
-				colors: [Color.black.opacity(0.55), Color.black.opacity(0)],
+				colors: [
+					Color(red: 8 / 255, green: 12 / 255, blue: 18 / 255).opacity(0.62),
+					Color.clear,
+				],
+				startPoint: .top, endPoint: .bottom
+			)
+			.frame(height: 180)
+			Spacer()
+			LinearGradient(
+				colors: [
+					Color.clear,
+					Color(red: 8 / 255, green: 12 / 255, blue: 18 / 255).opacity(0.68),
+				],
 				startPoint: .top, endPoint: .bottom
 			)
 			.frame(height: 240)
-			Spacer()
-			LinearGradient(
-				colors: [Color.black.opacity(0), Color.black.opacity(0.55)],
-				startPoint: .top, endPoint: .bottom
-			)
-			.frame(height: 280)
 		}
 		.ignoresSafeArea()
 		.allowsHitTesting(false)
 	}
 }
 
-/// Title + subtitle ("Series · S2E5" or production year), top-left like the
-/// system player.
 @available(tvOS 26.0, *)
 private struct TVMetadataHeader: View {
 	@ObservedObject var viewModel: PlayerViewModel
 
+	private static let clockFormatter: DateFormatter = {
+		let formatter = DateFormatter()
+		formatter.dateFormat = "HH:mm"
+		return formatter
+	}()
+
 	var body: some View {
-		HStack {
-			VStack(alignment: .leading, spacing: 6) {
-				if let title = viewModel.metadata?.title {
-					Text(title)
-						.font(.title3.weight(.semibold))
+		TimelineView(.periodic(from: .now, by: 15)) { context in
+			VStack(spacing: 10) {
+				ZStack {
+					Text(Self.clockFormatter.string(from: context.date))
+						.font(.callout.monospacedDigit().weight(.semibold))
+						.foregroundStyle(.white)
+
+					HStack {
+						Spacer()
+						if let method = viewModel.playMethod {
+							Text(method == "Transcode" ? "TC" : "HW+")
+								.font(.caption.weight(.bold))
+								.foregroundStyle(.white.opacity(0.88))
+						}
+					}
+				}
+
+				if let group = viewModel.syncPlay {
+					HStack {
+						Text(
+							"\(group.groupName) · \(group.connected ? group.status : viewModel.syncStr("reconnecting", "Reconnecting"))"
+						)
+						.font(.caption.weight(.semibold))
 						.foregroundStyle(.white)
 						.lineLimit(1)
-				}
-				if let subtitle = viewModel.metadata?.subtitle {
-					Text(subtitle)
-						.font(.callout)
-						.foregroundStyle(.white.opacity(0.7))
-						.lineLimit(1)
-				}
-				if let group = viewModel.syncPlay {
-					Text("\(group.groupName) · \(group.connected ? group.status : viewModel.syncStr("reconnecting", "Reconnecting"))")
-						.font(.callout).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+						.padding(.horizontal, 14)
+						.padding(.vertical, 6)
+						.background(
+							RoundedRectangle(cornerRadius: 10)
+								.fill(Color(red: 28 / 255, green: 33 / 255, blue: 40 / 255).opacity(0.66))
+						)
+						.overlay(
+							RoundedRectangle(cornerRadius: 10)
+								.stroke(.white.opacity(0.12), lineWidth: 1)
+						)
+						Spacer()
+					}
 				}
 			}
-			Spacer()
 		}
 	}
 }
@@ -183,8 +209,47 @@ private struct TVTransportBar: View {
 			viewModel.isScrubbing ? viewModel.scrubPosition : time.displayPosition
 		let duration = viewModel.duration
 		let remaining = max(0, duration - position)
+		let titleParts = [
+			viewModel.metadata?.title,
+			viewModel.metadata?.subtitle,
+			viewModel.chapterName(at: position),
+		].compactMap { value -> String? in
+			guard let value, !value.isEmpty else { return nil }
+			return value
+		}
+		let sleepRemainingMin: Int? = {
+			if let endDate = viewModel.sleepTimerEndDate {
+				let diff = endDate.timeIntervalSinceNow
+				if diff > 0 { return Int(ceil(diff / 60)) }
+			}
+			return viewModel.sleepTimerMinutes
+		}()
 
-		VStack(alignment: .leading, spacing: 12) {
+		VStack(alignment: .leading, spacing: 10) {
+			if !titleParts.isEmpty || duration > 0 || sleepRemainingMin != nil {
+				HStack(spacing: 16) {
+					Text(titleParts.joined(separator: " · "))
+						.font(.callout.weight(.semibold))
+						.foregroundStyle(.white)
+						.lineLimit(1)
+					Spacer()
+					if let mins = sleepRemainingMin {
+						HStack(spacing: 6) {
+							Image(systemName: "moon.fill")
+								.font(.caption)
+							Text("\(mins)m")
+								.font(.caption.weight(.medium))
+						}
+						.foregroundStyle(.white.opacity(0.74))
+					}
+					if duration > 0 {
+						Text(endsAtLabel(remaining: remaining))
+							.font(.caption.monospacedDigit())
+							.foregroundStyle(.white.opacity(0.74))
+					}
+				}
+			}
+
 			Button {
 				// Select with the bar focused mirrors the system player:
 				// toggle play/pause. While a scrub is armed (or the chrome is
@@ -193,13 +258,19 @@ private struct TVTransportBar: View {
 					viewModel.togglePlayPause()
 				}
 			} label: {
-				HStack(spacing: 20) {
-					Image(systemName: glyphName)
-						.font(.system(size: 24, weight: .semibold))
+				HStack(spacing: 16) {
+					Text(formatTime(position))
+						.font(.system(size: 22).monospacedDigit().weight(.medium))
 						.foregroundStyle(.white)
+						.frame(minWidth: 96, alignment: .leading)
 
 					progressBar(position: position, duration: duration)
 						.frame(height: barHeight)
+
+					Text(formatTime(duration))
+						.font(.system(size: 22).monospacedDigit().weight(.medium))
+						.foregroundStyle(.white.opacity(0.78))
+						.frame(minWidth: 96, alignment: .trailing)
 				}
 			}
 			.buttonStyle(TVBareButtonStyle())
@@ -224,45 +295,14 @@ private struct TVTransportBar: View {
 				}
 			}
 
-			HStack(alignment: .top) {
-				// Chapter sits under the elapsed time, mirroring the ends-at
-				// line under the remaining time on the right — same size and
-				// opacity, so the two secondary lines read as a pair.
-				VStack(alignment: .leading, spacing: 2) {
-					Text(formatTime(position))
-					if let chapterName = viewModel.chapterName(at: position) {
-						Text(chapterName)
-							.font(.system(size: 20))
-							.foregroundStyle(.white.opacity(0.55))
-							.lineLimit(1)
-					}
-				}
-				Spacer()
-				VStack(alignment: .trailing, spacing: 2) {
-					Text("-" + formatTime(remaining))
-					if duration > 0 {
-						Text(endsAtLabel(remaining: remaining))
-							.font(.system(size: 20).monospacedDigit())
-							.foregroundStyle(.white.opacity(0.55))
-					}
-				}
-			}
-			.font(.system(size: 26).monospacedDigit())
-			.foregroundStyle(.white.opacity(0.85))
-			.padding(.leading, 44)
 		}
 		.animation(
 			.spring(response: 0.25, dampingFraction: 0.9), value: viewModel.isScrubbing)
 		.animation(.easeOut(duration: 0.15), value: barFocused)
 	}
 
-	private var glyphName: String {
-		if viewModel.isScrubbing { return "backward.frame.fill" }
-		return viewModel.isPlaying ? "play.fill" : "pause.fill"
-	}
-
 	private var barHeight: CGFloat {
-		viewModel.isScrubbing || barFocused ? 14 : 10
+		viewModel.isScrubbing || barFocused ? 12 : 8
 	}
 
 	private func handleMove(_ direction: MoveCommandDirection) {

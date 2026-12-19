@@ -72,6 +72,44 @@ class TvRemoteKeyHandler(
             return true
         }
 
+        if (keyCode == KeyEvent.KEYCODE_MENU || keyCode == KeyEvent.KEYCODE_INFO) {
+            if (action == KeyEvent.ACTION_UP && repeatCount == 0 && viewModel.errorMessage == null) {
+                when {
+                    viewModel.showSyncPlayQueue -> {
+                        viewModel.closeSyncPlayQueue()
+                        viewModel.showControls()
+                    }
+                    viewModel.showSubtitleSearch -> {
+                        viewModel.closeSubtitleSearch()
+                        viewModel.showControls()
+                    }
+                    viewModel.tvMenuRoute.isNotEmpty() -> {
+                        viewModel.closeTvMenu()
+                        viewModel.showControls()
+                    }
+                    viewModel.showEpisodeList -> {
+                        viewModel.showEpisodeList = false
+                        viewModel.showControls()
+                    }
+                    viewModel.showExitConfirmation -> {
+                        viewModel.dismissExitConfirmation()
+                        viewModel.showControls()
+                    }
+                    viewModel.isScrubbing -> {
+                        viewModel.cancelScrub()
+                        viewModel.showControls()
+                    }
+                    viewModel.controlsVisible -> {
+                        viewModel.controlsVisible = false
+                    }
+                    else -> {
+                        viewModel.showControls()
+                    }
+                }
+            }
+            return true
+        }
+
         // 2. Media Transport Keys (Always handled)
         when (keyCode) {
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {

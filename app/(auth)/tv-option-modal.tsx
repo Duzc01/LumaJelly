@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { Text } from "@/components/common/Text";
 import { TVOptionCard } from "@/components/tv";
+import { PLAYER_THEME } from "@/components/video-player/controls/constants";
 import { HillsTheme } from "@/constants/Colors";
 import { TVSheetTiming } from "@/constants/TVSheet";
 import { useScaledTVTypography } from "@/constants/TVTypography";
@@ -249,32 +250,31 @@ export default function TVOptionModal() {
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.62)",
+    backgroundColor: "transparent",
     justifyContent: "flex-end",
+    paddingHorizontal: scaleSize(36),
+    paddingBottom: scaleSize(24),
   },
   sheetContainer: {
     width: "100%",
   },
   blurContainer: {
-    borderTopLeftRadius: scaleSize(24),
-    borderTopRightRadius: scaleSize(24),
-    backgroundColor: "rgba(18, 19, 23, 0.92)",
-    borderTopWidth: 1,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: HillsTheme.border,
+    borderRadius: scaleSize(20),
+    backgroundColor: PLAYER_THEME.POPOVER_SURFACE,
+    borderWidth: 1,
+    borderColor: PLAYER_THEME.BORDER,
     overflow: "hidden",
   },
   content: {
-    paddingTop: scaleSize(24),
-    paddingBottom: scaleSize(50),
+    paddingTop: scaleSize(20),
+    paddingBottom: scaleSize(24),
     overflow: "visible",
   },
   title: {
     fontWeight: "600",
     color: HillsTheme.textSecondary,
-    marginBottom: scaleSize(16),
-    paddingHorizontal: scaleSize(48),
+    marginBottom: scaleSize(12),
+    paddingHorizontal: scaleSize(32),
     textTransform: "uppercase",
     letterSpacing: 1,
   },
@@ -282,8 +282,8 @@ const styles = StyleSheet.create({
     overflow: "visible",
   },
   scrollContent: {
-    paddingHorizontal: scaleSize(48),
-    paddingVertical: scaleSize(20),
+    paddingHorizontal: scaleSize(32),
+    paddingVertical: scaleSize(14),
     gap: scaleSize(12),
   },
 });

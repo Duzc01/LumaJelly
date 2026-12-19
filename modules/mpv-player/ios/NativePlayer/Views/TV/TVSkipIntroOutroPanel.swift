@@ -54,8 +54,7 @@ struct TVSkipIntroOutroPanel: View {
 
 	var body: some View {
 		ZStack(alignment: .trailing) {
-			Color(red: 16 / 255, green: 17 / 255, blue: 20 / 255)
-				.opacity(0.6)
+			Color.clear
 				.ignoresSafeArea()
 
 			VStack(alignment: .leading, spacing: 20) {
@@ -73,6 +72,9 @@ struct TVSkipIntroOutroPanel: View {
 					.buttonStyle(.glass)
 					.buttonBorderShape(.circle)
 				}
+
+				Divider()
+					.overlay(.white.opacity(0.1))
 
 				ScrollView(.vertical, showsIndicators: false) {
 					VStack(alignment: .leading, spacing: 16) {
@@ -188,17 +190,18 @@ struct TVSkipIntroOutroPanel: View {
 					.padding(.bottom, 24)
 				}
 			}
-			.padding(36)
-			.frame(width: 680)
+			.padding(28)
+			.frame(width: 560)
 			.frame(maxHeight: .infinity)
 			.background(
-				Color(red: 24 / 255, green: 24 / 255, blue: 30 / 255).opacity(0.95)
+				RoundedRectangle(cornerRadius: 24)
+					.fill(Color(red: 22 / 255, green: 27 / 255, blue: 35 / 255).opacity(0.95))
 			)
-			.overlay(alignment: .leading) {
-				Rectangle()
-					.fill(.white.opacity(0.14))
-					.frame(width: 1)
+			.overlay {
+				RoundedRectangle(cornerRadius: 24)
+					.stroke(.white.opacity(0.14), lineWidth: 1)
 			}
+			.padding(28)
 		}
 		.defaultFocus($focusedTarget, .skipIntroToggle, priority: .userInitiated)
 		.focusSection()

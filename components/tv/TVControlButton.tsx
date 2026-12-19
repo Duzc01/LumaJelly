@@ -6,6 +6,7 @@ import {
   StyleSheet,
   type ViewInstance,
 } from "react-native";
+import { PLAYER_THEME } from "@/components/video-player/controls/constants";
 import { HillsTheme } from "@/constants/Colors";
 import { scaleSize } from "@/utils/scaleSize";
 import { useTVFocusAnimation } from "./hooks/useTVFocusAnimation";
@@ -17,6 +18,7 @@ export interface TVControlButtonProps {
   onPressOut?: () => void;
   disabled?: boolean;
   active?: boolean;
+  variant?: "pill" | "circle";
   accessibilityLabel?: string;
   testID?: string;
   hasTVPreferredFocus?: boolean;
@@ -39,6 +41,7 @@ export const TVControlButton: FC<TVControlButtonProps> = ({
   onPressOut,
   disabled,
   active = false,
+  variant = "circle",
   accessibilityLabel,
   testID,
   hasTVPreferredFocus,
@@ -48,11 +51,18 @@ export const TVControlButton: FC<TVControlButtonProps> = ({
   focusable = true,
 }) => {
   const { focused, handleFocus, handleBlur, animatedStyle } =
-    useTVFocusAnimation({ scaleAmount: 1.12, duration: 120 });
+    useTVFocusAnimation({
+      scaleAmount: variant === "pill" ? 1.08 : 1.1,
+      duration: 120,
+    });
 
   const iconColor = focused
     ? HillsTheme.accentForeground
-    : HillsTheme.textPrimary;
+    : disabled
+      ? PLAYER_THEME.ICON_DISABLED
+      : PLAYER_THEME.TEXT_PRIMARY;
+
+  const isPillItem = variant === "pill";
 
   return (
     <Pressable
@@ -71,20 +81,24 @@ export const TVControlButton: FC<TVControlButtonProps> = ({
     >
       <RNAnimated.View
         style={[
-          styles.button,
+          isPillItem ? styles.pillItem : styles.button,
           animatedStyle,
           {
             backgroundColor: focused
               ? HillsTheme.accentSolid
               : active
-                ? "rgba(255,255,255,0.22)"
-                : "rgba(24,24,30,0.72)",
+                ? PLAYER_THEME.POPOVER_ROW_SELECTED
+                : isPillItem
+                  ? "transparent"
+                  : PLAYER_THEME.SURFACE,
             borderColor: focused
               ? HillsTheme.accentSolid
               : active
-                ? "rgba(255,255,255,0.48)"
-                : HillsTheme.border,
-            opacity: disabled ? 0.3 : 1,
+                ? "rgba(255,255,255,0.28)"
+                : isPillItem
+                  ? "transparent"
+                  : PLAYER_THEME.BORDER,
+            opacity: disabled ? 0.42 : 1,
           },
         ]}
       >
@@ -96,10 +110,18 @@ export const TVControlButton: FC<TVControlButtonProps> = ({
 
 const styles = StyleSheet.create({
   button: {
-    width: scaleSize(64),
-    height: scaleSize(64),
-    borderRadius: scaleSize(32),
-    borderWidth: scaleSize(2),
+    width: scaleSize(58),
+    height: scaleSize(58),
+    borderRadius: scaleSize(29),
+    borderWidth: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  pillItem: {
+    width: scaleSize(52),
+    height: scaleSize(52),
+    borderRadius: scaleSize(26),
+    borderWidth: 1,
     justifyContent: "center",
     alignItems: "center",
   },

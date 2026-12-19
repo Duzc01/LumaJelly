@@ -89,69 +89,69 @@ struct TVControlsRow: View {
 	}
 
 	var body: some View {
-		HStack(spacing: 22) {
-			if viewModel.isSyncPlayActive || viewModel.metadata?.isEpisode == true {
-				iconButton("backward.end.fill") {
-					if canStepPrevious { viewModel.playPreviousEpisode() }
+		HStack(spacing: 16) {
+			HStack(spacing: 12) {
+				if viewModel.isSyncPlayActive || viewModel.metadata?.isEpisode == true {
+					iconButton("backward.end.fill") {
+						if canStepPrevious { viewModel.playPreviousEpisode() }
+					}
+						.opacity(canStepPrevious ? 1 : 0.4)
+						.focused($focusedControl, equals: .previousEpisode)
+						.tvFocusGated(focusGate, TVControl.previousEpisode)
 				}
-					.opacity(canStepPrevious ? 1 : 0.4)
-					.focused($focusedControl, equals: .previousEpisode)
-					.tvFocusGated(focusGate, TVControl.previousEpisode)
-			}
-			if isAvailable(.skipBack) {
-				seekIconButton("gobackward", viewModel.seekBackwardSec) {
-					viewModel.seekBackward()
+				if isAvailable(.skipBack) {
+					seekIconButton("gobackward", viewModel.seekBackwardSec) {
+						viewModel.seekBackward()
+					}
+					.focused($focusedControl, equals: .skipBack)
+					.tvFocusGated(focusGate, TVControl.skipBack)
 				}
-				.focused($focusedControl, equals: .skipBack)
-				.tvFocusGated(focusGate, TVControl.skipBack)
-			}
-			if !viewModel.chapters.isEmpty {
-				iconButton("backward.fill") { viewModel.goToPreviousChapter() }
-					.focused($focusedControl, equals: .previousChapter)
-					.tvFocusGated(focusGate, TVControl.previousChapter)
-			}
-			iconButton(viewModel.isPlaying ? "pause.fill" : "play.fill") {
-				viewModel.togglePlayPause()
-			}
-			.focused($focusedControl, equals: .playPause)
-			.tvFocusGated(focusGate, TVControl.playPause)
-			if !viewModel.chapters.isEmpty {
-				iconButton("forward.fill") { viewModel.goToNextChapter() }
-					.focused($focusedControl, equals: .nextChapter)
-					.tvFocusGated(focusGate, TVControl.nextChapter)
-			}
-			if isAvailable(.skipForward) {
-				seekIconButton("goforward", viewModel.seekForwardSec) {
-					viewModel.seekForward()
+				if !viewModel.chapters.isEmpty {
+					iconButton("backward.fill") { viewModel.goToPreviousChapter() }
+						.focused($focusedControl, equals: .previousChapter)
+						.tvFocusGated(focusGate, TVControl.previousChapter)
 				}
-				.focused($focusedControl, equals: .skipForward)
-				.tvFocusGated(focusGate, TVControl.skipForward)
-			}
-			if viewModel.isSyncPlayActive || viewModel.metadata?.isEpisode == true {
-				iconButton("forward.end.fill") {
-					if canStepNext { viewModel.playNextEpisode() }
+				iconButton(viewModel.isPlaying ? "pause.fill" : "play.fill") {
+					viewModel.togglePlayPause()
 				}
-					.opacity(canStepNext ? 1 : 0.4)
-					.focused($focusedControl, equals: .nextEpisode)
-					.tvFocusGated(focusGate, TVControl.nextEpisode)
+				.focused($focusedControl, equals: .playPause)
+				.tvFocusGated(focusGate, TVControl.playPause)
+				if !viewModel.chapters.isEmpty {
+					iconButton("forward.fill") { viewModel.goToNextChapter() }
+						.focused($focusedControl, equals: .nextChapter)
+						.tvFocusGated(focusGate, TVControl.nextChapter)
+				}
+				if isAvailable(.skipForward) {
+					seekIconButton("goforward", viewModel.seekForwardSec) {
+						viewModel.seekForward()
+					}
+					.focused($focusedControl, equals: .skipForward)
+					.tvFocusGated(focusGate, TVControl.skipForward)
+				}
+				if viewModel.isSyncPlayActive || viewModel.metadata?.isEpisode == true {
+					iconButton("forward.end.fill") {
+						if canStepNext { viewModel.playNextEpisode() }
+					}
+						.opacity(canStepNext ? 1 : 0.4)
+						.focused($focusedControl, equals: .nextEpisode)
+						.tvFocusGated(focusGate, TVControl.nextEpisode)
+				}
+				iconButton(viewModel.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill") {
+					viewModel.toggleMute()
+				}
+				.focused($focusedControl, equals: .mute)
+				.tvFocusGated(focusGate, TVControl.mute)
 			}
-			// Grouped with the transport controls rather than the track
-			// selectors: it acts on playback, and the audio-track button on
-			// the right already carries a speaker icon. On a TV the output
-			// volume belongs to the display or the receiver over CEC, so the
-			// app never sees it — this mutes mpv itself, which is also what
-			// drives the automatic subtitles.
-			iconButton(viewModel.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill") {
-				viewModel.toggleMute()
-			}
-			.focused($focusedControl, equals: .mute)
-			.tvFocusGated(focusGate, TVControl.mute)
-			// Focus-mode counterpart of TVSkipPill: while the row owns the
-			// remote the pill would just be a non-focusable impostor, so the
-			// skip action lives here instead (the pill shows only with the
-			// chrome hidden). Unmounts when the segment ends — a focus hop to
-			// a neighbor then is accepted; isAvailable() already reroutes the
-			// remembered default to play/pause.
+			.padding(.horizontal, 12)
+			.padding(.vertical, 8)
+			.background(
+				Capsule()
+					.fill(Color(red: 28 / 255, green: 33 / 255, blue: 40 / 255).opacity(0.72))
+					.overlay(
+						Capsule()
+							.strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+					)
+			)
 			if let segment = viewModel.activeSegment {
 				Button {
 					viewModel.skipActiveSegment()
@@ -167,52 +167,62 @@ struct TVControlsRow: View {
 
 			Spacer(minLength: 12)
 
-			if viewModel.isSyncPlayActive {
-				iconButton("person.2.fill") { viewModel.openSyncPlayQueue() }
-					.accessibilityLabel(viewModel.syncStr("queue", "Queue"))
-					.accessibilityIdentifier("syncplay-open-queue")
-					.focused($focusedControl, equals: .syncPlay)
-					.tvFocusGated(focusGate, TVControl.syncPlay)
-			}
-			if !viewModel.isSyncPlayActive
-				&& (!viewModel.episodeList.isEmpty || !viewModel.episodeSeasons.isEmpty)
-			{
-				iconButton("rectangle.stack.badge.play") {
-					viewModel.showEpisodeList = true
+			HStack(spacing: 12) {
+				if viewModel.isSyncPlayActive {
+					iconButton("person.2.fill") { viewModel.openSyncPlayQueue() }
+						.accessibilityLabel(viewModel.syncStr("queue", "Queue"))
+						.accessibilityIdentifier("syncplay-open-queue")
+						.focused($focusedControl, equals: .syncPlay)
+						.tvFocusGated(focusGate, TVControl.syncPlay)
 				}
-				.focused($focusedControl, equals: .episodes)
-				.tvFocusGated(focusGate, TVControl.episodes)
+				if !viewModel.isSyncPlayActive
+					&& (!viewModel.episodeList.isEmpty || !viewModel.episodeSeasons.isEmpty)
+				{
+					iconButton("rectangle.stack.badge.play") {
+						viewModel.showEpisodeList = true
+					}
+					.focused($focusedControl, equals: .episodes)
+					.tvFocusGated(focusGate, TVControl.episodes)
+				}
+				if !viewModel.chapters.isEmpty {
+					chaptersMenu
+						.focused($focusedControl, equals: .chapters)
+						.tvFocusGated(focusGate, TVControl.chapters)
+				}
+				if !viewModel.qualityMenu.isEmpty {
+					qualityMenu
+						.focused($focusedControl, equals: .quality)
+						.tvFocusGated(focusGate, TVControl.quality)
+				}
+				if !viewModel.audioMenu.isEmpty {
+					audioMenu
+						.focused($focusedControl, equals: .audio)
+						.tvFocusGated(focusGate, TVControl.audio)
+				}
+				if !viewModel.subtitleMenu.isEmpty || viewModel.subtitleSearchEnabled {
+					subtitlesMenu
+						.focused($focusedControl, equals: .subtitles)
+						.tvFocusGated(focusGate, TVControl.subtitles)
+				}
+				if isAvailable(.speed) {
+					speedMenu
+						.focused($focusedControl, equals: .speed)
+						.tvFocusGated(focusGate, TVControl.speed)
+				}
+				moreMenu
+					.focused($focusedControl, equals: .more)
+					.tvFocusGated(focusGate, TVControl.more)
 			}
-			if !viewModel.chapters.isEmpty {
-				chaptersMenu
-					.focused($focusedControl, equals: .chapters)
-					.tvFocusGated(focusGate, TVControl.chapters)
-			}
-			if !viewModel.qualityMenu.isEmpty {
-				qualityMenu
-					.focused($focusedControl, equals: .quality)
-					.tvFocusGated(focusGate, TVControl.quality)
-			}
-			if !viewModel.audioMenu.isEmpty {
-				audioMenu
-					.focused($focusedControl, equals: .audio)
-					.tvFocusGated(focusGate, TVControl.audio)
-			}
-			// Also mounted with no subtitle tracks when remote search is
-			// available — the search entry is then the way to get some.
-			if !viewModel.subtitleMenu.isEmpty || viewModel.subtitleSearchEnabled {
-				subtitlesMenu
-					.focused($focusedControl, equals: .subtitles)
-					.tvFocusGated(focusGate, TVControl.subtitles)
-			}
-			if isAvailable(.speed) {
-				speedMenu
-					.focused($focusedControl, equals: .speed)
-					.tvFocusGated(focusGate, TVControl.speed)
-			}
-			moreMenu
-				.focused($focusedControl, equals: .more)
-				.tvFocusGated(focusGate, TVControl.more)
+			.padding(.horizontal, 12)
+			.padding(.vertical, 8)
+			.background(
+				Capsule()
+					.fill(Color(red: 28 / 255, green: 33 / 255, blue: 40 / 255).opacity(0.72))
+					.overlay(
+						Capsule()
+							.strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+					)
+			)
 		}
 		// The row's focus memory. `.userInitiated` is load-bearing: at the
 		// default priority the engine's automatic choice (the LEFT-MOST

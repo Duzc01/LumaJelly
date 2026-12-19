@@ -50,14 +50,13 @@ fun TvExitConfirmation(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.7f)),
+            .background(Color.Black.copy(alpha = 0.25f)),
         contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier
                 .widthIn(max = 580.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xFF1E1E1E))
+                .tvGlass(RoundedCornerShape(TvMetrics.RADIUS_PANEL), strong = true)
                 .padding(36.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {

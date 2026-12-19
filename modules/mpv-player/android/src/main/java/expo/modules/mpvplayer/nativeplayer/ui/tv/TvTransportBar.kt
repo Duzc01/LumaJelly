@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -50,6 +52,7 @@ import androidx.tv.material3.SurfaceDefaults
 import androidx.tv.material3.Text
 import expo.modules.mpvplayer.nativeplayer.PlayerViewModel
 import expo.modules.mpvplayer.nativeplayer.ui.LiveBadge
+import expo.modules.mpvplayer.nativeplayer.ui.formatPlayerTimeSec
 import expo.modules.mpvplayer.nativeplayer.ui.formatTimeSec
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -82,7 +85,7 @@ fun TvTransportBar(
     var isBarFocused by remember { mutableStateOf(false) }
 
     val trackHeight by animateDpAsState(
-        targetValue = if (isScrubbing || isBarFocused) 14.dp else 10.dp,
+        targetValue = if (isScrubbing || isBarFocused) 10.dp else 6.dp,
         label = "trackHeight"
     )
 
@@ -95,8 +98,72 @@ fun TvTransportBar(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        val meta = viewModel.metadata
+        val chapterName = viewModel.chapterName(position)
+        val titleParts = listOfNotNull(
+            meta?.title?.takeIf { it.isNotBlank() },
+            meta?.subtitle?.takeIf { it.isNotBlank() },
+            chapterName?.takeIf { it.isNotBlank() }
+        )
+        val sleepRemainingMin = viewModel.sleepTimerEndDate?.let { deadline ->
+            val diffMs = deadline - System.currentTimeMillis()
+            if (diffMs > 0L) ((diffMs + 59_999L) / 60_000L).toInt() else null
+        } ?: viewModel.sleepTimerMinutes
+
+        if (titleParts.isNotEmpty() || duration > 0 || sleepRemainingMin != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = titleParts.joinToString(" · "),
+                    color = TvPalette.OnSurface,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    sleepRemainingMin?.let { minutes ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Bedtime,
+                                contentDescription = null,
+                                tint = TvPalette.OnSurfaceDim,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "${minutes}m",
+                                color = TvPalette.OnSurfaceDim,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+
+                    if (duration > 0) {
+                        Text(
+                            text = endsAtLabel(viewModel, remaining),
+                            color = TvPalette.OnSurfaceDim,
+                            fontSize = 14.sp,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                }
+            }
+        }
+
         // 1. Focusable Progress Bar Row. The tv-material3 Surface clips its
         // children to the focus shape (graphicsLayer clip + Offscreen
         // compositing), so the floating trickplay card renders as a sibling
@@ -170,19 +237,15 @@ fun TvTransportBar(
                         .fillMaxWidth()
                         .padding(vertical = 6.dp, horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // Play/Pause/Scrub Glyph
-                    val glyph = when {
-                        isScrubbing -> Icons.Filled.FastRewind
-                        viewModel.isPlaying -> Icons.Filled.PlayArrow
-                        else -> Icons.Filled.Pause
-                    }
-                    Icon(
-                        imageVector = glyph,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(24.dp)
+                    Text(
+                        text = formatPlayerTimeSec(position),
+                        color = TvPalette.OnSurface,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.widthIn(min = 64.dp)
                     )
 
                     // Track and Chapter Ticks
@@ -242,6 +305,15 @@ fun TvTransportBar(
                         }
 
                     }
+
+                    Text(
+                        text = formatPlayerTimeSec(duration),
+                        color = TvPalette.OnSurfaceDim,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.widthIn(min = 64.dp)
+                    )
                 }
             }
 
@@ -253,11 +325,8 @@ fun TvTransportBar(
                 viewModel.trickplay?.isAvailable == true
             ) {
                 val density = LocalDensity.current
-                // Track geometry inside the Surface row: 4.dp row padding +
-                // 24.dp glyph + 16.dp spacing to the left of the track, 4.dp
-                // to its right (the time-labels row hardcodes the same 44.dp).
-                val trackStartPx = with(density) { 44.dp.toPx() }
-                val trackEndPx = barWidthPx - with(density) { 4.dp.toPx() }
+                val trackStartPx = with(density) { 82.dp.toPx() }
+                val trackEndPx = barWidthPx - with(density) { 82.dp.toPx() }
                 val trackSpanPx = max(0f, trackEndPx - trackStartPx)
                 val cardWidthPx = with(density) { TvMetrics.POSTER_WIDTH.toPx() }
                 val playedFraction =
@@ -266,9 +335,6 @@ fun TvTransportBar(
                 val cardLeftPx = (thumbCenterPx - cardWidthPx / 2f)
                     .coerceIn(trackStartPx, max(trackStartPx, trackEndPx - cardWidthPx))
 
-                // Measure the card unconstrained but report zero size — the
-                // floating card must never inflate the bar's own layout box,
-                // or the whole bar jumps up by the poster height on scrub.
                 Box(
                     modifier = Modifier.layout { measurable, _ ->
                         val placeable = measurable.measure(Constraints())
@@ -281,58 +347,6 @@ fun TvTransportBar(
                     TvTrickplayCard(
                         provider = viewModel.trickplay!!,
                         positionSec = position
-                    )
-                }
-            }
-        }
-
-        // 2. Time Labels Row (Elapsed + Chapter name left, Remaining + Ends at right)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 44.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top
-        ) {
-            // Left: Elapsed time + chapter name
-            Column(horizontalAlignment = Alignment.Start) {
-                Text(
-                    text = formatTimeSec(position),
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Medium,
-                    fontFamily = FontFamily.Monospace
-                )
-
-                val chName = viewModel.chapterName(position)
-                if (!chName.isNullOrBlank()) {
-                    Text(
-                        text = chName,
-                        color = Color.White.copy(alpha = 0.55f),
-                        fontSize = 16.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            // Right: -Remaining time + Ends at HH:mm
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = "-${formatTimeSec(remaining)}",
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Medium,
-                    fontFamily = FontFamily.Monospace
-                )
-
-                if (duration > 0) {
-                    val endsAtText = endsAtLabel(viewModel, remaining)
-                    Text(
-                        text = endsAtText,
-                        color = Color.White.copy(alpha = 0.55f),
-                        fontSize = 16.sp,
-                        fontFamily = FontFamily.Monospace
                     )
                 }
             }
