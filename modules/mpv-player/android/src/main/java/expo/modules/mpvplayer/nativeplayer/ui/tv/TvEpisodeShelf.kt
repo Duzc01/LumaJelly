@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -24,13 +23,18 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,13 +45,11 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import expo.modules.mpvplayer.nativeplayer.EpisodeSeasonRecord
 import expo.modules.mpvplayer.nativeplayer.EpisodeListItemRecord
 import expo.modules.mpvplayer.nativeplayer.PlayerViewModel
 import expo.modules.mpvplayer.nativeplayer.ui.RemoteImage
-import kotlinx.coroutines.delay
 
 @Composable
 fun TvEpisodeShelf(
@@ -56,28 +58,12 @@ fun TvEpisodeShelf(
 ) {
     val episodes = viewModel.displayedEpisodeList
     val seasons = viewModel.episodeSeasons
-    val nowPlayingIndex = remember(episodes) {
-        val idx = episodes.indexOfFirst { it.isCurrent }
-        if (idx >= 0) idx else 0
-    }
-
-    val listState = rememberLazyListState()
-    val nowPlayingFocusRequester = remember { FocusRequester() }
-
-    LaunchedEffect(Unit) {
-        viewModel.resetEpisodeSeasonSelection()
-    }
-
-    LaunchedEffect(viewModel.selectedEpisodeSeasonId, nowPlayingIndex, viewModel.isLoadingSeasonEpisodes) {
-        if (!viewModel.isLoadingSeasonEpisodes && episodes.isNotEmpty()) {
-            listState.scrollToItem(nowPlayingIndex)
-            // One frame retry for Compose focus
-            delay(50L)
-            runCatching {
-                nowPlayingFocusRequester.requestFocus()
-            }
-        }
-    }
+    val currentSeasonId = seasons.firstOrNull { it.isCurrent }?.seasonId ?: seasons.firstOrNull()?.seasonId
+    val browsedSeasonId = viewModel.selectedEpisodeSeasonId?.takeUnless { it == currentSeasonId }
+    val initialIndex = episodes.indexOfFirst { it.isCurrent }.coerceAtLeast(0)
+    var focusEpisodeOnOpen by remember { mutableStateOf(true) }
+    val rowPadding = 16.dp
+    val rowHeight = TvMetrics.POSTER_HEIGHT + rowPadding * 2f
 
     Box(
         modifier = modifier
@@ -111,14 +97,21 @@ fun TvEpisodeShelf(
 
                 if (seasons.size > 1) {
                     LazyRow(
+                        modifier = Modifier.weight(1f).clipToBounds(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         itemsIndexed(seasons, key = { _, season -> season.seasonId }) { _, season ->
                             TvSeasonChip(
                                 season = season,
                                 selected = season.seasonId == viewModel.selectedEpisodeSeasonId,
-                                onClick = { viewModel.selectEpisodeSeason(season.seasonId) }
+                                onClick = {
+                                    if (season.seasonId != viewModel.selectedEpisodeSeasonId) {
+                                        focusEpisodeOnOpen = false
+                                        viewModel.selectEpisodeSeason(season.seasonId)
+                                    }
+                                }
                             )
                         }
                     }
@@ -127,33 +120,49 @@ fun TvEpisodeShelf(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            if (viewModel.isLoadingSeasonEpisodes) {
+            if (viewModel.isLoadingSeasonEpisodes || episodes.isEmpty()) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(TvMetrics.POSTER_HEIGHT),
+                        .height(rowHeight),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(
-                        color = Color.White,
-                        strokeWidth = 2.5.dp,
-                        modifier = Modifier.size(32.dp)
-                    )
+                    if (viewModel.isLoadingSeasonEpisodes) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            strokeWidth = 2.5.dp,
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
                 }
             } else {
-                LazyRow(
-                    state = listState,
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
-                    contentPadding = PaddingValues(horizontal = 24.dp)
-                ) {
-                    itemsIndexed(episodes, key = { _, item -> item.itemId }) { index, episode ->
-                        val isNowPlaying = index == nowPlayingIndex
-                        TvEpisodeCard(
-                            episode = episode,
-                            nowPlayingText = viewModel.str("nowPlaying", "Now Playing"),
-                            onClick = { viewModel.selectEpisode(episode.itemId) },
-                            modifier = if (isNowPlaying) Modifier.focusRequester(nowPlayingFocusRequester) else Modifier
-                        )
+                key(browsedSeasonId) {
+                    val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
+                    val initialFocus = remember { FocusRequester() }
+                    LaunchedEffect(focusEpisodeOnOpen, episodes[initialIndex].itemId) {
+                        if (!focusEpisodeOnOpen) return@LaunchedEffect
+                        withFrameNanos { }
+                        if (!runCatching { initialFocus.requestFocus() }.getOrDefault(false)) {
+                            withFrameNanos { }
+                            runCatching { initialFocus.requestFocus() }
+                        }
+                        focusEpisodeOnOpen = false
+                    }
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth().height(rowHeight).clipToBounds(),
+                        state = listState,
+                        horizontalArrangement = Arrangement.spacedBy(24.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = rowPadding)
+                    ) {
+                        itemsIndexed(episodes, key = { _, item -> item.itemId }) { index, episode ->
+                            TvEpisodeCard(
+                                episode = episode,
+                                nowPlayingText = viewModel.str("nowPlaying", "Now Playing"),
+                                onClick = { viewModel.selectEpisode(episode.itemId) },
+                                modifier = if (index == initialIndex) Modifier.focusRequester(initialFocus) else Modifier
+                            )
+                        }
                     }
                 }
             }

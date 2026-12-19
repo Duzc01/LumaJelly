@@ -155,19 +155,28 @@ struct TVStillWatchingCard: View {
 struct TVEpisodeShelf: View {
 	@ObservedObject var viewModel: PlayerViewModel
 	let focusCoordinator: TVFocusCoordinator
-	@FocusState private var focusedEpisode: Int?
+	@FocusState private var focusedEpisode: String?
 	/// See TVControlsRow.focusGate. It matters more here: the shelf's
 	/// target is almost never the left-most card, so the engine's repair
 	/// had no chance of guessing it.
-	@State private var focusGate: Int?
+	@State private var focusGate: String?
+	@State private var scrollEpisodeID: String?
+	@State private var browsedSeasonID: String?
 
-	/// Index of the episode that should take focus when the shelf opens.
-	private var defaultFocusIndex: Int {
-		viewModel.displayedEpisodeList.firstIndex { $0.isCurrent } ?? 0
+	init(viewModel: PlayerViewModel, focusCoordinator: TVFocusCoordinator) {
+		self.viewModel = viewModel
+		self.focusCoordinator = focusCoordinator
+		_scrollEpisodeID = State(initialValue: Self.initialEpisodeID(viewModel.displayedEpisodeList))
+	}
+
+	private static func initialEpisodeID(_ episodes: [EpisodeListItemRecord]) -> String? {
+		episodes.first(where: \.isCurrent)?.itemId ?? episodes.first?.itemId
 	}
 
 	var body: some View {
 		let episodes = viewModel.displayedEpisodeList
+		let initialEpisodeID = Self.initialEpisodeID(episodes)
+		let rowHeight = TVPoster.height + 60
 		VStack(alignment: .leading, spacing: 16) {
 			HStack(spacing: 24) {
 				Text(viewModel.str("episodes", "Episodes"))
@@ -179,7 +188,11 @@ struct TVEpisodeShelf: View {
 							ForEach(viewModel.episodeSeasons, id: \.seasonId) { season in
 								let selected = season.seasonId == viewModel.selectedEpisodeSeasonId
 								Button {
+									guard season.seasonId != viewModel.selectedEpisodeSeasonId else { return }
+									browsedSeasonID = season.seasonId
+									focusGate = nil
 									viewModel.selectEpisodeSeason(season.seasonId)
+									scrollEpisodeID = Self.initialEpisodeID(viewModel.displayedEpisodeList)
 								} label: {
 									Text(season.label)
 										.font(.callout.weight(selected ? .bold : .medium))
@@ -188,37 +201,44 @@ struct TVEpisodeShelf: View {
 								}
 								.buttonStyle(.glass)
 								.buttonBorderShape(.capsule)
+								.tvFocusGated(initialEpisodeID == nil ? nil : focusGate, season.seasonId)
 							}
 						}
+						.padding(8)
 					}
+					.clipped()
 				}
 			}
 			.padding(.horizontal, TVChromeMetrics.insetH)
 
-			if viewModel.isLoadingSeasonEpisodes {
+			if viewModel.isLoadingSeasonEpisodes || episodes.isEmpty {
 				HStack {
 					Spacer()
-					ProgressView()
-						.progressViewStyle(.circular)
-						.tint(.white)
+					if viewModel.isLoadingSeasonEpisodes {
+						ProgressView()
+							.progressViewStyle(.circular)
+							.tint(.white)
+					}
 					Spacer()
 				}
-				.frame(height: TVPoster.height + 60)
+				.frame(height: rowHeight)
 			} else {
 				ScrollView(.horizontal, showsIndicators: false) {
 					HStack(spacing: 28) {
-						ForEach(Array(episodes.enumerated()), id: \.offset) {
-							index, episode in
-							episodeCard(episode, index: index)
+						ForEach(episodes, id: \.itemId) { episode in
+							episodeCard(episode)
 						}
 					}
+					.scrollTargetLayout()
 					.padding(.horizontal, TVChromeMetrics.insetH)
 					.padding(.vertical, 30)
 				}
+				.scrollPosition(id: $scrollEpisodeID, anchor: .center)
+				.frame(height: rowHeight)
+				.clipped()
+				.id(browsedSeasonID)
 			}
 		}
-		// Grouping AFTER defaultFocus — see the note in TVControlsRow.
-		.defaultFocus($focusedEpisode, defaultFocusIndex, priority: .userInitiated)
 		.focusSection()
 		.padding(.vertical, 24)
 		.frame(maxWidth: .infinity, alignment: .leading)
@@ -226,29 +246,26 @@ struct TVEpisodeShelf: View {
 			RoundedRectangle(cornerRadius: 24)
 				.fill(Color(red: 22 / 255, green: 27 / 255, blue: 35 / 255).opacity(0.95))
 		)
+		.clipShape(RoundedRectangle(cornerRadius: 24))
 		.overlay {
 			RoundedRectangle(cornerRadius: 24)
 				.stroke(.white.opacity(0.14), lineWidth: 1)
 		}
 		.padding(.horizontal, TVChromeMetrics.insetH)
 		.padding(.bottom, TVChromeMetrics.insetV)
-		.onAppear {
-			viewModel.resetEpisodeSeasonSelection()
+		.onChange(of: initialEpisodeID) { previous, target in
+			guard browsedSeasonID == nil, previous == nil, let target else { return }
+			scrollEpisodeID = target
+			focusCoordinator.refresh()
 		}
 		.onExitCommand { viewModel.showEpisodeList = false }
-		// The shelf MUST assert its target itself. `.defaultFocus` above is
-		// inert here twice over: it is documented as evaluated when the window
-		// first appears (the shelf mounts per opening), and inside a ScrollView
-		// it is ignored outright (Apple FB706321 - focus goes to the first card
-		// visible on the left). Naming the index through @FocusState is what
-		// actually scrolls the playing episode into view and focuses it.
 		.onChange(of: focusedEpisode) { newValue in
 			// Focus landed - let the other cards back in so the shelf scrolls.
 			if newValue != nil { focusGate = nil }
 		}
 		.tvFocusZone(
 			.shelf, coordinator: focusCoordinator, focus: $focusedEpisode,
-			gate: $focusGate, target: { defaultFocusIndex })
+			gate: $focusGate, target: { focusedEpisode ?? initialEpisodeID ?? scrollEpisodeID ?? "" })
 	}
 
 	/// Everything lives INSIDE the card - title and progress overlay the
@@ -258,7 +275,7 @@ struct TVEpisodeShelf: View {
 	/// highlight tracks across it); it wraps whatever it is given, and here
 	/// what it is given is the whole card, so there is nothing left over for
 	/// it to draw a platter around.
-	private func episodeCard(_ episode: EpisodeListItemRecord, index: Int) -> some View {
+	private func episodeCard(_ episode: EpisodeListItemRecord) -> some View {
 		Button {
 			viewModel.selectEpisode(episode)
 		} label: {
@@ -317,8 +334,8 @@ struct TVEpisodeShelf: View {
 			.clipShape(RoundedRectangle(cornerRadius: TVPoster.cornerRadius))
 		}
 		.buttonStyle(.card)
-		.focused($focusedEpisode, equals: index)
-		.tvFocusGated(focusGate, index)
+		.focused($focusedEpisode, equals: episode.itemId)
+		.tvFocusGated(focusGate, episode.itemId)
 	}
 }
 #endif

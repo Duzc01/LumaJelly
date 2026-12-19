@@ -225,6 +225,7 @@ struct TVControlsRow: View {
 					&& (!viewModel.episodeList.isEmpty || !viewModel.episodeSeasons.isEmpty)
 				{
 					iconButton("list.bullet") {
+						viewModel.resetEpisodeSeasonSelection()
 						viewModel.showEpisodeList = true
 					}
 					.focused($focusedControl, equals: .episodes)

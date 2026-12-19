@@ -327,7 +327,10 @@ fun TvControlsRow(
                         contentDescription = "Episodes",
                         focusRequester = focusRequesters.getValue(TvControl.EPISODES),
                         onFocused = onControlFocused,
-                        onClick = { viewModel.showEpisodeList = true }
+                        onClick = {
+                            viewModel.resetEpisodeSeasonSelection()
+                            viewModel.showEpisodeList = true
+                        }
                     )
                 }
 

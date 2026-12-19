@@ -2543,6 +2543,7 @@ export const Controls: FC<Props> = ({
       )}
       {showEpisodeShelf && hasSeriesEpisodes && (
         <TVEpisodeShelfOverlay
+          key={item.Id}
           item={item}
           onClose={handleCloseEpisodesOverlay}
           onSelectEpisode={handleSelectEpisode}

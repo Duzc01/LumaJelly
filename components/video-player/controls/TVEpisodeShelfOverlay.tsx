@@ -3,19 +3,15 @@ import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
 import { getShowApi } from "@jellyfin/sdk/lib/utils/api";
 import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   FlatList,
+  type FlatListProps,
   Pressable,
   StyleSheet,
   TVFocusGuideView,
+  useWindowDimensions,
   View,
   type ViewInstance,
 } from "react-native";
@@ -39,6 +35,7 @@ import {
 import { requestTVFocus } from "@/utils/requestTVFocus";
 import { scaleSize } from "@/utils/scaleSize";
 import { seasonLabel } from "@/utils/seasonLabel";
+import { createSubmission } from "@/utils/submission";
 
 interface TVEpisodeShelfOverlayProps {
   item: BaseItemDto;
@@ -47,6 +44,10 @@ interface TVEpisodeShelfOverlayProps {
 }
 
 const CARD_GAP = scaleSize(24);
+const LIST_PADDING = scaleSize(24);
+const EPISODE_VIEWABILITY = { itemVisiblePercentThreshold: 60 };
+
+const EpisodeSeparator = () => <View style={styles.episodeSeparator} />;
 
 export const TVEpisodeShelfOverlay: React.FC<TVEpisodeShelfOverlayProps> = ({
   item,
@@ -56,25 +57,35 @@ export const TVEpisodeShelfOverlay: React.FC<TVEpisodeShelfOverlayProps> = ({
   const { t } = useTranslation();
   const typography = useScaledTVTypography();
   const scaledSizes = useScaledTVSizes();
+  const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const api = useAtomValue(apiAtom);
   const user = useAtomValue(userAtom);
   const isOffline = useOfflineMode();
   const { getDownloadedItems } = useDownload();
 
-  const [selectedSeasonIndex, setSelectedSeasonIndex] = useState<number>(
-    item.ParentIndexNumber ?? 1,
-  );
+  const [chosenSeason, setChosenSeason] = useState<BaseItemDto>();
   const currentCardRef = useRef<ViewInstance | null>(null);
-  const listRef = useRef<FlatList<BaseItemDto>>(null);
+  const initialFocusPending = useRef(true);
+  const focusFrame = useRef<number | null>(null);
+  const submission = useRef(createSubmission()).current;
+  const closeShelf = useCallback(() => {
+    if (submission.dismiss()) onClose();
+  }, [onClose, submission]);
 
   useTVBackPress(() => {
-    onClose();
+    closeShelf();
     return true;
-  }, [onClose]);
+  }, [closeShelf]);
 
-  const { data: seasons = [] } = useQuery({
-    queryKey: ["seasons", item.SeriesId],
+  const { data: seasons = [], isLoading: isLoadingSeasons } = useQuery({
+    queryKey: [
+      "tv-player-seasons",
+      api?.basePath,
+      user?.Id,
+      isOffline,
+      item.SeriesId,
+    ],
     queryFn: async () => {
       if (isOffline) {
         if (!item.SeriesId) return [];
@@ -103,28 +114,28 @@ export const TVEpisodeShelfOverlay: React.FC<TVEpisodeShelfOverlayProps> = ({
     staleTime: 60 * 1000,
   });
 
-  useEffect(() => {
-    if (seasons.length === 0) return;
-    const matchesCurrent = seasons.some(
-      (season) => season.IndexNumber === selectedSeasonIndex,
-    );
-    if (!matchesCurrent) {
-      const fallback = seasons.find(
-        (season) => season.Id === item.SeasonId,
-      )?.IndexNumber;
-      setSelectedSeasonIndex(fallback ?? seasons[0]?.IndexNumber ?? 1);
-    }
-  }, [item.SeasonId, seasons, selectedSeasonIndex]);
-
-  const selectedSeasonId = useMemo(() => {
-    const found = seasons.find(
-      (season) => season.IndexNumber === selectedSeasonIndex,
-    );
-    return found?.Id ?? item.SeasonId ?? null;
-  }, [item.SeasonId, seasons, selectedSeasonIndex]);
+  const playingSeason =
+    seasons.find((season) => season.Id === item.SeasonId) ??
+    seasons.find((season) => season.IndexNumber === item.ParentIndexNumber) ??
+    seasons[0];
+  const selectedSeasonIndex =
+    chosenSeason?.IndexNumber ??
+    item.ParentIndexNumber ??
+    playingSeason?.IndexNumber ??
+    1;
+  const selectedSeasonId =
+    chosenSeason?.Id ?? item.SeasonId ?? playingSeason?.Id;
+  const seasonKey = isOffline ? selectedSeasonIndex : selectedSeasonId;
 
   const { data: episodes = [], isLoading } = useQuery({
-    queryKey: ["episodes", item.SeriesId, selectedSeasonId],
+    queryKey: [
+      "tv-player-episodes",
+      api?.basePath,
+      user?.Id,
+      isOffline,
+      item.SeriesId,
+      seasonKey,
+    ],
     queryFn: async () => {
       if (isOffline) {
         if (!item.SeriesId) return [];
@@ -150,38 +161,57 @@ export const TVEpisodeShelfOverlay: React.FC<TVEpisodeShelfOverlayProps> = ({
     staleTime: 60 * 1000,
   });
 
-  const currentEpisodeIndex = useMemo(() => {
-    const index = episodes.findIndex((episode) => episode.Id === item.Id);
-    return Math.max(index, 0);
-  }, [episodes, item.Id]);
-
-  const cardWidth = scaledSizes.posters.episode;
-
-  useEffect(() => {
-    if (episodes.length === 0) return;
-    const timer = setTimeout(() => {
-      if (currentEpisodeIndex > 0) {
-        listRef.current?.scrollToIndex({
-          index: currentEpisodeIndex,
-          animated: false,
-          viewPosition: 0.2,
-        });
-      }
-      if (currentCardRef.current) {
+  const currentEpisodeIndex = episodes.findIndex(
+    (episode) => episode.Id === item.Id,
+  );
+  const cardWidth = Math.min(scaledSizes.posters.episode, windowHeight * 0.58);
+  const rowHeight =
+    (cardWidth * 9) / 16 +
+    typography.callout * 4 +
+    LIST_PADDING * 2 +
+    scaleSize(20);
+  const bindCurrentCard = useCallback((view: ViewInstance | null) => {
+    currentCardRef.current = view;
+  }, []);
+  const onVisibleEpisodes = useCallback<
+    NonNullable<FlatListProps<BaseItemDto>["onViewableItemsChanged"]>
+  >(
+    ({ viewableItems }) => {
+      if (
+        !initialFocusPending.current ||
+        focusFrame.current !== null ||
+        !viewableItems.some(({ item: episode }) => episode.Id === item.Id)
+      )
+        return;
+      focusFrame.current = requestAnimationFrame(() => {
+        focusFrame.current = null;
+        if (!initialFocusPending.current || !currentCardRef.current) return;
+        initialFocusPending.current = false;
         requestTVFocus(currentCardRef.current);
+      });
+    },
+    [item.Id],
+  );
+  useEffect(() => {
+    submission.show();
+    return () => {
+      submission.dismiss();
+      if (focusFrame.current !== null) {
+        cancelAnimationFrame(focusFrame.current);
+        focusFrame.current = null;
       }
-    }, 80);
-    return () => clearTimeout(timer);
-  }, [currentEpisodeIndex, episodes.length, selectedSeasonId]);
+    };
+  }, [submission]);
 
   const handlePressEpisode = useCallback(
     (episode: BaseItemDto) => {
+      if (!submission.dismiss()) return;
       onClose();
       if (episode.Id !== item.Id) {
         onSelectEpisode(episode);
       }
     },
-    [item.Id, onClose, onSelectEpisode],
+    [item.Id, onClose, onSelectEpisode, submission],
   );
 
   return (
@@ -198,7 +228,6 @@ export const TVEpisodeShelfOverlay: React.FC<TVEpisodeShelfOverlayProps> = ({
       testID='tv-episode-shelf-overlay'
     >
       <TVFocusGuideView
-        autoFocus
         trapFocusUp
         trapFocusDown
         trapFocusLeft
@@ -214,25 +243,36 @@ export const TVEpisodeShelfOverlay: React.FC<TVEpisodeShelfOverlayProps> = ({
           </Text>
 
           {seasons.length > 1 && (
-            <View style={styles.seasonTabs}>
-              {seasons.map((season) => {
+            <FlatList
+              horizontal
+              data={seasons}
+              keyExtractor={(season) => season.Id ?? String(season.IndexNumber)}
+              removeClippedSubviews={false}
+              showsHorizontalScrollIndicator={false}
+              style={styles.seasonList}
+              contentContainerStyle={styles.seasonTabs}
+              renderItem={({ item: season }) => {
                 const indexNum = season.IndexNumber ?? 0;
-                const isSelected = indexNum === selectedSeasonIndex;
+                const isSelected = isOffline
+                  ? indexNum === selectedSeasonIndex
+                  : season.Id === selectedSeasonId;
                 return (
                   <TVTabButton
-                    key={season.Id ?? String(indexNum)}
                     label={seasonLabel(t, season.Name, season.IndexNumber)}
                     active={isSelected}
-                    onSelect={() => setSelectedSeasonIndex(indexNum)}
+                    onSelect={() => {
+                      initialFocusPending.current = false;
+                      setChosenSeason(season);
+                    }}
                     testID={`tv-player-season-${indexNum}`}
                   />
                 );
-              })}
-            </View>
+              }}
+            />
           )}
 
           <Pressable
-            onPress={onClose}
+            onPress={closeShelf}
             style={({ focused }) => [
               styles.closeButton,
               focused && styles.closeButtonFocused,
@@ -253,12 +293,12 @@ export const TVEpisodeShelfOverlay: React.FC<TVEpisodeShelfOverlayProps> = ({
           </Pressable>
         </View>
 
-        {isLoading ? (
-          <View style={styles.loadingContainer}>
+        {isLoading || (!isOffline && !selectedSeasonId && isLoadingSeasons) ? (
+          <View style={[styles.loadingContainer, { height: rowHeight }]}>
             <Loader />
           </View>
         ) : episodes.length === 0 ? (
-          <View style={styles.loadingContainer}>
+          <View style={[styles.loadingContainer, { height: rowHeight }]}>
             <Text
               style={{
                 fontSize: typography.body,
@@ -270,7 +310,8 @@ export const TVEpisodeShelfOverlay: React.FC<TVEpisodeShelfOverlayProps> = ({
           </View>
         ) : (
           <FlatList
-            ref={listRef}
+            key={seasonKey}
+            testID='tv-episode-shelf-list'
             horizontal
             data={episodes}
             keyExtractor={(episode) =>
@@ -278,16 +319,21 @@ export const TVEpisodeShelfOverlay: React.FC<TVEpisodeShelfOverlayProps> = ({
             }
             showsHorizontalScrollIndicator={false}
             removeClippedSubviews={false}
-            style={styles.list}
+            style={[styles.list, { height: rowHeight }]}
             contentContainerStyle={styles.listContent}
+            ItemSeparatorComponent={EpisodeSeparator}
+            initialScrollIndex={
+              currentEpisodeIndex > 0 ? currentEpisodeIndex : undefined
+            }
+            onViewableItemsChanged={onVisibleEpisodes}
+            viewabilityConfig={EPISODE_VIEWABILITY}
             getItemLayout={(_, index) => ({
-              length: cardWidth + CARD_GAP,
-              offset: (cardWidth + CARD_GAP) * index,
+              length: cardWidth,
+              offset: LIST_PADDING + (cardWidth + CARD_GAP) * index,
               index,
             })}
-            renderItem={({ item: episode, index }) => {
+            renderItem={({ item: episode }) => {
               const isCurrent = episode.Id === item.Id;
-              const isInitialFocus = index === currentEpisodeIndex;
               return (
                 <TVPosterCard
                   item={episode}
@@ -295,11 +341,11 @@ export const TVEpisodeShelfOverlay: React.FC<TVEpisodeShelfOverlayProps> = ({
                   width={cardWidth}
                   preferEpisodeImage
                   isCurrent={isCurrent}
-                  hasTVPreferredFocus={isInitialFocus}
-                  refSetter={
-                    isInitialFocus
-                      ? (node) => {
-                          currentCardRef.current = node;
+                  refSetter={isCurrent ? bindCurrentCard : undefined}
+                  onFocus={
+                    isCurrent
+                      ? () => {
+                          initialFocusPending.current = false;
                         }
                       : undefined
                   }
@@ -322,6 +368,8 @@ const styles = StyleSheet.create({
     zIndex: 40,
   },
   sheet: {
+    maxHeight: "82%",
+    overflow: "hidden",
     backgroundColor: PLAYER_THEME.POPOVER_SURFACE,
     borderRadius: scaleSize(20),
     borderWidth: 1,
@@ -340,12 +388,14 @@ const styles = StyleSheet.create({
     color: PLAYER_THEME.TEXT_PRIMARY,
     fontWeight: "700",
   },
-  seasonTabs: {
+  seasonList: {
     flex: 1,
-    flexDirection: "row",
-    flexWrap: "wrap",
+    overflow: "hidden",
+  },
+  seasonTabs: {
     alignItems: "center",
     gap: scaleSize(12),
+    padding: scaleSize(6),
   },
   closeButton: {
     width: scaleSize(44),
@@ -362,15 +412,19 @@ const styles = StyleSheet.create({
     borderColor: HillsTheme.accentSolid,
   },
   loadingContainer: {
-    height: scaleSize(240),
+    flexShrink: 1,
     alignItems: "center",
     justifyContent: "center",
   },
   list: {
-    overflow: "visible",
+    flexGrow: 0,
+    flexShrink: 1,
+    overflow: "hidden",
   },
   listContent: {
-    paddingVertical: scaleSize(16),
-    gap: CARD_GAP,
+    padding: LIST_PADDING,
+  },
+  episodeSeparator: {
+    width: CARD_GAP,
   },
 });
