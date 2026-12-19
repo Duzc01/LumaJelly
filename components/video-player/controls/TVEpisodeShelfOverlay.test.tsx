@@ -77,7 +77,13 @@ test("opens the list at the current episode and stays clipped inside the shelf",
     overflow: "hidden",
   });
 
-  await fireEvent.press(await screen.findByTestId("tv-player-season-1"));
+  const firstSeasonTab = await screen.findByTestId("tv-player-season-1");
+  const title = screen.getByText("common.episodes");
+  const close = screen.getByRole("button", { name: "common.close" });
+  const headerChildren = title.parent?.children ?? [];
+  expect(headerChildren.indexOf(close)).toBe(headerChildren.indexOf(title) + 1);
+
+  await fireEvent.press(firstSeasonTab);
   await fireEvent.press(await screen.findByText("Other season episode"));
   expect(selectEpisode).toHaveBeenCalledWith(
     expect.objectContaining({ Id: "other-episode" }),

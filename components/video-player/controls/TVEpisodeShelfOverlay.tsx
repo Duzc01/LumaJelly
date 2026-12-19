@@ -242,6 +242,27 @@ export const TVEpisodeShelfOverlay: React.FC<TVEpisodeShelfOverlayProps> = ({
             {t("common.episodes")}
           </Text>
 
+          <Pressable
+            onPress={closeShelf}
+            style={({ focused }) => [
+              styles.closeButton,
+              focused && styles.closeButtonFocused,
+            ]}
+            accessibilityRole='button'
+            accessibilityLabel={t("common.close")}
+            testID='tv-episode-shelf-close'
+          >
+            {({ focused }) => (
+              <Ionicons
+                name='close'
+                size={scaleSize(26)}
+                color={
+                  focused ? HillsTheme.accentForeground : HillsTheme.textPrimary
+                }
+              />
+            )}
+          </Pressable>
+
           {seasons.length > 1 && (
             <FlatList
               horizontal
@@ -270,27 +291,6 @@ export const TVEpisodeShelfOverlay: React.FC<TVEpisodeShelfOverlayProps> = ({
               }}
             />
           )}
-
-          <Pressable
-            onPress={closeShelf}
-            style={({ focused }) => [
-              styles.closeButton,
-              focused && styles.closeButtonFocused,
-            ]}
-            accessibilityRole='button'
-            accessibilityLabel={t("common.close")}
-            testID='tv-episode-shelf-close'
-          >
-            {({ focused }) => (
-              <Ionicons
-                name='close'
-                size={scaleSize(26)}
-                color={
-                  focused ? HillsTheme.accentForeground : HillsTheme.textPrimary
-                }
-              />
-            )}
-          </Pressable>
         </View>
 
         {isLoading || (!isOffline && !selectedSeasonId && isLoadingSeasons) ? (
