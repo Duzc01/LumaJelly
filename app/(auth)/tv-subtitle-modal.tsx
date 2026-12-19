@@ -23,6 +23,7 @@ import {
 import { Text } from "@/components/common/Text";
 import { TVTabButton, useTVFocusAnimation } from "@/components/tv";
 import type { Track } from "@/components/video-player/controls/types";
+import { HillsTheme } from "@/constants/Colors";
 import { TVSheetTiming } from "@/constants/TVSheet";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import useRouter from "@/hooks/useAppRouter";
@@ -1189,6 +1190,11 @@ const styles = StyleSheet.create({
   blurContainer: {
     borderTopLeftRadius: scaleSize(24),
     borderTopRightRadius: scaleSize(24),
+    backgroundColor: "rgba(18, 19, 23, 0.92)",
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: HillsTheme.border,
     overflow: "hidden",
   },
   content: {

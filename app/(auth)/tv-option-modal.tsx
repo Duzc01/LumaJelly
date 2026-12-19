@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { Text } from "@/components/common/Text";
 import { TVOptionCard } from "@/components/tv";
+import { HillsTheme } from "@/constants/Colors";
 import { TVSheetTiming } from "@/constants/TVSheet";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import useRouter from "@/hooks/useAppRouter";
@@ -248,7 +249,7 @@ export default function TVOptionModal() {
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    backgroundColor: "rgba(0, 0, 0, 0.62)",
     justifyContent: "flex-end",
   },
   sheetContainer: {
@@ -257,6 +258,11 @@ const styles = StyleSheet.create({
   blurContainer: {
     borderTopLeftRadius: scaleSize(24),
     borderTopRightRadius: scaleSize(24),
+    backgroundColor: "rgba(18, 19, 23, 0.92)",
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: HillsTheme.border,
     overflow: "hidden",
   },
   content: {
@@ -265,8 +271,8 @@ const styles = StyleSheet.create({
     overflow: "visible",
   },
   title: {
-    fontWeight: "500",
-    color: "rgba(255,255,255,0.6)",
+    fontWeight: "600",
+    color: HillsTheme.textSecondary,
     marginBottom: scaleSize(16),
     paddingHorizontal: scaleSize(48),
     textTransform: "uppercase",

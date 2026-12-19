@@ -22,27 +22,27 @@ import androidx.compose.ui.unit.dp
  */
 object TvPalette {
     /** Fill for surfaces over video — translucent so the film bleeds through. */
-    val SurfaceGlass = Color.Black.copy(alpha = 0.52f)
+    val SurfaceGlass = Color(0xCC14151A)
 
     /** Fill for surfaces that need text legibility (menus, cards, pills). */
-    val SurfaceGlassStrong = Color.Black.copy(alpha = 0.72f)
+    val SurfaceGlassStrong = Color(0xF218181E)
 
     /** 1dp edge catch-light on every glass surface. */
-    val Hairline = Color.White.copy(alpha = 0.14f)
+    val Hairline = Color.White.copy(alpha = 0.16f)
 
     /** Top of the faux top-light gradient on larger surfaces. */
-    val SheenTop = Color.White.copy(alpha = 0.09f)
+    val SheenTop = Color.White.copy(alpha = 0.06f)
 
     val OnSurface = Color.White
-    val OnSurfaceDim = Color.White.copy(alpha = 0.65f)
-    val OnSurfaceFaint = Color.White.copy(alpha = 0.40f)
+    val OnSurfaceDim = Color(0xB8FFFFFF)
+    val OnSurfaceFaint = Color(0x73FFFFFF)
 
     /** Focus is always white fill with black content. */
     val FocusFill = Color.White
     val OnFocus = Color.Black
 
     /** Unfocused row/chip fill when already sitting on a glass panel. */
-    val RowFill = Color.White.copy(alpha = 0.07f)
+    val RowFill = Color(0xFF202028)
 }
 
 /**

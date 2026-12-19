@@ -72,7 +72,8 @@ struct TVControlsRow: View {
 		case .subtitles:
 			return !viewModel.subtitleMenu.isEmpty || viewModel.subtitleSearchEnabled
 		case .episodes:
-			return !viewModel.isSyncPlayActive && !viewModel.episodeList.isEmpty
+			return !viewModel.isSyncPlayActive
+				&& (!viewModel.episodeList.isEmpty || !viewModel.episodeSeasons.isEmpty)
 		case .syncPlay:
 			return viewModel.isSyncPlayActive
 		case .skipSegment:
@@ -173,7 +174,9 @@ struct TVControlsRow: View {
 					.focused($focusedControl, equals: .syncPlay)
 					.tvFocusGated(focusGate, TVControl.syncPlay)
 			}
-			if !viewModel.isSyncPlayActive && !viewModel.episodeList.isEmpty {
+			if !viewModel.isSyncPlayActive
+				&& (!viewModel.episodeList.isEmpty || !viewModel.episodeSeasons.isEmpty)
+			{
 				iconButton("rectangle.stack.badge.play") {
 					viewModel.showEpisodeList = true
 				}
@@ -416,6 +419,46 @@ struct TVControlsRow: View {
 
 	private var moreMenu: some View {
 		Menu {
+			if !viewModel.isLive {
+				Button {
+					viewModel.controlsVisible = false
+					viewModel.showSkipIntroOutro = true
+				} label: {
+					let badge: String? = viewModel.hasActiveManualSkip
+						? (viewModel.skipIntroOutro.skipMode == "auto"
+							? viewModel.str("skipStatusAuto", "Auto")
+							: viewModel.str("skipStatusOn", "On"))
+						: nil
+					let title = badge.map {
+						"\(viewModel.str("skipIntroOutro", "Skip Intro/Outro")) (\($0))"
+					} ?? viewModel.str("skipIntroOutro", "Skip Intro/Outro")
+					Label(title, systemImage: "forward.end")
+				}
+			}
+			if !viewModel.isSyncPlayActive && viewModel.capabilities.sleepTimer {
+				Menu {
+					if viewModel.sleepTimerMinutes != nil {
+						Button {
+							viewModel.cancelSleepTimer()
+						} label: {
+							Text(viewModel.str("sleepTimerOff", "Turn Off"))
+						}
+					}
+					ForEach(PlayerViewModel.sleepTimerPresetMinutes, id: \.self) { minutes in
+						menuRow(
+							label: "\(minutes) min",
+							selected: viewModel.sleepTimerMinutes == minutes
+						) {
+							viewModel.setSleepTimer(minutes: minutes)
+						}
+					}
+				} label: {
+					let label = viewModel.sleepTimerMinutes.map {
+						"\(viewModel.str("sleepTimer", "Sleep Timer")) (\($0) min)"
+					} ?? viewModel.str("sleepTimer", "Sleep Timer")
+					Label(label, systemImage: "moon")
+				}
+			}
 			menuRow(
 				label: viewModel.str("zoomToFill", "Zoom to fill"),
 				selected: viewModel.isZoomedToFill

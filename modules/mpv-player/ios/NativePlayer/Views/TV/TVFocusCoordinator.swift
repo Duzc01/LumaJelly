@@ -20,6 +20,7 @@ enum TVFocusZone: Hashable {
 	case none
 	case chrome
 	case shelf
+	case skipIntroOutro
 	case subtitleSearch
 	case syncPlay
 	case stillWatching

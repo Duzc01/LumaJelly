@@ -163,27 +163,58 @@ struct TVEpisodeShelf: View {
 
 	/// Index of the episode that should take focus when the shelf opens.
 	private var defaultFocusIndex: Int {
-		viewModel.episodeList.firstIndex { $0.isCurrent } ?? 0
+		viewModel.displayedEpisodeList.firstIndex { $0.isCurrent } ?? 0
 	}
 
 	var body: some View {
+		let episodes = viewModel.displayedEpisodeList
 		VStack(alignment: .leading, spacing: 16) {
-			Text(viewModel.str("episodes", "Episodes"))
-				.font(.title3.weight(.semibold))
-				.foregroundStyle(.white)
-				.padding(.horizontal, TVChromeMetrics.insetH)
-			ScrollView(.horizontal, showsIndicators: false) {
-				HStack(spacing: 28) {
-					ForEach(Array(viewModel.episodeList.enumerated()), id: \.offset) {
-						index, episode in
-						// Focus modifiers live on the artwork Button inside, not
-						// out here: the lockup's VStack is not the focusable
-						// element any more, only the card is.
-						episodeCard(episode, index: index)
+			HStack(spacing: 24) {
+				Text(viewModel.str("episodes", "Episodes"))
+					.font(.title3.weight(.semibold))
+					.foregroundStyle(.white)
+				if viewModel.episodeSeasons.count > 1 {
+					ScrollView(.horizontal, showsIndicators: false) {
+						HStack(spacing: 12) {
+							ForEach(viewModel.episodeSeasons, id: \.seasonId) { season in
+								let selected = season.seasonId == viewModel.selectedEpisodeSeasonId
+								Button {
+									viewModel.selectEpisodeSeason(season.seasonId)
+								} label: {
+									Text(season.label)
+										.font(.callout.weight(selected ? .bold : .medium))
+										.padding(.horizontal, 18)
+										.padding(.vertical, 8)
+								}
+								.buttonStyle(.glass)
+								.buttonBorderShape(.capsule)
+							}
+						}
 					}
 				}
-				.padding(.horizontal, TVChromeMetrics.insetH)
-				.padding(.vertical, 30)
+			}
+			.padding(.horizontal, TVChromeMetrics.insetH)
+
+			if viewModel.isLoadingSeasonEpisodes {
+				HStack {
+					Spacer()
+					ProgressView()
+						.progressViewStyle(.circular)
+						.tint(.white)
+					Spacer()
+				}
+				.frame(height: TVPoster.height + 60)
+			} else {
+				ScrollView(.horizontal, showsIndicators: false) {
+					HStack(spacing: 28) {
+						ForEach(Array(episodes.enumerated()), id: \.offset) {
+							index, episode in
+							episodeCard(episode, index: index)
+						}
+					}
+					.padding(.horizontal, TVChromeMetrics.insetH)
+					.padding(.vertical, 30)
+				}
 			}
 		}
 		// Grouping AFTER defaultFocus — see the note in TVControlsRow.
@@ -196,9 +227,9 @@ struct TVEpisodeShelf: View {
 			// the cards sit on solid ground; only the top edge stays a fade.
 			LinearGradient(
 				stops: [
-					.init(color: .black.opacity(0), location: 0),
-					.init(color: .black.opacity(0.75), location: 0.35),
-					.init(color: .black.opacity(0.95), location: 1),
+					.init(color: Color(red: 16 / 255, green: 17 / 255, blue: 20 / 255).opacity(0), location: 0),
+					.init(color: Color(red: 16 / 255, green: 17 / 255, blue: 20 / 255).opacity(0.84), location: 0.35),
+					.init(color: Color(red: 16 / 255, green: 17 / 255, blue: 20 / 255).opacity(0.98), location: 1),
 				],
 				startPoint: .top, endPoint: .bottom
 			)
@@ -206,6 +237,9 @@ struct TVEpisodeShelf: View {
 			// .bottom alone leaves ~90pt gaps at the left/right screen edges.
 			.ignoresSafeArea()
 		)
+		.onAppear {
+			viewModel.resetEpisodeSeasonSelection()
+		}
 		.onExitCommand { viewModel.showEpisodeList = false }
 		// The shelf MUST assert its target itself. `.defaultFocus` above is
 		// inert here twice over: it is documented as evaluated when the window

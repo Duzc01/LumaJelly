@@ -38,6 +38,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.tv.material3.Border
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.ListItemDefaults
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.SurfaceDefaults
@@ -60,9 +61,9 @@ fun TvPlayerTheme(content: @Composable () -> Unit) {
         colorScheme = darkColorScheme(
             primary = Color.White,
             onPrimary = Color.Black,
-            surface = Color(0xFF1E1E1E),
+            surface = Color(0xFF18181E),
             onSurface = Color.White,
-            background = Color.Black,
+            background = Color(0xFF101114),
             onBackground = Color.White
         ),
         content = content
@@ -110,6 +111,8 @@ fun TvMenuPanel(
                     TvMenuScreen.SUBTITLE_SYNC -> viewModel.str("subtitleSync", "Subtitle sync")
                     TvMenuScreen.SPEED -> viewModel.str("speed", "Speed")
                     TvMenuScreen.MORE -> viewModel.str("playback_options", "More")
+                    TvMenuScreen.SLEEP_TIMER -> viewModel.str("sleepTimer", "Sleep Timer")
+                    TvMenuScreen.SKIP_INTRO_OUTRO -> viewModel.str("skipIntroOutro", "Skip Intro/Outro")
                 }
 
                 Text(
@@ -133,6 +136,8 @@ fun TvMenuPanel(
                     TvMenuScreen.SUBTITLE_SYNC -> SubtitleSyncMenu(viewModel)
                     TvMenuScreen.SPEED -> SpeedMenu(viewModel)
                     TvMenuScreen.MORE -> MoreMenu(viewModel)
+                    TvMenuScreen.SLEEP_TIMER -> SleepTimerMenu(viewModel)
+                    TvMenuScreen.SKIP_INTRO_OUTRO -> TvSkipIntroOutroMenu(viewModel)
                 }
             }
         }
@@ -227,6 +232,7 @@ private fun AudioRootMenu(viewModel: PlayerViewModel) {
             item {
                 TvSubmenuRow(
                     label = viewModel.str("audioSync", "Audio sync"),
+                    value = syncOffsetLabel(viewModel.audioDelay),
                     onClick = { viewModel.pushTvMenu(TvMenuScreen.AUDIO_SYNC) }
                 )
             }
@@ -234,6 +240,7 @@ private fun AudioRootMenu(viewModel: PlayerViewModel) {
             item {
                 TvSubmenuRow(
                     label = viewModel.str("volumeBoost", "Volume boost"),
+                    value = "${viewModel.volumeBoostPercent}%",
                     onClick = { viewModel.pushTvMenu(TvMenuScreen.VOLUME_BOOST) }
                 )
             }
@@ -337,6 +344,7 @@ private fun SubtitlesRootMenu(viewModel: PlayerViewModel) {
             item {
                 TvSubmenuRow(
                     label = viewModel.str("subtitleSize", "Subtitle size"),
+                    value = "${(viewModel.subtitleScale * 100).roundToInt()}%",
                     onClick = { viewModel.pushTvMenu(TvMenuScreen.SUBTITLE_SIZE) }
                 )
             }
@@ -348,6 +356,7 @@ private fun SubtitlesRootMenu(viewModel: PlayerViewModel) {
             item {
                 TvSubmenuRow(
                     label = viewModel.str("subtitleSync", "Subtitle sync"),
+                    value = syncOffsetLabel(viewModel.subtitleDelay),
                     onClick = { viewModel.pushTvMenu(TvMenuScreen.SUBTITLE_SYNC) }
                 )
             }
@@ -473,6 +482,17 @@ private fun SpeedMenu(viewModel: PlayerViewModel) {
 @Composable
 private fun MoreMenu(viewModel: PlayerViewModel) {
     val firstFocus = remember { FocusRequester() }
+    val showSleepTimer = !viewModel.syncPlayActive && viewModel.capabilities.sleepTimer
+    val showSkipIntroOutro = !viewModel.isLive
+    val skipBadge = if (viewModel.hasSkipIntroOutro) {
+        if (viewModel.skipIntroOutro.skipMode == "auto") {
+            viewModel.str("skipStatusAuto", "Auto")
+        } else {
+            viewModel.str("skipStatusOn", "On")
+        }
+    } else {
+        null
+    }
 
     LaunchedEffect(Unit) {
         try { firstFocus.requestFocus() } catch (_: Exception) {}
@@ -483,12 +503,38 @@ private fun MoreMenu(viewModel: PlayerViewModel) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
         contentPadding = PaddingValues(bottom = 16.dp)
     ) {
+        if (showSkipIntroOutro) {
+            item {
+                TvSubmenuRow(
+                    label = viewModel.str("skipIntroOutro", "Skip Intro/Outro"),
+                    value = skipBadge,
+                    onClick = { viewModel.pushTvMenu(TvMenuScreen.SKIP_INTRO_OUTRO) },
+                    modifier = Modifier.focusRequester(firstFocus)
+                )
+            }
+        }
+
+        if (showSleepTimer) {
+            item {
+                TvSubmenuRow(
+                    label = viewModel.str("sleepTimer", "Sleep Timer"),
+                    value = viewModel.sleepTimerMinutes?.let { "$it min" },
+                    onClick = { viewModel.pushTvMenu(TvMenuScreen.SLEEP_TIMER) },
+                    modifier = if (!showSkipIntroOutro) Modifier.focusRequester(firstFocus) else Modifier
+                )
+            }
+        }
+
         item {
             TvMenuRow(
                 label = viewModel.str("zoomToFill", "Zoom to fill"),
                 selected = viewModel.isZoomedToFill,
                 onClick = { viewModel.toggleZoomToFill() },
-                modifier = Modifier.focusRequester(firstFocus)
+                modifier = if (!showSkipIntroOutro && !showSleepTimer) {
+                    Modifier.focusRequester(firstFocus)
+                } else {
+                    Modifier
+                }
             )
         }
 
@@ -503,7 +549,54 @@ private fun MoreMenu(viewModel: PlayerViewModel) {
 }
 
 @Composable
-private fun TvMenuRow(
+private fun SleepTimerMenu(viewModel: PlayerViewModel) {
+    val presets = PlayerConstants.SLEEP_TIMER_PRESET_MINUTES
+    val firstFocus = remember { FocusRequester() }
+    val hasActiveTimer = viewModel.sleepTimerMinutes != null
+
+    LaunchedEffect(Unit) {
+        try { firstFocus.requestFocus() } catch (_: Exception) {}
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        contentPadding = PaddingValues(bottom = 16.dp)
+    ) {
+        if (hasActiveTimer) {
+            item {
+                TvMenuRow(
+                    label = viewModel.str("sleepTimerOff", "Turn Off"),
+                    selected = false,
+                    onClick = {
+                        viewModel.cancelSleepTimer()
+                        viewModel.popTvMenu()
+                    },
+                    modifier = Modifier.focusRequester(firstFocus)
+                )
+            }
+        }
+
+        itemsIndexed(presets) { index, minutes ->
+            TvMenuRow(
+                label = "$minutes min",
+                selected = viewModel.sleepTimerMinutes == minutes,
+                onClick = {
+                    viewModel.setSleepTimer(minutes)
+                    viewModel.popTvMenu()
+                },
+                modifier = if (!hasActiveTimer && index == 0) {
+                    Modifier.focusRequester(firstFocus)
+                } else {
+                    Modifier
+                }
+            )
+        }
+    }
+}
+
+@Composable
+internal fun TvMenuRow(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
@@ -524,7 +617,7 @@ private fun TvMenuRow(
                 Icon(
                     imageVector = Icons.Filled.Check,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = LocalContentColor.current,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -540,8 +633,9 @@ private fun TvMenuRow(
 }
 
 @Composable
-private fun TvSubmenuRow(
+internal fun TvSubmenuRow(
     label: String,
+    value: String? = null,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -556,12 +650,24 @@ private fun TvSubmenuRow(
             )
         },
         trailingContent = {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                contentDescription = null,
-                tint = TvPalette.OnSurfaceFaint,
-                modifier = Modifier.size(16.dp)
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (!value.isNullOrEmpty()) {
+                    Text(
+                        text = value,
+                        fontSize = 15.sp,
+                        color = LocalContentColor.current.copy(alpha = 0.72f)
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                    contentDescription = null,
+                    tint = LocalContentColor.current.copy(alpha = 0.6f),
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         },
         colors = ListItemDefaults.colors(
             containerColor = TvPalette.RowFill,

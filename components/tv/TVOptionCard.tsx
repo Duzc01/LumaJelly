@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { Animated, Pressable, View, type ViewInstance } from "react-native";
 import { Text } from "@/components/common/Text";
+import { HillsTheme } from "@/constants/Colors";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import { scaleSize } from "@/utils/scaleSize";
 import { useTVFocusAnimation } from "./hooks/useTVFocusAnimation";
@@ -48,13 +49,17 @@ export const TVOptionCard = React.forwardRef<ViewInstance, TVOptionCardProps>(
               width,
               height,
               backgroundColor: focused
-                ? "#fff"
+                ? HillsTheme.accentSolid
                 : selected
-                  ? "rgba(255,255,255,0.15)"
-                  : "rgba(255,255,255,0.08)",
-              borderRadius: scaleSize(14),
-              borderWidth: focused ? 0 : selected ? scaleSize(2) : 0,
-              borderColor: "rgba(255,255,255,0.6)",
+                  ? HillsTheme.surfaceElevated
+                  : HillsTheme.surface,
+              borderRadius: scaleSize(16),
+              borderWidth: focused ? scaleSize(2) : selected ? scaleSize(2) : 1,
+              borderColor: focused
+                ? HillsTheme.accentSolid
+                : selected
+                  ? "rgba(255,255,255,0.55)"
+                  : HillsTheme.border,
               justifyContent: "center",
               alignItems: "center",
               paddingHorizontal: scaleSize(12),

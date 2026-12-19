@@ -2608,6 +2608,22 @@ export default function DirectPlayerPage() {
                   getTechnicalInfo={getTechnicalInfo}
                   playMethod={playMethod}
                   transcodeReasons={transcodeReasons}
+                  isZoomedToFill={isZoomedToFill}
+                  onZoomToggle={handleZoomToggle}
+                  playbackSpeed={currentPlaybackSpeed}
+                  setPlaybackSpeed={handleSetPlaybackSpeed}
+                  audioDelay={audioDelay}
+                  onAudioDelayChange={onAudioDelayChange}
+                  volumeBoostPercent={volumeBoostPercent}
+                  onVolumeBoostChange={onVolumeBoostChange}
+                  dialogueBoostEnabled={dialogueBoostEnabled}
+                  onToggleDialogueBoost={onToggleDialogueBoost}
+                  monoAudioEnabled={monoAudioEnabled}
+                  onToggleMonoAudio={onToggleMonoAudio}
+                  sleepTimerMinutes={sleepTimer.selectedMinutes}
+                  sleepTimerRemainingMinutes={sleepTimer.remainingMinutes}
+                  onSetSleepTimer={sleepTimer.setSleepTimer}
+                  onCancelSleepTimer={sleepTimer.cancelSleepTimer}
                   downloadedFiles={downloadedFiles}
                   playbackEnded={Boolean(
                     item?.Id && playbackEndedItemId === item.Id,

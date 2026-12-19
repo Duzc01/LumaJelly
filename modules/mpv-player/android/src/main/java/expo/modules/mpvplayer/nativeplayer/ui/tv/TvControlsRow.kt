@@ -88,7 +88,9 @@ fun TvControlsRow(
     val showPrevious = isEpisode || viewModel.syncPlay?.hasPrevious == true
     val showNext = isEpisode || viewModel.syncPlay?.hasNext == true
     val hasChapters = viewModel.chapters.isNotEmpty()
-    val hasEpisodes = viewModel.episodeList.isNotEmpty() && !viewModel.syncPlayActive
+    val hasEpisodes =
+        (viewModel.episodeList.isNotEmpty() || viewModel.episodeSeasons.isNotEmpty()) &&
+            !viewModel.syncPlayActive
     val hasQuality = viewModel.qualityMenu.isNotEmpty()
     val hasAudio = viewModel.audioMenu.isNotEmpty()
     val hasSubtitles = viewModel.subtitleMenu.isNotEmpty() || viewModel.uiOptions.subtitleSearchEnabled

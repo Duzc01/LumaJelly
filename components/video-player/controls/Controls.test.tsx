@@ -18,6 +18,7 @@ import {
 } from "@/test-utils/queryWrapper";
 import { makeSharedValue } from "@/test-utils/reanimated";
 import { settingsAtom } from "@/utils/atoms/settings";
+import { tvOptionModalAtom } from "@/utils/atoms/tvOptionModal";
 import { tvSubtitleModalAtom } from "@/utils/atoms/tvSubtitleModal";
 import { store } from "@/utils/store";
 
@@ -664,6 +665,119 @@ describe("Controls, moving to the next episode", () => {
 
       await act(async () => {});
       expect(mockReplace).not.toHaveBeenCalled();
+    });
+
+    test("TV Controls exposes Episodes, Chapters, Speed, Audio tools, and More options", async () => {
+      const { Wrapper } = createPerfWrapper((seeded) => {
+        seeded.set(settingsAtom, { autoPlayNextEpisode: true });
+      });
+      store.set(tvOptionModalAtom, null);
+      const setPlaybackSpeed = jest.fn();
+      const onZoomToggle = jest.fn();
+      const onToggleTechnicalInfo = jest.fn();
+      const onSetSleepTimer = jest.fn();
+      const onCancelSleepTimer = jest.fn();
+      const onAudioDelayChange = jest.fn();
+      const onToggleMonoAudio = jest.fn();
+
+      mockParams = { itemId: "ep1", bitrateValue: "", playbackPosition: "" };
+      const episodeWithChapters: BaseItemDto = {
+        ...episode("ep1"),
+        SeriesId: "series-1",
+        SeasonId: "season-1",
+        ParentIndexNumber: 1,
+        Chapters: [
+          { Name: "Cold Open", StartPositionTicks: 0 },
+          { Name: "Act 1", StartPositionTicks: 600_000_000 },
+        ],
+      };
+
+      await render(
+        <TVControls
+          item={episodeWithChapters}
+          mediaSource={release("ep1-source")}
+          isPlaying={true}
+          showControls={true}
+          setShowControls={() => {}}
+          togglePlay={() => {}}
+          play={() => {}}
+          pause={() => {}}
+          seek={() => {}}
+          progress={makeSharedValue(10_000) as unknown as SharedValue<number>}
+          isSeeking={makeSharedValue(false) as unknown as SharedValue<boolean>}
+          cacheProgress={makeSharedValue(0) as unknown as SharedValue<number>}
+          playbackSpeed={1}
+          setPlaybackSpeed={setPlaybackSpeed}
+          isZoomedToFill={false}
+          onZoomToggle={onZoomToggle}
+          showTechnicalInfo={false}
+          onToggleTechnicalInfo={onToggleTechnicalInfo}
+          getTechnicalInfo={async () => ({}) as any}
+          sleepTimerMinutes={null}
+          onSetSleepTimer={onSetSleepTimer}
+          onCancelSleepTimer={onCancelSleepTimer}
+          audioDelay={0}
+          onAudioDelayChange={onAudioDelayChange}
+          monoAudioEnabled={false}
+          onToggleMonoAudio={onToggleMonoAudio}
+        />,
+        { wrapper: Wrapper },
+      );
+
+      expect(screen.getByTestId("tv-controls-episodes")).toBeTruthy();
+      expect(screen.getByTestId("tv-controls-chapters")).toBeTruthy();
+      expect(screen.getByTestId("tv-controls-audio")).toBeTruthy();
+      expect(screen.getByTestId("tv-controls-speed")).toBeTruthy();
+      expect(screen.getByTestId("tv-controls-more")).toBeTruthy();
+
+      await fireEvent.press(screen.getByTestId("tv-controls-speed"));
+      const speedModal = store.get(tvOptionModalAtom);
+      expect(speedModal?.options.map((option) => option.value)).toEqual([
+        0.5, 0.75, 1, 1.25, 1.5, 2, 3,
+      ]);
+      speedModal?.onSelect(1.5);
+      expect(setPlaybackSpeed).toHaveBeenCalledWith(1.5, expect.anything());
+
+      await fireEvent.press(screen.getByTestId("tv-controls-audio"));
+      const audioModal = store.get(tvOptionModalAtom);
+      expect(
+        audioModal?.options.some(
+          (option) => option.value?.kind === "audio_sync",
+        ),
+      ).toBe(true);
+      expect(
+        audioModal?.options.some(
+          (option) => option.value?.kind === "mono_audio",
+        ),
+      ).toBe(true);
+      audioModal?.onSelect({ kind: "mono_audio" });
+      expect(onToggleMonoAudio).toHaveBeenCalledTimes(1);
+
+      await fireEvent.press(screen.getByTestId("tv-controls-more"));
+      const moreModal = store.get(tvOptionModalAtom);
+      expect(moreModal?.options.map((option) => option.value)).toEqual([
+        "skip_intro_outro",
+        "sleep_timer",
+        "zoom_to_fill",
+        "technical_info",
+      ]);
+      moreModal?.onSelect("zoom_to_fill");
+      expect(onZoomToggle).toHaveBeenCalledTimes(1);
+      moreModal?.onSelect("technical_info");
+      expect(onToggleTechnicalInfo).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        moreModal?.onSelect("skip_intro_outro");
+      });
+      await waitFor(() =>
+        expect(screen.getByTestId("tv-skip-intro-outro-overlay")).toBeTruthy(),
+      );
+      await fireEvent.press(screen.getByTestId("tv-skip-intro-outro-close"));
+
+      await fireEvent.press(screen.getByTestId("tv-controls-episodes"));
+      await waitFor(() =>
+        expect(screen.getByTestId("tv-episode-shelf-overlay")).toBeTruthy(),
+      );
+      store.set(tvOptionModalAtom, null);
     });
   });
 });

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -19,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,10 +37,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
+import androidx.tv.material3.Button
+import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import expo.modules.mpvplayer.nativeplayer.EpisodeSeasonRecord
 import expo.modules.mpvplayer.nativeplayer.EpisodeListItemRecord
 import expo.modules.mpvplayer.nativeplayer.PlayerViewModel
 import expo.modules.mpvplayer.nativeplayer.ui.RemoteImage
@@ -49,7 +54,8 @@ fun TvEpisodeShelf(
     viewModel: PlayerViewModel,
     modifier: Modifier = Modifier
 ) {
-    val episodes = viewModel.episodeList
+    val episodes = viewModel.displayedEpisodeList
+    val seasons = viewModel.episodeSeasons
     val nowPlayingIndex = remember(episodes) {
         val idx = episodes.indexOfFirst { it.isCurrent }
         if (idx >= 0) idx else 0
@@ -58,8 +64,12 @@ fun TvEpisodeShelf(
     val listState = rememberLazyListState()
     val nowPlayingFocusRequester = remember { FocusRequester() }
 
-    LaunchedEffect(nowPlayingIndex) {
-        if (episodes.isNotEmpty()) {
+    LaunchedEffect(Unit) {
+        viewModel.resetEpisodeSeasonSelection()
+    }
+
+    LaunchedEffect(viewModel.selectedEpisodeSeasonId, nowPlayingIndex, viewModel.isLoadingSeasonEpisodes) {
+        if (!viewModel.isLoadingSeasonEpisodes && episodes.isNotEmpty()) {
             listState.scrollToItem(nowPlayingIndex)
             // One frame retry for Compose focus
             delay(50L)
@@ -75,9 +85,9 @@ fun TvEpisodeShelf(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color.Black.copy(alpha = 0f),
-                        Color.Black.copy(alpha = 0.75f),
-                        Color.Black.copy(alpha = 0.95f)
+                        Color(0x00101114),
+                        Color(0xD6101114),
+                        Color(0xFA101114)
                     )
                 )
             )
@@ -85,32 +95,107 @@ fun TvEpisodeShelf(
         contentAlignment = Alignment.BottomStart
     ) {
         Column {
-            Text(
-                text = viewModel.str("episodes", "Episodes"),
-                color = Color.White,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = TvMetrics.INSET_H)
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = TvMetrics.INSET_H),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(20.dp)
+            ) {
+                Text(
+                    text = viewModel.str("episodes", "Episodes"),
+                    color = Color.White,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                if (seasons.size > 1) {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        itemsIndexed(seasons, key = { _, season -> season.seasonId }) { _, season ->
+                            TvSeasonChip(
+                                season = season,
+                                selected = season.seasonId == viewModel.selectedEpisodeSeasonId,
+                                onClick = { viewModel.selectEpisodeSeason(season.seasonId) }
+                            )
+                        }
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            LazyRow(
-                state = listState,
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
-                contentPadding = PaddingValues(horizontal = TvMetrics.INSET_H)
-            ) {
-                itemsIndexed(episodes, key = { _, item -> item.itemId }) { index, episode ->
-                    val isNowPlaying = index == nowPlayingIndex
-                    TvEpisodeCard(
-                        episode = episode,
-                        nowPlayingText = viewModel.str("nowPlaying", "Now Playing"),
-                        onClick = { viewModel.selectEpisode(episode.itemId) },
-                        modifier = if (isNowPlaying) Modifier.focusRequester(nowPlayingFocusRequester) else Modifier
+            if (viewModel.isLoadingSeasonEpisodes) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(TvMetrics.POSTER_HEIGHT),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(
+                        color = Color.White,
+                        strokeWidth = 2.5.dp,
+                        modifier = Modifier.size(32.dp)
                     )
+                }
+            } else {
+                LazyRow(
+                    state = listState,
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    contentPadding = PaddingValues(horizontal = TvMetrics.INSET_H)
+                ) {
+                    itemsIndexed(episodes, key = { _, item -> item.itemId }) { index, episode ->
+                        val isNowPlaying = index == nowPlayingIndex
+                        TvEpisodeCard(
+                            episode = episode,
+                            nowPlayingText = viewModel.str("nowPlaying", "Now Playing"),
+                            onClick = { viewModel.selectEpisode(episode.itemId) },
+                            modifier = if (isNowPlaying) Modifier.focusRequester(nowPlayingFocusRequester) else Modifier
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TvSeasonChip(
+    season: EpisodeSeasonRecord,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Button(
+        onClick = onClick,
+        shape = ButtonDefaults.shape(shape = RoundedCornerShape(999.dp)),
+        colors = ButtonDefaults.colors(
+            containerColor = if (selected) Color.White.copy(alpha = 0.22f) else TvPalette.RowFill,
+            contentColor = TvPalette.OnSurface,
+            focusedContainerColor = TvPalette.FocusFill,
+            focusedContentColor = TvPalette.OnFocus
+        ),
+        border = ButtonDefaults.border(
+            border = Border(
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    if (selected) Color.White.copy(alpha = 0.45f) else TvPalette.Hairline
+                ),
+                shape = RoundedCornerShape(999.dp)
+            ),
+            focusedBorder = Border(
+                border = androidx.compose.foundation.BorderStroke(2.dp, Color.White),
+                shape = RoundedCornerShape(999.dp)
+            )
+        ),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        Text(
+            text = season.label,
+            fontSize = 15.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+        )
     }
 }
 

@@ -6,6 +6,7 @@ import {
   StyleSheet,
   type ViewInstance,
 } from "react-native";
+import { HillsTheme } from "@/constants/Colors";
 import { scaleSize } from "@/utils/scaleSize";
 import { useTVFocusAnimation } from "./hooks/useTVFocusAnimation";
 
@@ -15,6 +16,9 @@ export interface TVControlButtonProps {
   onLongPress?: () => void;
   onPressOut?: () => void;
   disabled?: boolean;
+  active?: boolean;
+  accessibilityLabel?: string;
+  testID?: string;
   hasTVPreferredFocus?: boolean;
   size?: number;
   delayLongPress?: number;
@@ -34,6 +38,9 @@ export const TVControlButton: FC<TVControlButtonProps> = ({
   onLongPress,
   onPressOut,
   disabled,
+  active = false,
+  accessibilityLabel,
+  testID,
   hasTVPreferredFocus,
   size = 32,
   delayLongPress = 300,
@@ -41,11 +48,17 @@ export const TVControlButton: FC<TVControlButtonProps> = ({
   focusable = true,
 }) => {
   const { focused, handleFocus, handleBlur, animatedStyle } =
-    useTVFocusAnimation({ scaleAmount: 1.15, duration: 120 });
+    useTVFocusAnimation({ scaleAmount: 1.12, duration: 120 });
+
+  const iconColor = focused
+    ? HillsTheme.accentForeground
+    : HillsTheme.textPrimary;
 
   return (
     <Pressable
       ref={refSetter}
+      testID={testID}
+      accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       onLongPress={onLongPress}
       onPressOut={onPressOut}
@@ -62,16 +75,20 @@ export const TVControlButton: FC<TVControlButtonProps> = ({
           animatedStyle,
           {
             backgroundColor: focused
-              ? "rgba(255,255,255,0.3)"
-              : "rgba(255,255,255,0.1)",
+              ? HillsTheme.accentSolid
+              : active
+                ? "rgba(255,255,255,0.22)"
+                : "rgba(24,24,30,0.72)",
             borderColor: focused
-              ? "rgba(255,255,255,0.8)"
-              : "rgba(255,255,255,0.2)",
+              ? HillsTheme.accentSolid
+              : active
+                ? "rgba(255,255,255,0.48)"
+                : HillsTheme.border,
             opacity: disabled ? 0.3 : 1,
           },
         ]}
       >
-        <Ionicons name={icon} size={scaleSize(size)} color='#fff' />
+        <Ionicons name={icon} size={scaleSize(size)} color={iconColor} />
       </RNAnimated.View>
     </Pressable>
   );

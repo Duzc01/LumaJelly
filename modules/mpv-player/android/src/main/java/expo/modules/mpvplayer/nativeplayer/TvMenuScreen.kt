@@ -10,5 +10,7 @@ enum class TvMenuScreen {
     SUBTITLE_SIZE,
     SUBTITLE_SYNC,
     SPEED,
-    MORE
+    MORE,
+    SLEEP_TIMER,
+    SKIP_INTRO_OUTRO
 }

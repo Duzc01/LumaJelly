@@ -48,7 +48,9 @@ struct TVStatusLayerView: View {
 			// non-focusable card next to focusable glass buttons reads as a
 			// control that focus can never reach.
 			if !viewModel.controlsVisible, !viewModel.showEpisodeList,
-				!viewModel.showSubtitleSearch, !viewModel.showSyncPlayQueue {
+				!viewModel.showSkipIntroOutro, !viewModel.showSubtitleSearch,
+				!viewModel.showSyncPlayQueue
+			{
 				VStack {
 					Spacer()
 					HStack {
@@ -74,6 +76,7 @@ struct TVStatusLayerView: View {
 		.animation(.easeInOut(duration: 0.2), value: viewModel.activeSegment?.startSec)
 		.animation(.easeInOut(duration: 0.2), value: viewModel.countdownRemaining != nil)
 		.animation(.easeInOut(duration: 0.25), value: viewModel.showEpisodeList)
+		.animation(.easeInOut(duration: 0.2), value: viewModel.showSkipIntroOutro)
 		.animation(.easeInOut(duration: 0.2), value: viewModel.showSubtitleSearch)
 		.animation(.easeInOut(duration: 0.2), value: viewModel.showSyncPlayQueue)
 	}
@@ -97,6 +100,24 @@ struct TVShelfLayerView: View {
 		}
 		.frame(maxWidth: .infinity, maxHeight: .infinity)
 		.animation(.easeInOut(duration: 0.25), value: viewModel.showEpisodeList)
+	}
+}
+
+/// Manual Skip Intro/Outro configuration layer (focus zone: .skipIntroOutro).
+@available(tvOS 26.0, *)
+struct TVSkipIntroOutroLayerView: View {
+	@ObservedObject var viewModel: PlayerViewModel
+	let focusCoordinator: TVFocusCoordinator
+
+	var body: some View {
+		ZStack {
+			if viewModel.showSkipIntroOutro {
+				TVSkipIntroOutroPanel(viewModel: viewModel, focusCoordinator: focusCoordinator)
+					.transition(.move(edge: .trailing).combined(with: .opacity))
+			}
+		}
+		.frame(maxWidth: .infinity, maxHeight: .infinity)
+		.animation(.easeInOut(duration: 0.2), value: viewModel.showSkipIntroOutro)
 	}
 }
 

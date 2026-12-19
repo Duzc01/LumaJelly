@@ -178,6 +178,11 @@ final class NativePlayerViewController: UIViewController {
 				zone: .shelf)
 			addOverlayLayer(
 				AnyView(
+					TVSkipIntroOutroLayerView(
+						viewModel: viewModel, focusCoordinator: focusCoordinator)),
+				zone: .skipIntroOutro)
+			addOverlayLayer(
+				AnyView(
 					TVSubtitleSearchLayerView(
 						viewModel: viewModel, focusCoordinator: focusCoordinator)),
 				zone: .subtitleSearch)
@@ -476,8 +481,9 @@ final class NativePlayerViewController: UIViewController {
 	private var keyboardState: PlayerKeyboardState {
 		PlayerKeyboardState(
 			overlayOwnsInput: viewModel.showStillWatching || viewModel.showEpisodeList
-				|| viewModel.showSubtitleSearch || viewModel.showSyncPlayQueue
-				|| viewModel.controlsLocked || viewModel.errorMessage != nil,
+				|| viewModel.showSkipIntroOutro || viewModel.showSubtitleSearch
+				|| viewModel.showSyncPlayQueue || viewModel.controlsLocked
+				|| viewModel.errorMessage != nil,
 			subtitleScaleShown: viewModel.showSubtitleScaleControl,
 			isScrubbing: viewModel.isScrubbing,
 			canSeek: viewModel.isReadyToSeek && viewModel.duration > 0,
@@ -585,13 +591,17 @@ final class NativePlayerViewController: UIViewController {
 			viewModel.$controlsVisible, viewModel.$isScrubbing,
 			viewModel.$showEpisodeList, viewModel.$showStillWatching
 		)
-		.combineLatest(viewModel.$showSubtitleSearch, viewModel.$showSyncPlayQueue)
-		.map { state, subtitleSearch, syncPlayQueue -> TVFocusZone in
+		.combineLatest(
+			viewModel.$showSubtitleSearch, viewModel.$showSyncPlayQueue,
+			viewModel.$showSkipIntroOutro
+		)
+		.map { state, subtitleSearch, syncPlayQueue, skipIntroOutro -> TVFocusZone in
 			let (visible, scrubbing, shelf, stillWatching) = state
 			// Top-most focusable layer wins — mirror of the hosts' z-order.
 			if stillWatching { return .stillWatching }
 			if syncPlayQueue { return .syncPlay }
 			if subtitleSearch { return .subtitleSearch }
+			if skipIntroOutro { return .skipIntroOutro }
 			if shelf { return .shelf }
 			if visible && !scrubbing { return .chrome }
 			return .none
@@ -630,6 +640,8 @@ final class NativePlayerViewController: UIViewController {
 			viewModel.closeSyncPlayQueue()
 		} else if viewModel.showSubtitleSearch {
 			viewModel.closeSubtitleSearch()
+		} else if viewModel.showSkipIntroOutro {
+			viewModel.showSkipIntroOutro = false
 		} else if viewModel.showEpisodeList {
 			viewModel.showEpisodeList = false
 		} else if viewModel.isScrubbing {

@@ -36,6 +36,7 @@ import {
   TVSkipSegmentCard,
 } from "@/components/tv";
 import { TVFocusableProgressBar } from "@/components/tv/TVFocusableProgressBar";
+import { HillsTheme } from "@/constants/Colors";
 import { NEXT_EPISODE_COUNTDOWN_MS } from "@/constants/Playback";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import useRouter from "@/hooks/useAppRouter";
@@ -44,6 +45,7 @@ import { usePlaybackManager } from "@/hooks/usePlaybackManager";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import type { SegmentType } from "@/hooks/useSegmentSkipper";
 import { useServerVersion } from "@/hooks/useServerVersion";
+import { SLEEP_TIMER_PRESETS } from "@/hooks/useSleepTimer";
 import { useTrickplay } from "@/hooks/useTrickplay";
 import { useTVOptionModal } from "@/hooks/useTVOptionModal";
 import { useTVSubtitleModal } from "@/hooks/useTVSubtitleModal";
@@ -58,6 +60,7 @@ import {
   parseBitrateParam,
   playerQualityOptions,
 } from "@/utils/bitrate";
+import { formatChapterTime, sortedChapters } from "@/utils/chapters";
 import { resolveStartTicks } from "@/utils/directPlayer/sessionPosition";
 import { episodeSubtitle } from "@/utils/episodeLabel";
 import {
@@ -69,6 +72,10 @@ import { getPlayingRunTimeTicks } from "@/utils/jellyfin/mediaSourceVersion";
 import { streamLanguageName } from "@/utils/jellyfin/trackLabel";
 import { requestTVFocus } from "@/utils/requestTVFocus";
 import { useSegments } from "@/utils/segments";
+import {
+  mergeSegmentsWithManualSkip,
+  useSkipIntroOutroConfig,
+} from "@/utils/seriesSkipIntroOutro";
 import { rememberSeriesTrackFromRow } from "@/utils/seriesTrackMemory";
 import { SUBTITLES_OFF } from "@/utils/subtitles/subtitleIndex";
 import {
@@ -77,7 +84,7 @@ import {
   type TrackMenuRow,
 } from "@/utils/subtitles/trackMenu";
 import { formatTimeString, msToTicks, ticksToMs } from "@/utils/time";
-import { CONTROLS_CONSTANTS } from "./constants";
+import { CONTROLS_CONSTANTS, SPEED_PRESETS } from "./constants";
 import { useVideoContext } from "./contexts/VideoContext";
 import { useChapterNavigation } from "./hooks/useChapterNavigation";
 import { useRemoteControl } from "./hooks/useRemoteControl";
@@ -85,8 +92,11 @@ import { useVideoTime } from "./hooks/useVideoTime";
 import { SegmentSkippedNotice } from "./SegmentSkippedNotice";
 import { TechnicalInfoOverlay } from "./TechnicalInfoOverlay";
 import { TrickplayBubble } from "./TrickplayBubble";
+import { TVEpisodeShelfOverlay } from "./TVEpisodeShelfOverlay";
+import { TVSkipIntroOutroOverlay } from "./TVSkipIntroOutroOverlay";
 import type { Track } from "./types";
 import { useControlsTimeout } from "./useControlsTimeout";
+import { PlaybackSpeedScope } from "./utils/playback-speed-settings";
 
 interface Props {
   item: BaseItemDto;
@@ -126,6 +136,22 @@ interface Props {
   getTechnicalInfo?: () => Promise<TechnicalInfo>;
   playMethod?: "DirectPlay" | "DirectStream" | "Transcode";
   transcodeReasons?: string[];
+  isZoomedToFill?: boolean;
+  onZoomToggle?: () => void;
+  playbackSpeed?: number;
+  setPlaybackSpeed?: (speed: number, scope: PlaybackSpeedScope) => void;
+  audioDelay?: number;
+  onAudioDelayChange?: (seconds: number) => void;
+  volumeBoostPercent?: number;
+  onVolumeBoostChange?: (percent: number) => void;
+  dialogueBoostEnabled?: boolean;
+  onToggleDialogueBoost?: () => void;
+  monoAudioEnabled?: boolean;
+  onToggleMonoAudio?: () => void;
+  sleepTimerMinutes?: number | null;
+  sleepTimerRemainingMinutes?: number | null;
+  onSetSleepTimer?: (minutes: number) => void;
+  onCancelSleepTimer?: () => void;
   downloadedFiles?: DownloadedItem[];
   playbackEnded?: boolean;
   isPlaybackReady?: boolean;
@@ -133,6 +159,8 @@ interface Props {
 
 const TV_SEEKBAR_HEIGHT = 14;
 const TV_AUTO_HIDE_TIMEOUT = 5000;
+const AUDIO_SYNC_OFFSETS = [-5, -2, -1, -0.5, -0.25, 0, 0.25, 0.5, 1, 2, 5];
+const VOLUME_BOOST_PRESETS = [100, 125, 150, 175, 200];
 
 // Trickplay bubble positioning constants
 const TV_TRICKPLAY_SCALE = 1.8;
@@ -259,6 +287,22 @@ export const Controls: FC<Props> = ({
   getTechnicalInfo,
   playMethod,
   transcodeReasons,
+  isZoomedToFill = false,
+  onZoomToggle,
+  playbackSpeed = 1,
+  setPlaybackSpeed,
+  audioDelay = 0,
+  onAudioDelayChange,
+  volumeBoostPercent = 100,
+  onVolumeBoostChange,
+  dialogueBoostEnabled = false,
+  onToggleDialogueBoost,
+  monoAudioEnabled = false,
+  onToggleMonoAudio,
+  sleepTimerMinutes = null,
+  sleepTimerRemainingMinutes = null,
+  onSetSleepTimer,
+  onCancelSleepTimer,
   downloadedFiles,
   playbackEnded = false,
   isPlaybackReady = true,
@@ -308,8 +352,19 @@ export const Controls: FC<Props> = ({
   const { subtitleTracks: videoContextSubtitleTracks } = useVideoContext();
 
   // Track which button should have preferred focus when controls show
-  type LastModalType = "audio" | "subtitle" | "quality" | "techInfo" | null;
+  type LastModalType =
+    | "episodes"
+    | "chapters"
+    | "audio"
+    | "subtitle"
+    | "quality"
+    | "speed"
+    | "more"
+    | null;
   const [lastOpenedModal, setLastOpenedModal] = useState<LastModalType>(null);
+  const [showEpisodeShelf, setShowEpisodeShelf] = useState(false);
+  const [showSkipIntroOutro, setShowSkipIntroOutro] = useState(false);
+  const hasActiveOverlay = showEpisodeShelf || showSkipIntroOutro;
 
   // Track if play button should have focus (when showing controls via up/down D-pad)
   const [focusPlayButton, setFocusPlayButton] = useState(false);
@@ -534,6 +589,28 @@ export const Controls: FC<Props> = ({
     api,
   );
 
+  const {
+    config: manualSkipConfig,
+    hasSavedConfig: hasManualSkipConfig,
+    isActive: hasActiveManualSkipConfig,
+  } = useSkipIntroOutroConfig(item);
+
+  const mergedSkip = useMemo(
+    () =>
+      mergeSegmentsWithManualSkip(
+        segments,
+        hasManualSkipConfig ? manualSkipConfig : null,
+        maxMs > 0 ? maxMs / 1000 : undefined,
+      ),
+    [segments, hasManualSkipConfig, manualSkipConfig, maxMs],
+  );
+
+  const skipIntroOutroBadge = hasActiveManualSkipConfig
+    ? manualSkipConfig.skipMode === "auto"
+      ? t("player.skip_intro_outro.status_auto")
+      : t("player.skip_intro_outro.status_on")
+    : undefined;
+
   // Unified segment orchestration (identical mechanism on mobile and TV):
   // overlap priority + a single auto-skip driver live in the shared hook.
   const {
@@ -545,13 +622,15 @@ export const Controls: FC<Props> = ({
     hasContentAfterCredits,
     skippedNotice,
   } = useMediaSegments({
-    segments,
+    segments: mergedSkip.segments,
     currentTime,
     maxMs,
     seek,
     play: _play,
     isPlaying,
     isBuffering,
+    introSkipModeOverride: mergedSkip.introSkipModeOverride,
+    outroSkipModeOverride: mergedSkip.outroSkipModeOverride,
   });
 
   // The outro keeps its dedicated card (it composes with the Next Episode
@@ -611,9 +690,14 @@ export const Controls: FC<Props> = ({
   };
 
   const toggleControls = useCallback(() => {
-    if (isSkipOrCountdownVisible) return; // Skip/countdown has focus, don't toggle
+    if (isSkipOrCountdownVisible || hasActiveOverlay) return;
     setShowControls(!showControls);
-  }, [showControls, setShowControls, isSkipOrCountdownVisible]);
+  }, [
+    showControls,
+    setShowControls,
+    isSkipOrCountdownVisible,
+    hasActiveOverlay,
+  ]);
 
   const [showSeekBubble, setShowSeekBubble] = useState(false);
   const [seekBubbleTime, setSeekBubbleTime] = useState({
@@ -677,18 +761,315 @@ export const Controls: FC<Props> = ({
     }, 2500);
   }, []);
 
+  const hasAudioTools = Boolean(
+    onAudioDelayChange ||
+      onVolumeBoostChange ||
+      onToggleDialogueBoost ||
+      onToggleMonoAudio,
+  );
+
+  const handleOpenAudioSyncSheet = useCallback(() => {
+    if (!onAudioDelayChange) return;
+    showOptions({
+      title: t("player.audio_sync"),
+      options: AUDIO_SYNC_OFFSETS.map((seconds) => ({
+        label: `${seconds > 0 ? "+" : ""}${seconds} s`,
+        value: seconds,
+        selected: audioDelay === seconds,
+      })),
+      onSelect: (seconds: number) => {
+        onAudioDelayChange(seconds);
+      },
+    });
+  }, [showOptions, t, audioDelay, onAudioDelayChange]);
+
+  const handleOpenVolumeBoostSheet = useCallback(() => {
+    if (!onVolumeBoostChange) return;
+    showOptions({
+      title: t("player.volume_boost"),
+      options: VOLUME_BOOST_PRESETS.map((percent) => ({
+        label: percent === 100 ? t("audiobooks.sleep.off") : `${percent}%`,
+        value: percent,
+        selected: volumeBoostPercent === percent,
+      })),
+      onSelect: (percent: number) => {
+        onVolumeBoostChange(percent);
+      },
+    });
+  }, [showOptions, t, volumeBoostPercent, onVolumeBoostChange]);
+
   const handleOpenAudioSheet = useCallback(() => {
     setLastOpenedModal("audio");
+    type AudioOptionValue =
+      | { kind: "track"; row: TrackMenuRow }
+      | { kind: "audio_sync" }
+      | { kind: "volume_boost" }
+      | { kind: "dialogue_boost" }
+      | { kind: "mono_audio" };
+
+    const options: TVOptionItem<AudioOptionValue>[] = audioOptions.map(
+      (option) => ({
+        label: option.label,
+        sublabel: option.sublabel,
+        value: { kind: "track", row: option.value },
+        selected: option.selected,
+      }),
+    );
+
+    if (onAudioDelayChange) {
+      options.push({
+        label: t("player.audio_sync"),
+        sublabel: `${audioDelay > 0 ? "+" : ""}${audioDelay} s`,
+        value: { kind: "audio_sync" },
+        selected: audioDelay !== 0,
+      });
+    }
+    if (onVolumeBoostChange) {
+      options.push({
+        label: t("player.volume_boost"),
+        sublabel:
+          volumeBoostPercent > 100
+            ? `${volumeBoostPercent}%`
+            : t("audiobooks.sleep.off"),
+        value: { kind: "volume_boost" },
+        selected: volumeBoostPercent > 100,
+      });
+    }
+    if (onToggleDialogueBoost) {
+      options.push({
+        label: t("player.dialogue_boost"),
+        value: { kind: "dialogue_boost" },
+        selected: dialogueBoostEnabled,
+      });
+    }
+    if (onToggleMonoAudio) {
+      options.push({
+        label: t("player.mono_audio"),
+        value: { kind: "mono_audio" },
+        selected: monoAudioEnabled,
+      });
+    }
+
     showOptions({
       title: t("item_card.audio"),
-      options: audioOptions,
-      onSelect: handleAudioChange,
-      // In-player audio selection navigates (replacePlayer while transcoding);
-      // apply it after the modal is dismissed so it isn't swallowed.
+      options,
+      onSelect: (selected: AudioOptionValue) => {
+        if (selected.kind === "track") {
+          handleAudioChange(selected.row);
+        } else if (selected.kind === "audio_sync") {
+          handleOpenAudioSyncSheet();
+        } else if (selected.kind === "volume_boost") {
+          handleOpenVolumeBoostSheet();
+        } else if (selected.kind === "dialogue_boost") {
+          onToggleDialogueBoost?.();
+        } else if (selected.kind === "mono_audio") {
+          onToggleMonoAudio?.();
+        }
+      },
       deferApplyUntilDismissed: true,
     });
     controlsInteractionRef.current();
-  }, [showOptions, t, audioOptions, handleAudioChange]);
+  }, [
+    showOptions,
+    t,
+    audioOptions,
+    handleAudioChange,
+    onAudioDelayChange,
+    audioDelay,
+    onVolumeBoostChange,
+    volumeBoostPercent,
+    onToggleDialogueBoost,
+    dialogueBoostEnabled,
+    onToggleMonoAudio,
+    monoAudioEnabled,
+    handleOpenAudioSyncSheet,
+    handleOpenVolumeBoostSheet,
+  ]);
+
+  const handleOpenEpisodesOverlay = useCallback(() => {
+    setLastOpenedModal("episodes");
+    setShowEpisodeShelf(true);
+    controlsInteractionRef.current();
+  }, []);
+
+  const handleCloseEpisodesOverlay = useCallback(() => {
+    setShowEpisodeShelf(false);
+    setShowControls(true);
+    controlsInteractionRef.current();
+  }, [setShowControls]);
+
+  const handleCloseSkipIntroOutro = useCallback(() => {
+    setShowSkipIntroOutro(false);
+    setShowControls(true);
+    controlsInteractionRef.current();
+  }, [setShowControls]);
+
+  const handleOpenChaptersSheet = useCallback(() => {
+    const ordered = sortedChapters(item.Chapters);
+    if (ordered.length === 0) return;
+    setLastOpenedModal("chapters");
+    let activeIndex = -1;
+    for (let index = ordered.length - 1; index >= 0; index -= 1) {
+      const startMs = ordered[index]?.positionMs ?? 0;
+      if (currentTime >= startMs) {
+        activeIndex = index;
+        break;
+      }
+    }
+    showOptions({
+      title: t("chapters.title"),
+      options: ordered.map((entry, index) => ({
+        label:
+          entry.chapter.Name?.trim() ||
+          t("chapters.chapter_number", { number: index + 1 }),
+        sublabel: formatChapterTime(entry.positionMs),
+        value: entry.positionMs,
+        selected: index === activeIndex,
+      })),
+      onSelect: (targetMs: number) => {
+        progress.value = targetMs;
+        seek(targetMs);
+      },
+    });
+    controlsInteractionRef.current();
+  }, [item.Chapters, currentTime, showOptions, t, progress, seek]);
+
+  const handleOpenSpeedSheet = useCallback(() => {
+    if (!setPlaybackSpeed) return;
+    setLastOpenedModal("speed");
+    showOptions({
+      title: t("playback_speed.title"),
+      options: [...SPEED_PRESETS].reverse().map((preset) => ({
+        label: `${preset}x`,
+        value: preset,
+        selected: Math.abs(playbackSpeed - preset) < 0.01,
+      })),
+      onSelect: (speed: number) => {
+        setPlaybackSpeed(speed, PlaybackSpeedScope.Media);
+      },
+    });
+    controlsInteractionRef.current();
+  }, [setPlaybackSpeed, showOptions, t, playbackSpeed]);
+
+  const handleOpenSleepTimerSheet = useCallback(() => {
+    if (!onSetSleepTimer || !onCancelSleepTimer) return;
+    type TimerOptionValue = number | "off";
+    const options: TVOptionItem<TimerOptionValue>[] = SLEEP_TIMER_PRESETS.map(
+      (minutes) => ({
+        label: `${minutes} min`,
+        value: minutes,
+        selected: sleepTimerMinutes === minutes,
+      }),
+    );
+    if (sleepTimerMinutes !== null) {
+      options.unshift({
+        label: t("player.sleep_timer_off"),
+        value: "off",
+        selected: false,
+      });
+    }
+    showOptions({
+      title: t("player.sleep_timer"),
+      options,
+      onSelect: (value: TimerOptionValue) => {
+        if (value === "off") {
+          onCancelSleepTimer();
+        } else {
+          onSetSleepTimer(value);
+        }
+      },
+    });
+  }, [onSetSleepTimer, onCancelSleepTimer, sleepTimerMinutes, showOptions, t]);
+
+  const canConfigureSkipIntroOutro = !isLiveTV;
+  const hasMoreMenuItems = Boolean(
+    canConfigureSkipIntroOutro ||
+      (onSetSleepTimer && onCancelSleepTimer) ||
+      onZoomToggle ||
+      getTechnicalInfo,
+  );
+
+  const handleOpenMoreSheet = useCallback(() => {
+    setLastOpenedModal("more");
+    type MoreOptionValue =
+      | "skip_intro_outro"
+      | "sleep_timer"
+      | "zoom_to_fill"
+      | "technical_info";
+    const options: TVOptionItem<MoreOptionValue>[] = [];
+
+    if (canConfigureSkipIntroOutro) {
+      options.push({
+        label: t("player.skip_intro_outro.title"),
+        sublabel: skipIntroOutroBadge,
+        value: "skip_intro_outro",
+        selected: Boolean(skipIntroOutroBadge),
+      });
+    }
+    if (onSetSleepTimer && onCancelSleepTimer) {
+      const remainingLabel =
+        sleepTimerRemainingMinutes != null
+          ? `${sleepTimerRemainingMinutes} min`
+          : sleepTimerMinutes != null
+            ? `${sleepTimerMinutes} min`
+            : undefined;
+      options.push({
+        label: t("player.sleep_timer"),
+        sublabel: remainingLabel,
+        value: "sleep_timer",
+        selected: sleepTimerMinutes !== null,
+      });
+    }
+    if (onZoomToggle) {
+      options.push({
+        label: t("player.zoom_to_fill"),
+        value: "zoom_to_fill",
+        selected: isZoomedToFill,
+      });
+    }
+    if (getTechnicalInfo && onToggleTechnicalInfo) {
+      options.push({
+        label: showTechnicalInfo
+          ? t("player.menu.hide_technical_info")
+          : t("player.menu.show_technical_info"),
+        value: "technical_info",
+        selected: Boolean(showTechnicalInfo),
+      });
+    }
+
+    showOptions({
+      title: t("player.menu.playback_options"),
+      options,
+      onSelect: (action: MoreOptionValue) => {
+        if (action === "skip_intro_outro") {
+          setShowSkipIntroOutro(true);
+        } else if (action === "sleep_timer") {
+          handleOpenSleepTimerSheet();
+        } else if (action === "zoom_to_fill") {
+          onZoomToggle?.();
+        } else if (action === "technical_info") {
+          onToggleTechnicalInfo?.();
+        }
+      },
+      deferApplyUntilDismissed: true,
+    });
+    controlsInteractionRef.current();
+  }, [
+    canConfigureSkipIntroOutro,
+    t,
+    skipIntroOutroBadge,
+    onSetSleepTimer,
+    onCancelSleepTimer,
+    sleepTimerRemainingMinutes,
+    sleepTimerMinutes,
+    onZoomToggle,
+    isZoomedToFill,
+    getTechnicalInfo,
+    onToggleTechnicalInfo,
+    showTechnicalInfo,
+    showOptions,
+    handleOpenSleepTimerSheet,
+  ]);
 
   const handleOpenQualitySheet = useCallback(() => {
     setLastOpenedModal("quality");
@@ -747,12 +1128,6 @@ export const Controls: FC<Props> = ({
     onRefreshSubtitleTracks,
     refreshSubtitleTracks,
   ]);
-
-  const handleToggleTechnicalInfo = useCallback(() => {
-    setLastOpenedModal("techInfo");
-    onToggleTechnicalInfo?.();
-    controlsInteractionRef.current();
-  }, [onToggleTechnicalInfo]);
 
   const effectiveProgress = useSharedValue(0);
 
@@ -1067,10 +1442,10 @@ export const Controls: FC<Props> = ({
 
   // Callback for up/down D-pad - show controls with play button focused
   const handleVerticalDpad = useCallback(() => {
-    if (isSkipOrCountdownVisible) return; // Skip/countdown has focus, don't show controls
+    if (isSkipOrCountdownVisible || hasActiveOverlay) return;
     setFocusPlayButton(true);
     setShowControls(true);
-  }, [setShowControls, isSkipOrCountdownVisible]);
+  }, [setShowControls, isSkipOrCountdownVisible, hasActiveOverlay]);
 
   const hideControls = useCallback(() => {
     setShowControls(false);
@@ -1095,7 +1470,7 @@ export const Controls: FC<Props> = ({
   // A single call races the fade-out/native focus engine and occasionally
   // no-ops, so retry across a few frames until it takes.
   useEffect(() => {
-    if (!showControls && !isSkipOrCountdownVisible) {
+    if (!showControls && !isSkipOrCountdownVisible && !hasActiveOverlay) {
       let raf = 0;
       let attempts = 0;
       const tryFocus = () => {
@@ -1113,7 +1488,7 @@ export const Controls: FC<Props> = ({
         if (raf) cancelAnimationFrame(raf);
       };
     }
-  }, [showControls, isSkipOrCountdownVisible]);
+  }, [showControls, isSkipOrCountdownVisible, hasActiveOverlay]);
 
   // When controls are (re)shown with the intent to focus the play button,
   // explicitly move focus to it. `hasTVPreferredFocus` is only reliably
@@ -1129,6 +1504,7 @@ export const Controls: FC<Props> = ({
       !isCountdownActive &&
       lastOpenedModal === null &&
       !isSkipOrCountdownVisible &&
+      !hasActiveOverlay &&
       playButtonRef
     ) {
       let raf = 0;
@@ -1152,6 +1528,7 @@ export const Controls: FC<Props> = ({
     isCountdownActive,
     lastOpenedModal,
     isSkipOrCountdownVisible,
+    hasActiveOverlay,
     playButtonRef,
   ]);
 
@@ -1193,10 +1570,10 @@ export const Controls: FC<Props> = ({
   const { handleControlsInteraction } = useControlsTimeout({
     showControls: showControls,
     isSliding: isRemoteSliding,
-    episodeView: false,
+    episodeView: hasActiveOverlay,
     onHideControls: hideControls,
     timeout: TV_AUTO_HIDE_TIMEOUT,
-    disabled: false,
+    disabled: hasActiveOverlay,
   });
 
   controlsInteractionRef.current = handleControlsInteraction;
@@ -1281,6 +1658,53 @@ export const Controls: FC<Props> = ({
     ],
   );
 
+  const handleSelectEpisode = useCallback(
+    (targetEpisode: BaseItemDto) => {
+      if (!targetEpisode.Id || targetEpisode.Id === item.Id) {
+        setShowEpisodeShelf(false);
+        return;
+      }
+      setShowEpisodeShelf(false);
+      const {
+        mediaSource: nextMediaSource,
+        audioIndex: nextAudioIndex,
+        subtitleIndex: nextSubtitleIndex,
+      } = settings
+        ? getDefaultPlaySettings(targetEpisode, settings, {
+            indexes: { subtitleIndex, audioIndex },
+            source: mediaSource ?? undefined,
+            offline,
+          })
+        : {
+            mediaSource: targetEpisode.MediaSources?.[0],
+            audioIndex: undefined,
+            subtitleIndex: undefined,
+          };
+
+      const queryParams = new URLSearchParams({
+        itemId: targetEpisode.Id,
+        audioIndex: nextAudioIndex?.toString() ?? "",
+        subtitleIndex: nextSubtitleIndex?.toString() ?? "",
+        mediaSourceId: nextMediaSource?.Id ?? "",
+        bitrateValue: bitrateValue?.toString() ?? "",
+        playbackPosition:
+          targetEpisode.UserData?.PlaybackPositionTicks?.toString() ?? "0",
+      }).toString();
+
+      router.replace(`player/direct-player?${queryParams}` as any);
+    },
+    [
+      item.Id,
+      settings,
+      subtitleIndex,
+      audioIndex,
+      mediaSource,
+      offline,
+      bitrateValue,
+      router,
+    ],
+  );
+
   goToNextItemRef.current = goToNextItem;
 
   const autoAdvancedItemRef = useRef<string | null>(null);
@@ -1308,6 +1732,8 @@ export const Controls: FC<Props> = ({
   ]);
 
   const topOverlayFocusTarget = skipSegmentRef ?? nextEpisodeRef;
+  const controlsFocusable = showControls && !hasActiveOverlay;
+  const hasSeriesEpisodes = Boolean(item.Type === "Episode" && item.SeriesId);
 
   return (
     <View style={styles.controlsContainer} pointerEvents='box-none'>
@@ -1323,10 +1749,16 @@ export const Controls: FC<Props> = ({
         ref={focusOverlayRef}
         style={styles.focusStealingOverlay}
         pointerEvents={
-          showControls || isSkipOrCountdownVisible ? "none" : "auto"
+          showControls || isSkipOrCountdownVisible || hasActiveOverlay
+            ? "none"
+            : "auto"
         }
-        focusable={!showControls && !isSkipOrCountdownVisible}
-        hasTVPreferredFocus={!showControls && !isSkipOrCountdownVisible}
+        focusable={
+          !showControls && !isSkipOrCountdownVisible && !hasActiveOverlay
+        }
+        hasTVPreferredFocus={
+          !showControls && !isSkipOrCountdownVisible && !hasActiveOverlay
+        }
         onPress={() => {
           togglePlay();
           setShowControls(true);
@@ -1501,7 +1933,7 @@ export const Controls: FC<Props> = ({
 
       <Animated.View
         style={[styles.bottomContainer, bottomAnimatedStyle]}
-        pointerEvents={showControls ? "auto" : "none"}
+        pointerEvents={controlsFocusable ? "auto" : "none"}
       >
         <View
           style={[
@@ -1564,7 +1996,7 @@ export const Controls: FC<Props> = ({
               onPress={handlePreviousItem}
               disabled={!previousItem}
               size={28}
-              focusable={showControls}
+              focusable={controlsFocusable}
             />
             {hasChapters && (
               <TVControlButton
@@ -1572,7 +2004,7 @@ export const Controls: FC<Props> = ({
                 onPress={goToPreviousChapter}
                 disabled={!hasPreviousChapter}
                 size={24}
-                focusable={showControls}
+                focusable={controlsFocusable}
               />
             )}
             <TVControlButton
@@ -1580,7 +2012,7 @@ export const Controls: FC<Props> = ({
               onPress={handlePlayPauseButton}
               size={36}
               refSetter={setPlayButtonRef}
-              focusable={showControls}
+              focusable={controlsFocusable}
               hasTVPreferredFocus={
                 !isCountdownActive &&
                 focusPlayButton &&
@@ -1593,7 +2025,7 @@ export const Controls: FC<Props> = ({
                 onPress={goToNextChapter}
                 disabled={!hasNextChapter}
                 size={24}
-                focusable={showControls}
+                focusable={controlsFocusable}
               />
             )}
             <TVControlButton
@@ -1601,7 +2033,7 @@ export const Controls: FC<Props> = ({
               onPress={handleNextItemButton}
               disabled={!nextItem}
               size={28}
-              focusable={showControls}
+              focusable={controlsFocusable}
             />
 
             {/* Grouped with the transport controls rather than the track
@@ -1615,31 +2047,64 @@ export const Controls: FC<Props> = ({
                 icon={isMuted ? "volume-off" : "volume-medium"}
                 onPress={handleToggleMuteButton}
                 size={28}
-                focusable={showControls}
+                focusable={controlsFocusable}
               />
             )}
 
             <View style={styles.controlButtonsSpacer} />
 
-            {onBitrateChange && !offline && !isLiveTV && (
+            {hasSeriesEpisodes && (
               <TVControlButton
-                icon='speedometer'
-                onPress={handleOpenQualitySheet}
+                icon='albums-outline'
+                onPress={handleOpenEpisodesOverlay}
+                focusable={controlsFocusable}
                 hasTVPreferredFocus={
-                  !isCountdownActive && lastOpenedModal === "quality"
+                  !isCountdownActive && lastOpenedModal === "episodes"
                 }
+                accessibilityLabel={t("common.episodes")}
+                testID='tv-controls-episodes'
                 size={24}
               />
             )}
 
-            {audioOptions.length > 0 && (
+            {hasChapters && (
+              <TVControlButton
+                icon='list-outline'
+                onPress={handleOpenChaptersSheet}
+                focusable={controlsFocusable}
+                hasTVPreferredFocus={
+                  !isCountdownActive && lastOpenedModal === "chapters"
+                }
+                accessibilityLabel={t("chapters.title")}
+                testID='tv-controls-chapters'
+                size={24}
+              />
+            )}
+
+            {onBitrateChange && !offline && !isLiveTV && (
+              <TVControlButton
+                icon='speedometer'
+                onPress={handleOpenQualitySheet}
+                focusable={controlsFocusable}
+                hasTVPreferredFocus={
+                  !isCountdownActive && lastOpenedModal === "quality"
+                }
+                accessibilityLabel={t("item_card.quality")}
+                testID='tv-controls-quality'
+                size={24}
+              />
+            )}
+
+            {(audioOptions.length > 0 || hasAudioTools) && (
               <TVControlButton
                 icon='volume-high'
                 onPress={handleOpenAudioSheet}
-                focusable={showControls}
+                focusable={controlsFocusable}
                 hasTVPreferredFocus={
                   !isCountdownActive && lastOpenedModal === "audio"
                 }
+                accessibilityLabel={t("item_card.audio")}
+                testID='tv-controls-audio'
                 size={24}
               />
             )}
@@ -1647,21 +2112,46 @@ export const Controls: FC<Props> = ({
             <TVControlButton
               icon='text'
               onPress={handleOpenSubtitleSheet}
-              focusable={showControls}
+              focusable={controlsFocusable}
               hasTVPreferredFocus={
                 !isCountdownActive && lastOpenedModal === "subtitle"
               }
+              accessibilityLabel={t("player.menu.subtitles")}
+              testID='tv-controls-subtitles'
               size={24}
             />
 
-            {getTechnicalInfo && (
+            {setPlaybackSpeed && (
               <TVControlButton
-                icon='code-slash'
-                onPress={handleToggleTechnicalInfo}
-                focusable={showControls}
+                icon='timer-outline'
+                onPress={handleOpenSpeedSheet}
+                active={Math.abs(playbackSpeed - 1) >= 0.01}
+                focusable={controlsFocusable}
                 hasTVPreferredFocus={
-                  !isCountdownActive && lastOpenedModal === "techInfo"
+                  !isCountdownActive && lastOpenedModal === "speed"
                 }
+                accessibilityLabel={t("playback_speed.title")}
+                testID='tv-controls-speed'
+                size={24}
+              />
+            )}
+
+            {hasMoreMenuItems && (
+              <TVControlButton
+                icon='ellipsis-horizontal'
+                onPress={handleOpenMoreSheet}
+                active={Boolean(
+                  skipIntroOutroBadge ||
+                    sleepTimerMinutes !== null ||
+                    isZoomedToFill ||
+                    showTechnicalInfo,
+                )}
+                focusable={controlsFocusable}
+                hasTVPreferredFocus={
+                  !isCountdownActive && lastOpenedModal === "more"
+                }
+                accessibilityLabel={t("player.menu.playback_options")}
+                testID='tv-controls-more'
                 size={24}
               />
             )}
@@ -1705,7 +2195,7 @@ export const Controls: FC<Props> = ({
               onFocus={() => setIsProgressBarFocused(true)}
               onBlur={() => setIsProgressBarFocused(false)}
               refSetter={setProgressBarRef}
-              focusable={showControls}
+              focusable={controlsFocusable}
               hasTVPreferredFocus={false}
             />
           </TVFocusGuideView>
@@ -1729,6 +2219,23 @@ export const Controls: FC<Props> = ({
           </View>
         </View>
       </Animated.View>
+
+      {showEpisodeShelf && hasSeriesEpisodes && (
+        <TVEpisodeShelfOverlay
+          item={item}
+          onClose={handleCloseEpisodesOverlay}
+          onSelectEpisode={handleSelectEpisode}
+        />
+      )}
+
+      {showSkipIntroOutro && canConfigureSkipIntroOutro && (
+        <TVSkipIntroOutroOverlay
+          item={item}
+          currentTimeSec={currentTime / 1000}
+          durationSec={maxMs / 1000}
+          onClose={handleCloseSkipIntroOutro}
+        />
+      )}
     </View>
   );
 };
@@ -1739,7 +2246,7 @@ const styles = StyleSheet.create({
   },
   darkOverlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0, 0, 0, 0.4)",
+    backgroundColor: "rgba(16, 17, 20, 0.56)",
   },
   focusStealingOverlay: {
     ...StyleSheet.absoluteFill,
@@ -1764,10 +2271,10 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   subtitleText: {
-    color: "rgba(255,255,255,0.6)",
+    color: HillsTheme.textSecondary,
   },
   titleText: {
-    color: "#fff",
+    color: HillsTheme.textPrimary,
     fontWeight: "bold",
   },
   liveBadge: {
@@ -1829,7 +2336,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     height: "100%",
-    backgroundColor: "#fff",
+    backgroundColor: HillsTheme.accentSolid,
     borderRadius: 8,
   },
   timeContainer: {
@@ -1839,14 +2346,14 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   timeText: {
-    color: "rgba(255,255,255,0.7)",
+    color: HillsTheme.textSecondary,
   },
   timeRight: {
     flexDirection: "column",
     alignItems: "flex-end",
   },
   endsAtText: {
-    color: "rgba(255,255,255,0.5)",
+    color: HillsTheme.textMuted,
     marginTop: 2,
   },
   // Minimal seek bar styles
