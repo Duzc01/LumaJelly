@@ -484,7 +484,7 @@ private fun MoreMenu(viewModel: PlayerViewModel) {
     val firstFocus = remember { FocusRequester() }
     val showSleepTimer = !viewModel.syncPlayActive && viewModel.capabilities.sleepTimer
     val showSkipIntroOutro = !viewModel.isLive
-    val skipBadge = if (viewModel.hasSkipIntroOutro) {
+    val skipBadge = if (viewModel.hasActiveManualSkip) {
         if (viewModel.skipIntroOutro.skipMode == "auto") {
             viewModel.str("skipStatusAuto", "Auto")
         } else {
