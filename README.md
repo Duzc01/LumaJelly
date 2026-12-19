@@ -1,211 +1,141 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/streamyfin/.github/refs/heads/main/streamyfin-github-banner.png" alt="Streamyfin" width="100%">
+  <img src="./assets/images/icon.png" alt="Lumafin" width="104">
 </p>
 
-<h3 align="center">Your Jellyfin library, beautifully at home on every screen</h3>
+<h1 align="center">Lumafin</h1>
 
 <p align="center">
-  Movies and shows on iPhone, iPad, Android, Apple TV and Android TV, plus music and audiobooks on phones.<br>
-  Stream from your own server, or download and watch offline.
-</p>
-
-<p align="center">
-  <a href="https://github.com/streamyfin/streamyfin/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/streamyfin/streamyfin?style=for-the-badge&color=8B5CF6"></a>
-  <a href="https://github.com/streamyfin/streamyfin/releases"><img alt="Downloads on GitHub" src="https://img.shields.io/github/downloads/streamyfin/streamyfin/total?style=for-the-badge&color=A855F7"></a>
-  <a href="https://github.com/streamyfin/streamyfin/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/streamyfin/streamyfin?style=for-the-badge&color=C026D3"></a>
-  <a href="./LICENSE.txt"><img alt="License" src="https://img.shields.io/github/license/streamyfin/streamyfin?style=for-the-badge&color=6D28D9"></a>
+  A modern cross-platform Jellyfin client built with Expo and React Native.<br>
+  Forked from <a href="https://github.com/streamyfin/streamyfin">Streamyfin</a>, with a Hills-inspired dark UI, dedicated native video player, multi-server federation, and LAN DLNA casting.
 </p>
 
 <p align="center">
-  <img alt="iOS 16.4 or later" src="https://img.shields.io/badge/iOS-16.4+-000000?style=flat-square&logo=apple">
-  <img alt="Apple TV" src="https://img.shields.io/badge/tvOS-Apple_TV-000000?style=flat-square&logo=appletv">
+  <a href="https://github.com/Duzc01/Lumafin/releases"><img alt="Releases" src="https://img.shields.io/github/v/release/Duzc01/Lumafin?include_prereleases&style=for-the-badge&color=8B5CF6"></a>
+  <a href="https://github.com/Duzc01/Lumafin/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Duzc01/Lumafin/total?style=for-the-badge&color=A855F7"></a>
+  <a href="https://github.com/Duzc01/Lumafin/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/Duzc01/Lumafin?style=for-the-badge&color=C026D3"></a>
+  <a href="./LICENSE.txt"><img alt="License" src="https://img.shields.io/github/license/Duzc01/Lumafin?style=for-the-badge&color=6D28D9"></a>
+</p>
+
+<p align="center">
   <img alt="Android 8.0 or later" src="https://img.shields.io/badge/Android-8.0+-3DDC84?style=flat-square&logo=android&logoColor=white">
   <img alt="Android TV" src="https://img.shields.io/badge/Android_TV-supported-3DDC84?style=flat-square&logo=androidtv&logoColor=white">
+  <img alt="iOS 16.4 or later" src="https://img.shields.io/badge/iOS-16.4+-000000?style=flat-square&logo=apple">
+  <img alt="Apple TV" src="https://img.shields.io/badge/tvOS-Apple_TV-000000?style=flat-square&logo=appletv">
   <img alt="Jellyfin 10.10 or later" src="https://img.shields.io/badge/Jellyfin-10.10+-00A4DC?style=flat-square&logo=jellyfin&logoColor=white">
-  <a href="https://discord.gg/BuGG9ZNhaE"><img alt="Discord" src="https://img.shields.io/badge/Discord-join-5865F2?style=flat-square&logo=discord&logoColor=white"></a>
-  <a href="https://www.reddit.com/r/streamyfin/"><img alt="Reddit" src="https://img.shields.io/badge/Reddit-r%2Fstreamyfin-FF4500?style=flat-square&logo=reddit&logoColor=white"></a>
 </p>
 
 <p align="center">
-  <a href="https://apps.apple.com/app/streamyfin/id6593660679?l=en-GB"><img height="48" alt="Download on the App Store" src="./assets/Download_on_the_App_Store_Badge.png"></a>
-  <a href="https://play.google.com/store/apps/details?id=com.fredrikburmester.streamyfin"><img height="48" alt="Get it on Google Play" src="./assets/Google_Play_Store_badge_EN.svg"></a>
-  <a href="https://github.com/streamyfin/streamyfin/releases/latest"><img height="48" alt="Download on GitHub" src="./assets/Download_on_Github_.png"></a>
-  <a href="https://apps.obtainium.imranr.dev/redirect.html?r=obtainium://add/https://github.com/streamyfin/streamyfin"><img height="48" alt="Add to Obtainium" src="./assets/Download_with_Obtainium.png"></a>
+  <a href="https://github.com/Duzc01/Lumafin/releases/tag/dev-snapshot"><img height="44" alt="Download Android APK on GitHub" src="./assets/Download_on_Github_.png"></a>
+  <a href="https://apps.obtainium.imranr.dev/redirect.html?r=obtainium://add/https://github.com/Duzc01/Lumafin"><img height="44" alt="Add to Obtainium" src="./assets/Download_with_Obtainium.png"></a>
 </p>
 
-<br>
+---
 
-<p align="center">
-  <img src="./assets/images/screenshots/01-home.png" width="19%" alt="Home tab with the hero carousel and the Continue watching and Next up rows">
-  <img src="./assets/images/screenshots/03-media-details.png" width="19%" alt="Movie page with ratings, a resume button and the video details">
-  <img src="./assets/images/screenshots/05-search.png" width="19%" alt="Search tab with results across the libraries">
-  <img src="./assets/images/screenshots/06-request-media.png" width="19%" alt="Seerr page with the Request button and release details">
-  <img src="./assets/images/screenshots/02-library.png" width="19%" alt="Library tab listing the server's libraries">
-</p>
-<p align="center">
-  <img src="./assets/images/screenshots/07-player.png" width="78%" alt="Video player in landscape">
-</p>
+## ✨ Highlights & Fork Additions
 
-## ✨ Features
+Lumafin installs cleanly side-by-side with upstream Streamyfin (`com.duzc.lumafin`, `lumafin://`) with upstream Expo/Firebase/Sentry endpoints stripped, and adds the following capabilities on top of Streamyfin:
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>🎬 Plays almost anything</h3>
-      Streamyfin plays your files with <a href="https://mpv.io/">mpv</a>. Your server has to convert far fewer of them. On Android TV you can switch to ExoPlayer in the settings.
+      <h3>🎬 Dedicated Native Player & Dual Engines</h3>
+      Native player UI on Android (<code>NativePlayerActivity</code> + Jetpack Compose) and iOS (SwiftUI) by default on mobile, paired with the JS player for TV and fallback. Plays via <a href="https://mpv.io/">mpv</a> or ExoPlayer with instant launch, prewarmed episode switching, bundled Noto Sans for ASS subtitle spacing, and Trickplay seek previews.
     </td>
     <td width="50%" valign="top">
-      <h3>📥 Downloads for offline</h3>
-      Save movies and episodes to your phone and watch them anywhere. If your phone can't play the original file, the server converts it to the quality you pick.
+      <h3>🎨 Hills-Inspired Dark UI (Mobile & TV)</h3>
+      Compact dark glass aesthetics, below-artwork card titles, a centered flat floating capsule bottom bar (<code>Home</code>, <code>Library</code>, <code>Watching</code>, <code>More</code>), root-stack secondary screens, Xiaomi HyperOS glass/blur support, silent haptic-free interactions, and a matching widescreen Hills layout for TV.
     </td>
   </tr>
   <tr>
     <td valign="top">
-      <h3>⏭️ Skip intros and credits</h3>
-      A skip button appears when your server marks an intro or the credits.
+      <h3>🌐 Multi-Server Federation & Private Accounts</h3>
+      Sessions are keyed by <code>(serverUrl, userId)</code> so multiple accounts on the same server coexist cleanly. Aggregate Home, Watching, Libraries, and Search across servers in parallel with automatic session switching. Mark sensitive accounts as private—hidden everywhere until unlocked with 7 taps on the Server Manager header.
     </td>
     <td valign="top">
-      <h3>🖼️ Seek previews</h3>
-      See a thumbnail of the frame you are seeking to, from your server's trickplay images.
-    </td>
-  </tr>
-  <tr>
-    <td valign="top">
-      <h3>🎵 Music and audiobooks</h3>
-      Your music and audiobook libraries play on phones, and keep playing in the background.
-    </td>
-    <td valign="top">
-      <h3>📡 Chromecast</h3>
-      Cast to any Chromecast device from your phone, subtitles included.
+      <h3>📺 Smart Series, Library & Episode Controls</h3>
+      Quick grid episode picker on series pages, season & episode drawer inside the player, per-series audio/subtitle track memory, auto-subtitles on mute, skip intro/outro controls, reliable next-episode autoplay with countdown card, and cleaner Library views (grouped All tab, latest-episode-per-show Continue Watching, and real-path Folder browsing).
     </td>
   </tr>
   <tr>
     <td valign="top">
-      <h3>👥 SyncPlay</h3>
-      Watch together with other Jellyfin users, in sync.
+      <h3>📡 LAN DLNA / UPnP & Chromecast</h3>
+      Built-in zero-dependency LAN UPnP/DLNA MediaRenderer discovery and playback (<code>modules/dlna-cast</code>), merged directly into the shared Cast output picker alongside Chromecast.
     </td>
     <td valign="top">
-      <h3>🙋 Seerr requests</h3>
-      Request movies and shows from <a href="https://github.com/seerr-team/seerr">Seerr</a> (formerly Jellyseerr) without leaving the app.
-    </td>
-  </tr>
-  <tr>
-    <td valign="top">
-      <h3>📺 Made for the big screen</h3>
-      Apple TV and Android TV get a remote-friendly interface, with Continue watching and Next up in the Apple TV Top Shelf and on the Android TV launcher.
-    </td>
-    <td valign="top">
-      <h3>🔐 Custom auth headers</h3>
-      Reach servers behind an access gateway such as Cloudflare Zero Trust or Pangolin. See <a href="./docs/custom-headers.md">custom auth headers</a>.
+      <h3>📥 Offline, SyncPlay, Seerr & Audio</h3>
+      Offline downloads (direct or transcoded), SyncPlay watch parties, <a href="https://github.com/seerr-team/seerr">Seerr</a> media requests, background Music & Audiobook playback on phones, and <a href="./docs/custom-headers.md">custom auth headers</a> for reverse proxies / Zero Trust gateways.
     </td>
   </tr>
 </table>
 
 > [!TIP]
-> Server admins can install the [Streamyfin plugin](https://github.com/streamyfin/jellyfin-plugin-streamyfin) to set Streamyfin's settings once for every user: Seerr sign-in, the default audio and subtitle languages, the download method, the search provider and the layout of the Home tab.
+> Lumafin remains compatible with the [Streamyfin Jellyfin plugin](https://github.com/streamyfin/jellyfin-plugin-streamyfin) for server-side defaults (Seerr sign-in, default audio/subtitle languages, download method, search provider, and Home layout).
 
-## 📲 Install
+## 📲 Install & Updates
 
-| Device | Where to get it |
-| --- | --- |
-| **iPhone and iPad** | Install it from the [App Store](https://apps.apple.com/app/streamyfin/id6593660679?l=en-GB). It needs iOS 16.4 or later. |
-| **Apple TV** | Install it from the App Store on your Apple TV. |
-| **Android phone** | Install it from [Google Play](https://play.google.com/store/apps/details?id=com.fredrikburmester.streamyfin), or download the phone APK from the [latest release](https://github.com/streamyfin/streamyfin/releases/latest). It needs Android 8.0 or later. |
-| **Android TV** | Download `streamyfin-android-tv-apk.apk` from the [releases page](https://github.com/streamyfin/streamyfin/releases) and sideload it. If the newest release doesn't list it, take it from the most recent release that does. |
+Lumafin connects to **Jellyfin 10.10 or later**.
 
-Streamyfin connects to **Jellyfin 10.10 or later**. Sign in with a Jellyfin user that can see the libraries you want to watch.
+| Platform | How to get it | Update Channel |
+| --- | --- | --- |
+| **Android Phone** (Android 8.0+) | Download `Lumafin-<version>.apk` (`arm64-v8a`) from the [`dev-snapshot`](https://github.com/Duzc01/Lumafin/releases/tag/dev-snapshot) release on GitHub. | `dev-snapshot` (in-app update checker) |
+| **Android TV** | Download `Lumafin-tv-<version>.apk` from the [`dev-tv-snapshot`](https://github.com/Duzc01/Lumafin/releases/tag/dev-tv-snapshot) release and sideload it. | `dev-tv-snapshot` (in-app update checker) |
+| **iOS / iPadOS** (iOS 16.4+) | Build from source with Xcode (`bun run ios` / `bun run ios:unsigned-build`). | Source build |
+| **Apple TV** (tvOS) | Build from source with Xcode (`bun run ios:tv` / `bun run ios:unsigned-build:tv`). | Source build |
 
-<details>
-<summary><b>🧪 Beta builds</b></summary>
-<br>
+- Phone and TV APKs are signed release builds pushed automatically from `develop`, using `@expo/fingerprint` fast JS repacking when native code is unchanged and keeping APK size under 50 MB via native library/bundle compression and R8 shrinking.
+- Phone and TV builds pin their respective update tags at build time and deduplicate developer builds by commit SHA so TV and mobile update channels never cross-contaminate.
 
-The beta is for Member tier supporters (or higher) on [Patreon](https://www.patreon.com/streamyfin). Subscribing opens the beta releases channel on Discord, where the Android and iOS beta builds are shared. TestFlight access isn't automatic: send a direct message to Cagemaster on Discord with the email address of your Apple Account, and you're added by hand. People who contribute code to Streamyfin get beta access without subscribing.
+## 🛠️ Development
 
-</details>
+### Tech Stack
 
-<details>
-<summary><b>❓ FAQ</b></summary>
-<br>
+- **Runtime & Package Manager**: [Bun](https://bun.sh/) (always use `bun`, never `npm`, `yarn`, or `npx`)
+- **Framework**: Expo SDK 58, React 19, `react-native-tvos`, Expo Router
+- **Language & Quality**: TypeScript (strict), Biome, Jest + React Native Testing Library
+- **State & Storage**: Jotai, TanStack Query, `react-native-mmkv`, `@jellyfin/sdk`
+- **Custom Native Modules** (`modules/`): `mpv-player`, `exoplayer-player`, `dlna-cast`, `hyperos-glass`, `background-downloader`, `hero-carousel`, `tv-recommendations`, `tv-search`, `top-shelf-cache`, and more
 
-**Why can't I see my libraries?**
-Update your Jellyfin server to 10.10 or later, because Streamyfin refuses to connect to an older server. If a library is still missing on a phone or tablet, open Settings > Appearance > Hide libraries in Streamyfin and check that it isn't hidden. The TV apps have no Hide libraries setting.
+### Commands
 
-**Where is the roadmap?**
-The [roadmap](https://github.com/orgs/streamyfin/projects/3/views/1) lists what is being built next. Ideas and feature requests are welcome on [GitHub Issues](https://github.com/streamyfin/streamyfin/issues) or [Discord](https://discord.gg/BuGG9ZNhaE).
+```bash
+# Install dependencies
+bun i
 
-</details>
+# Mobile (Android / iOS)
+bun run prebuild
+bun run android
+bun run ios
 
-## 💬 Community
+# TV (Android TV / Apple TV)
+bun run prebuild:tv
+bun run android:tv
+bun run ios:tv
 
-<table>
-  <tr>
-    <td align="center" width="33%">
-      <a href="https://discord.gg/BuGG9ZNhaE"><b>Discord</b></a><br>
-      <sub>Ask a question or chat with the team.</sub>
-    </td>
-    <td align="center" width="33%">
-      <a href="https://github.com/streamyfin/streamyfin/issues"><b>GitHub Issues</b></a><br>
-      <sub>Report a bug or request a feature.</sub>
-    </td>
-    <td align="center" width="33%">
-      <a href="mailto:developer@streamyfin.app"><b>Email</b></a><br>
-      <sub>developer@streamyfin.app</sub>
-    </td>
-  </tr>
-</table>
+# Validation
+bun run typecheck
+bun run check
+bun run test:unit
+```
 
-## 🤝 Contribute
+For full environment setup, TV development notes, and repository conventions, see:
 
-Bug fixes, features and good bug reports are all welcome. For a large change, open an issue or ask on [Discord](https://discord.gg/BuGG9ZNhaE) first, so the idea is agreed before you write the code. The [contribution guide](./CONTRIBUTING.md) explains how to set up the project, build it for phones and TVs, and open a pull request.
-
-**Speak another language?** Help translate Streamyfin on [Crowdin](https://crowdin.com/project/streamyfin).
-
-[![Crowdin Translation Status](https://badges.crowdin.net/streamyfin/localized.svg)](https://crowdin.com/project/streamyfin)
-
-## 🏆 Core developers
-
-<table>
-  <tr>
-    <td align="center"><a href="https://github.com/Alexk2309"><img src="https://github.com/Alexk2309.png?size=128" width="64" alt=""><br><sub><b>Alexk2309</b></sub></a></td>
-    <td align="center"><a href="https://github.com/herrrta"><img src="https://github.com/herrrta.png?size=128" width="64" alt=""><br><sub><b>herrrta</b></sub></a></td>
-    <td align="center"><a href="https://github.com/lostb1t"><img src="https://github.com/lostb1t.png?size=128" width="64" alt=""><br><sub><b>lostb1t</b></sub></a></td>
-    <td align="center"><a href="https://github.com/Simon-Eklundh"><img src="https://github.com/Simon-Eklundh.png?size=128" width="64" alt=""><br><sub><b>Simon-Eklundh</b></sub></a></td>
-    <td align="center"><a href="https://github.com/topiga"><img src="https://github.com/topiga.png?size=128" width="64" alt=""><br><sub><b>topiga</b></sub></a></td>
-    <td align="center"><a href="https://github.com/lancechant"><img src="https://github.com/lancechant.png?size=128" width="64" alt=""><br><sub><b>lancechant</b></sub></a></td>
-  </tr>
-  <tr>
-    <td align="center"><a href="https://github.com/simoncaron"><img src="https://github.com/simoncaron.png?size=128" width="64" alt=""><br><sub><b>simoncaron</b></sub></a></td>
-    <td align="center"><a href="https://github.com/jakequade"><img src="https://github.com/jakequade.png?size=128" width="64" alt=""><br><sub><b>jakequade</b></sub></a></td>
-    <td align="center"><a href="https://github.com/Ryan0204"><img src="https://github.com/Ryan0204.png?size=128" width="64" alt=""><br><sub><b>Ryan0204</b></sub></a></td>
-    <td align="center"><a href="https://github.com/retardgerman"><img src="https://github.com/retardgerman.png?size=128" width="64" alt=""><br><sub><b>retardgerman</b></sub></a></td>
-    <td align="center"><a href="https://github.com/whoopsi-daisy"><img src="https://github.com/whoopsi-daisy.png?size=128" width="64" alt=""><br><sub><b>whoopsi-daisy</b></sub></a></td>
-    <td align="center"><a href="https://github.com/Gauvino"><img src="https://github.com/Gauvino.png?size=128" width="64" alt=""><br><sub><b>Gauvino</b></sub></a></td>
-  </tr>
-</table>
-
-Thanks to everyone who has contributed:
-
-<a href="https://github.com/streamyfin/streamyfin/graphs/contributors"><img src="https://contrib.rocks/image?repo=streamyfin/streamyfin" alt="Every contributor to Streamyfin"></a>
+- [Contributing Guide](./CONTRIBUTING.md)
+- [Architecture & Project Index (`CLAUDE.md`)](./CLAUDE.md)
+- [Agent Guidelines & Multi-Player Sync Rules (`AGENTS.md`)](./AGENTS.md)
+- [Custom Auth Headers](./docs/custom-headers.md)
 
 ## 💜 Acknowledgements
 
-Streamyfin is developed by [Fredrik Burmester](https://github.com/fredrikburmester) and is not affiliated with Jellyfin. Thanks to the Jellyfin team for their software and their help on Discord, and to the official Jellyfin clients, which inspired Streamyfin. Thanks also to:
+Lumafin is a fork of [Streamyfin](https://github.com/streamyfin/streamyfin), originally created by [Fredrik Burmester](https://github.com/fredrikburmester) and the Streamyfin contributors. Lumafin is not affiliated with Jellyfin or upstream Streamyfin.
 
-- [@Alexk2309](https://github.com/Alexk2309), who built the native mpv player on top of [MPVKit](https://github.com/mpvkit/MPVKit).
-- [Reiverr](https://github.com/aleksilassila/reiverr), for help understanding the Jellyfin API.
-- The [Jellyfin TypeScript SDK](https://github.com/jellyfin/jellyfin-sdk-typescript), which the app uses for every server request.
-- [Seerr](https://github.com/seerr-team/seerr), for the API behind media requests.
+Thanks also to:
 
-[Hexabyte](https://hexabyte.se/en/vps/?currency=eur) and [SweHosting](https://swehosting.se/en/#tj%C3%A4nster) provide the VPS hosting.
-
-<a href="https://www.buymeacoffee.com/fredrikbur3"><img src="https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png" alt="Buy Me A Coffee" height="41"></a>
-
-## ⭐ Star history
-
-[![Star History Chart](https://star-history.dera.page/svg?repos=streamyfin/streamyfin&type=Date)](https://star-history.dera.page/#streamyfin/streamyfin&Date)
+- [Jellyfin](https://jellyfin.org/) and the [Jellyfin TypeScript SDK](https://github.com/jellyfin/jellyfin-sdk-typescript).
+- [mpv](https://mpv.io/) and [MPVKit](https://github.com/mpvkit/MPVKit) for powering native playback.
+- [Seerr](https://github.com/seerr-team/seerr) for media request integration.
 
 ## 📄 License
 
-Streamyfin is licensed under the [Mozilla Public License 2.0](./LICENSE.txt). You can use, change and share it. If you share a changed version, publish your changes to the MPL-licensed files under the same license. A larger work may combine those files with code under other licenses.
+Lumafin is licensed under the [Mozilla Public License 2.0](./LICENSE.txt). You can use, modify, and share it; if you distribute a modified version, publish your changes to MPL-licensed files under the same license.
 
-<p align="center"><sub>Streamyfin is for streaming media you own and control, and it contains no media of its own. Piracy is not supported: questions about it, and links to tools or sites for it, are not allowed in any Streamyfin channel.</sub></p>
+<p align="center"><sub>Lumafin is a client for streaming media you own and control, and contains no media of its own.</sub></p>
