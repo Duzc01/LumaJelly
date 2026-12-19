@@ -67,7 +67,7 @@ final class TVFocusCoordinator: ObservableObject {
 	/// activated before its content exists (the chrome sink and the row's
 	/// onAppear fire in either order) — the pending activation completes
 	/// when the content reports in.
-	private var mountedZones: Set<TVFocusZone> = []
+	private var mountedZones: [TVFocusZone: UUID] = [:]
 	private(set) var activeZone: TVFocusZone = .none
 	var requestHostFocus: (() -> Void)?
 
@@ -109,7 +109,7 @@ final class TVFocusCoordinator: ObservableObject {
 		// item in reach, not the preferred one. That repair is the hop. The
 		// outgoing layer keeps focus until the incoming one has claimed it;
 		// retireOthers() runs at the end of the handover.
-		if mountedZones.contains(zone) {
+		if mountedZones[zone] != nil {
 			enableAndKick(zone)
 		} else {
 			// Content not committed yet — contentMounted() finishes the job.
@@ -120,9 +120,9 @@ final class TVFocusCoordinator: ObservableObject {
 	}
 
 	/// Called from a layer's onAppear once its focusable content exists.
-	func contentMounted(_ zone: TVFocusZone) {
-		guard !mountedZones.contains(zone) else { return }
-		mountedZones.insert(zone)
+	func contentMounted(_ zone: TVFocusZone, id: UUID) {
+		guard mountedZones[zone] != id else { return }
+		mountedZones[zone] = id
 		TVFocusLog.log.info("content mounted: \(String(describing: zone), privacy: .public)")
 		if zone == activeZone {
 			enableAndKick(zone)
@@ -130,8 +130,9 @@ final class TVFocusCoordinator: ObservableObject {
 	}
 
 	/// Called from a layer's onDisappear.
-	func contentUnmounted(_ zone: TVFocusZone) {
-		mountedZones.remove(zone)
+	func contentUnmounted(_ zone: TVFocusZone, id: UUID) {
+		guard mountedZones[zone] == id else { return }
+		mountedZones.removeValue(forKey: zone)
 		hostViews[zone]?.isUserInteractionEnabled = false
 	}
 
@@ -139,7 +140,7 @@ final class TVFocusCoordinator: ObservableObject {
 	/// view joins a window — no focus system exists yet and the kick is
 	/// dropped — so the VC calls this from viewDidAppear.
 	func refresh() {
-		guard activeZone != .none, mountedZones.contains(activeZone) else { return }
+		guard activeZone != .none, mountedZones[activeZone] != nil else { return }
 		enableAndKick(activeZone)
 	}
 
@@ -172,17 +173,17 @@ final class TVFocusCoordinator: ObservableObject {
 	/// given"), which is exactly the case we would be invoking it for. It
 	/// costs nothing and the log line tells us which path ran.
 	private func enableAndKick(_ zone: TVFocusZone) {
-		guard let hostView = hostViews[zone] else { return }
+		guard let hostView = hostViews[zone], let mount = mountedZones[zone] else { return }
 		focusRequest = TVFocusRequest(zone: zone, epoch: focusRequest.epoch + 1)
 		let request = focusRequest
 		DispatchQueue.main.async { [weak self] in
 			// A newer activation supersedes this one entirely.
 			guard let self, self.activeZone == zone, self.focusRequest == request,
-				self.mountedZones.contains(zone) else { return }
+				self.mountedZones[zone] == mount else { return }
 			hostView.isUserInteractionEnabled = true
 			DispatchQueue.main.asyncAfter(deadline: .now() + Self.establishGrace) {
 				guard self.activeZone == zone, self.focusRequest == request,
-					self.mountedZones.contains(zone) else { return }
+					self.mountedZones[zone] == mount else { return }
 				self.settle(zone, hostView: hostView)
 			}
 		}
@@ -244,13 +245,14 @@ final class TVFocusCoordinator: ObservableObject {
 @available(tvOS 26.0, *)
 struct TVFocusZoneModifier: ViewModifier {
 	@ObservedObject var coordinator: TVFocusCoordinator
+	@State private var mount = UUID()
 	let zone: TVFocusZone
 	let establish: () -> Void
 
 	func body(content: Content) -> some View {
 		content
-			.onAppear { coordinator.contentMounted(zone) }
-			.onDisappear { coordinator.contentUnmounted(zone) }
+			.onAppear { coordinator.contentMounted(zone, id: mount) }
+			.onDisappear { coordinator.contentUnmounted(zone, id: mount) }
 			.onChange(of: coordinator.focusRequest) { request in
 				guard request.zone == zone else { return }
 				establish()
@@ -296,6 +298,7 @@ extension View {
 	) -> some View {
 		tvFocusZone(zone, coordinator: coordinator) {
 			let value = target()
+			let request = coordinator.focusRequest
 			TVFocusLog.log.info(
 				"establish \(String(describing: zone), privacy: .public) -> \(String(describing: value), privacy: .public)"
 			)
@@ -305,7 +308,7 @@ extension View {
 			gate.wrappedValue = value
 			focus.wrappedValue = value
 			DispatchQueue.main.async {
-				guard coordinator.activeZone == zone, coordinator.focusRequest.zone == zone,
+				guard coordinator.activeZone == zone, coordinator.focusRequest == request,
 					focus.wrappedValue != value else { return }
 				TVFocusLog.log.info(
 					"re-assert \(String(describing: zone), privacy: .public) -> \(String(describing: value), privacy: .public)"
@@ -315,7 +318,7 @@ extension View {
 			// Backstop: if focus never lands the layer never clears the gate,
 			// and a gated layer is a layer you cannot navigate.
 			DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-				guard gate.wrappedValue != nil else { return }
+				guard coordinator.focusRequest == request, gate.wrappedValue != nil else { return }
 				TVFocusLog.log.info(
 					"gate released by backstop in \(String(describing: zone), privacy: .public)"
 				)
