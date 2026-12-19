@@ -115,3 +115,33 @@ test("hides private accounts by default, unlocks after 7 title presses, and open
   await fireEvent.press(screen.getByText("servers.add_server"));
   expect(mockPush).toHaveBeenCalledWith("/(auth)/add-server");
 });
+
+test("opens concise primary-only action labels without sublabels when pressing a server card", async () => {
+  await render(
+    <QueryWrapper>
+      <TVServersManager />
+    </QueryWrapper>,
+  );
+
+  const title = screen.getByTestId("tv-servers-title");
+  for (let count = 0; count < 7; count += 1) {
+    await fireEvent.press(title);
+  }
+
+  await fireEvent.press(await screen.findByText("Public Server (HiddenUser)"));
+
+  expect(mockShowOptions).toHaveBeenCalledTimes(1);
+  const call = mockShowOptions.mock.calls[0][0];
+  expect(call.title).toBe("Public Server (HiddenUser)");
+  expect(call.options.map((option: { label: string }) => option.label)).toEqual(
+    [
+      "servers.tap_to_switch",
+      "servers.tv_action_show_temp_public",
+      "servers.tv_action_make_public",
+      "common.delete",
+    ],
+  );
+  for (const option of call.options) {
+    expect(option.sublabel).toBeUndefined();
+  }
+});

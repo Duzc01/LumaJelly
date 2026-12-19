@@ -34,7 +34,7 @@ jest.mock("@/components/tv/TVButton", () => {
   };
 });
 jest.mock("@/constants/TVTypography", () => ({
-  useScaledTVTypography: () => ({ callout: 18, heading: 24 }),
+  useScaledTVTypography: () => ({ callout: 18, heading: 24, title: 32 }),
 }));
 
 const actions: TVLibraryToolbarAction[] = [
@@ -134,11 +134,13 @@ describe("TVLibraryToolbar", () => {
       <TVLibraryToolbar
         title='Movies'
         actions={actions}
+        totalCount={24}
         summary='Audio languages: Japanese'
       />,
     );
 
     expect(screen.getByText("Movies")).toBeTruthy();
+    expect(screen.getByTestId("tv-library-total-count")).toBeTruthy();
     expect(screen.getByText("Sort")).toBeTruthy();
     expect(screen.getByText("Filters")).toBeTruthy();
     expect(screen.getByText("Audio languages: Japanese")).toBeTruthy();

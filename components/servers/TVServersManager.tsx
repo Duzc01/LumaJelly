@@ -469,8 +469,8 @@ export const TVServersManager: React.FC = () => {
       if (showPrivateMode && entry.isPrivate) {
         options.push({
           label: isTempRevealed
-            ? t("servers.hide_temp_public")
-            : t("servers.show_temp_public"),
+            ? t("servers.tv_action_hide_temp_public")
+            : t("servers.tv_action_show_temp_public"),
           value: "toggleTempReveal",
           selected: isTempRevealed,
         });
@@ -478,8 +478,8 @@ export const TVServersManager: React.FC = () => {
       if (showPrivateMode) {
         options.push({
           label: entry.isPrivate
-            ? t("servers.make_public")
-            : t("servers.make_private"),
+            ? t("servers.tv_action_make_public")
+            : t("servers.tv_action_make_private"),
           value: "togglePrivacy",
           selected: entry.isPrivate,
         });

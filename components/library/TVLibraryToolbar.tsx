@@ -1,8 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
 import type React from "react";
 import { useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Platform,
+  ScrollView,
   TVFocusGuideView,
   View,
   type ViewInstance,
@@ -14,11 +16,8 @@ import { useScaledTVTypography } from "@/constants/TVTypography";
 import { requestTVFocus } from "@/utils/requestTVFocus";
 import { scaleSize } from "@/utils/scaleSize";
 
-// One fixed width for every action: neighbours of uneven size read as a
-// rendering bug on TV, and the labels differ in length in every language.
-const ACTION_WIDTH = scaleSize(210);
+const ACTION_MIN_WIDTH = scaleSize(136);
 const DISABLED_OPACITY = 0.4;
-// Long enough for the sheet's route to have left the screen.
 const FOCUS_RESTORE_DELAY_MS = 300;
 
 export interface TVLibraryToolbarAction {
@@ -43,6 +42,7 @@ interface Props {
   actionsHidden?: boolean;
   /** What the filters are set to, shown under the row while any is. */
   summary?: string;
+  totalCount?: number;
   /**
    * The action to hand the focus back to, by key. A sheet that closes leaves
    * Android TV with nothing focused, and the next Back then leaves the page:
@@ -65,8 +65,10 @@ export const TVLibraryToolbar: React.FC<Props> = ({
   subHeader,
   actionsHidden = false,
   summary,
+  totalCount,
   focusRequest,
 }) => {
+  const { t } = useTranslation();
   const typography = useScaledTVTypography();
   const buttons = useRef<Record<string, ViewInstance | null>>({});
 
@@ -90,78 +92,107 @@ export const TVLibraryToolbar: React.FC<Props> = ({
   }, [focusRequest]);
 
   return (
-    <View style={{ paddingBottom: scaleSize(28), gap: scaleSize(18) }}>
-      <TVFocusGuideView
-        autoFocus
+    <View style={{ paddingBottom: scaleSize(24), gap: scaleSize(14) }}>
+      <View
         style={{
           flexDirection: "row",
           alignItems: "center",
-          gap: scaleSize(24),
+          justifyContent: "space-between",
+          gap: scaleSize(20),
         }}
       >
         <Text
           numberOfLines={1}
           style={{
-            fontSize: typography.heading,
-            fontWeight: "bold",
+            fontSize: typography.title,
+            fontWeight: "700",
             color: HillsTheme.textPrimary,
             flexShrink: 1,
           }}
         >
           {title}
         </Text>
-        <View style={{ flex: 1 }} />
-        <View
-          style={{
-            display: actionsHidden ? "none" : "flex",
-            flexDirection: "row",
-            gap: scaleSize(12),
-          }}
-        >
-          {actions.map(({ key, icon, label, onPress, disabled }) => (
-            <TVButton
-              key={key}
-              onPress={onPress}
-              disabled={disabled}
-              variant='glass'
-              hasTVPreferredFocus={key === preferredActionKey}
-              refSetter={(ref) => {
-                buttons.current[key] = ref;
-              }}
-              style={{
-                width: ACTION_WIDTH,
-                opacity: disabled ? DISABLED_OPACITY : 1,
-              }}
-            >
-              <Ionicons
-                name={icon}
-                size={scaleSize(24)}
-                color='#FFFFFF'
-                style={{ marginRight: scaleSize(8) }}
-              />
-              <Text
-                numberOfLines={1}
+        {typeof totalCount === "number" && !actionsHidden ? (
+          <Text
+            testID='tv-library-total-count'
+            numberOfLines={1}
+            style={{
+              fontSize: typography.callout,
+              color: HillsTheme.textMuted,
+              flexShrink: 0,
+            }}
+          >
+            {t("library.items_count", { count: totalCount })}
+          </Text>
+        ) : null}
+      </View>
+      {tabs}
+      <View
+        style={{
+          display: actionsHidden ? "none" : "flex",
+          width: "100%",
+        }}
+      >
+        <TVFocusGuideView autoFocus style={{ width: "100%" }}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={{ width: "100%", overflow: "visible" }}
+            contentContainerStyle={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: scaleSize(12),
+              paddingVertical: scaleSize(6),
+              paddingHorizontal: scaleSize(4),
+            }}
+          >
+            {actions.map(({ key, icon, label, onPress, disabled }) => (
+              <TVButton
+                key={key}
+                onPress={onPress}
+                disabled={disabled}
+                variant='glass'
+                hasTVPreferredFocus={key === preferredActionKey}
+                refSetter={(ref) => {
+                  buttons.current[key] = ref;
+                }}
                 style={{
-                  fontSize: typography.callout,
-                  fontWeight: "bold",
-                  color: "#FFFFFF",
-                  flexShrink: 1,
+                  minWidth: ACTION_MIN_WIDTH,
+                  paddingHorizontal: scaleSize(22),
+                  paddingVertical: scaleSize(12),
+                  borderRadius: scaleSize(999),
+                  opacity: disabled ? DISABLED_OPACITY : 1,
                 }}
               >
-                {label}
-              </Text>
-            </TVButton>
-          ))}
-        </View>
-      </TVFocusGuideView>
-      {tabs}
+                <Ionicons
+                  name={icon}
+                  size={scaleSize(22)}
+                  color='#FFFFFF'
+                  style={{ marginRight: scaleSize(8) }}
+                />
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    fontSize: typography.callout,
+                    fontWeight: "600",
+                    color: "#FFFFFF",
+                    flexShrink: 1,
+                  }}
+                >
+                  {label}
+                </Text>
+              </TVButton>
+            ))}
+          </ScrollView>
+        </TVFocusGuideView>
+      </View>
       {subHeader}
       {!!summary && !actionsHidden && (
         <View
           style={{
             alignSelf: "flex-start",
-            paddingHorizontal: scaleSize(14),
-            paddingVertical: scaleSize(6),
+            paddingHorizontal: scaleSize(16),
+            paddingVertical: scaleSize(8),
             borderRadius: scaleSize(999),
             backgroundColor: HillsTheme.surface,
             borderWidth: 1,

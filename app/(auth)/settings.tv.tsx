@@ -240,8 +240,8 @@ export default function SettingsTV() {
       const options: TVOptionItem<"togglePrivate" | "toggleTempReveal">[] = [
         {
           label: accountPrivate
-            ? t("servers.make_public")
-            : t("servers.make_private"),
+            ? t("servers.tv_action_make_public")
+            : t("servers.tv_action_make_private"),
           value: "togglePrivate",
           selected: accountPrivate,
         },
@@ -249,8 +249,8 @@ export default function SettingsTV() {
       if (accountPrivate) {
         options.push({
           label: isTempRevealed
-            ? t("servers.hide_temp_public")
-            : t("servers.show_temp_public"),
+            ? t("servers.tv_action_hide_temp_public")
+            : t("servers.tv_action_show_temp_public"),
           value: "toggleTempReveal",
           selected: isTempRevealed,
         });

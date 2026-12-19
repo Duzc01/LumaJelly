@@ -1,8 +1,7 @@
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { ScrollView, TVFocusGuideView } from "react-native";
+import { ScrollView, TVFocusGuideView, View } from "react-native";
 import { TVTabButton } from "@/components/tv/TVTabButton";
-import { HillsTheme } from "@/constants/Colors";
 import type { HillsLibraryTab } from "@/utils/library/hillsLibraryTabs";
 import { scaleSize } from "@/utils/scaleSize";
 
@@ -42,37 +41,32 @@ export const TVLibraryTabs: React.FC<Props> = ({
   );
 
   return (
-    <TVFocusGuideView
-      autoFocus
-      style={{ alignSelf: "flex-start", maxWidth: "100%" }}
-    >
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{
-          borderRadius: scaleSize(999),
-          backgroundColor: HillsTheme.surface,
-          borderWidth: 1,
-          borderColor: HillsTheme.border,
-        }}
-        contentContainerStyle={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: scaleSize(6),
-          padding: scaleSize(5),
-        }}
-      >
-        {tabs.map((tab) => (
-          <TVTabButton
-            key={tab}
-            testID={`tv-library-tab-${tab}`}
-            label={labelForTab(tab)}
-            active={tab === activeTab}
-            switchOnFocus
-            onSelect={() => onSelect(tab)}
-          />
-        ))}
-      </ScrollView>
-    </TVFocusGuideView>
+    <View style={{ width: "100%" }}>
+      <TVFocusGuideView autoFocus style={{ width: "100%" }}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ width: "100%", overflow: "visible" }}
+          contentContainerStyle={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: scaleSize(10),
+            paddingVertical: scaleSize(8),
+            paddingHorizontal: scaleSize(4),
+          }}
+        >
+          {tabs.map((tab) => (
+            <TVTabButton
+              key={tab}
+              testID={`tv-library-tab-${tab}`}
+              label={labelForTab(tab)}
+              active={tab === activeTab}
+              switchOnFocus
+              onSelect={() => onSelect(tab)}
+            />
+          ))}
+        </ScrollView>
+      </TVFocusGuideView>
+    </View>
   );
 };

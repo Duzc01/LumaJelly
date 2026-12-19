@@ -864,6 +864,7 @@ export function TVLibraryContent({
       actions={tvActions}
       actionsHidden={!hasFilterBar}
       focusRequest={tvFocusRequest}
+      totalCount={isAllTab ? activeTotalCount : undefined}
       summary={tvActiveFilters
         .map((group) => `${group.label}: ${group.summary}`)
         .join("  ·  ")}
