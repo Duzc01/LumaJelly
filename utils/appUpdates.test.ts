@@ -3,6 +3,7 @@ import {
   checkForUpdate,
   isStableVersionNewer,
   parseDeveloperRunNumber,
+  parseReleaseBodyRunNumber,
   pickAndroidPhoneAsset,
   pickAndroidTvAsset,
   resolveUpdateSource,
@@ -58,6 +59,18 @@ describe("parseDeveloperRunNumber", () => {
   });
 });
 
+describe("parseReleaseBodyRunNumber", () => {
+  test("reads the Actions run number from release notes", () => {
+    expect(
+      parseReleaseBodyRunNumber(
+        "Developer snapshot from `abc1234` on `develop` (run [#42](https://github.com/Duzc01/Lumafin/actions/runs/999)).",
+      ),
+    ).toBe(42);
+    expect(parseReleaseBodyRunNumber("No run number here")).toBeNull();
+    expect(parseReleaseBodyRunNumber(undefined)).toBeNull();
+  });
+});
+
 describe("pickAndroidPhoneAsset", () => {
   test("never offers the TV APK when a phone APK exists", () => {
     const picked = pickAndroidPhoneAsset([
@@ -87,12 +100,10 @@ describe("pickAndroidTvAsset", () => {
   test("picks only the TV APK and never falls back to a phone APK", () => {
     const picked = pickAndroidTvAsset([
       apk("streamyfin-android-phone-apk.apk"),
-      apk("Lumafin-TV-0.56.0-dev-7-3c77653.apk"),
+      apk("Lumafin-tv-0.56.0.apk"),
     ]);
-    expect(picked?.name).toBe("Lumafin-TV-0.56.0-dev-7-3c77653.apk");
-    expect(
-      pickAndroidTvAsset([apk("Lumafin-0.56.0-dev-7-3c77653.apk")]),
-    ).toBeNull();
+    expect(picked?.name).toBe("Lumafin-tv-0.56.0.apk");
+    expect(pickAndroidTvAsset([apk("Lumafin-0.56.0.apk")])).toBeNull();
   });
 });
 
@@ -139,6 +150,27 @@ describe("selectUpdate", () => {
     expect(
       selectUpdate(
         { ...devRelease, assets: [apk("Lumafin-0.56.0-dev-6-1111111.apk")] },
+        installed,
+        "developer",
+      ),
+    ).toBeNull();
+    const namedRelease = {
+      tag_name: "dev-snapshot",
+      prerelease: true,
+      body: "Developer snapshot from `3c77653` on `develop` (run [#8](https://github.com/Duzc01/Lumafin/actions/runs/1)).",
+      assets: [apk("Lumafin-0.56.0.apk")],
+    };
+    expect(selectUpdate(namedRelease, installed, "developer")).toMatchObject({
+      version: "dev #8",
+      runNumber: 8,
+      assetName: "Lumafin-0.56.0.apk",
+    });
+    expect(
+      selectUpdate(
+        {
+          ...namedRelease,
+          body: "Developer snapshot from `1111111` on `develop` (run [#6](https://github.com/Duzc01/Lumafin/actions/runs/1)).",
+        },
         installed,
         "developer",
       ),
@@ -230,7 +262,8 @@ describe("checkForUpdate", () => {
       data: {
         tag_name: "dev-tv-snapshot",
         prerelease: true,
-        assets: [apk("Lumafin-TV-0.56.0-dev-9-3c77653.apk")],
+        body: "Developer Android TV snapshot from `3c77653` on `develop` (run [#9](https://github.com/Duzc01/Lumafin/actions/runs/2), ABIs: `arm64-v8a`).",
+        assets: [apk("Lumafin-tv-0.56.0.apk")],
       },
     } as never);
 
@@ -251,7 +284,7 @@ describe("checkForUpdate", () => {
       status: "available",
       update: {
         version: "dev #9",
-        assetName: "Lumafin-TV-0.56.0-dev-9-3c77653.apk",
+        assetName: "Lumafin-tv-0.56.0.apk",
       },
     });
   });

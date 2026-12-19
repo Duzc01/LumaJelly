@@ -368,8 +368,14 @@ jobs:
         id: meta
         run: |
           apk=$(find android/app/build/outputs/apk/release -name '*.apk' | head -n 1)
-          echo "apk=$apk" >> "$GITHUB_OUTPUT"
-          echo "apk_size=$(du -h "$apk" | cut -f1)" >> "$GITHUB_OUTPUT"
+          api_version=$(jq -r '.expo.version' app.json)
+          named_apk="android/app/build/outputs/apk/release/Lumafin-${api_version}.apk"
+          if [ "$apk" != "$named_apk" ]; then
+            mv "$apk" "$named_apk"
+          fi
+          echo "apk=$named_apk" >> "$GITHUB_OUTPUT"
+          echo "apk_name=Lumafin-${api_version}.apk" >> "$GITHUB_OUTPUT"
+          echo "apk_size=$(du -h "$named_apk" | cut -f1)" >> "$GITHUB_OUTPUT"
           if [ "${{ steps.repack.outcome }}" = "success" ]; then
             echo "build_mode=repack" >> "$GITHUB_OUTPUT"
           else
@@ -399,8 +405,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: dev-snapshot
         run: |
-          api_version=$(jq -r '.expo.version' app.json)
-          asset="Lumafin-${api_version}-dev-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}.apk"
+          asset="${{ steps.meta.outputs.apk_name }}"
           cp "${{ steps.meta.outputs.apk }}" "$asset"
           mode_suffix=""
           if [ "${{ steps.meta.outputs.build_mode }}" = "repack" ]; then

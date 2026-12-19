@@ -22,6 +22,7 @@ export interface ReleaseAsset {
 export interface GitHubRelease {
   tag_name: string;
   name?: string | null;
+  body?: string | null;
   prerelease?: boolean;
   draft?: boolean;
   published_at?: string | null;
@@ -111,6 +112,13 @@ export function parseDeveloperRunNumber(assetName: string): number | null {
   return match ? Number(match[1]) : null;
 }
 
+export function parseReleaseBodyRunNumber(
+  body: string | null | undefined,
+): number | null {
+  const match = (body ?? "").match(/\brun\s+\[?#(\d+)/i);
+  return match ? Number(match[1]) : null;
+}
+
 /**
  * Picks the phone APK from a release. Releases may also carry a TV APK, which
  * must never be offered to phone installs.
@@ -163,7 +171,9 @@ export function selectUpdate(
   if (!asset) return null;
 
   if (channel === UPDATE_CHANNEL.Developer) {
-    const runNumber = parseDeveloperRunNumber(asset.name);
+    const runNumber =
+      parseDeveloperRunNumber(asset.name) ??
+      parseReleaseBodyRunNumber(release.body);
     const installedRun = Number.parseInt(installed.runNumber ?? "", 10);
     let newer: boolean;
     if (runNumber !== null && Number.isFinite(installedRun)) {
