@@ -537,6 +537,79 @@ describe("Controls, moving to the next episode", () => {
       expect(mockSetParams).not.toHaveBeenCalled();
     });
 
+    test("does not flash the countdown card on initial mount or after switching to the next episode", async () => {
+      const { Wrapper } = createPerfWrapper((seeded) => {
+        seeded.set(settingsAtom, { autoPlayNextEpisode: true });
+      });
+      mockParams = { itemId: "ep1", bitrateValue: "", playbackPosition: "" };
+      const progress = makeSharedValue(0) as any;
+      const baseProps = {
+        mediaSource: release("ep1-source"),
+        isPlaying: true,
+        isBuffering: false,
+        showControls: false,
+        setShowControls: () => {},
+        togglePlay: () => {},
+        play: () => {},
+        pause: () => {},
+        seek: () => {},
+        progress,
+        isSeeking: makeSharedValue(false) as any,
+        cacheProgress: makeSharedValue(0) as any,
+      };
+
+      // Initial mount at 0:00 must never flash the countdown card.
+      const { rerender } = await render(
+        <Controls
+          {...baseProps}
+          item={episode("ep1")}
+          isPlaybackReady={true}
+        />,
+        { wrapper: Wrapper },
+      );
+      expect(screen.queryByTestId("next-episode-countdown-card")).toBeNull();
+
+      // Near the end of ep1, the countdown card appears normally.
+      await act(async () => {
+        progress.value = 1_436_000;
+      });
+      expect(
+        await screen.findByTestId("next-episode-countdown-card"),
+      ).toBeTruthy();
+
+      // Switching in-place to ep2 (even before progress resets from ep1's tail
+      // and while ep2 is still loading) immediately hides the card with no flash.
+      mockNextItem = episode("ep3");
+      await rerender(
+        <Controls
+          {...baseProps}
+          item={episode("ep2")}
+          mediaSource={undefined}
+          isPlaybackReady={false}
+        />,
+      );
+      expect(screen.queryByTestId("next-episode-countdown-card")).toBeNull();
+
+      // Once ep2 resets progress and starts playing, the card remains hidden.
+      await act(async () => {
+        progress.value = 0;
+      });
+      await rerender(
+        <Controls
+          {...baseProps}
+          item={episode("ep2")}
+          mediaSource={release("ep2-source")}
+          isPlaybackReady={true}
+        />,
+      );
+      expect(screen.queryByTestId("next-episode-countdown-card")).toBeNull();
+
+      await act(async () => {
+        progress.value = 2_000;
+      });
+      expect(screen.queryByTestId("next-episode-countdown-card")).toBeNull();
+    });
+
     test("TV Controls auto-advances on playbackEnded only when autoPlayNextEpisode is enabled", async () => {
       const { Wrapper: EnabledWrapper } = createPerfWrapper((seeded) => {
         seeded.set(settingsAtom, { autoPlayNextEpisode: true });

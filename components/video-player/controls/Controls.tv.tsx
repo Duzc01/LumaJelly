@@ -128,6 +128,7 @@ interface Props {
   transcodeReasons?: string[];
   downloadedFiles?: DownloadedItem[];
   playbackEnded?: boolean;
+  isPlaybackReady?: boolean;
 }
 
 const TV_SEEKBAR_HEIGHT = 14;
@@ -260,6 +261,7 @@ export const Controls: FC<Props> = ({
   transcodeReasons,
   downloadedFiles,
   playbackEnded = false,
+  isPlaybackReady = true,
 }) => {
   const typography = useScaledTVTypography();
   const insets = useSafeAreaInsets();
@@ -503,6 +505,8 @@ export const Controls: FC<Props> = ({
     progress,
     max,
     isSeeking,
+    itemId: item.Id,
+    initialMaxMs: maxMs,
   });
 
   // Chapter navigation hook
@@ -563,8 +567,16 @@ export const Controls: FC<Props> = ({
     // An episode has a next item when the series does; anything else only
     // when a play queue holds it, and a queue continues whatever it plays.
     if (!nextItem || settings?.autoPlayNextEpisode === false) return false;
+    if (!isPlaybackReady || maxMs <= 0 || currentTime <= 0) return false;
     return remainingTime > 0 && remainingTime <= NEXT_EPISODE_COUNTDOWN_MS;
-  }, [nextItem, remainingTime, settings?.autoPlayNextEpisode]);
+  }, [
+    nextItem,
+    isPlaybackReady,
+    maxMs,
+    currentTime,
+    remainingTime,
+    settings?.autoPlayNextEpisode,
+  ]);
 
   // Simple boolean - when skip cards or countdown are visible, they have focus
   const isSkipOrCountdownVisible = useMemo(() => {

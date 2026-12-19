@@ -159,6 +159,8 @@ interface Props {
   transcodeReasons?: string[];
   onBitrateChange?: (bitrate: string) => void;
   playbackEnded?: boolean;
+  /** False while a newly loaded/switched stream has not started playing yet. */
+  isPlaybackReady?: boolean;
 }
 
 const CONTROLS_ANIMATION_CONFIG = {
@@ -224,6 +226,7 @@ export const Controls: FC<Props> = ({
   playMethod,
   transcodeReasons,
   playbackEnded = false,
+  isPlaybackReady = true,
 }) => {
   const offline = useOfflineMode();
   const atomApi = useAtomValue(apiAtom);
@@ -446,6 +449,8 @@ export const Controls: FC<Props> = ({
     progress,
     max,
     isSeeking,
+    itemId: item.Id,
+    initialMaxMs: maxMs,
   });
 
   // Chapter navigation hook
@@ -656,7 +661,11 @@ export const Controls: FC<Props> = ({
   );
 
   const autoPlayWanted = !!nextItem && settings.autoPlayNextEpisode !== false;
-  const inCountdownWindow = remainingTime < NEXT_EPISODE_COUNTDOWN_MS;
+  const inCountdownWindow =
+    isPlaybackReady &&
+    maxMs > 0 &&
+    currentTime > 0 &&
+    remainingTime < NEXT_EPISODE_COUNTDOWN_MS;
 
   // Autoplay would run at EOF but the session is long enough to ask "Still
   // watching?" there instead, with playback paused — mirroring the native
@@ -717,6 +726,7 @@ export const Controls: FC<Props> = ({
   // prompt keeps it away even after a touch makes the prompt no longer due,
   // or the countdown would auto-advance under an unanswered prompt.
   const willShowNextEpisode =
+    isPlaybackReady &&
     autoPlayWanted &&
     !countdownCanceled &&
     !stillWatchingRequired &&

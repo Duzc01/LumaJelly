@@ -1640,7 +1640,9 @@ export default function DirectPlayerPage() {
       if (playing) {
         setPlaying(true);
         setIsBuffering(false);
-        setHasPlaybackStarted(true);
+        if (stream && item?.Id === itemId) {
+          setHasPlaybackStarted(true);
+        }
         // Pause inactivity timer during playback (TV only)
         pauseInactivityTimer();
         await activateKeepAwakeAsync();
@@ -1659,7 +1661,14 @@ export default function DirectPlayerPage() {
         setIsBuffering(isLoading);
       }
     },
-    [setPlaying, pauseInactivityTimer, resumeInactivityTimer],
+    [
+      setPlaying,
+      pauseInactivityTimer,
+      resumeInactivityTimer,
+      stream,
+      item?.Id,
+      itemId,
+    ],
   );
 
   const _onPictureInPictureChange = useCallback(
@@ -2603,6 +2612,7 @@ export default function DirectPlayerPage() {
                   playbackEnded={Boolean(
                     item?.Id && playbackEndedItemId === item.Id,
                   )}
+                  isPlaybackReady={hasPlaybackStarted}
                 />
               ) : (
                 <Controls
@@ -2663,6 +2673,7 @@ export default function DirectPlayerPage() {
                   playbackEnded={Boolean(
                     item?.Id && playbackEndedItemId === item.Id,
                   )}
+                  isPlaybackReady={hasPlaybackStarted}
                 />
               ))}
             <DlnaCastSheet controller={dlnaCast} title={item?.Name ?? ""} />
