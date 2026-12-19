@@ -12,19 +12,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.FormatListBulleted
-import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
 // tv-material3's Icon, not compose.material3's: the TV IconButton feeds its
@@ -325,7 +323,7 @@ fun TvControlsRow(
                 if (hasEpisodes) {
                     TvPillIconButton(
                         control = TvControl.EPISODES,
-                        icon = Icons.Filled.VideoLibrary,
+                        icon = Icons.Filled.FormatListBulleted,
                         contentDescription = "Episodes",
                         focusRequester = focusRequesters.getValue(TvControl.EPISODES),
                         onFocused = onControlFocused,
@@ -336,7 +334,7 @@ fun TvControlsRow(
                 if (hasChapters) {
                     TvPillIconButton(
                         control = TvControl.CHAPTERS,
-                        icon = Icons.Filled.Bookmark,
+                        icon = Icons.Filled.Bookmarks,
                         contentDescription = "Chapters",
                         focusRequester = focusRequesters.getValue(TvControl.CHAPTERS),
                         onFocused = onControlFocused,
@@ -347,7 +345,7 @@ fun TvControlsRow(
                 if (hasAudio) {
                     TvPillIconButton(
                         control = TvControl.AUDIO,
-                        icon = Icons.Filled.VolumeUp,
+                        icon = Icons.Filled.MusicNote,
                         contentDescription = "Audio",
                         focusRequester = focusRequesters.getValue(TvControl.AUDIO),
                         onFocused = onControlFocused,

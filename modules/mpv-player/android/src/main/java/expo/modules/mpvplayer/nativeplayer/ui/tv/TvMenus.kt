@@ -2,15 +2,15 @@ package expo.modules.mpvplayer.nativeplayer.ui.tv
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,6 +25,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,7 +79,7 @@ fun TvMenuPanel(
 ) {
     val currentScreen = viewModel.tvMenuRoute.lastOrNull() ?: return
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .padding(
@@ -90,8 +91,8 @@ fun TvMenuPanel(
         Surface(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .fillMaxHeight()
-                .width(400.dp),
+                .heightIn(max = maxHeight * 0.86f)
+                .width(minOf(400.dp, maxWidth * 0.46f)),
             colors = SurfaceDefaults.colors(
                 containerColor = TvPalette.SurfaceGlassStrong
             ),
@@ -103,7 +104,7 @@ fun TvMenuPanel(
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 20.dp)
             ) {
                 val headerTitle = when (currentScreen) {
@@ -135,19 +136,21 @@ fun TvMenuPanel(
                     modifier = Modifier.padding(vertical = 8.dp)
                 )
 
-                when (currentScreen) {
-                    TvMenuScreen.CHAPTERS -> ChaptersMenu(viewModel)
-                    TvMenuScreen.QUALITY -> QualityMenu(viewModel)
-                    TvMenuScreen.AUDIO_ROOT -> AudioRootMenu(viewModel)
-                    TvMenuScreen.AUDIO_SYNC -> AudioSyncMenu(viewModel)
-                    TvMenuScreen.VOLUME_BOOST -> VolumeBoostMenu(viewModel)
-                    TvMenuScreen.SUBTITLES_ROOT -> SubtitlesRootMenu(viewModel)
-                    TvMenuScreen.SUBTITLE_SIZE -> SubtitleSizeMenu(viewModel)
-                    TvMenuScreen.SUBTITLE_SYNC -> SubtitleSyncMenu(viewModel)
-                    TvMenuScreen.SPEED -> SpeedMenu(viewModel)
-                    TvMenuScreen.MORE -> MoreMenu(viewModel)
-                    TvMenuScreen.SLEEP_TIMER -> SleepTimerMenu(viewModel)
-                    TvMenuScreen.SKIP_INTRO_OUTRO -> TvSkipIntroOutroMenu(viewModel)
+                key(currentScreen, viewModel.tvControlsFocusRestoreTick) {
+                    when (currentScreen) {
+                        TvMenuScreen.CHAPTERS -> ChaptersMenu(viewModel)
+                        TvMenuScreen.QUALITY -> QualityMenu(viewModel)
+                        TvMenuScreen.AUDIO_ROOT -> AudioRootMenu(viewModel)
+                        TvMenuScreen.AUDIO_SYNC -> AudioSyncMenu(viewModel)
+                        TvMenuScreen.VOLUME_BOOST -> VolumeBoostMenu(viewModel)
+                        TvMenuScreen.SUBTITLES_ROOT -> SubtitlesRootMenu(viewModel)
+                        TvMenuScreen.SUBTITLE_SIZE -> SubtitleSizeMenu(viewModel)
+                        TvMenuScreen.SUBTITLE_SYNC -> SubtitleSyncMenu(viewModel)
+                        TvMenuScreen.SPEED -> SpeedMenu(viewModel)
+                        TvMenuScreen.MORE -> MoreMenu(viewModel)
+                        TvMenuScreen.SLEEP_TIMER -> SleepTimerMenu(viewModel)
+                        TvMenuScreen.SKIP_INTRO_OUTRO -> TvSkipIntroOutroMenu(viewModel)
+                    }
                 }
             }
         }
@@ -165,7 +168,7 @@ private fun ChaptersMenu(viewModel: PlayerViewModel) {
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         contentPadding = PaddingValues(bottom = 16.dp)
     ) {
@@ -195,7 +198,7 @@ private fun QualityMenu(viewModel: PlayerViewModel) {
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         contentPadding = PaddingValues(bottom = 16.dp)
     ) {
@@ -223,7 +226,7 @@ private fun AudioRootMenu(viewModel: PlayerViewModel) {
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         contentPadding = PaddingValues(bottom = 16.dp)
     ) {
@@ -284,7 +287,7 @@ private fun AudioSyncMenu(viewModel: PlayerViewModel) {
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         contentPadding = PaddingValues(bottom = 16.dp)
     ) {
@@ -311,7 +314,7 @@ private fun VolumeBoostMenu(viewModel: PlayerViewModel) {
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         contentPadding = PaddingValues(bottom = 16.dp)
     ) {
@@ -337,7 +340,7 @@ private fun SubtitlesRootMenu(viewModel: PlayerViewModel) {
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         contentPadding = PaddingValues(bottom = 16.dp)
     ) {
@@ -418,7 +421,7 @@ private fun SubtitleSizeMenu(viewModel: PlayerViewModel) {
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         contentPadding = PaddingValues(bottom = 16.dp)
     ) {
@@ -445,7 +448,7 @@ private fun SubtitleSyncMenu(viewModel: PlayerViewModel) {
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         contentPadding = PaddingValues(bottom = 16.dp)
     ) {
@@ -472,7 +475,7 @@ private fun SpeedMenu(viewModel: PlayerViewModel) {
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         contentPadding = PaddingValues(bottom = 16.dp)
     ) {
@@ -509,7 +512,7 @@ private fun MoreMenu(viewModel: PlayerViewModel) {
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         contentPadding = PaddingValues(bottom = 16.dp)
     ) {
@@ -569,7 +572,7 @@ private fun SleepTimerMenu(viewModel: PlayerViewModel) {
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         contentPadding = PaddingValues(bottom = 16.dp)
     ) {

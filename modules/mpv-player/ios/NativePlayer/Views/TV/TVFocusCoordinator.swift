@@ -19,6 +19,7 @@ enum TVFocusLog {
 enum TVFocusZone: Hashable {
 	case none
 	case chrome
+	case menu
 	case shelf
 	case skipIntroOutro
 	case subtitleSearch
@@ -68,6 +69,13 @@ final class TVFocusCoordinator: ObservableObject {
 	/// when the content reports in.
 	private var mountedZones: Set<TVFocusZone> = []
 	private(set) var activeZone: TVFocusZone = .none
+	var requestHostFocus: (() -> Void)?
+
+	var hasActiveFocus: Bool {
+		guard let host = hostViews[activeZone],
+			let system = UIFocusSystem.focusSystem(for: host) else { return false }
+		return Self.focus(system.focusedItem, isInside: host)
+	}
 
 	func register(_ hostView: UIView, for zone: TVFocusZone) {
 		hostViews[zone] = hostView
@@ -124,6 +132,7 @@ final class TVFocusCoordinator: ObservableObject {
 	/// Called from a layer's onDisappear.
 	func contentUnmounted(_ zone: TVFocusZone) {
 		mountedZones.remove(zone)
+		hostViews[zone]?.isUserInteractionEnabled = false
 	}
 
 	/// Re-assert the active zone. The first activation can happen before the
@@ -165,19 +174,22 @@ final class TVFocusCoordinator: ObservableObject {
 	private func enableAndKick(_ zone: TVFocusZone) {
 		guard let hostView = hostViews[zone] else { return }
 		focusRequest = TVFocusRequest(zone: zone, epoch: focusRequest.epoch + 1)
+		let request = focusRequest
 		DispatchQueue.main.async { [weak self] in
 			// A newer activation supersedes this one entirely.
-			guard let self, self.activeZone == zone else { return }
+			guard let self, self.activeZone == zone, self.focusRequest == request,
+				self.mountedZones.contains(zone) else { return }
 			hostView.isUserInteractionEnabled = true
 			DispatchQueue.main.asyncAfter(deadline: .now() + Self.establishGrace) {
-				guard self.activeZone == zone else { return }
+				guard self.activeZone == zone, self.focusRequest == request,
+					self.mountedZones.contains(zone) else { return }
 				self.settle(zone, hostView: hostView)
 			}
 		}
 	}
 
 	private func settle(_ zone: TVFocusZone, hostView: UIView) {
-		defer { retireOthers(than: zone) }
+		retireOthers(than: zone)
 		guard let focusSystem = UIFocusSystem.focusSystem(for: hostView) else {
 			TVFocusLog.log.info("settle skipped: no focus system (not in window yet)")
 			return
@@ -188,6 +200,7 @@ final class TVFocusCoordinator: ObservableObject {
 			)
 			return
 		}
+		requestHostFocus?()
 		focusSystem.requestFocusUpdate(to: hostView)
 		focusSystem.updateFocusIfNeeded()
 		TVFocusLog.log.info(
@@ -292,7 +305,8 @@ extension View {
 			gate.wrappedValue = value
 			focus.wrappedValue = value
 			DispatchQueue.main.async {
-				guard focus.wrappedValue != value else { return }
+				guard coordinator.activeZone == zone, coordinator.focusRequest.zone == zone,
+					focus.wrappedValue != value else { return }
 				TVFocusLog.log.info(
 					"re-assert \(String(describing: zone), privacy: .public) -> \(String(describing: value), privacy: .public)"
 				)

@@ -15,6 +15,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  findNodeHandle,
   Pressable,
   StyleSheet,
   TVFocusGuideView,
@@ -37,6 +38,8 @@ import {
   TVSkipSegmentCard,
 } from "@/components/tv";
 import { TVFocusableProgressBar } from "@/components/tv/TVFocusableProgressBar";
+import { TVOptionPanel } from "@/components/tv/TVOptionPanel";
+import { TVSubtitlePanel } from "@/components/tv/TVSubtitlePanel";
 import { HillsTheme } from "@/constants/Colors";
 import { NEXT_EPISODE_COUNTDOWN_MS } from "@/constants/Playback";
 import { useScaledTVTypography } from "@/constants/TVTypography";
@@ -48,14 +51,16 @@ import type { SegmentType } from "@/hooks/useSegmentSkipper";
 import { useServerVersion } from "@/hooks/useServerVersion";
 import { SLEEP_TIMER_PRESETS } from "@/hooks/useSleepTimer";
 import { useTrickplay } from "@/hooks/useTrickplay";
-import { useTVOptionModal } from "@/hooks/useTVOptionModal";
-import { useTVSubtitleModal } from "@/hooks/useTVSubtitleModal";
 import type { TechnicalInfo } from "@/modules/mpv-player";
 import type { DownloadedItem } from "@/providers/Downloads/types";
 import { apiAtom } from "@/providers/JellyfinProvider";
 import { useOfflineMode } from "@/providers/OfflineModeProvider";
 import { useSettings } from "@/utils/atoms/settings";
-import type { TVOptionItem } from "@/utils/atoms/tvOptionModal";
+import type {
+  TVOptionItem,
+  TVOptionModalState,
+} from "@/utils/atoms/tvOptionModal";
+import type { TVSubtitleModalState } from "@/utils/atoms/tvSubtitleModal";
 import {
   type BitrateRequest,
   formatBitrate,
@@ -375,11 +380,17 @@ export const Controls: FC<Props> = ({
 
   const nextItem = nextItemProp ?? internalNextItem;
 
-  // TV Option Modal hook for audio selector
-  const { showOptions } = useTVOptionModal();
-
-  // TV Subtitle Modal hook
-  const { showSubtitleModal } = useTVSubtitleModal();
+  const [optionPanel, setOptionPanel] = useState<{
+    id: number;
+    state: NonNullable<TVOptionModalState>;
+  } | null>(null);
+  const optionPanelId = useRef(0);
+  const showOptions = useCallback((state: NonNullable<TVOptionModalState>) => {
+    optionPanelId.current += 1;
+    setOptionPanel({ id: optionPanelId.current, state });
+  }, []);
+  const [subtitlePanel, showSubtitleModal] =
+    useState<TVSubtitleModalState>(null);
 
   // Get subtitle tracks from VideoContext (with proper MPV index mapping)
   const { subtitleTracks: videoContextSubtitleTracks } = useVideoContext();
@@ -397,7 +408,9 @@ export const Controls: FC<Props> = ({
   const [lastOpenedModal, setLastOpenedModal] = useState<LastModalType>(null);
   const [showEpisodeShelf, setShowEpisodeShelf] = useState(false);
   const [showSkipIntroOutro, setShowSkipIntroOutro] = useState(false);
-  const hasActiveOverlay = showEpisodeShelf || showSkipIntroOutro;
+  const hasActiveOverlay = Boolean(
+    optionPanel || subtitlePanel || showEpisodeShelf || showSkipIntroOutro,
+  );
   const [clockText, setClockText] = useState(formatTvClock);
   const [throughputText, setThroughputText] = useState<string | null>(() =>
     formatTvThroughput(null, mediaSource?.Bitrate),
@@ -447,15 +460,15 @@ export const Controls: FC<Props> = ({
   // State for progress bar focus and focus guide refs
   const [isProgressBarFocused, setIsProgressBarFocused] = useState(false);
   const [playButtonRef, setPlayButtonRef] = useState<ViewInstance | null>(null);
+  const [backButtonRef, setBackButtonRef] = useState<ViewInstance | null>(null);
+  const chromeFocused = useRef(false);
+  const recoveryFrame = useRef<number | null>(null);
   const [progressBarRef, setProgressBarRef] = useState<ViewInstance | null>(
     null,
   );
-  const [skipSegmentRef, setSkipSegmentRef] = useState<ViewInstance | null>(
-    null,
-  );
-  const [nextEpisodeRef, setNextEpisodeRef] = useState<ViewInstance | null>(
-    null,
-  );
+  const [skipButtonRef, setSkipButtonRef] = useState<ViewInstance | null>(null);
+  const [countdownButtonRef, setCountdownButtonRef] =
+    useState<ViewInstance | null>(null);
 
   // Minimal seek bar state (shows only progress bar when seeking while controls hidden)
   const [showMinimalSeekBar, setShowMinimalSeekBar] = useState(false);
@@ -1542,6 +1555,11 @@ export const Controls: FC<Props> = ({
   }, [setShowControls]);
 
   const handleMenuPress = useCallback(() => {
+    if (optionPanel || subtitlePanel) {
+      setOptionPanel(null);
+      showSubtitleModal(null);
+      return;
+    }
     if (showEpisodeShelf) {
       setShowEpisodeShelf(false);
       setShowControls(true);
@@ -1562,6 +1580,8 @@ export const Controls: FC<Props> = ({
     setShowControls(true);
     controlsInteractionRef.current();
   }, [
+    optionPanel,
+    subtitlePanel,
     showEpisodeShelf,
     showSkipIntroOutro,
     showControls,
@@ -1656,8 +1676,34 @@ export const Controls: FC<Props> = ({
     setIsExiting(false);
   }, []);
 
+  useEffect(() => {
+    if (!showControls || hasActiveOverlay) chromeFocused.current = false;
+    return () => {
+      if (recoveryFrame.current !== null) {
+        cancelAnimationFrame(recoveryFrame.current);
+        recoveryFrame.current = null;
+      }
+    };
+  }, [showControls, hasActiveOverlay]);
+
+  const recoverChromeFocus = () => {
+    if (chromeFocused.current || recoveryFrame.current !== null) return;
+    recoveryFrame.current = requestAnimationFrame(() => {
+      recoveryFrame.current = null;
+      if (!chromeFocused.current) requestTVFocus(playButtonRef);
+    });
+  };
+
+  const onChromeFocus = () => {
+    chromeFocused.current = true;
+  };
+  const onChromeBlur = () => {
+    chromeFocused.current = false;
+  };
+
   const { isSliding: isRemoteSliding } = useRemoteControl({
     showControls: showControls,
+    disableSeeking: hasActiveOverlay,
     toggleControls,
     togglePlay,
     isProgressBarFocused,
@@ -1670,6 +1716,8 @@ export const Controls: FC<Props> = ({
     onLongSeekRightStart: handleDpadLongSeekForward,
     onLongSeekStop: stopContinuousSeeking,
     onVerticalDpad: handleVerticalDpad,
+    onUnfocusedSelect: handleVerticalDpad,
+    onChromeNavigation: recoverChromeFocus,
     onMenuPress: handleMenuPress,
     onHideControls: hideControls,
     onBack: handleBack,
@@ -1842,8 +1890,15 @@ export const Controls: FC<Props> = ({
     handleAutoPlayFinish,
   ]);
 
-  const topOverlayFocusTarget = skipSegmentRef ?? nextEpisodeRef;
   const controlsFocusable = showControls && !hasActiveOverlay;
+  const playFocus = findNodeHandle(playButtonRef) ?? undefined;
+  const backFocus = findNodeHandle(backButtonRef) ?? undefined;
+  const progressFocus = isLiveTV
+    ? undefined
+    : (findNodeHandle(progressBarRef) ?? undefined);
+  const nextFocusUp = progressFocus ?? backFocus;
+  const promptFocus =
+    findNodeHandle(skipButtonRef ?? countdownButtonRef) ?? undefined;
   const hasSeriesEpisodes = Boolean(item.Type === "Episode" && item.SeriesId);
   const currentChapterName = useMemo(
     () => chapterNameAt(currentTime, item.Chapters),
@@ -1870,7 +1925,11 @@ export const Controls: FC<Props> = ({
   return (
     <View style={styles.controlsContainer} pointerEvents='box-none'>
       <Animated.View
-        style={[styles.scrimsLayer, overlayAnimatedStyle]}
+        style={[
+          styles.scrimsLayer,
+          overlayAnimatedStyle,
+          hasActiveOverlay && styles.chromeHidden,
+        ]}
         pointerEvents='none'
       >
         <LinearGradient
@@ -1924,7 +1983,7 @@ export const Controls: FC<Props> = ({
 
       {/* Generic skip card (intro / recap / commercial / preview) */}
       <TVSkipSegmentCard
-        show={showSkipButton && !isCountdownActive}
+        show={showSkipButton && !isCountdownActive && !hasActiveOverlay}
         onPress={() => {
           // After the seek lands, showSkipButton flips false and this card
           // unmounts. With controls visible the focus-stealing overlay is
@@ -1936,8 +1995,8 @@ export const Controls: FC<Props> = ({
           skipActiveSegment();
         }}
         type={activeSegmentType}
+        refSetter={setSkipButtonRef}
         controlsVisible={showControls}
-        refSetter={setSkipSegmentRef}
         hasTVPreferredFocus={!showControls}
         playButtonRef={showControls ? playButtonRef : null}
       />
@@ -1949,7 +2008,8 @@ export const Controls: FC<Props> = ({
         show={
           showSkipCreditButton &&
           (hasContentAfterCredits || !nextItem) &&
-          !isCountdownActive
+          !isCountdownActive &&
+          !hasActiveOverlay
         }
         onPress={() => {
           // See the intro card above for the focus-handoff rationale.
@@ -1957,8 +2017,8 @@ export const Controls: FC<Props> = ({
           skipCredit();
         }}
         type='credits'
+        refSetter={showSkipButton ? undefined : setSkipButtonRef}
         controlsVisible={showControls}
-        refSetter={setSkipSegmentRef}
         hasTVPreferredFocus={!showControls}
         playButtonRef={showControls ? playButtonRef : null}
       />
@@ -1968,11 +2028,12 @@ export const Controls: FC<Props> = ({
           nextItem={nextItem}
           api={api}
           show={isCountdownActive}
-          isPlaying={isPlaying && !isExiting}
+          focusable={!hasActiveOverlay}
+          refSetter={setCountdownButtonRef}
+          isPlaying={isPlaying && !isExiting && !hasActiveOverlay}
           onFinish={handleAutoPlayFinish}
           onPlayNext={handleNextItemButton}
           controlsVisible={showControls}
-          refSetter={setNextEpisodeRef}
           hasTVPreferredFocus={!showControls}
           playButtonRef={showControls ? playButtonRef : null}
         />
@@ -2077,12 +2138,15 @@ export const Controls: FC<Props> = ({
         style={[
           styles.topContainer,
           topAnimatedStyle,
+          hasActiveOverlay && styles.chromeHidden,
           {
             paddingTop: Math.max(insets.top, scaleSize(22)),
             paddingLeft: horizontalEdge,
             paddingRight: horizontalEdge,
           },
         ]}
+        onFocus={onChromeFocus}
+        onBlur={onChromeBlur}
         pointerEvents={controlsFocusable ? "auto" : "none"}
       >
         <View style={styles.topStatusRow}>
@@ -2119,6 +2183,8 @@ export const Controls: FC<Props> = ({
             onPress={handleBack}
             size={24}
             focusable={controlsFocusable}
+            refSetter={setBackButtonRef}
+            nextFocusDown={progressFocus ?? playFocus}
             accessibilityLabel={t("common.close")}
             testID='tv-controls-back'
           />
@@ -2129,7 +2195,7 @@ export const Controls: FC<Props> = ({
             <View style={styles.hillsPillGroup}>
               {onZoomToggle && (
                 <TVControlButton
-                  icon='scan-outline'
+                  icon={isZoomedToFill ? "contract-outline" : "expand-outline"}
                   variant='pill'
                   onPress={() => {
                     onZoomToggle();
@@ -2137,6 +2203,7 @@ export const Controls: FC<Props> = ({
                   }}
                   active={isZoomedToFill}
                   focusable={controlsFocusable}
+                  nextFocusDown={progressFocus ?? playFocus}
                   accessibilityLabel={t("player.zoom_to_fill")}
                   testID='tv-controls-zoom'
                   size={22}
@@ -2145,10 +2212,11 @@ export const Controls: FC<Props> = ({
 
               {onBitrateChange && !offline && !isLiveTV && (
                 <TVControlButton
-                  icon='speedometer'
+                  materialIcon='high-quality'
                   variant='pill'
                   onPress={handleOpenQualitySheet}
                   focusable={controlsFocusable}
+                  nextFocusDown={progressFocus ?? playFocus}
                   hasTVPreferredFocus={
                     !isCountdownActive && lastOpenedModal === "quality"
                   }
@@ -2170,6 +2238,7 @@ export const Controls: FC<Props> = ({
                       showTechnicalInfo,
                   )}
                   focusable={controlsFocusable}
+                  nextFocusDown={progressFocus ?? playFocus}
                   hasTVPreferredFocus={
                     !isCountdownActive && lastOpenedModal === "more"
                   }
@@ -2181,10 +2250,22 @@ export const Controls: FC<Props> = ({
             </View>
           )}
         </View>
+        {controlsFocusable && backButtonRef && (
+          <TVFocusGuideView
+            destinations={[backButtonRef]}
+            style={styles.topFocusBridge}
+          />
+        )}
       </Animated.View>
 
       <Animated.View
-        style={[styles.bottomContainer, bottomAnimatedStyle]}
+        style={[
+          styles.bottomContainer,
+          bottomAnimatedStyle,
+          hasActiveOverlay && styles.chromeHidden,
+        ]}
+        onFocus={onChromeFocus}
+        onBlur={onChromeBlur}
         pointerEvents={controlsFocusable ? "auto" : "none"}
       >
         <View
@@ -2265,7 +2346,9 @@ export const Controls: FC<Props> = ({
                   onFocus={() => setIsProgressBarFocused(true)}
                   onBlur={() => setIsProgressBarFocused(false)}
                   refSetter={setProgressBarRef}
-                  focusable={controlsFocusable}
+                  focusable={controlsFocusable && !isLiveTV}
+                  nextFocusUp={promptFocus ?? backFocus}
+                  nextFocusDown={playFocus}
                   hasTVPreferredFocus={false}
                 />
               </TVFocusGuideView>
@@ -2284,29 +2367,11 @@ export const Controls: FC<Props> = ({
           </View>
 
           {/* Upward: control buttons → visible skip segment or next episode card */}
-          {topOverlayFocusTarget && (
-            <TVFocusGuideView
-              destinations={[topOverlayFocusTarget]}
-              style={styles.focusGuide}
-            />
-          )}
-          {progressBarRef && (
-            <TVFocusGuideView
-              destinations={[progressBarRef]}
-              style={styles.focusGuide}
-            />
-          )}
-          {playButtonRef && (
-            <TVFocusGuideView
-              destinations={[playButtonRef]}
-              style={styles.focusGuide}
-            />
-          )}
-
           <View style={styles.controlButtonsRow}>
             <View style={styles.hillsPillGroup}>
               <TVControlButton
                 icon='play-skip-back'
+                nextFocusUp={nextFocusUp}
                 variant='pill'
                 onPress={handlePreviousItem}
                 disabled={!previousItem}
@@ -2316,6 +2381,7 @@ export const Controls: FC<Props> = ({
               {hasChapters && (
                 <TVControlButton
                   icon='play-back'
+                  nextFocusUp={nextFocusUp}
                   variant='pill'
                   onPress={goToPreviousChapter}
                   disabled={!hasPreviousChapter}
@@ -2325,6 +2391,7 @@ export const Controls: FC<Props> = ({
               )}
               <TVControlButton
                 icon={isPlaying ? "pause" : "play"}
+                nextFocusUp={nextFocusUp}
                 variant='pill'
                 onPress={handlePlayPauseButton}
                 size={26}
@@ -2339,6 +2406,7 @@ export const Controls: FC<Props> = ({
               {hasChapters && (
                 <TVControlButton
                   icon='play-forward'
+                  nextFocusUp={nextFocusUp}
                   variant='pill'
                   onPress={goToNextChapter}
                   disabled={!hasNextChapter}
@@ -2348,6 +2416,7 @@ export const Controls: FC<Props> = ({
               )}
               <TVControlButton
                 icon='play-skip-forward'
+                nextFocusUp={nextFocusUp}
                 variant='pill'
                 onPress={handleNextItemButton}
                 disabled={!nextItem}
@@ -2357,6 +2426,7 @@ export const Controls: FC<Props> = ({
               {onToggleMute && (
                 <TVControlButton
                   icon={isMuted ? "volume-off" : "volume-medium"}
+                  nextFocusUp={nextFocusUp}
                   variant='pill'
                   onPress={handleToggleMuteButton}
                   size={22}
@@ -2370,7 +2440,8 @@ export const Controls: FC<Props> = ({
             <View style={styles.hillsPillGroup}>
               {hasSeriesEpisodes && (
                 <TVControlButton
-                  icon='albums-outline'
+                  icon='list'
+                  nextFocusUp={nextFocusUp}
                   variant='pill'
                   onPress={handleOpenEpisodesOverlay}
                   focusable={controlsFocusable}
@@ -2385,7 +2456,8 @@ export const Controls: FC<Props> = ({
 
               {hasChapters && (
                 <TVControlButton
-                  icon='list-outline'
+                  icon='bookmarks-outline'
+                  nextFocusUp={nextFocusUp}
                   variant='pill'
                   onPress={handleOpenChaptersSheet}
                   focusable={controlsFocusable}
@@ -2400,7 +2472,8 @@ export const Controls: FC<Props> = ({
 
               {(audioOptions.length > 0 || hasAudioTools) && (
                 <TVControlButton
-                  icon='volume-high'
+                  icon='musical-notes-outline'
+                  nextFocusUp={nextFocusUp}
                   variant='pill'
                   onPress={handleOpenAudioSheet}
                   focusable={controlsFocusable}
@@ -2414,7 +2487,8 @@ export const Controls: FC<Props> = ({
               )}
 
               <TVControlButton
-                icon='text'
+                materialIcon='closed-caption'
+                nextFocusUp={nextFocusUp}
                 variant='pill'
                 onPress={handleOpenSubtitleSheet}
                 focusable={controlsFocusable}
@@ -2429,6 +2503,7 @@ export const Controls: FC<Props> = ({
               {setPlaybackSpeed && (
                 <TVControlButton
                   icon='timer-outline'
+                  nextFocusUp={nextFocusUp}
                   variant='pill'
                   onPress={handleOpenSpeedSheet}
                   active={Math.abs(playbackSpeed - 1) >= 0.01}
@@ -2446,6 +2521,26 @@ export const Controls: FC<Props> = ({
         </View>
       </Animated.View>
 
+      {optionPanel && (
+        <TVOptionPanel
+          key={optionPanel.id}
+          modalState={optionPanel.state}
+          onClose={() => setOptionPanel(null)}
+          inline
+        />
+      )}
+      {subtitlePanel && (
+        <TVSubtitlePanel
+          modalState={subtitlePanel}
+          onClose={() => showSubtitleModal(null)}
+          onTracksChange={(subtitleTracks) => {
+            showSubtitleModal((current) =>
+              current ? { ...current, subtitleTracks } : null,
+            );
+          }}
+          inline
+        />
+      )}
       {showEpisodeShelf && hasSeriesEpisodes && (
         <TVEpisodeShelfOverlay
           item={item}
@@ -2618,9 +2713,15 @@ const styles = StyleSheet.create({
     position: "absolute",
     bottom: 0,
   },
-  focusGuide: {
+  chromeHidden: {
+    display: "none",
+  },
+  topFocusBridge: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
     height: 1,
-    width: "100%",
   },
   progressBarContainer: {
     height: TV_SEEKBAR_HEIGHT,

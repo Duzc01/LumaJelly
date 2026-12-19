@@ -8,10 +8,12 @@ enum class TvFocusZone {
     SUBTITLE_SEARCH,
     SYNCPLAY_QUEUE,
     STILL_WATCHING,
-    EXIT_CONFIRM
+    EXIT_CONFIRM,
+    ERROR
 }
 
 fun deriveTvFocusZone(vm: PlayerViewModel): TvFocusZone {
+    if (vm.errorMessage != null) return TvFocusZone.ERROR
     if (vm.showSyncPlayQueue) return TvFocusZone.SYNCPLAY_QUEUE
     if (vm.showExitConfirmation) return TvFocusZone.EXIT_CONFIRM
     if (vm.showStillWatching) return TvFocusZone.STILL_WATCHING

@@ -169,9 +169,14 @@ final class NativePlayerViewController: UIViewController {
 		if #available(tvOS 26.0, *) {
 			addOverlayLayer(
 				AnyView(
-					TVChromeLayerView(viewModel: viewModel, focusCoordinator: focusCoordinator)),
+					TVChromeLayerView(viewModel: viewModel, focusCoordinator: focusCoordinator) { [weak self] in
+						self?.presentExitConfirmation()
+					}),
 				zone: .chrome)
 			addOverlayLayer(AnyView(TVStatusLayerView(viewModel: viewModel)), zone: nil)
+			addOverlayLayer(
+				AnyView(TVPlayerMenuPanel(viewModel: viewModel, focusCoordinator: focusCoordinator)),
+				zone: .menu)
 			addOverlayLayer(
 				AnyView(
 					TVShelfLayerView(viewModel: viewModel, focusCoordinator: focusCoordinator)),
@@ -198,6 +203,11 @@ final class NativePlayerViewController: UIViewController {
 			addOverlayLayer(AnyView(TVErrorLayerView(viewModel: viewModel)), zone: nil)
 		} else {
 			addOverlayLayer(AnyView(EmptyView()), zone: nil)
+		}
+		focusCoordinator.requestHostFocus = { [weak self] in
+			guard let self, self.isViewVisible, self.presentedViewController == nil else { return }
+			self.setNeedsFocusUpdate()
+			self.updateFocusIfNeeded()
 		}
 		#else
 		let hosting = UIHostingController(rootView: PlayerControlsRootView(viewModel: viewModel))
@@ -582,9 +592,8 @@ final class NativePlayerViewController: UIViewController {
 		// owns the remote and the transport recognizers go quiet (a
 		// recognizer firing on .select would eat the press before the
 		// focused Button gets it). Scrubbing keeps them live — the bar shows
-		// without focusable content in that state. The native Menu popups
-		// present in their own window, so they never see these recognizers
-		// at all. The coordinator flips host focusability and points the
+		// without focusable content in that state.
+		// The coordinator flips host focusability and points the
 		// focus engine at the active layer AFTER SwiftUI commits — see
 		// TVFocusCoordinator for why that ordering is the whole ballgame.
 		Publishers.CombineLatest4(
@@ -595,14 +604,18 @@ final class NativePlayerViewController: UIViewController {
 			viewModel.$showSubtitleSearch, viewModel.$showSyncPlayQueue,
 			viewModel.$showSkipIntroOutro
 		)
-		.map { state, subtitleSearch, syncPlayQueue, skipIntroOutro -> TVFocusZone in
+		.combineLatest(viewModel.$tvMenuPage, viewModel.$errorMessage)
+		.map { overlays, menu, error -> TVFocusZone in
+			let (state, subtitleSearch, syncPlayQueue, skipIntroOutro) = overlays
 			let (visible, scrubbing, shelf, stillWatching) = state
+			if error != nil { return .none }
 			// Top-most focusable layer wins — mirror of the hosts' z-order.
 			if stillWatching { return .stillWatching }
 			if syncPlayQueue { return .syncPlay }
 			if subtitleSearch { return .subtitleSearch }
 			if skipIntroOutro { return .skipIntroOutro }
 			if shelf { return .shelf }
+			if menu != nil { return .menu }
 			if visible && !scrubbing { return .chrome }
 			return .none
 		}
@@ -632,8 +645,7 @@ final class NativePlayerViewController: UIViewController {
 
 	@objc private func handleMenuPress() {
 		// Mirror of useRemoteControl's useTVBackPress flow, extended for the
-		// scrub state (open native Menu popups consume Menu in their own
-		// window before this recognizer ever sees it): an armed scrub is
+		// scrub state: an armed scrub is
 		// abandoned first, visible chrome is hidden next; only a Menu press
 		// from the bare-video state asks to leave playback.
 		if viewModel.showSyncPlayQueue {
@@ -641,9 +653,11 @@ final class NativePlayerViewController: UIViewController {
 		} else if viewModel.showSubtitleSearch {
 			viewModel.closeSubtitleSearch()
 		} else if viewModel.showSkipIntroOutro {
-			viewModel.showSkipIntroOutro = false
+			viewModel.closeTVSkipIntroOutro()
 		} else if viewModel.showEpisodeList {
 			viewModel.showEpisodeList = false
+		} else if viewModel.tvMenuPage != nil {
+			viewModel.backFromTVMenu()
 		} else if viewModel.isScrubbing {
 			viewModel.cancelScrub()
 		} else if viewModel.controlsVisible {
@@ -657,6 +671,16 @@ final class NativePlayerViewController: UIViewController {
 		} else {
 			presentExitConfirmation()
 		}
+	}
+
+	override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+		if focusCoordinator.activeZone != .none, !focusCoordinator.hasActiveFocus,
+			presentedViewController == nil,
+			presses.contains(where: { [.select, .upArrow, .downArrow, .leftArrow, .rightArrow].contains($0.type) }) {
+			focusCoordinator.refresh()
+			return
+		}
+		super.pressesEnded(presses, with: event)
 	}
 
 	@objc private func handlePlayPausePress() {

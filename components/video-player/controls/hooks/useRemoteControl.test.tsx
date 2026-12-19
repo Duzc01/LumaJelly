@@ -155,3 +155,39 @@ describe("pressing menu or info key on TV remote", () => {
     expect(onMenuPress).not.toHaveBeenCalled();
   });
 });
+
+test("Select can summon hidden controls without a focused button", async () => {
+  const onUnfocusedSelect = jest.fn();
+  await renderHook(() =>
+    useRemoteControl({
+      showControls: false,
+      toggleControls: jest.fn(),
+      onUnfocusedSelect,
+    }),
+  );
+
+  mockTVEventCallback?.({ eventType: "select", eventKeyAction: 0 });
+  expect(onUnfocusedSelect).not.toHaveBeenCalled();
+  mockTVEventCallback?.({ eventType: "select", eventKeyAction: 1 });
+  expect(onUnfocusedSelect).toHaveBeenCalledTimes(1);
+});
+
+test("a player popup owns the arrows while the menu key can close it", async () => {
+  const onSeekLeft = jest.fn();
+  const onMenuPress = jest.fn();
+  await renderHook(() =>
+    useRemoteControl({
+      showControls: true,
+      toggleControls: jest.fn(),
+      disableSeeking: true,
+      isProgressBarFocused: true,
+      onSeekLeft,
+      onMenuPress,
+    }),
+  );
+
+  mockTVEventCallback?.({ eventType: "left", eventKeyAction: 1 });
+  expect(onSeekLeft).not.toHaveBeenCalled();
+  mockTVEventCallback?.({ eventType: "info", eventKeyAction: 1 });
+  expect(onMenuPress).toHaveBeenCalledTimes(1);
+});

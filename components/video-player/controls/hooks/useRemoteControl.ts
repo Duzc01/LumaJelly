@@ -37,6 +37,8 @@ interface UseRemoteControlProps {
   onLongSeekStop?: () => void;
   /** Callback when up/down D-pad pressed (to show controls with play button focused) */
   onVerticalDpad?: () => void;
+  onUnfocusedSelect?: () => void;
+  onChromeNavigation?: () => void;
   /** Callback when Android TV menu/info key is pressed to toggle controls */
   onMenuPress?: () => void;
   /** Called before the exit confirmation Alert is shown (e.g., to pause countdown) */
@@ -66,6 +68,7 @@ interface UseRemoteControlProps {
  */
 export function useRemoteControl({
   showControls,
+  disableSeeking,
   togglePlay,
   onBack,
   onHideControls,
@@ -80,6 +83,8 @@ export function useRemoteControl({
   onLongSeekRightStart,
   onLongSeekStop,
   onVerticalDpad,
+  onUnfocusedSelect,
+  onChromeNavigation,
   onMenuPress,
   onWillExit,
   onCancelExit,
@@ -190,6 +195,8 @@ export function useRemoteControl({
       return;
     }
 
+    if (disableSeeking) return;
+
     // Handle play/pause button press on TV remote
     if (evt.eventType === "playPause") {
       togglePlay?.();
@@ -226,6 +233,7 @@ export function useRemoteControl({
       // Ignore select/enter events - let the native Pressable handle them
       // This prevents controls from showing when pressing buttons like skip intro
       if (evt.eventType === "select" || evt.eventType === "enter") {
+        if (evt.eventKeyAction !== 0) onUnfocusedSelect?.();
         return;
       }
       // Minimal seek mode for left/right
@@ -248,6 +256,13 @@ export function useRemoteControl({
       // Ignore all other events (focus/blur, swipes, etc.)
       // User can press up/down to show controls
       return;
+    }
+
+    if (
+      evt.eventKeyAction !== 0 &&
+      ["select", "enter", "up", "down", "left", "right"].includes(evt.eventType)
+    ) {
+      onChromeNavigation?.();
     }
 
     // Controls are showing - handle seeking when progress bar is focused

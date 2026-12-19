@@ -34,6 +34,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.layout
@@ -64,6 +67,10 @@ import kotlin.math.roundToInt
 @Composable
 fun TvTransportBar(
     viewModel: PlayerViewModel,
+    focusRequester: FocusRequester,
+    upTarget: FocusRequester,
+    downTarget: FocusRequester,
+    focusEnabled: Boolean,
     modifier: Modifier = Modifier
 ) {
     // A live stream has no timeline: nothing to scrub and no time to count
@@ -88,13 +95,6 @@ fun TvTransportBar(
         targetValue = if (isScrubbing || isBarFocused) 10.dp else 6.dp,
         label = "trackHeight"
     )
-
-    val isFocusable = viewModel.controlsVisible &&
-            !isScrubbing &&
-            !viewModel.showEpisodeList &&
-            !viewModel.showStillWatching &&
-            !viewModel.showExitConfirmation &&
-            viewModel.tvMenuRoute.isEmpty()
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -177,7 +177,7 @@ fun TvTransportBar(
                         viewModel.togglePlayPause()
                     }
                 },
-                enabled = isFocusable,
+                enabled = focusEnabled,
                 shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(8.dp)),
                 // No focus zoom: the default focusedScale of 1.1 makes the
                 // whole bar rescale when scrubbing starts (focus is evicted
@@ -200,6 +200,11 @@ fun TvTransportBar(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .focusProperties {
+                        up = upTarget
+                        down = downTarget
+                    }
+                    .focusRequester(focusRequester)
                     .onFocusChanged {
                         isBarFocused = it.isFocused
                         if (it.isFocused) {

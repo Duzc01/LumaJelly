@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -69,9 +70,14 @@ fun TvPlayerScreen(
     val focusRequesters = remember {
         TvControl.entries.associateWith { FocusRequester() }
     }
+    val timelineFocus = remember { FocusRequester() }
+    val playFocus = focusRequesters.getValue(TvControl.PLAY_PAUSE)
+    val topLeftFocus = focusRequesters.getValue(TvControl.BACK)
+    val timelineOrPlayFocus = if (viewModel.isLive) playFocus else timelineFocus
 
     val showChrome = viewModel.controlsVisible || viewModel.isScrubbing || viewModel.seekFeedbackVisible
-    val isModalOpen = viewModel.tvMenuRoute.isNotEmpty() ||
+    val isModalOpen = viewModel.errorMessage != null ||
+            viewModel.tvMenuRoute.isNotEmpty() ||
             viewModel.showSyncPlayQueue ||
             viewModel.showEpisodeList ||
             viewModel.showSubtitleSearch ||
@@ -129,21 +135,31 @@ fun TvPlayerScreen(
                         viewModel = viewModel,
                         focusRequesters = focusRequesters,
                         onControlFocused = { lastFocusedControl = it },
-                        showButtons = viewModel.controlsVisible && !viewModel.isScrubbing
+                        showButtons = currentZone == TvFocusZone.CHROME && !isModalOpen,
+                        downTarget = timelineOrPlayFocus
                     )
 
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        TvTransportBar(viewModel = viewModel)
+                        TvTransportBar(
+                            viewModel = viewModel,
+                            focusRequester = timelineFocus,
+                            upTarget = topLeftFocus,
+                            downTarget = playFocus,
+                            focusEnabled = currentZone == TvFocusZone.CHROME && !isModalOpen
+                        )
 
-                        if (viewModel.controlsVisible && !viewModel.isScrubbing) {
+                        if (currentZone == TvFocusZone.CHROME && !isModalOpen) {
                             TvControlsRow(
                                 viewModel = viewModel,
                                 lastFocused = lastFocusedControl,
                                 onControlFocused = { lastFocusedControl = it },
-                                focusRequesters = focusRequesters
+                                focusRequesters = focusRequesters,
+                                modifier = Modifier.focusProperties {
+                                    up = if (viewModel.isLive) topLeftFocus else timelineFocus
+                                }
                             )
                         }
                     }
@@ -197,6 +213,7 @@ private fun TvTopChromeBar(
     focusRequesters: Map<TvControl, FocusRequester>,
     onControlFocused: (TvControl) -> Unit,
     showButtons: Boolean,
+    downTarget: FocusRequester,
     modifier: Modifier = Modifier
 ) {
     var clockText by remember { mutableStateOf(formatTvWallClock()) }
@@ -259,7 +276,7 @@ private fun TvTopChromeBar(
 
         if (showButtons) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().focusProperties { down = downTarget },
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(

@@ -1,5 +1,5 @@
-import { Ionicons } from "@expo/vector-icons";
-import type { FC } from "react";
+import { Ionicons, MaterialIcons } from "@expo/vector-icons";
+import { type FC, useCallback, useEffect, useRef } from "react";
 import {
   Pressable,
   Animated as RNAnimated,
@@ -8,11 +8,14 @@ import {
 } from "react-native";
 import { PLAYER_THEME } from "@/components/video-player/controls/constants";
 import { HillsTheme } from "@/constants/Colors";
+import { requestTVFocus } from "@/utils/requestTVFocus";
 import { scaleSize } from "@/utils/scaleSize";
 import { useTVFocusAnimation } from "./hooks/useTVFocusAnimation";
 
-export interface TVControlButtonProps {
-  icon: keyof typeof Ionicons.glyphMap;
+export type TVControlButtonProps = (
+  | { icon: keyof typeof Ionicons.glyphMap; materialIcon?: never }
+  | { icon?: never; materialIcon: keyof typeof MaterialIcons.glyphMap }
+) & {
   onPress: () => void;
   onLongPress?: () => void;
   onPressOut?: () => void;
@@ -32,10 +35,13 @@ export interface TVControlButtonProps {
    * engine can't strand focus on an invisible (opacity 0) button.
    */
   focusable?: boolean;
-}
+  nextFocusUp?: number;
+  nextFocusDown?: number;
+};
 
 export const TVControlButton: FC<TVControlButtonProps> = ({
   icon,
+  materialIcon,
   onPress,
   onLongPress,
   onPressOut,
@@ -49,12 +55,31 @@ export const TVControlButton: FC<TVControlButtonProps> = ({
   delayLongPress = 300,
   refSetter,
   focusable = true,
+  nextFocusUp,
+  nextFocusDown,
 }) => {
   const { focused, handleFocus, handleBlur, animatedStyle } =
     useTVFocusAnimation({
       scaleAmount: variant === "pill" ? 1.08 : 1.1,
       duration: 120,
     });
+  const buttonRef = useRef<ViewInstance | null>(null);
+  const bindRef = useCallback(
+    (view: ViewInstance | null) => {
+      buttonRef.current = view;
+      refSetter?.(view);
+    },
+    [refSetter],
+  );
+  const preferred = hasTVPreferredFocus && !disabled && focusable;
+
+  useEffect(() => {
+    if (!preferred) return;
+    const frame = requestAnimationFrame(() =>
+      requestTVFocus(buttonRef.current),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [preferred]);
 
   const iconColor = focused
     ? HillsTheme.accentForeground
@@ -66,7 +91,7 @@ export const TVControlButton: FC<TVControlButtonProps> = ({
 
   return (
     <Pressable
-      ref={refSetter}
+      ref={bindRef}
       testID={testID}
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
@@ -77,7 +102,9 @@ export const TVControlButton: FC<TVControlButtonProps> = ({
       onBlur={handleBlur}
       disabled={disabled}
       focusable={focusable && !disabled}
-      hasTVPreferredFocus={hasTVPreferredFocus && !disabled && focusable}
+      nextFocusUp={nextFocusUp}
+      nextFocusDown={nextFocusDown}
+      hasTVPreferredFocus={preferred}
     >
       <RNAnimated.View
         style={[
@@ -102,7 +129,15 @@ export const TVControlButton: FC<TVControlButtonProps> = ({
           },
         ]}
       >
-        <Ionicons name={icon} size={scaleSize(size)} color={iconColor} />
+        {materialIcon ? (
+          <MaterialIcons
+            name={materialIcon}
+            size={scaleSize(size)}
+            color={iconColor}
+          />
+        ) : (
+          <Ionicons name={icon} size={scaleSize(size)} color={iconColor} />
+        )}
       </RNAnimated.View>
     </Pressable>
   );

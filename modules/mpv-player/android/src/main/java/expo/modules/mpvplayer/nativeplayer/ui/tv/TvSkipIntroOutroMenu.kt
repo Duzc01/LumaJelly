@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -16,6 +15,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,8 +47,12 @@ internal fun TvSkipIntroOutroMenu(viewModel: PlayerViewModel) {
         config.skipIntro || config.skipOutro || config.skipMode == "auto" ||
             config.introStartSec != 0 || config.introEndSec != 90 || config.outroDurationSec != 90
 
-    LaunchedEffect(Unit) {
-        runCatching { firstFocus.requestFocus() }
+    LaunchedEffect(viewModel.tvControlsFocusRestoreTick) {
+        withFrameNanos { }
+        if (!runCatching { firstFocus.requestFocus() }.getOrDefault(false)) {
+            withFrameNanos { }
+            runCatching { firstFocus.requestFocus() }
+        }
     }
 
     fun patch(update: SkipIntroOutroRecord.() -> Unit) {
@@ -66,7 +70,7 @@ internal fun TvSkipIntroOutroMenu(viewModel: PlayerViewModel) {
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(bottom = 20.dp)
     ) {

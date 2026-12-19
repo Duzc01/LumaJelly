@@ -64,7 +64,7 @@ struct TVSkipIntroOutroPanel: View {
 						.foregroundStyle(.white)
 					Spacer()
 					Button {
-						viewModel.showSkipIntroOutro = false
+						viewModel.closeTVSkipIntroOutro()
 					} label: {
 						Image(systemName: "xmark")
 							.font(.callout.weight(.semibold))
@@ -76,16 +76,16 @@ struct TVSkipIntroOutroPanel: View {
 				Divider()
 					.overlay(.white.opacity(0.1))
 
+				toggleRow(
+					title: viewModel.str("skipIntro", "Skip Intro"),
+					enabled: config.skipIntro
+				) {
+					patch { $0.skipIntro.toggle() }
+				}
+				.focused($focusedTarget, equals: .skipIntroToggle)
+
 				ScrollView(.vertical, showsIndicators: false) {
 					VStack(alignment: .leading, spacing: 16) {
-						toggleRow(
-							title: viewModel.str("skipIntro", "Skip Intro"),
-							enabled: config.skipIntro
-						) {
-							patch { $0.skipIntro.toggle() }
-						}
-						.focused($focusedTarget, equals: .skipIntroToggle)
-
 						if config.skipIntro {
 							timeSection(
 								title: viewModel.str("introStartTime", "Intro start time"),
@@ -189,6 +189,7 @@ struct TVSkipIntroOutroPanel: View {
 					}
 					.padding(.bottom, 24)
 				}
+				.focusSection()
 			}
 			.padding(28)
 			.frame(width: 560)
@@ -205,7 +206,6 @@ struct TVSkipIntroOutroPanel: View {
 		}
 		.defaultFocus($focusedTarget, .skipIntroToggle, priority: .userInitiated)
 		.focusSection()
-		.onExitCommand { viewModel.showSkipIntroOutro = false }
 		.tvFocusZone(
 			.skipIntroOutro, coordinator: focusCoordinator, focus: $focusedTarget,
 			target: { FocusTarget.skipIntroToggle })

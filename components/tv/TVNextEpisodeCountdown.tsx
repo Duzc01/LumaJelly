@@ -42,6 +42,7 @@ export interface TVNextEpisodeCountdownProps {
   hasTVPreferredFocus?: boolean;
   /** Destination used when moving down from this card */
   playButtonRef?: ViewInstance | null;
+  focusable?: boolean;
 }
 
 // Position constants — kept in sync with TVSkipSegmentCard (the two are
@@ -61,6 +62,7 @@ export const TVNextEpisodeCountdown: FC<TVNextEpisodeCountdownProps> = ({
   refSetter,
   hasTVPreferredFocus = true,
   playButtonRef: downDestination,
+  focusable = true,
 }) => {
   const typography = useScaledTVTypography();
   const { t } = useTranslation();
@@ -163,8 +165,8 @@ export const TVNextEpisodeCountdown: FC<TVNextEpisodeCountdownProps> = ({
         onPress={onPlayNext}
         onFocus={handleFocus}
         onBlur={handleBlur}
-        hasTVPreferredFocus={hasTVPreferredFocus}
-        focusable={true}
+        hasTVPreferredFocus={hasTVPreferredFocus && focusable}
+        focusable={focusable}
       >
         <RNAnimated.View style={[animatedStyle, focused && styles.focusedCard]}>
           <BlurView intensity={80} tint='dark' style={styles.blur}>

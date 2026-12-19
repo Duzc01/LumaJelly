@@ -32,6 +32,7 @@ enum TVChromeMetrics {
 struct TVChromeLayerView: View {
 	@ObservedObject var viewModel: PlayerViewModel
 	let focusCoordinator: TVFocusCoordinator
+	let onExit: () -> Void
 	/// Focus memory for the button row — lives here because the row unmounts
 	/// whenever the chrome hides, and should reappear on the same control.
 	@State private var lastFocusedControl: TVControl?
@@ -41,20 +42,25 @@ struct TVChromeLayerView: View {
 			// The bar also shows alone while a remote scrub is armed with the
 			// chrome hidden, and flashes briefly after a blind arrow jump
 			// (seek feedback); the button row only in the full (focus) chrome.
-			if viewModel.controlsVisible || viewModel.isScrubbing
-				|| viewModel.seekFeedbackVisible {
+			if viewModel.tvMenuPage == nil, !viewModel.showSkipIntroOutro,
+				!viewModel.showEpisodeList, !viewModel.showSubtitleSearch,
+				!viewModel.showSyncPlayQueue, !viewModel.showStillWatching,
+				viewModel.errorMessage == nil,
+				viewModel.controlsVisible || viewModel.isScrubbing || viewModel.seekFeedbackVisible {
 				scrims
-				VStack {
-					TVMetadataHeader(viewModel: viewModel)
-					Spacer()
-					VStack(alignment: .leading, spacing: 16) {
-						TVTransportBar(viewModel: viewModel, time: viewModel.time)
-						if viewModel.controlsVisible, !viewModel.isScrubbing {
-							TVControlsRow(
-								viewModel: viewModel,
-								lastFocused: $lastFocusedControl,
-								focusCoordinator: focusCoordinator
-							)
+				Group {
+					if viewModel.controlsVisible, !viewModel.isScrubbing {
+						TVControlsRow(
+							viewModel: viewModel,
+							lastFocused: $lastFocusedControl,
+							focusCoordinator: focusCoordinator,
+							onExit: onExit
+						)
+					} else {
+						VStack {
+							TVMetadataHeader(viewModel: viewModel)
+							Spacer()
+							TVTransportBar(viewModel: viewModel, time: viewModel.time)
 						}
 					}
 				}
@@ -97,7 +103,7 @@ struct TVChromeLayerView: View {
 }
 
 @available(tvOS 26.0, *)
-private struct TVMetadataHeader: View {
+struct TVMetadataHeader: View {
 	@ObservedObject var viewModel: PlayerViewModel
 
 	private static let clockFormatter: DateFormatter = {
@@ -175,10 +181,16 @@ private struct TVBareButtonStyle: ButtonStyle {
 /// auto-resume. When the scrub resolves, the button row remounts and the
 /// focus-restore machinery takes over.
 @available(tvOS 26.0, *)
-private struct TVTransportBar: View {
+struct TVTransportBar: View {
 	@ObservedObject var viewModel: PlayerViewModel
 	@ObservedObject var time: PlaybackTimeModel
-	@FocusState private var barFocused: Bool
+	var focus: FocusState<TVControl?>.Binding? = nil
+	var upTarget: (() -> Void)? = nil
+	var downTarget: (() -> Void)? = nil
+	@FocusState private var localFocus: TVControl?
+
+	private var barFocus: FocusState<TVControl?>.Binding { focus ?? $localFocus }
+	private var barFocused: Bool { barFocus.wrappedValue == .timeline }
 
 	/// Clearance between the scrub preview card and the track it rides over.
 	private static let cardGap: CGFloat = 40
@@ -274,7 +286,7 @@ private struct TVTransportBar: View {
 				}
 			}
 			.buttonStyle(TVBareButtonStyle())
-			.focused($barFocused)
+			.focused(barFocus, equals: .timeline)
 			.onMoveCommand { handleMove($0) }
 			// Only a focus target in the idle full chrome. The moment ANY
 			// scrub arms — including one armed from this very bar — the VC
@@ -316,8 +328,9 @@ private struct TVTransportBar: View {
 		case .right:
 			armScrub(nudge: viewModel.seekForwardSec)
 		case .up:
-			// Hand focus back to the button row.
-			barFocused = false
+			upTarget?()
+		case .down:
+			downTarget?()
 		default:
 			break
 		}

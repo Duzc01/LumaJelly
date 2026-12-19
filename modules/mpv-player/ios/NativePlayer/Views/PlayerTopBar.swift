@@ -1,6 +1,5 @@
-#if os(iOS)
+#if os(iOS) || os(tvOS)
 import SwiftUI
-import UIKit
 
 enum HillsPlayerChrome {
 	static let pillFill = Color(red: 28 / 255, green: 33 / 255, blue: 40 / 255, opacity: 0.66)
@@ -18,6 +17,10 @@ enum HillsPlayerChrome {
 	static let pillBorderWidth: CGFloat = 0.75
 	static let horizontalEdgeMin: CGFloat = 14
 }
+#endif
+
+#if os(iOS)
+import UIKit
 
 /// Circular 32x32 Hills close button shared by player drawers and modal cards.
 struct HillsCloseCircleButton: View {

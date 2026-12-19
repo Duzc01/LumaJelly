@@ -22,7 +22,13 @@ class TvRemoteKeyHandler(
         if (flash) viewModel.flashSeekFeedback()
     }
 
-    fun intercept(event: KeyEvent): Boolean {
+    fun restoreFocus() {
+        if (deriveTvFocusZone(viewModel) != TvFocusZone.NONE) {
+            viewModel.restoreTvControlsFocus()
+        }
+    }
+
+    fun intercept(event: KeyEvent, focusParkedOnHost: Boolean = false): Boolean {
         val keyCode = event.keyCode
         val action = event.action
         val repeatCount = event.repeatCount
@@ -188,6 +194,17 @@ class TvRemoteKeyHandler(
         }
 
         // 3. DPAD / Directional Keys (Handled only when zone == NONE or scrubbing)
+        if (focusParkedOnHost && zone != TvFocusZone.NONE) {
+            when (keyCode) {
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                    if (action == KeyEvent.ACTION_UP) restoreFocus()
+                    return true
+                }
+            }
+        }
+
         if (zone == TvFocusZone.NONE || viewModel.isScrubbing) {
             when (keyCode) {
                 KeyEvent.KEYCODE_DPAD_CENTER,

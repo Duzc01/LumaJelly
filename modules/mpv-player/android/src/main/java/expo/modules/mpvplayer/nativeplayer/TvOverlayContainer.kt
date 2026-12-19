@@ -3,12 +3,25 @@ package expo.modules.mpvplayer.nativeplayer
 import android.content.Context
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 
 class TvOverlayContainer(
     context: Context,
     private val keyHandler: TvRemoteKeyHandler
 ) : FrameLayout(context) {
+    private val recoverFocus = Runnable {
+        if (isAttachedToWindow && hasWindowFocus() && !hasFocus()) {
+            requestFocus()
+            keyHandler.restoreFocus()
+        }
+    }
+    private val focusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, next ->
+        if (next !== this && (next == null || !isDescendantOf(next, this))) {
+            removeCallbacks(recoverFocus)
+            post(recoverFocus)
+        }
+    }
 
     init {
         isFocusable = true
@@ -16,7 +29,7 @@ class TvOverlayContainer(
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (keyHandler.intercept(event)) {
+        if (keyHandler.intercept(event, isFocused)) {
             return true
         }
         return super.dispatchKeyEvent(event)
@@ -34,7 +47,19 @@ class TvOverlayContainer(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        viewTreeObserver.addOnGlobalFocusChangeListener(focusListener)
         requestFocus()
+    }
+
+    override fun onDetachedFromWindow() {
+        viewTreeObserver.removeOnGlobalFocusChangeListener(focusListener)
+        removeCallbacks(recoverFocus)
+        super.onDetachedFromWindow()
+    }
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        if (hasWindowFocus) post(recoverFocus)
     }
 
     fun onZoneChanged(zone: TvFocusZone) {

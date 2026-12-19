@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Pressable,
@@ -8,6 +8,7 @@ import {
   StyleSheet,
   TVFocusGuideView,
   View,
+  type ViewInstance,
 } from "react-native";
 import { Text } from "@/components/common/Text";
 import { PLAYER_THEME } from "@/components/video-player/controls/constants";
@@ -15,6 +16,7 @@ import { HillsTheme } from "@/constants/Colors";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { useTVBackPress } from "@/hooks/useTVBackPress";
+import { requestTVFocus } from "@/utils/requestTVFocus";
 import { scaleSize } from "@/utils/scaleSize";
 import {
   formatSkipClock,
@@ -37,6 +39,7 @@ interface PillActionProps {
   selected?: boolean;
   disabled?: boolean;
   hasTVPreferredFocus?: boolean;
+  refSetter?: (view: ViewInstance | null) => void;
   onPress: () => void;
   testID?: string;
 }
@@ -46,14 +49,17 @@ const TVSkipPillButton: React.FC<PillActionProps> = ({
   selected = false,
   disabled = false,
   hasTVPreferredFocus = false,
+  refSetter,
   onPress,
   testID,
 }) => {
   const typography = useScaledTVTypography();
   return (
     <Pressable
+      ref={refSetter}
       onPress={onPress}
       disabled={disabled}
+      focusable={!disabled}
       hasTVPreferredFocus={hasTVPreferredFocus}
       accessibilityRole='button'
       testID={testID}
@@ -171,6 +177,14 @@ export const TVSkipIntroOutroOverlay: React.FC<
   const typography = useScaledTVTypography();
   const insets = useSafeAreaInsets();
   const { config, updateConfig, resetConfig } = useSkipIntroOutroConfig(item);
+  const introToggle = useRef<ViewInstance | null>(null);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() =>
+      requestTVFocus(introToggle.current),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   useTVBackPress(() => {
     onClose();
@@ -205,7 +219,6 @@ export const TVSkipIntroOutroOverlay: React.FC<
       testID='tv-skip-intro-outro-overlay'
     >
       <TVFocusGuideView
-        autoFocus
         trapFocusUp
         trapFocusDown
         trapFocusLeft
@@ -225,6 +238,7 @@ export const TVSkipIntroOutroOverlay: React.FC<
             {t("player.skip_intro_outro.title")}
           </Text>
           <Pressable
+            focusable
             onPress={onClose}
             accessibilityRole='button'
             accessibilityLabel={t("common.close")}
@@ -248,34 +262,39 @@ export const TVSkipIntroOutroOverlay: React.FC<
 
         <View style={styles.headerDivider} />
 
+        <View style={styles.toggleRow}>
+          <Text
+            style={{
+              flex: 1,
+              fontSize: typography.body,
+              fontWeight: "600",
+              color: HillsTheme.textPrimary,
+            }}
+          >
+            {t("player.skip_intro_outro.skip_intro")}
+          </Text>
+          <TVSkipPillButton
+            label={
+              config.skipIntro
+                ? t("player.skip_intro_outro.status_on")
+                : t("player.sleep_timer_off")
+            }
+            selected={config.skipIntro}
+            hasTVPreferredFocus
+            refSetter={(view) => {
+              introToggle.current = view;
+            }}
+            onPress={() => updateConfig({ skipIntro: !config.skipIntro })}
+            testID='tv-skip-intro-toggle'
+          />
+        </View>
+
         <ScrollView
+          style={styles.scroll}
+          removeClippedSubviews={false}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
         >
-          <View style={styles.toggleRow}>
-            <Text
-              style={{
-                flex: 1,
-                fontSize: typography.body,
-                fontWeight: "600",
-                color: HillsTheme.textPrimary,
-              }}
-            >
-              {t("player.skip_intro_outro.skip_intro")}
-            </Text>
-            <TVSkipPillButton
-              label={
-                config.skipIntro
-                  ? t("player.skip_intro_outro.status_on")
-                  : t("player.sleep_timer_off")
-              }
-              selected={config.skipIntro}
-              hasTVPreferredFocus
-              onPress={() => updateConfig({ skipIntro: !config.skipIntro })}
-              testID='tv-skip-intro-toggle'
-            />
-          </View>
-
           {config.skipIntro && (
             <>
               <TVSkipTimeStepper
@@ -468,6 +487,9 @@ const styles = StyleSheet.create({
   scrollContent: {
     gap: scaleSize(12),
     paddingBottom: scaleSize(24),
+  },
+  scroll: {
+    flex: 1,
   },
   toggleRow: {
     flexDirection: "row",

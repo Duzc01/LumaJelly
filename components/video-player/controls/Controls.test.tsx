@@ -18,13 +18,11 @@ import {
 } from "@/test-utils/queryWrapper";
 import { makeSharedValue } from "@/test-utils/reanimated";
 import { settingsAtom } from "@/utils/atoms/settings";
-import { tvOptionModalAtom } from "@/utils/atoms/tvOptionModal";
-import { tvSubtitleModalAtom } from "@/utils/atoms/tvSubtitleModal";
-import { store } from "@/utils/store";
 
 let mockParams: Record<string, string> = {};
 const mockSetParams = jest.fn();
 const mockReplace = jest.fn();
+const mockPush = jest.fn();
 let mockNextItem: BaseItemDto | null = null;
 let mockHeaderProps: any = null;
 let mockOffline = true;
@@ -84,7 +82,7 @@ jest.mock("@/hooks/useAppRouter", () => ({
   default: () => ({
     setParams: mockSetParams,
     replace: mockReplace,
-    push: jest.fn(),
+    push: mockPush,
     back: jest.fn(),
   }),
 }));
@@ -158,8 +156,15 @@ jest.mock(
 jest.mock("@/hooks/useOrientation", () => ({
   useOrientation: () => ({ isLandscape: false, orientation: 1 }),
 }));
+jest.mock("@/hooks/useRemoteSubtitles", () => ({
+  useRemoteSubtitles: () => ({ hasOpenSubtitlesApiKey: false }),
+}));
 jest.mock("@expo/vector-icons", () => ({
   Ionicons: ({ name }: { name: string }) =>
+    jest
+      .requireActual("react")
+      .createElement(jest.requireActual("react-native").Text, null, name),
+  MaterialIcons: ({ name }: { name: string }) =>
     jest
       .requireActual("react")
       .createElement(jest.requireActual("react-native").Text, null, name),
@@ -239,6 +244,7 @@ beforeEach(() => {
   mockNextItem = episode("ep2");
   mockSetParams.mockClear();
   mockReplace.mockClear();
+  mockPush.mockClear();
 });
 
 test("TV can turn off subtitles before the track list is ready", async () => {
@@ -262,11 +268,10 @@ test("TV can turn off subtitles before the track list is ready", async () => {
     />,
     { wrapper: JotaiQueryWrapper },
   );
-  await fireEvent.press(screen.getByText("text"));
-
-  const sheet = store.get(tvSubtitleModalAtom);
-  expect(sheet?.subtitleTracks).toEqual([]);
-  await act(async () => sheet?.onDisableSubtitles?.());
+  await fireEvent.press(screen.getByTestId("tv-controls-subtitles"));
+  expect(screen.getByTestId("tv-player-subtitle-panel")).toBeTruthy();
+  expect(mockPush).not.toHaveBeenCalled();
+  await fireEvent.press(await screen.findByText("item_card.subtitles.none"));
   expect(onSubtitleIndexChange).toHaveBeenCalledWith(-1);
 });
 
@@ -672,7 +677,6 @@ describe("Controls, moving to the next episode", () => {
       const { Wrapper } = createPerfWrapper((seeded) => {
         seeded.set(settingsAtom, { autoPlayNextEpisode: true });
       });
-      store.set(tvOptionModalAtom, null);
       const setPlaybackSpeed = jest.fn();
       const onZoomToggle = jest.fn();
       const onToggleTechnicalInfo = jest.fn();
@@ -736,53 +740,34 @@ describe("Controls, moving to the next episode", () => {
       expect(screen.getByTestId("tv-controls-more")).toBeTruthy();
 
       await fireEvent.press(screen.getByTestId("tv-controls-speed"));
-      const speedModal = store.get(tvOptionModalAtom);
-      expect(speedModal?.options.map((option) => option.value)).toEqual([
-        0.5, 0.75, 1, 1.25, 1.5, 2, 3,
-      ]);
-      speedModal?.onSelect(1.5);
+      expect(screen.getByTestId("tv-player-option-panel")).toBeTruthy();
+      expect(screen.queryByTestId("tv-controls-back")).toBeNull();
+      expect(mockPush).not.toHaveBeenCalled();
+      await fireEvent.press(await screen.findByText("1.5x"));
       expect(setPlaybackSpeed).toHaveBeenCalledWith(1.5, expect.anything());
 
       await fireEvent.press(screen.getByTestId("tv-controls-audio"));
-      const audioModal = store.get(tvOptionModalAtom);
-      expect(
-        audioModal?.options.some(
-          (option) => option.value?.kind === "audio_sync",
-        ),
-      ).toBe(true);
-      expect(
-        audioModal?.options.some(
-          (option) => option.value?.kind === "mono_audio",
-        ),
-      ).toBe(true);
-      audioModal?.onSelect({ kind: "mono_audio" });
+      expect(await screen.findByText("player.audio_sync")).toBeTruthy();
+      await fireEvent.press(screen.getByText("player.mono_audio"));
       expect(onToggleMonoAudio).toHaveBeenCalledTimes(1);
 
       await fireEvent.press(screen.getByTestId("tv-controls-more"));
-      const moreModal = store.get(tvOptionModalAtom);
-      expect(moreModal?.options.map((option) => option.value)).toEqual([
-        "skip_intro_outro",
-        "sleep_timer",
-        "zoom_to_fill",
-        "technical_info",
-      ]);
-      moreModal?.onSelect("zoom_to_fill");
-      expect(onZoomToggle).toHaveBeenCalledTimes(1);
-      moreModal?.onSelect("technical_info");
-      expect(onToggleTechnicalInfo).toHaveBeenCalledTimes(1);
-      await act(async () => {
-        moreModal?.onSelect("skip_intro_outro");
-      });
+      expect(await screen.findByText("player.sleep_timer")).toBeTruthy();
+      await fireEvent.press(screen.getByText("player.skip_intro_outro.title"));
       await waitFor(() =>
         expect(screen.getByTestId("tv-skip-intro-outro-overlay")).toBeTruthy(),
       );
       await fireEvent.press(screen.getByTestId("tv-skip-intro-outro-close"));
 
+      await fireEvent.press(screen.getByTestId("tv-controls-quality"));
+      expect(screen.getByTestId("tv-player-option-panel")).toBeTruthy();
+      expect(mockPush).not.toHaveBeenCalled();
+      await fireEvent.press(await screen.findByText("item_card.quality_auto"));
+
       await fireEvent.press(screen.getByTestId("tv-controls-episodes"));
       await waitFor(() =>
         expect(screen.getByTestId("tv-episode-shelf-overlay")).toBeTruthy(),
       );
-      store.set(tvOptionModalAtom, null);
     });
   });
 });

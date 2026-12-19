@@ -237,6 +237,27 @@ final class PlayerViewModel: NSObject, ObservableObject {
 	@Published var showTechnicalInfo = false
 	@Published var showEpisodeList = false
 	@Published var showSkipIntroOutro = false
+	#if os(tvOS)
+	@Published var tvMenuPage: TVPlayerMenuPage?
+
+	func closeTVMenu(restoringControls: Bool = true) {
+		tvMenuPage = nil
+		if restoringControls { showControls() }
+	}
+
+	func backFromTVMenu() {
+		if let parent = tvMenuPage?.parent {
+			tvMenuPage = parent
+		} else {
+			closeTVMenu()
+		}
+	}
+
+	func closeTVSkipIntroOutro() {
+		showSkipIntroOutro = false
+		showControls()
+	}
+	#endif
 	@Published var skipIntroOutro = SkipIntroOutroRecord()
 	@Published var syncPlay: SyncPlayStateRecord?
 	@Published var showSyncPlayQueue = false
@@ -761,6 +782,9 @@ final class PlayerViewModel: NSObject, ObservableObject {
 		showStillWatching = false
 		showEpisodeList = false
 		showSkipIntroOutro = false
+		#if os(tvOS)
+		tvMenuPage = nil
+		#endif
 		// A server-side subtitle download lands via this reload path — the
 		// sheet's job is done.
 		showSubtitleSearch = false

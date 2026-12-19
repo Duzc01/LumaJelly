@@ -38,6 +38,8 @@ export interface TVFocusableProgressBarProps {
    * while the controls are hidden so focus can't strand on the invisible bar.
    */
   focusable?: boolean;
+  nextFocusUp?: number;
+  nextFocusDown?: number;
   /** Optional style overrides */
   style?: ViewStyle;
 }
@@ -57,6 +59,8 @@ export const TVFocusableProgressBar: React.FC<TVFocusableProgressBarProps> =
       disabled = false,
       hasTVPreferredFocus = false,
       focusable = true,
+      nextFocusUp,
+      nextFocusDown,
       style,
     }) => {
       const { focused, handleFocus, handleBlur, animatedStyle } =
@@ -82,6 +86,8 @@ export const TVFocusableProgressBar: React.FC<TVFocusableProgressBarProps> =
           onBlur={handleBlur}
           disabled={disabled}
           focusable={focusable && !disabled}
+          nextFocusUp={nextFocusUp}
+          nextFocusDown={nextFocusDown}
           hasTVPreferredFocus={hasTVPreferredFocus && !disabled && focusable}
           style={[styles.pressableContainer, style]}
         >

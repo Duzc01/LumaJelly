@@ -1,26 +1,12 @@
 #if os(tvOS)
 import SwiftUI
 
-/// The focusable button row under the transport bar — same configuration as
-/// the JS TV player (Controls.tv.tsx): previous episode, previous chapter,
-/// play/pause, next chapter, next episode, then quality / audio / subtitles,
-/// plus the ±seconds jump buttons (technical info lives in the More menu).
-///
-/// Dropdowns are NATIVE SwiftUI Menus — the system Liquid Glass popup with
-/// system focus handling — mirroring the iOS PlayerTopBar pattern 1:1
-/// (Button rows with checkmark Labels, .menuOrder(.fixed), and
-/// menuInteractionStarted for the longer auto-hide grace while a menu is
-/// open, since SwiftUI cannot observe the popup's open state).
-///
-/// tvOS 26+ only by design: Menu needs tvOS 17 and the glass button style
-/// needs 26, and pre-26 boxes keep the recognizer-driven transport without
-/// this row.
 /// Stable identifiers for focus memory across chrome hide/show cycles.
 enum TVControl: Hashable {
 	case previousEpisode, skipBack, previousChapter, playPause
 	case nextChapter, skipForward, nextEpisode, skipSegment
 	case mute
-	case quality, audio, subtitles, speed, episodes, more, chapters, syncPlay
+	case back, zoom, quality, audio, subtitles, speed, episodes, more, chapters, syncPlay, timeline
 }
 
 @available(tvOS 26.0, *)
@@ -30,6 +16,7 @@ struct TVControlsRow: View {
 	/// control, restored when the chrome reappears.
 	@Binding var lastFocused: TVControl?
 	@ObservedObject var focusCoordinator: TVFocusCoordinator
+	let onExit: () -> Void
 	@FocusState private var focusedControl: TVControl?
 	/// While non-nil, every control except this one is out of the focus
 	/// graph. Held for the frame in which the chrome host joins the graph,
@@ -83,12 +70,71 @@ struct TVControlsRow: View {
 		case .skipBack, .skipForward:
 			// A live stream has nowhere to skip to.
 			return !viewModel.isLive
-		case .mute, .playPause, .more:
+		case .timeline:
+			return !viewModel.isLive
+		case .zoom:
+			return viewModel.capabilities.zoom
+		case .mute, .playPause, .more, .back:
 			return true
 		}
 	}
 
 	var body: some View {
+		VStack(spacing: 16) {
+			TVMetadataHeader(viewModel: viewModel)
+			topButtons.focusSection()
+			Spacer()
+			TVTransportBar(
+				viewModel: viewModel, time: viewModel.time, focus: $focusedControl,
+				upTarget: { focusedControl = .back },
+				downTarget: { focusedControl = .playPause }
+			)
+			.tvFocusGated(focusGate, TVControl.timeline)
+			.focusSection()
+			bottomButtons.focusSection()
+		}
+		.defaultFocus($focusedControl, defaultFocusTarget, priority: .userInitiated)
+		.focusSection()
+		.onChange(of: focusedControl) { newValue in
+			if let newValue {
+				lastFocused = newValue
+				focusGate = nil
+				viewModel.scheduleAutoHide()
+			}
+		}
+		.tvFocusZone(
+			.chrome, coordinator: focusCoordinator, focus: $focusedControl,
+			gate: $focusGate, target: { defaultFocusTarget })
+	}
+
+	private var topButtons: some View {
+		HStack {
+			iconButton("chevron.left", action: onExit)
+				.accessibilityLabel(viewModel.str("close", "Close"))
+				.focused($focusedControl, equals: .back)
+				.tvFocusGated(focusGate, TVControl.back)
+			Spacer()
+			HStack(spacing: 12) {
+				if viewModel.capabilities.zoom {
+					iconButton(viewModel.isZoomedToFill
+						? "arrow.down.right.and.arrow.up.left"
+						: "arrow.up.left.and.arrow.down.right") { viewModel.toggleZoomToFill() }
+						.accessibilityLabel(viewModel.str("zoomToFill", "Zoom to fill"))
+						.focused($focusedControl, equals: .zoom)
+						.tvFocusGated(focusGate, TVControl.zoom)
+				}
+				if isAvailable(.quality) {
+					menuButton(.quality, icon: "slider.horizontal.3", label: viewModel.str("quality", "Quality"), control: .quality)
+				}
+				menuButton(.more, icon: "ellipsis", label: viewModel.str("playback_options", "More"), control: .more)
+			}
+			.padding(8)
+			.background(HillsPlayerChrome.pillFill, in: Capsule())
+			.overlay(Capsule().strokeBorder(HillsPlayerChrome.pillBorder))
+		}
+	}
+
+	private var bottomButtons: some View {
 		HStack(spacing: 16) {
 			HStack(spacing: 12) {
 				if viewModel.isSyncPlayActive || viewModel.metadata?.isEpisode == true {
@@ -178,40 +224,24 @@ struct TVControlsRow: View {
 				if !viewModel.isSyncPlayActive
 					&& (!viewModel.episodeList.isEmpty || !viewModel.episodeSeasons.isEmpty)
 				{
-					iconButton("rectangle.stack.badge.play") {
+					iconButton("list.bullet") {
 						viewModel.showEpisodeList = true
 					}
 					.focused($focusedControl, equals: .episodes)
 					.tvFocusGated(focusGate, TVControl.episodes)
 				}
 				if !viewModel.chapters.isEmpty {
-					chaptersMenu
-						.focused($focusedControl, equals: .chapters)
-						.tvFocusGated(focusGate, TVControl.chapters)
-				}
-				if !viewModel.qualityMenu.isEmpty {
-					qualityMenu
-						.focused($focusedControl, equals: .quality)
-						.tvFocusGated(focusGate, TVControl.quality)
+					menuButton(.chapters, icon: "bookmark", label: viewModel.str("chapters", "Chapters"), control: .chapters)
 				}
 				if !viewModel.audioMenu.isEmpty {
-					audioMenu
-						.focused($focusedControl, equals: .audio)
-						.tvFocusGated(focusGate, TVControl.audio)
+					menuButton(.audio, icon: "music.note", label: viewModel.str("audio", "Audio"), control: .audio)
 				}
 				if !viewModel.subtitleMenu.isEmpty || viewModel.subtitleSearchEnabled {
-					subtitlesMenu
-						.focused($focusedControl, equals: .subtitles)
-						.tvFocusGated(focusGate, TVControl.subtitles)
+					menuButton(.subtitles, icon: "captions.bubble", label: viewModel.str("subtitles", "Subtitles"), control: .subtitles)
 				}
 				if isAvailable(.speed) {
-					speedMenu
-						.focused($focusedControl, equals: .speed)
-						.tvFocusGated(focusGate, TVControl.speed)
+					menuButton(.speed, icon: "timer", label: viewModel.str("speed", "Speed"), control: .speed)
 				}
-				moreMenu
-					.focused($focusedControl, equals: .more)
-					.tvFocusGated(focusGate, TVControl.more)
 			}
 			.padding(.horizontal, 12)
 			.padding(.vertical, 8)
@@ -224,297 +254,16 @@ struct TVControlsRow: View {
 					)
 			)
 		}
-		// The row's focus memory. `.userInitiated` is load-bearing: at the
-		// default priority the engine's automatic choice (the LEFT-MOST
-		// control) wins and focus visibly slides from there to the
-		// remembered button on every summon. This is also why the older
-		// `prefersDefaultFocus(_:in:)` was dropped — for a FocusState-driven
-		// row it never took effect at all, with or without resetFocus.
-		//
-		// ORDER IS LOAD-BEARING: the grouping modifier must come AFTER
-		// defaultFocus. Reversed, the grouping wins and the preference is
-		// silently ignored — Swiftfin shipped exactly that bug on tvOS
-		// (jellyfin/Swiftfin #2178/#2180) and fixed it by this reordering.
-		.defaultFocus($focusedControl, defaultFocusTarget, priority: .userInitiated)
-		.focusSection()
-		.onChange(of: focusedControl) { newValue in
-			if let newValue {
-				TVFocusLog.log.info(
-					"row focus -> \(String(describing: newValue), privacy: .public)")
-				lastFocused = newValue
-				// Focus has landed: let the rest of the row back into the
-				// focus graph. Adding focusable siblings does not move an
-				// already-held focus, so this is invisible.
-				focusGate = nil
-				// Navigating the row counts as interaction — keep the chrome
-				// up while the user is moving between buttons.
-				viewModel.scheduleAutoHide()
-			}
-		}
-		// Backstop for `.defaultFocus` above, which Apple documents as
-		// evaluated "when the window first appears" - this row remounts per
-		// summon, which is outside that guarantee. The coordinator now
-		// publishes this BEFORE it touches the focus engine, so in the good
-		// case the write below is the engine's first and only instruction and
-		// there is no left-most pick to slide away from.
-		.tvFocusZone(
-			.chrome, coordinator: focusCoordinator, focus: $focusedControl,
-			gate: $focusGate, target: { defaultFocusTarget })
 	}
 
-	// MARK: - Native menus (mirror of PlayerTopBar)
-
-	private var qualityMenu: some View {
-		Menu {
-			ForEach(Array(viewModel.qualityMenu.enumerated()), id: \.offset) { _, item in
-				menuRow(label: item.label, selected: item.selected) {
-					viewModel.selectQuality(item)
-				}
-			}
-		} label: {
-			icon("speedometer")
+	private func menuButton(_ page: TVPlayerMenuPage, icon: String, label: String, control: TVControl) -> some View {
+		iconButton(icon) {
+			viewModel.tvMenuPage = page
+			viewModel.controlsVisible = false
 		}
-		.menuOrder(.fixed)
-		.buttonStyle(.glass)
-		.buttonBorderShape(.circle)
-		.simultaneousGesture(TapGesture().onEnded { viewModel.menuInteractionStarted() })
-		.accessibilityLabel(viewModel.str("quality", "Quality"))
-	}
-
-	private var audioMenu: some View {
-		Menu {
-			trackMenuItems(viewModel.audioMenu) { viewModel.selectAudio($0) }
-			Menu {
-				ForEach(PlayerViewModel.syncOffsetPresets, id: \.self) { offset in
-					menuRow(
-						label: offsetLabel(offset),
-						selected: abs(viewModel.audioDelay - offset) < 0.001
-					) {
-						viewModel.setAudioDelay(offset)
-					}
-				}
-			} label: {
-				Text(viewModel.str("audioSync", "Audio sync"))
-			}
-			Menu {
-				ForEach(PlayerViewModel.volumeBoostPresets, id: \.self) { percent in
-					menuRow(
-						label: "\(percent)%",
-						selected: viewModel.volumeBoostPercent == percent
-					) {
-						viewModel.setVolumeBoost(percent)
-					}
-				}
-			} label: {
-				Text(viewModel.str("volumeBoost", "Volume boost"))
-			}
-			menuRow(
-				label: viewModel.str("dialogueBoost", "Dialogue boost"),
-				selected: viewModel.dialogueBoostEnabled
-			) {
-				viewModel.toggleDialogueBoost()
-			}
-			menuRow(
-				label: viewModel.str("monoAudio", "Mono audio"),
-				selected: viewModel.monoAudioEnabled
-			) {
-				viewModel.toggleMonoAudio()
-			}
-		} label: {
-			icon("speaker.wave.2.fill")
-		}
-		.menuOrder(.fixed)
-		.buttonStyle(.glass)
-		.buttonBorderShape(.circle)
-		.simultaneousGesture(TapGesture().onEnded { viewModel.menuInteractionStarted() })
-		.accessibilityLabel(viewModel.str("audio", "Audio"))
-	}
-
-	/// Subtitle track picker plus the nested size submenu (iOS parity).
-	private var subtitlesMenu: some View {
-		Menu {
-			trackMenuItems(viewModel.subtitleMenu) { viewModel.selectSubtitle($0) }
-			Menu {
-				ForEach(PlayerViewModel.subtitleScalePresets, id: \.self) { preset in
-					menuRow(
-						label: "\(Int((preset * 100).rounded()))%",
-						selected: abs(viewModel.subtitleScale - preset) < 0.001
-					) {
-						viewModel.setSubtitleScale(preset)
-					}
-				}
-			} label: {
-				Text(viewModel.str("subtitleSize", "Subtitle size"))
-			}
-			Menu {
-				ForEach(PlayerViewModel.syncOffsetPresets, id: \.self) { offset in
-					menuRow(
-						label: offsetLabel(offset),
-						selected: abs(viewModel.subtitleDelay - offset) < 0.001
-					) {
-						viewModel.setSubtitleDelay(offset)
-					}
-				}
-			} label: {
-				Text(viewModel.str("subtitleSync", "Subtitle sync"))
-			}
-			if viewModel.subtitleSearchEnabled {
-				Button {
-					// The panel is a focus overlay: hide the chrome so its
-					// buttons are the only focusable content while it is up
-					// (closeSubtitleSearch brings the chrome back).
-					viewModel.controlsVisible = false
-					viewModel.openSubtitleSearch()
-				} label: {
-					Label(
-						viewModel.str("searchSubtitles", "Search subtitles"),
-						systemImage: "magnifyingglass")
-				}
-			}
-		} label: {
-			icon("captions.bubble.fill")
-		}
-		.menuOrder(.fixed)
-		.buttonStyle(.glass)
-		.buttonBorderShape(.circle)
-		.simultaneousGesture(TapGesture().onEnded { viewModel.menuInteractionStarted() })
-		.accessibilityLabel(viewModel.str("subtitles", "Subtitles"))
-	}
-
-	private var speedMenu: some View {
-		Menu {
-			ForEach([0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0], id: \.self) { option in
-				menuRow(
-					label: option == 1.0 ? "1×" : String(format: "%g×", option),
-					selected: abs(viewModel.speed - option) < 0.001
-				) {
-					viewModel.setSpeed(option)
-				}
-			}
-		} label: {
-			icon("timer")
-		}
-		.menuOrder(.fixed)
-		.buttonStyle(.glass)
-		.buttonBorderShape(.circle)
-		.simultaneousGesture(TapGesture().onEnded { viewModel.menuInteractionStarted() })
-		.accessibilityLabel(viewModel.str("speed", "Speed"))
-	}
-
-	/// Direct chapter jumps — iOS keeps this in the More menu; on TV the
-	/// prev/next chapter buttons already advertise chapters, so the list gets
-	/// its own glass button beside them. The current chapter is checkmarked
-	/// (menuRow), which iOS doesn't do — on TV the popup is the only place
-	/// showing where you are.
-	private var chaptersMenu: some View {
-		Menu {
-			ForEach(Array(viewModel.chapters.enumerated()), id: \.offset) { index, chapter in
-				menuRow(
-					label:
-						"\(chapter.name ?? "\(index + 1)") — \(formatTime(chapter.startSec))",
-					selected: index == viewModel.currentChapterIndex
-				) {
-					viewModel.seek(to: chapter.startSec)
-				}
-			}
-		} label: {
-			icon("bookmark")
-		}
-		.menuOrder(.fixed)
-		.buttonStyle(.glass)
-		.buttonBorderShape(.circle)
-		.simultaneousGesture(TapGesture().onEnded { viewModel.menuInteractionStarted() })
-		.accessibilityLabel(viewModel.str("chapters", "Chapters"))
-	}
-
-	private var moreMenu: some View {
-		Menu {
-			if !viewModel.isLive {
-				Button {
-					viewModel.controlsVisible = false
-					viewModel.showSkipIntroOutro = true
-				} label: {
-					let badge: String? = viewModel.hasActiveManualSkip
-						? (viewModel.skipIntroOutro.skipMode == "auto"
-							? viewModel.str("skipStatusAuto", "Auto")
-							: viewModel.str("skipStatusOn", "On"))
-						: nil
-					let title = badge.map {
-						"\(viewModel.str("skipIntroOutro", "Skip Intro/Outro")) (\($0))"
-					} ?? viewModel.str("skipIntroOutro", "Skip Intro/Outro")
-					Label(title, systemImage: "forward.end")
-				}
-			}
-			if !viewModel.isSyncPlayActive && viewModel.capabilities.sleepTimer {
-				Menu {
-					if viewModel.sleepTimerMinutes != nil {
-						Button {
-							viewModel.cancelSleepTimer()
-						} label: {
-							Text(viewModel.str("sleepTimerOff", "Turn Off"))
-						}
-					}
-					ForEach(PlayerViewModel.sleepTimerPresetMinutes, id: \.self) { minutes in
-						menuRow(
-							label: "\(minutes) min",
-							selected: viewModel.sleepTimerMinutes == minutes
-						) {
-							viewModel.setSleepTimer(minutes: minutes)
-						}
-					}
-				} label: {
-					let label = viewModel.sleepTimerMinutes.map {
-						"\(viewModel.str("sleepTimer", "Sleep Timer")) (\($0) min)"
-					} ?? viewModel.str("sleepTimer", "Sleep Timer")
-					Label(label, systemImage: "moon")
-				}
-			}
-			menuRow(
-				label: viewModel.str("zoomToFill", "Zoom to fill"),
-				selected: viewModel.isZoomedToFill
-			) {
-				viewModel.toggleZoomToFill()
-			}
-			menuRow(
-				label: viewModel.str("technicalInfo", "Technical info"),
-				selected: viewModel.showTechnicalInfo
-			) {
-				viewModel.showTechnicalInfo.toggle()
-			}
-		} label: {
-			icon("ellipsis")
-		}
-		.menuOrder(.fixed)
-		.buttonStyle(.glass)
-		.buttonBorderShape(.circle)
-		.simultaneousGesture(TapGesture().onEnded { viewModel.menuInteractionStarted() })
-	}
-
-	private func offsetLabel(_ offset: Double) -> String {
-		offset == 0 ? "0 s" : String(format: "%+g s", offset)
-	}
-
-	private func trackMenuItems(
-		_ items: [TrackMenuItemRecord],
-		onSelect: @escaping (TrackMenuItemRecord) -> Void
-	) -> some View {
-		ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-			menuRow(label: TrackRowText.oneLine(item.label, item.detail), selected: item.selected) {
-				onSelect(item)
-			}
-		}
-	}
-
-	private func menuRow(
-		label: String, selected: Bool, action: @escaping () -> Void
-	) -> some View {
-		Button(action: action) {
-			if selected {
-				Label(label, systemImage: "checkmark")
-			} else {
-				Text(label)
-			}
-		}
+		.accessibilityLabel(label)
+		.focused($focusedControl, equals: control)
+		.tvFocusGated(focusGate, control)
 	}
 
 	// MARK: - Transport icon buttons
