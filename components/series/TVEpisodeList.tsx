@@ -120,7 +120,7 @@ export const TVEpisodeList: React.FC<TVEpisodeListProps> = ({
           style={{
             width: posterSizes.episode,
             aspectRatio: 16 / 9,
-            borderRadius: scaleSize(24),
+            borderRadius: scaleSize(18),
             backgroundColor: TV_SKELETON,
           }}
         />

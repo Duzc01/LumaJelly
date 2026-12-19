@@ -1,6 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { BaseItemDto } from "@jellyfin/sdk/lib/generated-client/models";
-import { BlurView } from "expo-blur";
 import { useAtomValue } from "jotai";
 import React, { useMemo } from "react";
 import { useWindowDimensions, View } from "react-native";
@@ -9,6 +8,7 @@ import { Badge } from "@/components/Badge";
 import { Image } from "@/components/common/ServerImage";
 import { Text } from "@/components/common/Text";
 import { GenreTags } from "@/components/GenreTags";
+import { HillsTheme } from "@/constants/Colors";
 import { LOGO_HEIGHT } from "@/constants/Images";
 import { TV_DETAIL_OVERVIEW_MAX_WIDTH_RATIO } from "@/constants/TVDetailLayout";
 import { useScaledTVTypography } from "@/constants/TVTypography";
@@ -112,34 +112,29 @@ export const TVSeriesHeader: React.FC<TVSeriesHeaderProps> = ({ item }) => {
 
       {/* Overview */}
       {item.Overview && (
-        <BlurView
-          intensity={10}
-          tint='light'
+        <View
           style={{
-            borderRadius: scaleSize(8),
-            overflow: "hidden",
+            borderRadius: scaleSize(14),
+            backgroundColor: "rgba(24, 24, 30, 0.78)",
+            borderWidth: 1,
+            borderColor: HillsTheme.border,
             maxWidth: windowWidth * TV_DETAIL_OVERVIEW_MAX_WIDTH_RATIO,
             alignSelf: "flex-start",
+            paddingHorizontal: scaleSize(20),
+            paddingVertical: scaleSize(16),
           }}
         >
-          <View
+          <Text
             style={{
-              padding: scaleSize(16),
-              backgroundColor: "rgba(0,0,0,0.3)",
+              fontSize: typography.body,
+              color: HillsTheme.textPrimary,
+              lineHeight: scaleSize(34),
             }}
+            numberOfLines={4}
           >
-            <Text
-              style={{
-                fontSize: typography.body,
-                color: "#E5E7EB",
-                lineHeight: scaleSize(32),
-              }}
-              numberOfLines={4}
-            >
-              {item.Overview}
-            </Text>
-          </View>
-        </BlurView>
+            {item.Overview}
+          </Text>
+        </View>
       )}
     </View>
   );

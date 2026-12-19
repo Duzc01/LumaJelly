@@ -3,6 +3,7 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { Animated, Pressable, View, type ViewInstance } from "react-native";
 import { Text } from "@/components/common/Text";
+import { HillsTheme } from "@/constants/Colors";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import { scaleSize } from "@/utils/scaleSize";
 import { useTVFocusAnimation } from "../hooks/useTVFocusAnimation";
@@ -48,12 +49,16 @@ export const TVSettingsOptionButton = React.forwardRef<
           animatedStyle,
           {
             backgroundColor: focused
-              ? "rgba(255, 255, 255, 0.15)"
-              : "rgba(255, 255, 255, 0.05)",
-            borderRadius: scaleSize(12),
+              ? HillsTheme.surfaceElevated
+              : HillsTheme.surface,
+            borderWidth: focused ? scaleSize(2) : 1,
+            borderColor: focused
+              ? HillsTheme.accentSolid
+              : HillsTheme.borderSubtle,
+            borderRadius: scaleSize(14),
             paddingVertical: scaleSize(16),
             paddingHorizontal: scaleSize(24),
-            marginBottom: scaleSize(8),
+            marginBottom: scaleSize(10),
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",

@@ -8,7 +8,8 @@ import { Loader } from "@/components/Loader";
 import { TVHorizontalList } from "@/components/tv/TVHorizontalList";
 import { TVPosterCard } from "@/components/tv/TVPosterCard";
 import { TVPosterPill } from "@/components/tv/TVPosterPill";
-import { getTVContentTop, useScaledTVSizes } from "@/constants/TVSizes";
+import { HillsTheme } from "@/constants/Colors";
+import { getTVDetailContentTop, useScaledTVSizes } from "@/constants/TVSizes";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import useRouter from "@/hooks/useAppRouter";
 import { useEpisodeAirLabels } from "@/hooks/useEpisodeAirLabels";
@@ -94,7 +95,8 @@ export const TVUpcoming: React.FC<Props> = ({ parentId }) => {
     <View
       style={{
         flex: 1,
-        paddingTop: getTVContentTop(insets.top, scaleSize(100)),
+        backgroundColor: HillsTheme.background,
+        paddingTop: getTVDetailContentTop(insets.top),
       }}
     >
       {/* A sibling of the list, not its header: see docs/conventions/tv.md. */}
@@ -102,6 +104,7 @@ export const TVUpcoming: React.FC<Props> = ({ parentId }) => {
         style={{
           fontSize: typography.title,
           fontWeight: "700",
+          color: HillsTheme.textPrimary,
           marginLeft: padding,
           marginBottom: scaleSize(24),
         }}

@@ -33,6 +33,7 @@ import { TVSimilarItems } from "@/components/TVSimilarItems";
 import { TVButton } from "@/components/tv/TVButton";
 import { TVCastCrewText } from "@/components/tv/TVCastCrewText";
 import { TVFavoriteButton } from "@/components/tv/TVFavoriteButton";
+import { HillsTheme } from "@/constants/Colors";
 import {
   TV_DETAIL_HEADER_MIN_HEIGHT_RATIO,
   TV_DETAIL_POSTER_WIDTH_RATIO,
@@ -62,7 +63,7 @@ import { replacementSeason } from "@/utils/seasonSelection";
 import { getSeriesPlaybackTarget } from "@/utils/seriesPlaybackTarget";
 
 const HORIZONTAL_PADDING = scaleSize(80);
-const TOP_PADDING = scaleSize(140);
+const TOP_PADDING = scaleSize(64);
 const SCALE_PADDING = scaleSize(20);
 // The row holds up to five buttons; an unbounded play or season label would
 // push the trailing controls out of the column and over the poster.
@@ -394,7 +395,7 @@ export const TVSeriesPage: React.FC<TVSeriesPageProps> = ({
   if (!item) return null;
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#000000" }}>
+    <View style={{ flex: 1, backgroundColor: HillsTheme.background }}>
       {/* Full-screen backdrop */}
       <View
         style={{
@@ -414,7 +415,7 @@ export const TVSeriesPage: React.FC<TVSeriesPageProps> = ({
         />
         {/* Gradient overlays for readability */}
         <LinearGradient
-          colors={["transparent", "rgba(0,0,0,0.7)", "rgba(0,0,0,0.95)"]}
+          colors={["transparent", "rgba(16,17,20,0.72)", HillsTheme.background]}
           locations={[0, 0.5, 1]}
           style={{
             position: "absolute",
@@ -425,7 +426,7 @@ export const TVSeriesPage: React.FC<TVSeriesPageProps> = ({
           }}
         />
         <LinearGradient
-          colors={["rgba(0,0,0,0.8)", "transparent"]}
+          colors={["rgba(16,17,20,0.88)", "transparent"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 0.6, y: 0 }}
           style={{
@@ -583,8 +584,11 @@ export const TVSeriesPage: React.FC<TVSeriesPageProps> = ({
             <View
               style={{
                 aspectRatio: 2 / 3,
-                borderRadius: scaleSize(16),
+                borderRadius: scaleSize(18),
                 overflow: "hidden",
+                borderWidth: 1,
+                borderColor: HillsTheme.border,
+                backgroundColor: HillsTheme.surface,
                 shadowColor: "#000",
                 shadowOffset: { width: 0, height: 10 },
                 shadowOpacity: 0.5,

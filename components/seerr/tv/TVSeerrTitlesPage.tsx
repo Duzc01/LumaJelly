@@ -2,6 +2,7 @@ import type React from "react";
 import { ScrollView, View } from "react-native";
 import { Loader } from "@/components/Loader";
 import { TVSeerrPosterCard } from "@/components/tv/TVSeerrPosterCard";
+import { HillsTheme } from "@/constants/Colors";
 import { SEERR_TV_ROW_CARD_GAP } from "@/constants/Seerr";
 import {
   getTVDetailContentTop,
@@ -32,6 +33,7 @@ export const TVSeerrTitlesPage: React.FC<{
 
   return (
     <ScrollView
+      style={{ flex: 1, backgroundColor: HillsTheme.background }}
       contentContainerStyle={{
         paddingTop: getTVDetailContentTop(insets.top),
         paddingBottom: insets.bottom + 60,

@@ -6,7 +6,7 @@ import {
   type ViewInstance,
   type ViewStyle,
 } from "react-native";
-import { SeerrIssueColors } from "@/constants/Colors";
+import { HillsTheme, SeerrIssueColors } from "@/constants/Colors";
 import { scaleSize } from "@/utils/scaleSize";
 import { useTVFocusAnimation } from "./hooks/useTVFocusAnimation";
 
@@ -45,22 +45,18 @@ const getButtonStyles = (
         // Constant border width, color swaps only — toggling width would
         // relayout the row on every focus move.
         backgroundColor: focused
-          ? "rgba(255, 255, 255, 0.25)"
-          : "rgba(255, 255, 255, 0.1)",
+          ? "rgba(255, 255, 255, 0.24)"
+          : HillsTheme.surfaceElevated,
         borderWidth: scaleSize(2),
-        borderColor: focused
-          ? "rgba(255, 255, 255, 0.9)"
-          : "rgba(255, 255, 255, 0)",
+        borderColor: focused ? "rgba(255, 255, 255, 0.9)" : HillsTheme.border,
       };
     case "secondary":
       return {
         backgroundColor: focused
-          ? "rgba(255, 255, 255, 0.3)"
-          : "rgba(255, 255, 255, 0.15)",
+          ? "rgba(255, 255, 255, 0.28)"
+          : HillsTheme.surface,
         borderWidth: scaleSize(2),
-        borderColor: focused
-          ? "rgba(255, 255, 255, 0.9)"
-          : "rgba(255, 255, 255, 0)",
+        borderColor: focused ? "rgba(255, 255, 255, 0.9)" : HillsTheme.border,
       };
     default:
       // The fill itself must signal focus: a white-on-white border ring is
@@ -68,7 +64,7 @@ const getButtonStyles = (
       // render the iOS glow, so dim the resting fill and go fully opaque +
       // glow when focused.
       return {
-        backgroundColor: focused ? "#ffffff" : "rgba(255, 255, 255, 0.7)",
+        backgroundColor: focused ? "#ffffff" : "rgba(255, 255, 255, 0.85)",
         borderWidth: 0,
         borderColor: "transparent",
       };
@@ -112,7 +108,7 @@ export const TVButton: React.FC<TVButtonProps> = ({
             backgroundColor: buttonStyles.backgroundColor,
             borderWidth: buttonStyles.borderWidth,
             borderColor: buttonStyles.borderColor,
-            borderRadius: scaleSize(12),
+            borderRadius: scaleSize(14),
             paddingVertical: scaleSize(18),
             paddingHorizontal: square ? scaleSize(18) : scaleSize(32),
             flexDirection: "row",

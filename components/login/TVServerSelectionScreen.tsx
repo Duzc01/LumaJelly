@@ -6,6 +6,7 @@ import { Alert, ScrollView, View } from "react-native";
 import { useMMKVString } from "react-native-mmkv";
 import { Text } from "@/components/common/Text";
 import { TVSecretTitleTrigger } from "@/components/tv/TVSecretTitleTrigger";
+import { HillsTheme } from "@/constants/Colors";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import { temporarilyRevealedServerKeysAtom } from "@/utils/atoms/privateServers";
 import { filterPublicServers, normalizeServerUrl } from "@/utils/multiServer";
@@ -85,7 +86,7 @@ export const TVServerSelectionScreen: React.FC<
 
   return (
     <ScrollView
-      style={{ flex: 1 }}
+      style={{ flex: 1, backgroundColor: HillsTheme.background }}
       contentContainerStyle={{
         flexGrow: 1,
         justifyContent: "center",
@@ -97,8 +98,14 @@ export const TVServerSelectionScreen: React.FC<
       <View
         style={{
           width: "100%",
+          maxWidth: scaleSize(1480),
           alignItems: "center",
-          paddingHorizontal: scaleSize(60),
+          paddingHorizontal: scaleSize(56),
+          paddingVertical: scaleSize(44),
+          borderRadius: scaleSize(24),
+          backgroundColor: HillsTheme.surface,
+          borderWidth: 1,
+          borderColor: HillsTheme.border,
         }}
       >
         {/* Logo */}

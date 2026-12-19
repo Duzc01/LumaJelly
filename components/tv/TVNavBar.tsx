@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { Text } from "@/components/common/Text";
 import { useTVFocusAnimation } from "@/components/tv/hooks/useTVFocusAnimation";
+import { HillsTheme } from "@/constants/Colors";
 import { TVPadding } from "@/constants/TVSizes";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
@@ -45,16 +46,16 @@ const TVNavBarTabItem: React.FC<{
     });
 
   const bg = focused
-    ? "rgba(255, 255, 255, 0.95)"
+    ? HillsTheme.accentSolid
     : isActive
-      ? "rgba(255, 255, 255, 0.15)"
+      ? HillsTheme.accentSoft
       : "transparent";
 
   const textColor = focused
-    ? "#000"
+    ? HillsTheme.accentForeground
     : isActive
-      ? "#fff"
-      : "rgba(255, 255, 255, 0.7)";
+      ? HillsTheme.textPrimary
+      : HillsTheme.textSecondary;
 
   return (
     <Pressable
@@ -70,11 +71,11 @@ const TVNavBarTabItem: React.FC<{
           animatedStyle,
           {
             backgroundColor: bg,
-            borderRadius: scaleSize(24),
+            borderRadius: scaleSize(999),
             borderWidth: isActive && !focused ? 1 : 0,
-            borderColor: "rgba(255, 255, 255, 0.3)",
-            paddingHorizontal: scaleSize(28),
-            paddingVertical: scaleSize(14),
+            borderColor: HillsTheme.accentBorder,
+            paddingHorizontal: scaleSize(26),
+            paddingVertical: scaleSize(12),
           },
         ]}
       >
@@ -130,16 +131,34 @@ export const TVNavBar: React.FC<TVNavBarProps> = ({
   if (tabs.length === 0) return null;
 
   return (
-    <View style={[{ paddingTop: insets.top + 16, paddingBottom: 8 }, style]}>
+    <View
+      style={[
+        {
+          paddingTop: insets.top + scaleSize(16),
+          paddingBottom: scaleSize(10),
+          alignItems: "center",
+        },
+        style,
+      ]}
+    >
       <ScrollView
         ref={scrollRef}
         horizontal
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps='handled'
+        style={{
+          maxWidth: "94%",
+          backgroundColor: "rgba(24, 24, 30, 0.9)",
+          borderRadius: scaleSize(999),
+          borderWidth: 1,
+          borderColor: HillsTheme.border,
+        }}
         contentContainerStyle={{
-          flexGrow: 1,
+          alignItems: "center",
           justifyContent: "center",
-          gap: scaleSize(12),
+          gap: scaleSize(8),
+          paddingHorizontal: scaleSize(10),
+          paddingVertical: scaleSize(6),
         }}
       >
         {tabs.map((tab) => (

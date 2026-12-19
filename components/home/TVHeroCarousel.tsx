@@ -21,6 +21,7 @@ import { ProgressBar } from "@/components/common/ProgressBar";
 import { Image, prefetchServerImage } from "@/components/common/ServerImage";
 import { Text } from "@/components/common/Text";
 import { getItemNavigation } from "@/components/common/TouchableItemRouter";
+import { HillsTheme } from "@/constants/Colors";
 import {
   type ScaledTVSizes,
   TV_BACKDROP_CROSSFADE_MS,
@@ -118,12 +119,12 @@ const HeroCard: React.FC<HeroCardProps> = React.memo(
           style={{
             width: sizes.posters.episode,
             aspectRatio: 16 / 9,
-            backgroundColor: "#1a1a1a",
-            borderRadius: scaleSize(24),
+            backgroundColor: HillsTheme.surface,
+            borderRadius: scaleSize(18),
             overflow: "hidden",
             transform: [{ scale }],
-            borderWidth: scaleSize(2),
-            borderColor: focused ? "#FFFFFF" : "transparent",
+            borderWidth: focused ? scaleSize(3) : 1,
+            borderColor: focused ? "#FFFFFF" : HillsTheme.border,
             shadowColor: "#FFFFFF",
             shadowOffset: { width: 0, height: 0 },
             shadowOpacity: focused ? 0.6 : 0,
@@ -190,7 +191,7 @@ export const TVHeroCarouselSkeleton = () => {
       style={{
         height: heroBoxHeight,
         width: "100%",
-        backgroundColor: "#1a1a1a",
+        backgroundColor: HillsTheme.surface,
       }}
     />
   );
@@ -541,7 +542,7 @@ const TVHeroCarouselComponent: React.FC<TVHeroCarouselProps> = ({
 
         {/* Gradient overlays */}
         <LinearGradient
-          colors={["transparent", "rgba(0,0,0,0.5)", "rgba(0,0,0,0.95)"]}
+          colors={["transparent", "rgba(16,17,20,0.6)", HillsTheme.background]}
           locations={[0, 0.5, 1]}
           style={{
             position: "absolute",
@@ -552,7 +553,7 @@ const TVHeroCarouselComponent: React.FC<TVHeroCarouselProps> = ({
           }}
         />
         <LinearGradient
-          colors={["rgba(0,0,0,0.4)", "transparent"]}
+          colors={["rgba(16,17,20,0.45)", "transparent"]}
           locations={[0, 1]}
           style={{
             position: "absolute",
@@ -564,7 +565,7 @@ const TVHeroCarouselComponent: React.FC<TVHeroCarouselProps> = ({
         />
         {/* Horizontal gradient for left side text contrast */}
         <LinearGradient
-          colors={["rgba(0,0,0,0.9)", "rgba(0,0,0,0.6)", "transparent"]}
+          colors={["rgba(16,17,20,0.92)", "rgba(16,17,20,0.62)", "transparent"]}
           locations={[0, 0.5, 0.85]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}

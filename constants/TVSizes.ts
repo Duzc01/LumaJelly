@@ -21,13 +21,13 @@ import { scaleSize } from "@/utils/scaleSize";
  */
 export const TVPosterSizes = {
   /** Portrait posters (movies, series) - 10:15 aspect ratio */
-  poster: 300,
+  poster: 340,
 
   /** Landscape posters (continue watching, thumbs, hero) - 16:9 aspect ratio */
-  landscape: 470,
+  landscape: 540,
 
   /** Episode cards - 16:9 aspect ratio */
-  episode: 440,
+  episode: 500,
 } as const;
 
 /**
@@ -58,7 +58,7 @@ export const TV_TOP_TAB_BAR_CLEARANCE = 70;
  */
 export const TVGaps = {
   /** Gap between items in horizontal lists */
-  item: 24,
+  item: 28,
 
   /** Gap between sections vertically */
   section: 32,
@@ -102,6 +102,20 @@ export function getTVContentTop(
 export function getTVDetailContentTop(topInset: number): number {
   if (!Platform.isTV) return topInset;
   return topInset + scaleSize(TVPadding.vertical);
+}
+
+export function getTVGridLayout(
+  availableWidth: number,
+  targetCardWidth: number,
+  gap: number,
+  minColumns = 2,
+  maxColumns = 8,
+): { columns: number; cardWidth: number } {
+  const safeWidth = Math.max(availableWidth, targetCardWidth);
+  const rawColumns = Math.floor((safeWidth + gap) / (targetCardWidth + gap));
+  const columns = Math.max(minColumns, Math.min(maxColumns, rawColumns));
+  const cardWidth = Math.floor((safeWidth - gap * (columns - 1)) / columns);
+  return { columns, cardWidth };
 }
 
 /**

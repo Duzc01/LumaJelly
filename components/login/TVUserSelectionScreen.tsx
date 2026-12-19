@@ -4,6 +4,7 @@ import React, { useCallback, useMemo } from "react";
 import { ScrollView, View } from "react-native";
 import { Text } from "@/components/common/Text";
 import { TVSecretTitleTrigger } from "@/components/tv/TVSecretTitleTrigger";
+import { HillsTheme } from "@/constants/Colors";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import { useTVBackPress } from "@/hooks/useTVBackPress";
 import { temporarilyRevealedServerKeysAtom } from "@/utils/atoms/privateServers";
@@ -70,7 +71,7 @@ export const TVUserSelectionScreen: React.FC<TVUserSelectionScreenProps> = ({
 
   return (
     <ScrollView
-      style={{ flex: 1 }}
+      style={{ flex: 1, backgroundColor: HillsTheme.background }}
       contentContainerStyle={{
         flexGrow: 1,
         justifyContent: "center",
@@ -82,8 +83,14 @@ export const TVUserSelectionScreen: React.FC<TVUserSelectionScreenProps> = ({
       <View
         style={{
           width: "100%",
+          maxWidth: scaleSize(1480),
           alignItems: "center",
-          paddingHorizontal: scaleSize(60),
+          paddingHorizontal: scaleSize(56),
+          paddingVertical: scaleSize(44),
+          borderRadius: scaleSize(24),
+          backgroundColor: HillsTheme.surface,
+          borderWidth: 1,
+          borderColor: HillsTheme.border,
         }}
       >
         {/* Server Info Header */}

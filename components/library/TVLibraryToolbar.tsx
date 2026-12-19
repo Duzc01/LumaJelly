@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { Text } from "@/components/common/Text";
 import { TVButton } from "@/components/tv/TVButton";
+import { HillsTheme } from "@/constants/Colors";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import { requestTVFocus } from "@/utils/requestTVFocus";
 import { scaleSize } from "@/utils/scaleSize";
@@ -87,7 +88,7 @@ export const TVLibraryToolbar: React.FC<Props> = ({
   }, [focusRequest]);
 
   return (
-    <View style={{ paddingBottom: scaleSize(24) }}>
+    <View style={{ paddingBottom: scaleSize(28) }}>
       <TVFocusGuideView
         autoFocus
         style={{
@@ -101,7 +102,7 @@ export const TVLibraryToolbar: React.FC<Props> = ({
           style={{
             fontSize: typography.heading,
             fontWeight: "bold",
-            color: "#FFFFFF",
+            color: HillsTheme.textPrimary,
             flexShrink: 1,
           }}
         >
@@ -153,16 +154,28 @@ export const TVLibraryToolbar: React.FC<Props> = ({
         </View>
       </TVFocusGuideView>
       {!!summary && !actionsHidden && (
-        <Text
-          numberOfLines={1}
+        <View
           style={{
-            fontSize: typography.callout,
-            color: "rgba(255,255,255,0.6)",
-            paddingTop: scaleSize(16),
+            alignSelf: "flex-start",
+            marginTop: scaleSize(14),
+            paddingHorizontal: scaleSize(14),
+            paddingVertical: scaleSize(6),
+            borderRadius: scaleSize(999),
+            backgroundColor: HillsTheme.surface,
+            borderWidth: 1,
+            borderColor: HillsTheme.border,
           }}
         >
-          {summary}
-        </Text>
+          <Text
+            numberOfLines={1}
+            style={{
+              fontSize: typography.callout,
+              color: HillsTheme.textSecondary,
+            }}
+          >
+            {summary}
+          </Text>
+        </View>
       )}
     </View>
   );

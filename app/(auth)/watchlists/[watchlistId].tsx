@@ -24,7 +24,7 @@ import { HeaderIcon } from "@/components/common/HeaderIcon";
 import { Text } from "@/components/common/Text";
 import { getItemNavigation } from "@/components/common/TouchableItemRouter";
 import { TVPosterCard } from "@/components/tv/TVPosterCard";
-import { DARK_REFRESH_CONTROL_PROPS } from "@/constants/Colors";
+import { DARK_REFRESH_CONTROL_PROPS, HillsTheme } from "@/constants/Colors";
 import { useScaledTVPosterSizes } from "@/constants/TVPosterSizes";
 import { getTVDetailContentTop } from "@/constants/TVSizes";
 import { useScaledTVTypography } from "@/constants/TVTypography";
@@ -275,7 +275,7 @@ export default function WatchlistDetailScreen() {
   if (Platform.isTV) {
     return (
       <ScrollView
-        style={{ flex: 1 }}
+        style={{ flex: 1, backgroundColor: HillsTheme.background }}
         contentContainerStyle={{
           paddingTop: getTVDetailContentTop(insets.top),
           paddingBottom: insets.bottom + 60,
@@ -285,20 +285,31 @@ export default function WatchlistDetailScreen() {
         {/* Header */}
         <View
           style={{
-            alignItems: "center",
+            backgroundColor: HillsTheme.surface,
+            borderWidth: 1,
+            borderColor: HillsTheme.border,
+            borderRadius: 18,
+            paddingHorizontal: 32,
+            paddingVertical: 24,
             marginBottom: 32,
-            paddingBottom: 24,
-            borderBottomWidth: 1,
-            borderBottomColor: "rgba(255,255,255,0.1)",
           }}
         >
+          <Text
+            style={{
+              fontSize: typography.heading,
+              fontWeight: "700",
+              color: HillsTheme.textPrimary,
+              marginBottom: watchlist.description ? 8 : 14,
+            }}
+          >
+            {watchlist.name}
+          </Text>
           {watchlist.description && (
             <Text
               style={{
                 fontSize: typography.body,
-                color: "#9CA3AF",
+                color: HillsTheme.textSecondary,
                 marginBottom: 16,
-                textAlign: "center",
               }}
             >
               {watchlist.description}

@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Platform, ScrollView, TextInput, View } from "react-native";
 import { Text } from "@/components/common/Text";
 import { TVDiscover } from "@/components/seerr/discover/TVDiscover";
-import { TV_SKELETON } from "@/constants/Colors";
+import { HillsTheme, TV_SKELETON } from "@/constants/Colors";
 import { getTVContentTop, useScaledTVSizes } from "@/constants/TVSizes";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
@@ -241,7 +241,7 @@ export const TVSearchPage: React.FC<TVSearchPageProps> = ({
   const currentNoResults = isLibraryMode ? noResults : seerrNoResults;
 
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: HillsTheme.background }}>
       {/* Sticky header: search field stays pinned while results scroll below. */}
       <View
         style={{
@@ -274,16 +274,18 @@ export const TVSearchPage: React.FC<TVSearchPageProps> = ({
           >
             <TextInput
               style={{
-                minHeight: 56,
+                minHeight: 60,
                 width: "100%",
-                backgroundColor: "#262626",
-                borderRadius: 12,
-                paddingHorizontal: 20,
+                backgroundColor: HillsTheme.surface,
+                borderWidth: 1,
+                borderColor: HillsTheme.border,
+                borderRadius: 16,
+                paddingHorizontal: 24,
                 fontSize: typography.body,
-                color: "#fff",
+                color: HillsTheme.textPrimary,
               }}
               placeholder={t("search.search")}
-              placeholderTextColor='rgba(255,255,255,0.4)'
+              placeholderTextColor={HillsTheme.textMuted}
               onChangeText={setSearch}
               defaultValue=''
               autoFocus={false}

@@ -28,8 +28,10 @@ import {
   TVHomeBackdrop,
   type TVHomeBackdropRef,
 } from "@/components/home/TVHomeBackdrop";
+import { TVHomeLibrariesRow } from "@/components/home/TVHomeLibrariesRow";
 import { useHomeInitialFocus } from "@/components/home/useHomeInitialFocus";
 import { Loader } from "@/components/Loader";
+import { HillsTheme } from "@/constants/Colors";
 import { getTVContentTop } from "@/constants/TVSizes";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import { UPCOMING_HOME_PAGE_SIZE } from "@/constants/Upcoming";
@@ -673,22 +675,33 @@ export const Home = () => {
     hasStreamystatsContent,
   ]);
 
+  const showLibrariesRow = Boolean(
+    !hasCustomSections && userViews && userViews.length > 0,
+  );
+
   const keyExtractor = useCallback((item: HomeListItem) => item.key, []);
 
   const renderListItem = useCallback(
     ({ item }: { item: HomeListItem }) => {
       if (item.type === "hero") {
         return (
-          <View style={{ marginBottom: SECTION_GAP }}>
-            {showHero && heroItems ? (
-              <TVHeroCarousel
-                items={heroItems}
-                onItemLongPress={showItemActions}
-                takesInitialFocus={heroTakesInitialFocus}
-              />
-            ) : showHeroSkeleton ? (
-              <TVHeroCarouselSkeleton />
-            ) : null}
+          <View>
+            <View style={{ marginBottom: SECTION_GAP }}>
+              {showHero && heroItems ? (
+                <TVHeroCarousel
+                  items={heroItems}
+                  onItemLongPress={showItemActions}
+                  takesInitialFocus={heroTakesInitialFocus}
+                />
+              ) : showHeroSkeleton ? (
+                <TVHeroCarouselSkeleton />
+              ) : null}
+            </View>
+            {showLibrariesRow && (
+              <View style={{ marginBottom: SECTION_GAP }}>
+                <TVHomeLibrariesRow libraries={userViews ?? []} />
+              </View>
+            )}
           </View>
         );
       }
@@ -751,6 +764,8 @@ export const Home = () => {
       heroTakesInitialFocus,
       rowsTakeInitialFocus,
       heroSlotActive,
+      showLibrariesRow,
+      userViews,
       onItemFocus,
       settings.streamyStatsMovieRecommendations,
       settings.streamyStatsSeriesRecommendations,
@@ -866,7 +881,10 @@ export const Home = () => {
     );
 
   return (
-    <View key={cacheVersion} style={{ flex: 1, backgroundColor: "#000000" }}>
+    <View
+      key={cacheVersion}
+      style={{ flex: 1, backgroundColor: HillsTheme.background }}
+    >
       {/* Dynamic backdrop with crossfade - only shown when hero is disabled */}
       {isBackdropVisible && <TVHomeBackdrop ref={backdropRef} />}
 
@@ -874,6 +892,13 @@ export const Home = () => {
         data={listItems}
         keyExtractor={keyExtractor}
         renderItem={renderListItem}
+        ListHeaderComponent={
+          !heroSlotActive && showLibrariesRow ? (
+            <View style={{ marginBottom: SECTION_GAP }}>
+              <TVHomeLibrariesRow libraries={userViews ?? []} />
+            </View>
+          ) : undefined
+        }
         nestedScrollEnabled
         showsVerticalScrollIndicator={false}
         removeClippedSubviews={false}

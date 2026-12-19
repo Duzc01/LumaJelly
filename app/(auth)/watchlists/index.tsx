@@ -4,14 +4,24 @@ import { useNavigation } from "expo-router";
 import { useAtomValue } from "jotai";
 import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Platform, RefreshControl, TouchableOpacity, View } from "react-native";
+import {
+  FlatList,
+  Platform,
+  Pressable,
+  RefreshControl,
+  TouchableOpacity,
+  TVFocusGuideView,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { Button } from "@/components/Button";
 import { HeaderButton } from "@/components/common/HeaderButton";
 import { HeaderIcon } from "@/components/common/HeaderIcon";
 import { Text } from "@/components/common/Text";
 import { Loader } from "@/components/Loader";
 import { watchlistTypeLabel } from "@/components/watchlists/watchlistOptions";
-import { DARK_REFRESH_CONTROL_PROPS } from "@/constants/Colors";
+import { DARK_REFRESH_CONTROL_PROPS, HillsTheme } from "@/constants/Colors";
+import { getTVContentTop, getTVGridLayout } from "@/constants/TVSizes";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import useRouter from "@/hooks/useAppRouter";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
@@ -21,6 +31,7 @@ import {
   useWatchlistsQuery,
 } from "@/hooks/useWatchlists";
 import { userAtom } from "@/providers/JellyfinProvider";
+import { scaleSize } from "@/utils/scaleSize";
 import type { StreamystatsWatchlist } from "@/utils/streamystats/types";
 
 interface WatchlistCardProps {
@@ -171,11 +182,120 @@ const LoadFailedState: React.FC<{
   );
 };
 
+const TVWatchlistCard: React.FC<{
+  watchlist: StreamystatsWatchlist;
+  isOwner: boolean;
+  cardWidth: number;
+  onPress: () => void;
+}> = ({ watchlist, isOwner, cardWidth, onPress }) => {
+  const { t } = useTranslation();
+  const typography = useScaledTVTypography();
+  const [focused, setFocused] = useState(false);
+
+  return (
+    <Pressable
+      onPress={onPress}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={{
+        width: cardWidth,
+        backgroundColor: focused ? HillsTheme.accentSolid : HillsTheme.surface,
+        borderRadius: scaleSize(18),
+        borderWidth: focused ? scaleSize(3) : 1,
+        borderColor: focused ? HillsTheme.accentSolid : HillsTheme.border,
+        padding: scaleSize(24),
+      }}
+    >
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: scaleSize(12),
+          marginBottom: scaleSize(10),
+        }}
+      >
+        <Text
+          numberOfLines={1}
+          style={{
+            flex: 1,
+            fontSize: typography.title,
+            fontWeight: "700",
+            color: focused
+              ? HillsTheme.accentForeground
+              : HillsTheme.textPrimary,
+          }}
+        >
+          {watchlist.name}
+        </Text>
+        <Ionicons
+          name={watchlist.isPublic ? "globe-outline" : "lock-closed-outline"}
+          size={scaleSize(22)}
+          color={
+            focused ? HillsTheme.accentForeground : HillsTheme.textSecondary
+          }
+        />
+      </View>
+      {watchlist.description && (
+        <Text
+          numberOfLines={2}
+          style={{
+            fontSize: typography.callout,
+            color: focused ? "#4B5563" : HillsTheme.textSecondary,
+            marginBottom: scaleSize(14),
+          }}
+        >
+          {watchlist.description}
+        </Text>
+      )}
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: scaleSize(12),
+        }}
+      >
+        <Text
+          style={{
+            fontSize: typography.callout,
+            color: focused ? "#4B5563" : HillsTheme.textMuted,
+          }}
+        >
+          {t("watchlists.item_count", { count: watchlist.itemCount ?? 0 })}
+        </Text>
+        <Text
+          style={{
+            fontSize: typography.callout,
+            color: focused ? "#4B5563" : HillsTheme.textMuted,
+          }}
+        >
+          {watchlistTypeLabel(t, watchlist.allowedItemType)}
+        </Text>
+        {isOwner && (
+          <Text
+            style={{
+              fontSize: typography.callout,
+              fontWeight: "600",
+              color: focused
+                ? HillsTheme.accentForeground
+                : HillsTheme.textPrimary,
+            }}
+          >
+            {t("watchlists.you")}
+          </Text>
+        )}
+      </View>
+    </Pressable>
+  );
+};
+
 export default function WatchlistsScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const typography = useScaledTVTypography();
   const androidHeaderPadding = useAndroidHeaderPadding(10);
   const user = useAtomValue(userAtom);
   const streamystatsEnabled = useStreamystatsEnabled();
@@ -291,6 +411,103 @@ export default function WatchlistsScreen() {
 
   if (!isLoading && (!watchlists || watchlists.length === 0)) {
     return <EmptyState onCreatePress={handleCreatePress} />;
+  }
+
+  if (Platform.isTV) {
+    const horizontalPadding = insets.left + scaleSize(80);
+    const cardGap = scaleSize(24);
+    const { columns, cardWidth } = getTVGridLayout(
+      windowWidth - horizontalPadding * 2,
+      scaleSize(420),
+      cardGap,
+      2,
+      4,
+    );
+    type TVWatchlistRow =
+      | { type: "header"; key: string; title: string }
+      | {
+          type: "cards";
+          key: string;
+          items: Array<{ data: StreamystatsWatchlist; isOwner: boolean }>;
+        };
+    const tvRows: TVWatchlistRow[] = [];
+    const pushGroup = (
+      title: string,
+      list: StreamystatsWatchlist[],
+      isOwner: boolean,
+      prefix: string,
+    ) => {
+      if (list.length === 0) return;
+      tvRows.push({ type: "header", key: `${prefix}-header`, title });
+      for (let index = 0; index < list.length; index += columns) {
+        const slice = list.slice(index, index + columns);
+        tvRows.push({
+          type: "cards",
+          key: `${prefix}-row-${index}`,
+          items: slice.map((item) => ({ data: item, isOwner })),
+        });
+      }
+    };
+    pushGroup(t("watchlists.my_watchlists"), myWatchlists, true, "mine");
+    pushGroup(
+      t("watchlists.public_watchlists"),
+      publicWatchlists,
+      false,
+      "pub",
+    );
+
+    return (
+      <View style={{ flex: 1, backgroundColor: HillsTheme.background }}>
+        <FlatList
+          data={tvRows}
+          keyExtractor={(row) => row.key}
+          removeClippedSubviews={false}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{
+            paddingTop: getTVContentTop(insets.top, scaleSize(96)),
+            paddingBottom: insets.bottom + scaleSize(60),
+            paddingHorizontal: horizontalPadding,
+          }}
+          renderItem={({ item: row }) => {
+            if (row.type === "header") {
+              return (
+                <Text
+                  style={{
+                    fontSize: typography.heading,
+                    fontWeight: "700",
+                    color: HillsTheme.textPrimary,
+                    marginTop: scaleSize(12),
+                    marginBottom: scaleSize(18),
+                  }}
+                >
+                  {row.title}
+                </Text>
+              );
+            }
+            return (
+              <TVFocusGuideView
+                style={{
+                  flexDirection: "row",
+                  gap: cardGap,
+                  marginBottom: cardGap,
+                  overflow: "visible",
+                }}
+              >
+                {row.items.map((entry) => (
+                  <TVWatchlistCard
+                    key={entry.data.id}
+                    watchlist={entry.data}
+                    isOwner={entry.isOwner}
+                    cardWidth={cardWidth}
+                    onPress={() => handleWatchlistPress(entry.data.id)}
+                  />
+                ))}
+              </TVFocusGuideView>
+            );
+          }}
+        />
+      </View>
+    );
   }
 
   return (

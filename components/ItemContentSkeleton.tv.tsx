@@ -1,5 +1,6 @@
 import React from "react";
 import { useWindowDimensions, View } from "react-native";
+import { HillsTheme } from "@/constants/Colors";
 import {
   TV_DETAIL_OVERVIEW_MAX_WIDTH_RATIO,
   TV_DETAIL_POSTER_WIDTH_RATIO,
@@ -15,8 +16,9 @@ export const ItemContentSkeletonTV: React.FC = () => {
     <View
       style={{
         flex: 1,
+        backgroundColor: HillsTheme.background,
         flexDirection: "row",
-        paddingTop: insets.top + scaleSize(140),
+        paddingTop: insets.top + scaleSize(64),
         paddingHorizontal: insets.left + scaleSize(80),
       }}
     >

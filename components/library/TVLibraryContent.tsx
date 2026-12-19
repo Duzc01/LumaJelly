@@ -33,6 +33,7 @@ import { TVFocusablePoster } from "@/components/tv";
 import { packTVRows } from "@/components/tv/packTVRows";
 import { TVGridRetry } from "@/components/tv/TVGridRetry";
 import { TVPosterCard } from "@/components/tv/TVPosterCard";
+import { HillsTheme } from "@/constants/Colors";
 import { useScaledTVPosterSizes } from "@/constants/TVPosterSizes";
 import { getTVDetailContentTop } from "@/constants/TVSizes";
 import { useScaledTVTypography } from "@/constants/TVTypography";
@@ -730,7 +731,10 @@ export function TVLibraryContent({
 
   if (!ready)
     return (
-      <View className='w-full h-full flex items-center justify-center'>
+      <View
+        className='w-full h-full flex items-center justify-center'
+        style={{ backgroundColor: HillsTheme.background }}
+      >
         <Loader />
       </View>
     );
@@ -760,7 +764,7 @@ export function TVLibraryContent({
     <TVFocusGuideView
       trapFocusLeft
       trapFocusRight
-      style={{ flex: 1, width: "100%" }}
+      style={{ flex: 1, width: "100%", backgroundColor: HillsTheme.background }}
     >
       <FlatList
         ref={listRef}
@@ -797,7 +801,12 @@ export function TVLibraryContent({
                 paddingTop: 100,
               }}
             >
-              <Text style={{ fontSize: typography.body, color: "#737373" }}>
+              <Text
+                style={{
+                  fontSize: typography.body,
+                  color: HillsTheme.textSecondary,
+                }}
+              >
                 {t("library.no_results")}
               </Text>
             </View>

@@ -38,6 +38,7 @@ import {
 } from "@/components/tv";
 import { TVAppUpdateOption } from "@/components/tv/settings/TVAppUpdateOption";
 import { TVSecretTitleTrigger } from "@/components/tv/TVSecretTitleTrigger";
+import { HillsTheme } from "@/constants/Colors";
 import { PERMISSION_ASKED_KEY } from "@/constants/Notifications";
 import {
   SAVED_SUBTITLES_CACHE_DIR,
@@ -1002,14 +1003,14 @@ export default function SettingsTV() {
   ];
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#000000" }}>
+    <View style={{ flex: 1, backgroundColor: HillsTheme.background }}>
       <TVBelowTabBar>
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={{
             paddingTop: contentTop,
             paddingBottom: insets.bottom + 60,
-            paddingHorizontal: insets.left + 80,
+            paddingHorizontal: insets.left + 120,
           }}
           showsVerticalScrollIndicator={false}
         >
@@ -1032,7 +1033,7 @@ export default function SettingsTV() {
               <Text
                 style={{
                   fontSize: typography.callout,
-                  color: "#A78BFA",
+                  color: HillsTheme.textSecondary,
                   marginBottom: 8,
                 }}
               >

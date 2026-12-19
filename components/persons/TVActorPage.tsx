@@ -26,6 +26,7 @@ import { Text } from "@/components/common/Text";
 import { getItemNavigation } from "@/components/common/TouchableItemRouter";
 import { Loader } from "@/components/Loader";
 import { TVPosterCard } from "@/components/tv/TVPosterCard";
+import { HillsTheme } from "@/constants/Colors";
 import { TV_DETAIL_OVERVIEW_MAX_WIDTH_RATIO } from "@/constants/TVDetailLayout";
 import { useScaledTVPosterSizes } from "@/constants/TVPosterSizes";
 import { useScaledTVSizes } from "@/constants/TVSizes";
@@ -306,7 +307,7 @@ export const TVActorPage: React.FC<TVActorPageProps> = ({ personId }) => {
       <View
         style={{
           flex: 1,
-          backgroundColor: "#000000",
+          backgroundColor: HillsTheme.background,
           justifyContent: "center",
           alignItems: "center",
         }}
@@ -319,7 +320,7 @@ export const TVActorPage: React.FC<TVActorPageProps> = ({ personId }) => {
   if (!item?.Id) return null;
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#000000" }}>
+    <View style={{ flex: 1, backgroundColor: HillsTheme.background }}>
       {/* Full-screen backdrop with crossfade - two alternating layers */}
       <View
         style={{
@@ -370,7 +371,11 @@ export const TVActorPage: React.FC<TVActorPageProps> = ({ personId }) => {
         </Animated.View>
         {/* Gradient overlay for readability */}
         <LinearGradient
-          colors={["rgba(0,0,0,0.3)", "rgba(0,0,0,0.7)", "rgba(0,0,0,0.95)"]}
+          colors={[
+            "rgba(16,17,20,0.35)",
+            "rgba(16,17,20,0.75)",
+            HillsTheme.background,
+          ]}
           locations={[0, 0.4, 1]}
           style={{
             position: "absolute",

@@ -18,8 +18,9 @@ import { TVFilterButton } from "@/components/tv";
 import { packTVRows } from "@/components/tv/packTVRows";
 import { TVGridRetry } from "@/components/tv/TVGridRetry";
 import { TVPosterCard } from "@/components/tv/TVPosterCard";
+import { HillsTheme } from "@/constants/Colors";
 import { useScaledTVPosterSizes } from "@/constants/TVPosterSizes";
-import { getTVContentTop, TVPadding } from "@/constants/TVSizes";
+import { getTVDetailContentTop, TVPadding } from "@/constants/TVSizes";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import useRouter from "@/hooks/useAppRouter";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
@@ -391,7 +392,7 @@ export function TVCollectionContent({
     <TVFocusGuideView
       trapFocusLeft
       trapFocusRight
-      style={{ flex: 1, width: "100%" }}
+      style={{ flex: 1, width: "100%", backgroundColor: HillsTheme.background }}
     >
       <FlatList
         data={rows}
@@ -401,7 +402,12 @@ export function TVCollectionContent({
             autoFocus={
               Platform.OS === "ios" && !hasNextPage && row.isShortFinalRow
             }
-            style={{ width: "100%", flexDirection: "row", overflow: "visible" }}
+            style={{
+              width: "100%",
+              flexDirection: "row",
+              justifyContent: "center",
+              overflow: "visible",
+            }}
           >
             {row.items.map(renderTVItem)}
           </TVFocusGuideView>
@@ -430,7 +436,7 @@ export function TVCollectionContent({
         contentInsetAdjustmentBehavior='never'
         contentContainerStyle={{
           flexGrow: 1,
-          paddingTop: getTVContentTop(insets.top),
+          paddingTop: getTVDetailContentTop(insets.top),
           paddingBottom: insets.bottom + 60,
           paddingHorizontal: TVPadding.scale,
         }}

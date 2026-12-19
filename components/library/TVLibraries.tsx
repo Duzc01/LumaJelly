@@ -9,7 +9,6 @@ import {
   getUserViewApi,
 } from "@jellyfin/sdk/lib/utils/api";
 import { useQuery } from "@tanstack/react-query";
-import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import { useAtom } from "jotai";
 import { useCallback, useMemo, useRef, useState } from "react";
@@ -19,13 +18,15 @@ import {
   Easing,
   FlatList,
   Pressable,
+  TVFocusGuideView,
   useWindowDimensions,
   View,
 } from "react-native";
 import { Image } from "@/components/common/ServerImage";
 import { Text } from "@/components/common/Text";
 import { Loader } from "@/components/Loader";
-import { getTVContentTop } from "@/constants/TVSizes";
+import { HillsTheme } from "@/constants/Colors";
+import { getTVContentTop, getTVGridLayout } from "@/constants/TVSizes";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import useRouter from "@/hooks/useAppRouter";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
@@ -36,8 +37,8 @@ import { logAndCaptureError } from "@/utils/log";
 import { scaleSize } from "@/utils/scaleSize";
 
 const HORIZONTAL_PADDING = scaleSize(80);
-const CARD_HEIGHT = scaleSize(220);
-const CARD_GAP = scaleSize(24);
+const TARGET_CARD_WIDTH = scaleSize(400);
+const CARD_GAP = scaleSize(28);
 const SCALE_PADDING = scaleSize(20);
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
@@ -63,47 +64,39 @@ interface LibraryWithPreview extends BaseItemDto {
   itemCount?: number;
 }
 
-const TVLibraryRow: React.FC<{
+const TVLibraryCard: React.FC<{
   library: LibraryWithPreview;
+  cardWidth: number;
   onPress: () => void;
-}> = ({ library, onPress }) => {
+}> = ({ library, cardWidth, onPress }) => {
   const [api] = useAtom(apiAtom);
-  const { width: windowWidth } = useWindowDimensions();
   const { t } = useTranslation();
   const typography = useScaledTVTypography();
   const [focused, setFocused] = useState(false);
   const scale = useRef(new Animated.Value(1)).current;
-  const opacity = useRef(new Animated.Value(0.7)).current;
+  const imageHeight = Math.round((cardWidth * 9) / 16);
 
-  const animateTo = (toScale: number, toOpacity: number) => {
-    Animated.parallel([
-      Animated.timing(scale, {
-        toValue: toScale,
-        duration: 200,
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: true,
-      }),
-      Animated.timing(opacity, {
-        toValue: toOpacity,
-        duration: 200,
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: true,
-      }),
-    ]).start();
+  const animateTo = (toScale: number) => {
+    Animated.timing(scale, {
+      toValue: toScale,
+      duration: 160,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: true,
+    }).start();
   };
 
   const backdropUrl = useMemo(() => {
-    // The row spans the window between its horizontal paddings.
     const box = {
-      width: windowWidth - HORIZONTAL_PADDING * 2,
-      height: CARD_HEIGHT,
+      width: cardWidth,
+      height: imageHeight,
     };
-    // Try to get backdrop from library or first preview item
+    const libraryPrimary = getItemImageUrl(api, library, "primary", box);
+    if (libraryPrimary) return libraryPrimary;
     if (library.previewItems?.[0]) {
       return getItemImageUrl(api, library.previewItems[0], "backdrop", box);
     }
     return getItemImageUrl(api, library, "backdrop", box);
-  }, [api, library, windowWidth]);
+  }, [api, library, cardWidth, imageHeight]);
 
   const iconName = icons[library.CollectionType!] || "folder";
 
@@ -127,122 +120,131 @@ const TVLibraryRow: React.FC<{
       onPress={onPress}
       onFocus={() => {
         setFocused(true);
-        animateTo(1.02, 1);
+        animateTo(1.04);
       }}
       onBlur={() => {
         setFocused(false);
-        animateTo(1, 0.7);
+        animateTo(1);
       }}
+      style={{ width: cardWidth }}
     >
       <Animated.View
         style={{
           transform: [{ scale }],
-          opacity,
-          height: CARD_HEIGHT,
-          borderRadius: scaleSize(20),
+          width: cardWidth,
+          borderRadius: scaleSize(18),
           overflow: "hidden",
-          backgroundColor: "#1a1a1a",
-          borderWidth: focused ? scaleSize(4) : 0,
-          borderColor: "#FFFFFF",
+          backgroundColor: HillsTheme.surface,
+          borderWidth: focused ? scaleSize(3) : 1,
+          borderColor: focused ? HillsTheme.accentSolid : HillsTheme.border,
           shadowColor: "#FFFFFF",
           shadowOffset: { width: 0, height: 0 },
-          shadowOpacity: focused ? 0.3 : 0,
-          shadowRadius: focused ? scaleSize(30) : 0,
+          shadowOpacity: focused ? 0.45 : 0,
+          shadowRadius: focused ? scaleSize(20) : 0,
         }}
       >
-        {/* Background Image */}
-        {backdropUrl && (
-          <Image
-            source={{ uri: backdropUrl }}
-            style={{
-              position: "absolute",
-              width: "100%",
-              height: "100%",
-            }}
-            contentFit='cover'
-            cachePolicy='memory-disk'
-          />
-        )}
-
-        {/* Gradient Overlay */}
-        <LinearGradient
-          colors={["rgba(0,0,0,0.3)", "rgba(0,0,0,0.8)"]}
-          style={{
-            position: "absolute",
-            width: "100%",
-            height: "100%",
-          }}
-        />
-
-        {/* Content */}
         <View
           style={{
-            flex: 1,
-            flexDirection: "row",
-            alignItems: "center",
-            paddingHorizontal: scaleSize(40),
+            width: "100%",
+            height: imageHeight,
+            backgroundColor: HillsTheme.surfaceElevated,
+            overflow: "hidden",
           }}
         >
-          {/* Icon Container */}
-          <BlurView
-            intensity={60}
-            tint='dark'
+          {backdropUrl ? (
+            <Image
+              source={{ uri: backdropUrl }}
+              style={{ width: "100%", height: "100%" }}
+              contentFit='cover'
+              cachePolicy='memory-disk'
+            />
+          ) : (
+            <View
+              style={{
+                flex: 1,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Ionicons
+                name={iconName}
+                size={scaleSize(48)}
+                color={HillsTheme.textSecondary}
+              />
+            </View>
+          )}
+          <LinearGradient
+            colors={["transparent", "rgba(16,17,20,0.68)"]}
             style={{
-              width: scaleSize(80),
-              height: scaleSize(80),
-              borderRadius: scaleSize(20),
+              position: "absolute",
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: "45%",
+            }}
+          />
+          <View
+            style={{
+              position: "absolute",
+              top: scaleSize(14),
+              left: scaleSize(14),
+              width: scaleSize(44),
+              height: scaleSize(44),
+              borderRadius: scaleSize(12),
+              backgroundColor: HillsTheme.badgeBg,
+              borderWidth: 1,
+              borderColor: HillsTheme.border,
               justifyContent: "center",
               alignItems: "center",
-              overflow: "hidden",
-              backgroundColor: "rgba(255,255,255,0.1)",
             }}
           >
-            <Ionicons name={iconName} size={scaleSize(40)} color='#FFFFFF' />
-          </BlurView>
+            <Ionicons
+              name={iconName}
+              size={scaleSize(22)}
+              color={HillsTheme.textPrimary}
+            />
+          </View>
+        </View>
 
-          {/* Text Content */}
-          <View style={{ marginLeft: scaleSize(24), flex: 1 }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            paddingHorizontal: scaleSize(20),
+            paddingVertical: scaleSize(16),
+            gap: scaleSize(12),
+          }}
+        >
+          <View style={{ flex: 1 }}>
             <Text
               numberOfLines={1}
               style={{
-                fontSize: typography.heading,
+                fontSize: typography.title,
                 fontWeight: "700",
-                color: "#FFFFFF",
-                textShadowColor: "rgba(0,0,0,0.8)",
-                textShadowOffset: { width: 0, height: 2 },
-                textShadowRadius: 4,
+                color: HillsTheme.textPrimary,
               }}
             >
               {library.Name}
             </Text>
             {library.itemCount !== undefined && (
               <Text
+                numberOfLines={1}
                 style={{
-                  fontSize: typography.body,
-                  color: "rgba(255,255,255,0.7)",
+                  fontSize: typography.callout,
+                  color: HillsTheme.textSecondary,
                   marginTop: scaleSize(4),
-                  textShadowColor: "rgba(0,0,0,0.8)",
-                  textShadowOffset: { width: 0, height: 1 },
-                  textShadowRadius: 2,
                 }}
               >
                 {library.itemCount} {itemTypeName}
               </Text>
             )}
           </View>
-
-          {/* Arrow Indicator */}
-          <Animated.View
-            style={{
-              opacity: focused ? 1 : 0.5,
-            }}
-          >
-            <Ionicons
-              name='chevron-forward'
-              size={scaleSize(32)}
-              color='#FFFFFF'
-            />
-          </Animated.View>
+          <Ionicons
+            name='chevron-forward'
+            size={scaleSize(22)}
+            color={focused ? HillsTheme.textPrimary : HillsTheme.textMuted}
+          />
         </View>
       </Animated.View>
     </Pressable>
@@ -254,6 +256,7 @@ export const TVLibraries: React.FC = () => {
   const [user] = useAtom(userAtom);
   const { settings } = useSettings();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
   const router = useRouter();
   const { t } = useTranslation();
   const typography = useScaledTVTypography();
@@ -371,23 +374,57 @@ export const TVLibraries: React.FC = () => {
     [router],
   );
 
-  const renderItem = useCallback(
-    ({ item }: { item: LibraryWithPreview }) => (
-      <View style={{ marginBottom: CARD_GAP, paddingHorizontal: scaleSize(8) }}>
-        <TVLibraryRow library={item} onPress={() => handleLibraryPress(item)} />
-      </View>
-    ),
-    [handleLibraryPress],
-  );
-
   const isLoading = viewsLoading || dataLoading;
   const displayLibraries = librariesWithData || libraries;
+  const horizontalPadding = insets.left + HORIZONTAL_PADDING;
+  const { columns, cardWidth } = useMemo(
+    () =>
+      getTVGridLayout(
+        windowWidth - horizontalPadding * 2,
+        TARGET_CARD_WIDTH,
+        CARD_GAP,
+        2,
+        4,
+      ),
+    [windowWidth, horizontalPadding],
+  );
+  const rows = useMemo(() => {
+    const grouped: LibraryWithPreview[][] = [];
+    for (let index = 0; index < displayLibraries.length; index += columns) {
+      grouped.push(displayLibraries.slice(index, index + columns));
+    }
+    return grouped;
+  }, [displayLibraries, columns]);
+
+  const renderRow = useCallback(
+    ({ item: row }: { item: LibraryWithPreview[] }) => (
+      <TVFocusGuideView
+        style={{
+          flexDirection: "row",
+          gap: CARD_GAP,
+          marginBottom: CARD_GAP,
+          overflow: "visible",
+        }}
+      >
+        {row.map((library) => (
+          <TVLibraryCard
+            key={library.Id || library.Name}
+            library={library}
+            cardWidth={cardWidth}
+            onPress={() => handleLibraryPress(library)}
+          />
+        ))}
+      </TVFocusGuideView>
+    ),
+    [cardWidth, handleLibraryPress],
+  );
 
   if (isLoading && libraries.length === 0) {
     return (
       <View
         style={{
           flex: 1,
+          backgroundColor: HillsTheme.background,
           justifyContent: "center",
           alignItems: "center",
         }}
@@ -402,11 +439,14 @@ export const TVLibraries: React.FC = () => {
       <View
         style={{
           flex: 1,
+          backgroundColor: HillsTheme.background,
           justifyContent: "center",
           alignItems: "center",
         }}
       >
-        <Text style={{ fontSize: typography.body, color: "#737373" }}>
+        <Text
+          style={{ fontSize: typography.body, color: HillsTheme.textSecondary }}
+        >
           {t("library.no_libraries_found")}
         </Text>
       </View>
@@ -417,19 +457,21 @@ export const TVLibraries: React.FC = () => {
     <View
       style={{
         flex: 1,
+        backgroundColor: HillsTheme.background,
         paddingTop: getTVContentTop(insets.top, scaleSize(80)),
         paddingBottom: insets.bottom + scaleSize(40),
       }}
     >
       <FlatList
-        data={displayLibraries}
-        keyExtractor={(item) => item.Id || ""}
-        renderItem={renderItem}
+        data={rows}
+        keyExtractor={(row) => row.map((item) => item.Id || "").join("-")}
+        renderItem={renderRow}
         showsVerticalScrollIndicator={false}
         removeClippedSubviews={false}
+        style={{ overflow: "visible" }}
         contentContainerStyle={{
           paddingBottom: scaleSize(40),
-          paddingHorizontal: insets.left + HORIZONTAL_PADDING,
+          paddingHorizontal: horizontalPadding,
           paddingVertical: SCALE_PADDING,
         }}
       />

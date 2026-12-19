@@ -85,7 +85,7 @@ describe("TVStudioPage", () => {
     },
   );
 
-  test("keeps the existing Android TV spacing", async () => {
+  test("uses detail content top spacing on Android TV", async () => {
     stubReactNative({ OS: "android", isTV: true });
     mockTopInset = 17;
 
@@ -95,7 +95,7 @@ describe("TVStudioPage", () => {
 
     expect(
       screen.getByTestId("studio-grid").props.contentContainerStyle,
-    ).toMatchObject({ paddingTop: 117 });
+    ).toMatchObject({ paddingTop: 17 + scaleSize(TVPadding.vertical) });
   });
 
   // The next page is asked for on scroll, and a grid no taller than the

@@ -1,7 +1,7 @@
-import { BlurView } from "expo-blur";
 import React from "react";
 import { Animated, Pressable, View, type ViewInstance } from "react-native";
 import { Text } from "@/components/common/Text";
+import { HillsTheme } from "@/constants/Colors";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import { scaleSize } from "@/utils/scaleSize";
 import { useTVFocusAnimation } from "./hooks/useTVFocusAnimation";
@@ -34,18 +34,16 @@ export const TVOptionButton = React.forwardRef<
         {focused ? (
           <View
             style={{
-              backgroundColor: "#fff",
-              borderRadius: scaleSize(8),
-              borderWidth: 0,
+              backgroundColor: HillsTheme.accentSolid,
+              borderRadius: scaleSize(12),
+              borderWidth: 1,
+              borderColor: HillsTheme.accentSolid,
               paddingVertical: scaleSize(10),
               paddingHorizontal: scaleSize(16),
               flexDirection: "row",
               alignItems: "center",
               gap: scaleSize(8),
               maxWidth,
-              // tvOS-only centered glow — on Android, elevation draws an
-              // offset shadow outside the pill, so the focus signal there
-              // is the white fill itself plus the scale animation.
               shadowColor: "#fff",
               shadowOffset: { width: 0, height: 0 },
               shadowOpacity: 0.5,
@@ -55,7 +53,7 @@ export const TVOptionButton = React.forwardRef<
             <Text
               style={{
                 fontSize: typography.callout,
-                color: "#444",
+                color: "#4B5563",
                 flexShrink: 0,
               }}
             >
@@ -64,8 +62,8 @@ export const TVOptionButton = React.forwardRef<
             <Text
               style={{
                 fontSize: typography.callout,
-                color: "#000",
-                fontWeight: "500",
+                color: HillsTheme.accentForeground,
+                fontWeight: "600",
                 flexShrink: 1,
               }}
               numberOfLines={1}
@@ -74,47 +72,41 @@ export const TVOptionButton = React.forwardRef<
             </Text>
           </View>
         ) : (
-          <BlurView
-            intensity={10}
-            tint='light'
+          <View
             style={{
-              borderRadius: scaleSize(8),
-              overflow: "hidden",
+              backgroundColor: HillsTheme.surface,
+              borderRadius: scaleSize(12),
+              borderWidth: 1,
+              borderColor: HillsTheme.border,
+              paddingVertical: scaleSize(10),
+              paddingHorizontal: scaleSize(16),
+              flexDirection: "row",
+              alignItems: "center",
+              gap: scaleSize(8),
               maxWidth,
             }}
           >
-            <View
+            <Text
               style={{
-                backgroundColor: "rgba(0,0,0,0.3)",
-                paddingVertical: scaleSize(10),
-                paddingHorizontal: scaleSize(16),
-                flexDirection: "row",
-                alignItems: "center",
-                gap: scaleSize(8),
+                fontSize: typography.callout,
+                color: HillsTheme.textSecondary,
+                flexShrink: 0,
               }}
             >
-              <Text
-                style={{
-                  fontSize: typography.callout,
-                  color: "#bbb",
-                  flexShrink: 0,
-                }}
-              >
-                {label}
-              </Text>
-              <Text
-                style={{
-                  fontSize: typography.callout,
-                  color: "#E5E7EB",
-                  fontWeight: "500",
-                  flexShrink: 1,
-                }}
-                numberOfLines={1}
-              >
-                {value}
-              </Text>
-            </View>
-          </BlurView>
+              {label}
+            </Text>
+            <Text
+              style={{
+                fontSize: typography.callout,
+                color: HillsTheme.textPrimary,
+                fontWeight: "600",
+                flexShrink: 1,
+              }}
+              numberOfLines={1}
+            >
+              {value}
+            </Text>
+          </View>
         )}
       </Animated.View>
     </Pressable>

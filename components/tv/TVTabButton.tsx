@@ -1,6 +1,7 @@
 import React from "react";
 import { Animated, Pressable } from "react-native";
 import { Text } from "@/components/common/Text";
+import { HillsTheme } from "@/constants/Colors";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import { scaleSize } from "@/utils/scaleSize";
 import { useTVFocusAnimation } from "./hooks/useTVFocusAnimation";
@@ -44,22 +45,30 @@ export const TVTabButton: React.FC<TVTabButtonProps> = ({
           animatedStyle,
           {
             backgroundColor: focused
-              ? "#fff"
+              ? HillsTheme.accentSolid
               : active
-                ? "rgba(255,255,255,0.2)"
+                ? HillsTheme.accentSoft
                 : "transparent",
-            borderBottomColor: active ? "#fff" : "transparent",
-            borderBottomWidth: scaleSize(2),
+            borderColor: focused
+              ? HillsTheme.accentSolid
+              : active
+                ? HillsTheme.accentBorder
+                : "transparent",
+            borderWidth: 1,
             paddingHorizontal: scaleSize(20),
-            paddingVertical: scaleSize(12),
-            borderRadius: scaleSize(8),
+            paddingVertical: scaleSize(10),
+            borderRadius: scaleSize(999),
           },
         ]}
       >
         <Text
           style={{
             fontSize: typography.callout,
-            color: focused ? "#000" : "#fff",
+            color: focused
+              ? HillsTheme.accentForeground
+              : active
+                ? HillsTheme.textPrimary
+                : HillsTheme.textSecondary,
             fontWeight: focused || active ? "600" : "400",
           }}
         >

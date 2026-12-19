@@ -5,6 +5,7 @@ import { Animated, Pressable, StyleSheet, View } from "react-native";
 import { Image } from "@/components/common/ServerImage";
 import { Text } from "@/components/common/Text";
 import { useTVFocusAnimation } from "@/components/tv/hooks/useTVFocusAnimation";
+import { HillsTheme } from "@/constants/Colors";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import { getItemImageUrl } from "@/utils/jellyfin/image/getItemImageUrl";
 
@@ -54,8 +55,10 @@ export const TVChannelCard: React.FC<TVChannelCardProps> = ({
         style={[
           styles.container,
           {
-            backgroundColor: focused ? "#FFFFFF" : "rgba(255, 255, 255, 0.08)",
-            borderColor: focused ? "#FFFFFF" : "rgba(255, 255, 255, 0.1)",
+            backgroundColor: focused
+              ? HillsTheme.accentSolid
+              : HillsTheme.surface,
+            borderColor: focused ? HillsTheme.accentSolid : HillsTheme.border,
           },
           animatedStyle,
           focused && styles.focusedShadow,

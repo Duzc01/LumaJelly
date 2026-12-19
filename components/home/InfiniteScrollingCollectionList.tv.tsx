@@ -19,6 +19,7 @@ import { Text } from "@/components/common/Text";
 import { getItemNavigation } from "@/components/common/TouchableItemRouter";
 import { TVFocusablePoster } from "@/components/tv/TVFocusablePoster";
 import { TVPosterCard } from "@/components/tv/TVPosterCard";
+import { HillsTheme } from "@/constants/Colors";
 import { useScaledTVPosterSizes } from "@/constants/TVPosterSizes";
 import { useScaledTVSizes } from "@/constants/TVSizes";
 import { useScaledTVTypography } from "@/constants/TVTypography";
@@ -86,12 +87,12 @@ const TVSeeAllCard: React.FC<{
           style={{
             width,
             aspectRatio,
-            borderRadius: scaleSize(24),
-            backgroundColor: "rgba(255, 255, 255, 0.08)",
+            borderRadius: scaleSize(18),
+            backgroundColor: HillsTheme.surface,
             justifyContent: "center",
             alignItems: "center",
             borderWidth: 1,
-            borderColor: "rgba(255, 255, 255, 0.15)",
+            borderColor: HillsTheme.border,
           }}
         >
           <Ionicons

@@ -8,6 +8,7 @@ import { Alert, View } from "react-native";
 import { useMMKVString } from "react-native-mmkv";
 import { toast } from "sonner-native";
 import { Text } from "@/components/common/Text";
+import { HillsTheme } from "@/constants/Colors";
 import { QUICK_CONNECT_REQUEST_TIMEOUT_MS } from "@/constants/QuickConnect";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import { useTVMenuKeyInterception } from "@/hooks/useTVBackPress";
@@ -711,7 +712,7 @@ export const TVLogin: React.FC = () => {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#000000" }}>
+    <View style={{ flex: 1, backgroundColor: HillsTheme.background }}>
       <View style={{ flex: 1 }}>{renderScreen()}</View>
 
       {/* Save Account Modal */}

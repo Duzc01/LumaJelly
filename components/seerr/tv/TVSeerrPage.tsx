@@ -32,6 +32,7 @@ import { SeerrRequestIcon } from "@/components/seerr/SeerrRequestIcon";
 import { TVSeerrSeasons } from "@/components/seerr/tv/TVSeerrSeasons";
 import { TVButton } from "@/components/tv";
 import { useTVFocusAnimation } from "@/components/tv/hooks/useTVFocusAnimation";
+import { HillsTheme } from "@/constants/Colors";
 import { SEERR_BACKDROP_SIZE } from "@/constants/Seerr";
 import {
   TV_DETAIL_HEADER_MIN_HEIGHT_RATIO,
@@ -495,11 +496,11 @@ export const TVSeerrPage: React.FC = () => {
             transition={BACKGROUND_IMAGE_TRANSITION}
           />
         ) : (
-          <View style={{ flex: 1, backgroundColor: "#1a1a1a" }} />
+          <View style={{ flex: 1, backgroundColor: HillsTheme.background }} />
         )}
         {/* Bottom gradient */}
         <LinearGradient
-          colors={["transparent", "rgba(0,0,0,0.7)", "rgba(0,0,0,0.95)"]}
+          colors={["transparent", "rgba(16,17,20,0.72)", HillsTheme.background]}
           locations={[0, 0.5, 1]}
           style={{
             position: "absolute",
@@ -511,7 +512,7 @@ export const TVSeerrPage: React.FC = () => {
         />
         {/* Left gradient */}
         <LinearGradient
-          colors={["rgba(0,0,0,0.8)", "transparent"]}
+          colors={["rgba(16,17,20,0.88)", "transparent"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 0.6, y: 0 }}
           style={{
@@ -551,8 +552,11 @@ export const TVSeerrPage: React.FC = () => {
             <View
               style={{
                 aspectRatio: 2 / 3,
-                borderRadius: 16,
+                borderRadius: 18,
                 overflow: "hidden",
+                borderWidth: 1,
+                borderColor: HillsTheme.border,
+                backgroundColor: HillsTheme.surface,
                 shadowColor: "#000",
                 shadowOffset: { width: 0, height: 10 },
                 shadowOpacity: 0.5,

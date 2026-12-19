@@ -5,6 +5,7 @@ import { ScrollView, View } from "react-native";
 import { Image } from "@/components/common/ServerImage";
 import { Text } from "@/components/common/Text";
 import { TVSeerrPosterCard } from "@/components/tv/TVSeerrPosterCard";
+import { HillsTheme } from "@/constants/Colors";
 import {
   SEERR_TV_BIOGRAPHY_LINES,
   SEERR_TV_PERSON_PHOTO,
@@ -48,6 +49,7 @@ export const TVSeerrPersonPage: React.FC<{ personId: string }> = ({
 
   return (
     <ScrollView
+      style={{ flex: 1, backgroundColor: HillsTheme.background }}
       contentContainerStyle={{
         paddingTop: getTVDetailContentTop(insets.top),
         paddingBottom: insets.bottom + 60,

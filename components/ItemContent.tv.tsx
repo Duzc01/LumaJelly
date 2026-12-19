@@ -6,7 +6,6 @@ import type {
 } from "@jellyfin/sdk/lib/generated-client/models";
 import { getLibraryApi, getShowApi } from "@jellyfin/sdk/lib/utils/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BlurView } from "expo-blur";
 import { useAtom } from "jotai";
 import React, {
   useCallback,
@@ -50,6 +49,7 @@ import {
 } from "@/components/tv";
 import { useTVCast } from "@/components/tv/useTVCast";
 import type { Track } from "@/components/video-player/controls/types";
+import { HillsTheme } from "@/constants/Colors";
 import { LOGO_HEIGHT } from "@/constants/Images";
 import {
   TV_DETAIL_EPISODE_WIDTH_RATIO,
@@ -701,7 +701,7 @@ export const ItemContentTV: React.FC<ItemContentTVProps> = React.memo(
       <View
         style={{
           flex: 1,
-          backgroundColor: "#000000",
+          backgroundColor: HillsTheme.background,
         }}
       >
         {/* Full-screen backdrop */}
@@ -711,7 +711,7 @@ export const ItemContentTV: React.FC<ItemContentTVProps> = React.memo(
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={{
-            paddingTop: insets.top + scaleSize(140),
+            paddingTop: insets.top + scaleSize(64),
             paddingBottom: insets.bottom + scaleSize(60),
             paddingHorizontal: insets.left + scaleSize(80),
           }}
@@ -794,34 +794,29 @@ export const ItemContentTV: React.FC<ItemContentTVProps> = React.memo(
 
               {/* Overview */}
               {item.Overview && (
-                <BlurView
-                  intensity={10}
-                  tint='light'
+                <View
                   style={{
-                    borderRadius: scaleSize(8),
-                    overflow: "hidden",
+                    borderRadius: scaleSize(14),
+                    backgroundColor: "rgba(24, 24, 30, 0.78)",
+                    borderWidth: 1,
+                    borderColor: HillsTheme.border,
                     maxWidth: windowWidth * TV_DETAIL_OVERVIEW_MAX_WIDTH_RATIO,
                     marginBottom: scaleSize(24),
+                    paddingHorizontal: scaleSize(20),
+                    paddingVertical: scaleSize(16),
                   }}
                 >
-                  <View
+                  <Text
                     style={{
-                      padding: scaleSize(16),
-                      backgroundColor: "rgba(0,0,0,0.3)",
+                      fontSize: typography.body,
+                      color: HillsTheme.textPrimary,
+                      lineHeight: scaleSize(34),
                     }}
+                    numberOfLines={4}
                   >
-                    <Text
-                      style={{
-                        fontSize: typography.body,
-                        color: "#E5E7EB",
-                        lineHeight: scaleSize(32),
-                      }}
-                      numberOfLines={4}
-                    >
-                      {item.Overview}
-                    </Text>
-                  </View>
-                </BlurView>
+                    {item.Overview}
+                  </Text>
+                </View>
               )}
 
               {/* A Season, a Book or a folder can land on this page but has
@@ -1007,8 +1002,11 @@ export const ItemContentTV: React.FC<ItemContentTVProps> = React.memo(
               <View
                 style={{
                   aspectRatio: item.Type === "Episode" ? 16 / 9 : 2 / 3,
-                  borderRadius: scaleSize(16),
+                  borderRadius: scaleSize(18),
                   overflow: "hidden",
+                  borderWidth: 1,
+                  borderColor: HillsTheme.border,
+                  backgroundColor: HillsTheme.surface,
                   shadowColor: "#000",
                   shadowOffset: { width: 0, height: 10 },
                   shadowOpacity: 0.5,

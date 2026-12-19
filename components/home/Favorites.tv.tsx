@@ -8,7 +8,7 @@ import heart from "@/assets/icons/heart.fill.png";
 import { Image } from "@/components/common/ServerImage";
 import { Text } from "@/components/common/Text";
 import { InfiniteScrollingCollectionList } from "@/components/home/InfiniteScrollingCollectionList.tv";
-import { Colors } from "@/constants/Colors";
+import { Colors, HillsTheme } from "@/constants/Colors";
 import { getTVContentTop } from "@/constants/TVSizes";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
@@ -149,36 +149,48 @@ export const Favorites = () => {
           paddingHorizontal: CONTENT_PADDING,
         }}
       >
-        <Image
+        <View
           style={{
-            width: 64,
-            height: 64,
-            marginBottom: 16,
-            tintColor: Colors.primary,
-          }}
-          contentFit='contain'
-          source={heart}
-        />
-        <Text
-          style={{
-            fontSize: typography.heading,
-            fontWeight: "bold",
-            marginBottom: 8,
-            color: "#FFFFFF",
+            alignItems: "center",
+            backgroundColor: HillsTheme.surface,
+            borderWidth: 1,
+            borderColor: HillsTheme.border,
+            borderRadius: 20,
+            paddingHorizontal: 48,
+            paddingVertical: 40,
+            maxWidth: 640,
           }}
         >
-          {t("favorites.noDataTitle")}
-        </Text>
-        <Text
-          style={{
-            textAlign: "center",
-            opacity: 0.7,
-            fontSize: typography.body,
-            color: "#FFFFFF",
-          }}
-        >
-          {t("favorites.noData")}
-        </Text>
+          <Image
+            style={{
+              width: 64,
+              height: 64,
+              marginBottom: 16,
+              tintColor: Colors.primary,
+            }}
+            contentFit='contain'
+            source={heart}
+          />
+          <Text
+            style={{
+              fontSize: typography.heading,
+              fontWeight: "bold",
+              marginBottom: 8,
+              color: HillsTheme.textPrimary,
+            }}
+          >
+            {t("favorites.noDataTitle")}
+          </Text>
+          <Text
+            style={{
+              textAlign: "center",
+              fontSize: typography.body,
+              color: HillsTheme.textSecondary,
+            }}
+          >
+            {t("favorites.noData")}
+          </Text>
+        </View>
       </View>
     );
   };
@@ -188,6 +200,7 @@ export const Favorites = () => {
 
   return (
     <ScrollView
+      style={{ flex: 1, backgroundColor: HillsTheme.background }}
       contentInsetAdjustmentBehavior={isAppleTV ? "automatic" : undefined}
       nestedScrollEnabled
       showsVerticalScrollIndicator={false}

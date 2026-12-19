@@ -15,7 +15,7 @@ import { ProgressBar } from "@/components/common/ProgressBar";
 import { Image } from "@/components/common/ServerImage";
 import { Text } from "@/components/common/Text";
 import { WatchedIndicator } from "@/components/WatchedIndicator";
-import { Colors } from "@/constants/Colors";
+import { Colors, HillsTheme } from "@/constants/Colors";
 import { useScaledTVPosterSizes } from "@/constants/TVPosterSizes";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import { apiAtom } from "@/providers/JellyfinProvider";
@@ -160,7 +160,7 @@ const TVPosterCardContentComponent: React.FC<
   resolvedWidth,
   resolvedCalloutFontSize,
   style,
-  glowColor = "white",
+  glowColor: _glowColor = "white",
   scaleAmount = 1.05,
   imageUrlGetter,
   preferEpisodeImage = false,
@@ -236,7 +236,7 @@ const TVPosterCardContentComponent: React.FC<
     onBlurProp?.(item);
   }, [animateTo, onBlurProp, item]);
 
-  const shadowColor = glowColor === "white" ? "#ffffff" : "#a855f7";
+  const shadowColor = "#ffffff";
 
   // Text rendering helpers
   const renderSubtitle = () => {
@@ -494,10 +494,10 @@ const TVPosterCardContentComponent: React.FC<
           style={{
             width,
             aspectRatio,
-            borderRadius: scaleSize(24),
-            backgroundColor: "#1a1a1a",
-            borderWidth: scaleSize(2),
-            borderColor: focused ? "#FFFFFF" : "transparent",
+            borderRadius: scaleSize(18),
+            backgroundColor: HillsTheme.surface,
+            borderWidth: scaleSize(3),
+            borderColor: focused ? "#FFFFFF" : HillsTheme.borderSubtle,
           }}
         >
           {overlay}
@@ -514,11 +514,11 @@ const TVPosterCardContentComponent: React.FC<
           position: "relative",
           width,
           aspectRatio,
-          borderRadius: scaleSize(24),
+          borderRadius: scaleSize(18),
           overflow: "hidden",
-          backgroundColor: "#1a1a1a",
-          borderWidth: scaleSize(2),
-          borderColor: focused ? "#FFFFFF" : "transparent",
+          backgroundColor: HillsTheme.surface,
+          borderWidth: scaleSize(3),
+          borderColor: focused ? "#FFFFFF" : HillsTheme.borderSubtle,
         }}
       >
         <TVPosterArtwork
@@ -550,9 +550,9 @@ const TVPosterCardContentComponent: React.FC<
           numberOfLines={displayShowName ? 1 : 2}
           style={{
             fontSize: resolvedCalloutFontSize,
-            color: "#FFFFFF",
-            marginTop: scaleSize(4),
-            fontWeight: "500",
+            color: HillsTheme.textPrimary,
+            marginTop: scaleSize(8),
+            fontWeight: "600",
           }}
         >
           {title}
@@ -567,9 +567,9 @@ const TVPosterCardContentComponent: React.FC<
           numberOfLines={titleLines}
           style={{
             fontSize: resolvedCalloutFontSize,
-            color: "#FFFFFF",
-            marginTop: scaleSize(4),
-            fontWeight: "500",
+            color: HillsTheme.textPrimary,
+            marginTop: scaleSize(8),
+            fontWeight: "600",
           }}
         >
           {item.SeriesName}
@@ -599,9 +599,9 @@ const TVPosterCardContentComponent: React.FC<
         numberOfLines={titleLines}
         style={{
           fontSize: resolvedCalloutFontSize,
-          color: "#FFFFFF",
-          marginTop: scaleSize(4),
-          fontWeight: "500",
+          color: HillsTheme.textPrimary,
+          marginTop: scaleSize(8),
+          fontWeight: "600",
         }}
       >
         {item.Name}

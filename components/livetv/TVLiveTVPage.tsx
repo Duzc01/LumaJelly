@@ -9,7 +9,8 @@ import { TVChannelsGrid } from "@/components/livetv/TVChannelsGrid";
 import { TVLiveTVGuide } from "@/components/livetv/TVLiveTVGuide";
 import { TVLiveTVPlaceholder } from "@/components/livetv/TVLiveTVPlaceholder";
 import { TVTabButton } from "@/components/tv/TVTabButton";
-import { getTVContentTop } from "@/constants/TVSizes";
+import { HillsTheme } from "@/constants/Colors";
+import { getTVDetailContentTop } from "@/constants/TVSizes";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
@@ -217,11 +218,11 @@ export const TVLiveTVPage: React.FC = () => {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#000000" }}>
+    <View style={{ flex: 1, backgroundColor: HillsTheme.background }}>
       {/* Header with Title and Tabs */}
       <View
         style={{
-          paddingTop: getTVContentTop(insets.top),
+          paddingTop: getTVDetailContentTop(insets.top),
           paddingHorizontal: insets.left + HORIZONTAL_PADDING,
           paddingBottom: 24,
         }}
@@ -231,8 +232,8 @@ export const TVLiveTVPage: React.FC = () => {
           style={{
             fontSize: typography.display,
             fontWeight: "bold",
-            color: "#FFFFFF",
-            marginBottom: 24,
+            color: HillsTheme.textPrimary,
+            marginBottom: 20,
           }}
         >
           {t("live_tv.title")}
@@ -242,6 +243,13 @@ export const TVLiveTVPage: React.FC = () => {
         <View
           style={{
             flexDirection: "row",
+            alignSelf: "flex-start",
+            alignItems: "center",
+            backgroundColor: HillsTheme.surface,
+            borderWidth: 1,
+            borderColor: HillsTheme.border,
+            borderRadius: 999,
+            padding: 4,
             gap: 8,
           }}
         >

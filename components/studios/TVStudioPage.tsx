@@ -5,8 +5,9 @@ import { Text } from "@/components/common/Text";
 import { getItemNavigation } from "@/components/common/TouchableItemRouter";
 import { Loader } from "@/components/Loader";
 import { TVPosterCard } from "@/components/tv/TVPosterCard";
+import { HillsTheme } from "@/constants/Colors";
 import {
-  getTVContentTop,
+  getTVDetailContentTop,
   TV_GRID_LOAD_MORE_DISTANCE,
   useScaledTVSizes,
 } from "@/constants/TVSizes";
@@ -49,10 +50,11 @@ export const TVStudioPage: React.FC<{ studioId: string }> = ({ studioId }) => {
   return (
     <ScrollView
       testID='studio-grid'
+      style={{ flex: 1, backgroundColor: HillsTheme.background }}
       onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}
       onContentSizeChange={(_width, height) => setContentHeight(height)}
       contentContainerStyle={{
-        paddingTop: getTVContentTop(insets.top),
+        paddingTop: getTVDetailContentTop(insets.top),
         paddingBottom: insets.bottom + BOTTOM_PADDING,
         paddingHorizontal: sizes.padding.horizontal,
       }}
