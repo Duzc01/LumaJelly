@@ -427,8 +427,9 @@ test("fits square playlists and posters exactly across an Apple TV row", async (
   const first = await screen.findByText("Show 4");
   const last = await screen.findByText("Show 9");
   expect(screen.getByText("Show 8").parent).toBe(first.parent);
-  expect(first.parent).toHaveStyle({ justifyContent: "center", gap: 20 });
+  expect(first.parent).toHaveStyle({ justifyContent: "flex-start", gap: 20 });
   expect(last.parent).not.toBe(first.parent);
+  expect(last.parent).toHaveStyle({ justifyContent: "flex-start", gap: 20 });
   expect(last.parent?.props.autoFocus).toBe(true);
   expect(last.parent).toHaveStyle({ width: "100%" });
 });
@@ -660,6 +661,37 @@ test("renders all 7 Hills tabs on TV and supports genres and folders drill-down"
     ).toBe(true),
   );
 });
+
+test.each(["folders", "favorites", "collections"] as const)(
+  "shows only a single loader while TV %s tab is initially loading",
+  async (tab) => {
+    stubReactNative({ OS: "android", isTV: true });
+    const { api } = await renderLibrary(LIBRARY_ID, shows(2));
+    await screen.findByTestId(`tv-library-tab-${tab}`);
+
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    api.mock.onGet(/\/Items\?/).reply(async () => {
+      await pending;
+      return [200, { Items: [], TotalRecordCount: 0 }];
+    });
+
+    await fireEvent.press(screen.getByTestId(`tv-library-tab-${tab}`));
+    await waitFor(() => {
+      expect(screen.getByTestId("tv-library-empty-loader")).toBeTruthy();
+    });
+    expect(screen.queryByTestId("tv-library-footer-loader")).toBeNull();
+    expect(libraryList().props.ListFooterComponent).toBeUndefined();
+
+    await act(() => release());
+    await waitFor(() => {
+      expect(screen.queryByTestId("tv-library-empty-loader")).toBeNull();
+    });
+    expect(screen.queryByTestId("tv-library-footer-loader")).toBeNull();
+  },
+);
 
 // The TV tab bar centres its tabs and makes each one focusable, so from the end
 // of a grid narrower than it Android's focus search reaches the outermost tab

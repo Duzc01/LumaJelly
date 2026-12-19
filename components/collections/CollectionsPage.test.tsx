@@ -161,6 +161,9 @@ test("virtualizes collection rows below a scrolling filter header", async () => 
   });
   expect(list.props.contentInsetAdjustmentBehavior).toBe("never");
   expect(screen.queryByText("Movie 36")).toBeNull();
+  expect(screen.getByText("Movie 1").parent?.parent).toHaveStyle({
+    justifyContent: "flex-start",
+  });
   expect(screen.root?.props).toMatchObject({
     trapFocusLeft: true,
     trapFocusRight: true,

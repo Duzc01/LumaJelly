@@ -405,7 +405,7 @@ export function TVCollectionContent({
             style={{
               width: "100%",
               flexDirection: "row",
-              justifyContent: "center",
+              justifyContent: "flex-start",
               overflow: "visible",
             }}
           >

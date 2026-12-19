@@ -130,7 +130,7 @@ export const TVSeerrPersonPage: React.FC<{ personId: string }> = ({
         style={{
           flexDirection: "row",
           flexWrap: "wrap",
-          justifyContent: "center",
+          justifyContent: "flex-start",
           gap: scaleSize(SEERR_TV_ROW_CARD_GAP),
         }}
       >

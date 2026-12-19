@@ -875,6 +875,9 @@ export function TVLibraryContent({
   const activeIsFetching = activePagination.isFetching;
   const activeIsFetchNextPageError = activePagination.isFetchNextPageError;
   const taxonomyKind = activeTab === "tags" ? "tags" : "genres";
+  const showEmptyLoader = activeLoading && rows.length === 0;
+  const showFooterLoader =
+    !activeIsFetchNextPageError && !showEmptyLoader && activeIsFetching;
 
   return (
     <TVFocusGuideView
@@ -898,7 +901,7 @@ export function TVLibraryContent({
             style={{
               width: "100%",
               flexDirection: "row",
-              justifyContent: row.kind === "terms" ? "flex-start" : "center",
+              justifyContent: "flex-start",
               gap: TV_ITEM_GAP,
               overflow: "visible",
               opacity: isAllTab ? posterOpacity : 1,
@@ -921,18 +924,17 @@ export function TVLibraryContent({
         ListHeaderComponent={toolbar}
         ListEmptyComponent={
           activeLoading ? (
-            !isAllTab ? (
-              <View
-                style={{
-                  flex: 1,
-                  justifyContent: "center",
-                  alignItems: "center",
-                  paddingTop: 100,
-                }}
-              >
-                <Loader />
-              </View>
-            ) : undefined
+            <View
+              testID='tv-library-empty-loader'
+              style={{
+                flex: 1,
+                justifyContent: "center",
+                alignItems: "center",
+                paddingTop: 100,
+              }}
+            >
+              <Loader />
+            </View>
           ) : (
             <View
               style={{
@@ -956,8 +958,11 @@ export function TVLibraryContent({
         ListFooterComponent={
           activeIsFetchNextPageError ? (
             <TVGridRetry onRetry={retry} />
-          ) : activeIsFetching ? (
-            <Loader style={{ height: TV_BOTTOM_PADDING }} />
+          ) : showFooterLoader ? (
+            <Loader
+              testID='tv-library-footer-loader'
+              style={{ height: TV_BOTTOM_PADDING }}
+            />
           ) : undefined
         }
         removeClippedSubviews={false}
@@ -969,7 +974,7 @@ export function TVLibraryContent({
         contentContainerStyle={{
           paddingTop: getTVDetailContentTop(insets.top),
           paddingBottom:
-            insets.bottom + (activeIsFetching ? 0 : TV_BOTTOM_PADDING),
+            insets.bottom + (showFooterLoader ? 0 : TV_BOTTOM_PADDING),
           paddingHorizontal: tvHorizontalPadding,
         }}
         {...pagingEvents}

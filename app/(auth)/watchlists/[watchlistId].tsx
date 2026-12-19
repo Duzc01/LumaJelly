@@ -381,7 +381,7 @@ export default function WatchlistDetailScreen() {
             style={{
               flexDirection: "row",
               flexWrap: "wrap",
-              justifyContent: "center",
+              justifyContent: "flex-start",
               gap: TV_ITEM_GAP,
             }}
           >

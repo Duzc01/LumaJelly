@@ -97,7 +97,7 @@ export const TVStudioPage: React.FC<{ studioId: string }> = ({ studioId }) => {
           style={{
             flexDirection: "row",
             flexWrap: "wrap",
-            justifyContent: "center",
+            justifyContent: "flex-start",
             gap: sizes.gaps.item,
           }}
         >
