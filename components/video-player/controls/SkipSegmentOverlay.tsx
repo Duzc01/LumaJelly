@@ -32,10 +32,14 @@ interface Props {
   /** Id of the item being played, to scope the countdown to it. */
   itemId?: string | null;
   nextIsEpisode?: boolean;
+  nextTitle?: string;
+  nextSubtitle?: string;
+  nextImageUrl?: string;
   skipIntro: () => void;
   skipCredit: () => void;
   onNextEpisodeFinish: () => void;
   onNextEpisodePress: () => void;
+  onNextEpisodeCancel?: () => void;
   controlsVisible: boolean;
   hasChapters?: boolean;
 }
@@ -78,10 +82,14 @@ export const SkipSegmentOverlay: FC<Props> = ({
   isPlaying,
   itemId,
   nextIsEpisode,
+  nextTitle,
+  nextSubtitle,
+  nextImageUrl,
   skipIntro,
   skipCredit,
   onNextEpisodeFinish,
   onNextEpisodePress,
+  onNextEpisodeCancel,
   controlsVisible,
   hasChapters: _hasChapters,
 }) => {
@@ -145,7 +153,11 @@ export const SkipSegmentOverlay: FC<Props> = ({
       style={[styles.container, { left, right, bottom }, animatedStyle]}
       pointerEvents={visible ? "box-none" : "none"}
     >
-      <View testID='skip-segment-buttons' style={styles.skipGroup}>
+      <View
+        testID='skip-segment-buttons'
+        pointerEvents='box-none'
+        style={styles.skipGroup}
+      >
         <SkipButton
           showButton={renderSkip}
           onPress={skipIntro}
@@ -164,8 +176,12 @@ export const SkipSegmentOverlay: FC<Props> = ({
         isPlaying={isPlaying}
         itemId={itemId}
         nextIsEpisode={nextIsEpisode}
+        nextTitle={nextTitle}
+        nextSubtitle={nextSubtitle}
+        nextImageUrl={nextImageUrl}
         onFinish={onNextEpisodeFinish}
         onPress={onNextEpisodePress}
+        onCancel={onNextEpisodeCancel}
       />
     </Animated.View>
   );
@@ -177,10 +193,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-end",
     justifyContent: "space-between",
+    gap: 8,
     zIndex: 15,
   },
   skipGroup: {
     flexDirection: "row",
     gap: 8,
+    flexShrink: 0,
   },
 });

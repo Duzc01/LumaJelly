@@ -213,6 +213,7 @@ class ExoPlayerEngine(private val context: Context) : PlayerEngine {
     private var suppliedExternalSubtitles: List<String> = emptyList()
     private var pendingConfig: VideoLoadConfig? = null
     private var tracksReadyFired: Boolean = false
+    private var didNotifyPlaybackEnd: Boolean = false
 
     private val stallWatchdog = StallWatchdog(STALL_RELOAD_AFTER_MS, MAX_STALL_RELOADS_PER_EPISODE)
 
@@ -426,6 +427,7 @@ class ExoPlayerEngine(private val context: Context) : PlayerEngine {
         // every onTracksReady (mpv fires per FILE_LOADED), so the flag must
         // reset per load — unlike the JS-route view, which fires once per view.
         tracksReadyFired = false
+        didNotifyPlaybackEnd = false
         // Only a genuinely new load (item switch, quality re-negotiation)
         // earns a fresh reload budget. The engine's own reloads pass force=true
         // and keep counting, or the per-episode cap never binds.
@@ -1705,6 +1707,7 @@ class ExoPlayerEngine(private val context: Context) : PlayerEngine {
                     delegate?.onLoadingChanged(true)
                 }
                 Player.STATE_READY -> {
+                    didNotifyPlaybackEnd = false
                     player?.let { reportSeekCompletion(it) }
                     delegate?.onLoadingChanged(false)
                     delegate?.onReadyToSeek()
@@ -1721,7 +1724,12 @@ class ExoPlayerEngine(private val context: Context) : PlayerEngine {
                         delegate?.onTracksReady()
                     }
                 }
-                Player.STATE_ENDED -> delegate?.onPlaybackEnded()
+                Player.STATE_ENDED -> {
+                    if (!didNotifyPlaybackEnd) {
+                        didNotifyPlaybackEnd = true
+                        delegate?.onPlaybackEnded()
+                    }
+                }
                 else -> {}
             }
         }

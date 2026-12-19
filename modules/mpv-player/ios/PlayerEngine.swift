@@ -817,9 +817,9 @@ extension MPVPlayerEngine: MPVLayerRendererDelegate {
 		#endif
 	}
 
-	func rendererDidReachEnd(_: MPVLayerRenderer) {
+	func rendererDidReachEnd(_: MPVLayerRenderer, loadGeneration: UInt) {
 		DispatchQueue.main.async { [weak self] in
-			guard let self else { return }
+			guard let self, loadGeneration == self.loadGeneration else { return }
 			self.delegate?.engineDidReachEnd(self)
 		}
 	}

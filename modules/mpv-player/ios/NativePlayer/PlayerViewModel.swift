@@ -2226,7 +2226,7 @@ extension PlayerViewModel: PlayerEngineDelegate {
 	}
 
 	func engineDidReachEnd(_ engine: TransportEngine) {
-		guard !isTearingDown else { return }
+		guard !isTearingDown, !isSwitchingItem else { return }
 		if isSyncPlayActive {
 			// mpv still counts as playing at the end of the file. Without the
 			// pause the button shows Play while a press sends the group Pause.

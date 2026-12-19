@@ -1,25 +1,37 @@
+import { Ionicons } from "@expo/vector-icons";
 import type React from "react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  StyleSheet,
   TouchableOpacity,
-  type TouchableOpacityProps,
   View,
+  type ViewProps,
 } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
-  useAnimatedStyle,
+  useAnimatedProps,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import Svg, { Circle } from "react-native-svg";
+import { Image } from "@/components/common/ServerImage";
 import { Text } from "@/components/common/Text";
-import { Colors } from "@/constants/Colors";
 import { NEXT_EPISODE_COUNTDOWN_MS } from "@/constants/Playback";
+import { PLAYER_THEME } from "./constants";
 
-interface NextEpisodeCountDownButtonProps extends TouchableOpacityProps {
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
+const RING_SIZE = 44;
+const RING_STROKE_WIDTH = 3;
+const RING_RADIUS = (RING_SIZE - RING_STROKE_WIDTH) / 2;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+
+interface NextEpisodeCountDownButtonProps extends ViewProps {
   onFinish?: () => void;
   onPress?: () => void;
+  onCancel?: () => void;
   show: boolean;
   // When false, the button is shown as a plain tap target with no fill
   // animation and never auto-advances — used when the trigger that revealed
@@ -33,6 +45,9 @@ interface NextEpisodeCountDownButtonProps extends TouchableOpacityProps {
   itemId?: string | null;
   /** False when a play queue lines up something else, a movie for instance. */
   nextIsEpisode?: boolean;
+  nextTitle?: string;
+  nextSubtitle?: string;
+  nextImageUrl?: string;
 }
 
 /** Media time the fill represents, matching the window the button appears in. */
@@ -49,15 +64,25 @@ const SAMPLE_MS = 1000;
 const NextEpisodeCountDownButton: React.FC<NextEpisodeCountDownButtonProps> = ({
   onFinish,
   onPress,
+  onCancel,
   show,
   autoAdvance = true,
   remainingMs,
   isPlaying,
   itemId,
   nextIsEpisode = true,
+  nextTitle,
+  nextSubtitle,
+  nextImageUrl,
+  style,
   ...props
 }) => {
-  const progress = useSharedValue(0);
+  const targetFraction =
+    show && autoAdvance
+      ? Math.min(Math.max(remainingMs / COUNTDOWN_WINDOW_MS, 0), 1)
+      : 0;
+  const ringFraction = useSharedValue(targetFraction);
+  const wasShownRef = useRef(false);
   // Advancing is one-way per appearance: without this, any re-render inside
   // the end-of-item window would navigate again.
   const hasAdvancedRef = useRef(false);
@@ -69,20 +94,26 @@ const NextEpisodeCountDownButton: React.FC<NextEpisodeCountDownButtonProps> = ({
   const hasSeenItemRunningRef = useRef(false);
   const countedItemRef = useRef(itemId);
 
-  // Fill from the item's own clock rather than from a countdown of its own.
-  // A timer has to be told about everything that happens to playback: it
-  // drifts as soon as the speed is not 1x, keeps running while playback is
-  // paused, and ignores seeks. The remaining time already covers all three.
-  const target =
-    show && autoAdvance
-      ? Math.min(Math.max(1 - remainingMs / COUNTDOWN_WINDOW_MS, 0), 1)
-      : 0;
-
   useEffect(() => {
     if (!show) {
-      cancelAnimation(progress);
-      progress.value = 0;
+      wasShownRef.current = false;
+      cancelAnimation(ringFraction);
+      ringFraction.value = 0;
       hasAdvancedRef.current = false;
+      return;
+    }
+
+    if (!autoAdvance) {
+      wasShownRef.current = true;
+      cancelAnimation(ringFraction);
+      ringFraction.value = 0;
+      return;
+    }
+
+    if (!wasShownRef.current) {
+      wasShownRef.current = true;
+      cancelAnimation(ringFraction);
+      ringFraction.value = targetFraction;
       return;
     }
 
@@ -90,23 +121,22 @@ const NextEpisodeCountDownButton: React.FC<NextEpisodeCountDownButtonProps> = ({
     // already in flight would keep creeping for up to a sample after playback
     // stopped.
     if (!isPlaying) {
-      cancelAnimation(progress);
+      cancelAnimation(ringFraction);
       return;
     }
 
-    // Reach for the next sample instead of jumping to it, so the fill moves
-    // smoothly between two position reports. Paused playback stops moving the
-    // target, which leaves the fill where it is instead of emptying it.
-    progress.value = withTiming(target, {
+    // Reach for the next sample instead of jumping to it, so the ring sweeps
+    // continuously between two position reports (matching native countdown).
+    ringFraction.value = withTiming(targetFraction, {
       duration: SAMPLE_MS,
       easing: Easing.linear,
     });
 
     // Cancel on unmount so nothing keeps animating after the player is gone.
     return () => {
-      cancelAnimation(progress);
+      cancelAnimation(ringFraction);
     };
-  }, [show, target, progress, isPlaying]);
+  }, [show, autoAdvance, targetFraction, ringFraction, isPlaying]);
 
   useEffect(() => {
     if (countedItemRef.current !== itemId) {
@@ -114,8 +144,9 @@ const NextEpisodeCountDownButton: React.FC<NextEpisodeCountDownButtonProps> = ({
       // An in-place episode switch keeps this mounted with `show` still true,
       // so without emptying the fill the new item would inherit the old one's
       // while its first media-clock sample is still the outgoing episode's.
-      cancelAnimation(progress);
-      progress.value = 0;
+      wasShownRef.current = false;
+      cancelAnimation(ringFraction);
+      ringFraction.value = 0;
       hasSeenItemRunningRef.current = false;
       hasAdvancedRef.current = false;
     }
@@ -132,24 +163,20 @@ const NextEpisodeCountDownButton: React.FC<NextEpisodeCountDownButtonProps> = ({
     if (!reachedEnd && !stoppedAtEnd) return;
     hasAdvancedRef.current = true;
     onFinish();
-  }, [show, autoAdvance, remainingMs, isPlaying, itemId, onFinish, progress]);
+  }, [
+    show,
+    autoAdvance,
+    remainingMs,
+    isPlaying,
+    itemId,
+    onFinish,
+    ringFraction,
+  ]);
 
-  const animatedStyle = useAnimatedStyle(() => {
-    return {
-      position: "absolute",
-      left: 0,
-      top: 0,
-      bottom: 0,
-      width: `${progress.value * 100}%`,
-      backgroundColor: Colors.primary,
-    };
-  });
-
-  const handlePress = () => {
-    if (onPress) {
-      onPress();
-    }
-  };
+  const animatedRingProps = useAnimatedProps(() => ({
+    strokeDashoffset:
+      RING_CIRCUMFERENCE * (1 - Math.min(Math.max(ringFraction.value, 0), 1)),
+  }));
 
   const { t } = useTranslation();
 
@@ -157,20 +184,161 @@ const NextEpisodeCountDownButton: React.FC<NextEpisodeCountDownButtonProps> = ({
     return null;
   }
 
+  const fallbackLabel = t(
+    nextIsEpisode ? "player.next_episode" : "player.up_next",
+  );
+  const displayTitle = nextTitle?.trim() || fallbackLabel;
+  const displaySubtitle = nextSubtitle?.trim();
+  const trimmedImageUrl = nextImageUrl?.trim();
+
   return (
-    <TouchableOpacity
-      className='w-32 overflow-hidden rounded-md bg-black/60 border border-neutral-900'
+    <View
+      testID='next-episode-countdown-card'
+      style={[styles.card, style]}
       {...props}
-      onPress={handlePress}
     >
-      <Animated.View style={animatedStyle} />
-      <View className='px-3 py-2'>
-        <Text numberOfLines={1} className='text-center text-sm font-bold'>
-          {t(nextIsEpisode ? "player.next_episode" : "player.up_next")}
+      {trimmedImageUrl ? (
+        <View testID='next-episode-thumbnail' style={styles.thumbnailContainer}>
+          <Image
+            source={{ uri: trimmedImageUrl }}
+            contentFit='cover'
+            style={styles.thumbnailImage}
+          />
+        </View>
+      ) : null}
+
+      <View style={styles.textColumn}>
+        {displaySubtitle ? (
+          <Text
+            numberOfLines={1}
+            ellipsizeMode='tail'
+            style={styles.subtitleText}
+          >
+            {displaySubtitle}
+          </Text>
+        ) : null}
+        <Text numberOfLines={2} ellipsizeMode='tail' style={styles.titleText}>
+          {displayTitle}
         </Text>
       </View>
-    </TouchableOpacity>
+
+      <TouchableOpacity
+        testID='next-episode-play-button'
+        accessibilityRole='button'
+        accessibilityLabel={fallbackLabel}
+        activeOpacity={0.75}
+        onPress={onPress}
+        style={styles.playButton}
+      >
+        <Svg width={RING_SIZE} height={RING_SIZE} style={styles.ringSvg}>
+          <Circle
+            cx={RING_SIZE / 2}
+            cy={RING_SIZE / 2}
+            r={RING_RADIUS}
+            stroke='rgba(255, 255, 255, 0.3)'
+            strokeWidth={RING_STROKE_WIDTH}
+            fill='none'
+          />
+          <AnimatedCircle
+            cx={RING_SIZE / 2}
+            cy={RING_SIZE / 2}
+            r={RING_RADIUS}
+            stroke='#FFFFFF'
+            strokeWidth={RING_STROKE_WIDTH}
+            strokeLinecap='round'
+            strokeDasharray={RING_CIRCUMFERENCE}
+            animatedProps={animatedRingProps}
+            fill='none'
+          />
+        </Svg>
+        <Ionicons
+          name='play'
+          size={20}
+          color='#FFFFFF'
+          style={styles.playIcon}
+        />
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        testID='next-episode-cancel-button'
+        accessibilityRole='button'
+        accessibilityLabel={t("common.cancel")}
+        activeOpacity={0.75}
+        onPress={onCancel}
+        style={styles.cancelButton}
+      >
+        <Ionicons name='close' size={18} color='rgba(255, 255, 255, 0.8)' />
+      </TouchableOpacity>
+    </View>
   );
 };
+
+const styles = StyleSheet.create({
+  card: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 12,
+    borderRadius: 16,
+    backgroundColor: PLAYER_THEME.SURFACE,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.2)",
+    flexShrink: 1,
+    maxWidth: "100%",
+  },
+  thumbnailContainer: {
+    width: 92,
+    height: 52,
+    borderRadius: 8,
+    overflow: "hidden",
+    backgroundColor: "rgba(0, 0, 0, 0.4)",
+    flexShrink: 0,
+  },
+  thumbnailImage: {
+    width: "100%",
+    height: "100%",
+  },
+  textColumn: {
+    flexShrink: 1,
+    maxWidth: 160,
+    gap: 2,
+  },
+  subtitleText: {
+    fontSize: 11,
+    lineHeight: 14,
+    color: "rgba(255, 255, 255, 0.7)",
+  },
+  titleText: {
+    fontSize: 13,
+    lineHeight: 17,
+    fontWeight: "600",
+    color: "#FFFFFF",
+  },
+  playButton: {
+    width: RING_SIZE,
+    height: RING_SIZE,
+    borderRadius: RING_SIZE / 2,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  ringSvg: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    transform: [{ rotate: "-90deg" }],
+  },
+  playIcon: {
+    marginLeft: 2,
+  },
+  cancelButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+});
 
 export default NextEpisodeCountDownButton;

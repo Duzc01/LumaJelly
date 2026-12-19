@@ -496,6 +496,47 @@ describe("Controls, moving to the next episode", () => {
       expect(mockSetParams).not.toHaveBeenCalled();
     });
 
+    test("canceling the countdown card hides it and prevents playbackEnded auto-advance", async () => {
+      const { Wrapper } = createPerfWrapper((seeded) => {
+        seeded.set(settingsAtom, { autoPlayNextEpisode: true });
+      });
+      mockParams = { itemId: "ep1", bitrateValue: "", playbackPosition: "" };
+      const progress = makeSharedValue(1_435_000) as any;
+      const baseProps = {
+        item: episode("ep1"),
+        mediaSource: release("ep1-source"),
+        isPlaying: true,
+        isBuffering: false,
+        showControls: false,
+        setShowControls: () => {},
+        togglePlay: () => {},
+        play: () => {},
+        pause: () => {},
+        seek: () => {},
+        progress,
+        isSeeking: makeSharedValue(false) as any,
+        cacheProgress: makeSharedValue(0) as any,
+      };
+      const { rerender } = await render(
+        <Controls {...baseProps} playbackEnded={false} />,
+        { wrapper: Wrapper },
+      );
+      await act(async () => {
+        progress.value = 1_436_000;
+      });
+
+      const cancelButton = await screen.findByTestId(
+        "next-episode-cancel-button",
+      );
+      await fireEvent.press(cancelButton);
+
+      expect(screen.queryByTestId("next-episode-countdown-card")).toBeNull();
+
+      await rerender(<Controls {...baseProps} playbackEnded={true} />);
+      await act(async () => {});
+      expect(mockSetParams).not.toHaveBeenCalled();
+    });
+
     test("TV Controls auto-advances on playbackEnded only when autoPlayNextEpisode is enabled", async () => {
       const { Wrapper: EnabledWrapper } = createPerfWrapper((seeded) => {
         seeded.set(settingsAtom, { autoPlayNextEpisode: true });

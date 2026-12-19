@@ -1964,7 +1964,7 @@ class PlayerViewModel : PlayerEngine.Delegate {
     }
 
     override fun onPlaybackEnded() {
-        if (isTearingDown) return
+        if (isTearingDown || isSwitchingItem) return
         if (syncPlayActive) {
             syncPlayAction("ended")
             return

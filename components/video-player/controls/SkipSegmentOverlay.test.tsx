@@ -1,6 +1,10 @@
-import { render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
-import { PLAYER_EDGE_INSETS, SKIP_OVERLAY_OFFSET } from "./constants";
+import {
+  PLAYER_EDGE_INSETS,
+  PLAYER_THEME,
+  SKIP_OVERLAY_OFFSET,
+} from "./constants";
 import { SkipSegmentOverlay } from "./SkipSegmentOverlay";
 
 jest.mock(
@@ -78,5 +82,58 @@ describe("SkipSegmentOverlay", () => {
 
     expect(screen.getByText("Skip recap")).toBeTruthy();
     expect(screen.queryByText("Skip intro")).toBeNull();
+  });
+
+  test("renders native-aligned next-episode card with thumbnail, metadata, play ring, and cancel action", async () => {
+    const onNextEpisodePress = jest.fn();
+    const onNextEpisodeCancel = jest.fn();
+    await render(
+      <SkipSegmentOverlay
+        {...props}
+        showSkipButton={false}
+        autoAdvanceNextEpisode={true}
+        remainingTime={7_000}
+        isPlaying={true}
+        nextTitle='The Variant'
+        nextSubtitle='Loki · S1E2'
+        nextImageUrl='https://jellyfin.example.com/Items/ep2/Images/Primary'
+        onNextEpisodePress={onNextEpisodePress}
+        onNextEpisodeCancel={onNextEpisodeCancel}
+      />,
+    );
+
+    const cardStyle = StyleSheet.flatten(
+      screen.getByTestId("next-episode-countdown-card").props.style,
+    );
+    expect(cardStyle?.borderRadius).toBe(16);
+    expect(cardStyle?.padding).toBe(12);
+    expect(cardStyle?.gap).toBe(12);
+    expect(cardStyle?.backgroundColor).toBe(PLAYER_THEME.SURFACE);
+    expect(cardStyle?.borderWidth).toBe(1);
+    expect(cardStyle?.borderColor).toBe("rgba(255, 255, 255, 0.2)");
+
+    const thumbStyle = StyleSheet.flatten(
+      screen.getByTestId("next-episode-thumbnail").props.style,
+    );
+    expect(thumbStyle?.width).toBe(92);
+    expect(thumbStyle?.height).toBe(52);
+    expect(thumbStyle?.borderRadius).toBe(8);
+
+    expect(screen.getByText("Loki · S1E2")).toBeTruthy();
+    expect(screen.getByText("The Variant")).toBeTruthy();
+
+    const playButton = screen.getByTestId("next-episode-play-button");
+    const playStyle = StyleSheet.flatten(playButton.props.style);
+    expect(playStyle?.width).toBe(44);
+    expect(playStyle?.height).toBe(44);
+    await fireEvent.press(playButton);
+    expect(onNextEpisodePress).toHaveBeenCalledTimes(1);
+
+    const cancelButton = screen.getByTestId("next-episode-cancel-button");
+    const cancelStyle = StyleSheet.flatten(cancelButton.props.style);
+    expect(cancelStyle?.width).toBe(36);
+    expect(cancelStyle?.height).toBe(36);
+    await fireEvent.press(cancelButton);
+    expect(onNextEpisodeCancel).toHaveBeenCalledTimes(1);
   });
 });

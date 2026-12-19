@@ -345,8 +345,10 @@ const mockPlayback = {
     if (held) await new Promise<void>((resolve) => held.push(resolve));
     return undefined;
   },
-  nextItem: mockNextEpisode,
+  nextItem: mockNextEpisode as typeof mockNextEpisode | null,
   previousItem: null,
+  isAdjacentLoading: false,
+  shuffleActive: false,
 };
 const mockSettings: {
   autoBitrateAdapt?: boolean;
@@ -4275,5 +4277,88 @@ describe("next-episode autoplay parity in native player", () => {
     await settle();
 
     expect(mockNative.session).toBeNull();
+  });
+
+  test("falls back to season episode list when adjacentItems nextItem is null", async () => {
+    mockPlayback.nextItem = null;
+    mockPlayback.isAdjacentLoading = false;
+    await mount();
+    api.mock.resetHandlers();
+    api.mock.onGet(/\/Shows\/series-1\/Episodes/).reply(200, {
+      Items: [
+        {
+          Id: "item-1",
+          Name: "Episode 1",
+          Type: "Episode",
+          SeriesId: "series-1",
+          SeasonId: "season-1",
+          ParentIndexNumber: 1,
+          IndexNumber: 1,
+          MediaSources: [{ Id: "source-1" }],
+        },
+        {
+          Id: "item-2",
+          Name: "Episode 2",
+          Type: "Episode",
+          SeriesId: "series-1",
+          SeasonId: "season-1",
+          SeriesName: "Example Show",
+          ParentIndexNumber: 1,
+          IndexNumber: 2,
+          MediaSources: [{ Id: "source-2" }],
+        },
+      ],
+    });
+    api.mock.onAny().reply(200, { Items: [] });
+
+    try {
+      await open("item-1");
+      await settle();
+
+      expect(
+        nativePlayerMock.updateNativePlayerNextEpisode,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          itemId: "item-2",
+          title: "Episode 2",
+        }),
+      );
+
+      await act(async () => {
+        mockNative.emit("onNextEpisodeRequested", {
+          reason: "countdown",
+          positionSec: 120,
+        });
+      });
+      await settle();
+
+      expect(mockNative.loaded).toEqual([
+        expect.stringContaining("/Videos/item-1/"),
+        expect.stringContaining("/Videos/item-2/"),
+      ]);
+      expect(mockNative.session).not.toBeNull();
+    } finally {
+      mockPlayback.nextItem = mockNextEpisode;
+    }
+  });
+
+  test("does not wipe nextEpisode to null while adjacentItems is still loading", async () => {
+    mockPlayback.nextItem = null;
+    mockPlayback.isAdjacentLoading = true;
+    await mount();
+    api.mock.resetHandlers();
+    api.mock.onAny().reply(200, { Items: [] });
+
+    try {
+      await open("item-1");
+      await settle();
+
+      expect(
+        nativePlayerMock.updateNativePlayerNextEpisode,
+      ).not.toHaveBeenCalledWith(null);
+    } finally {
+      mockPlayback.nextItem = mockNextEpisode;
+      mockPlayback.isAdjacentLoading = false;
+    }
   });
 });

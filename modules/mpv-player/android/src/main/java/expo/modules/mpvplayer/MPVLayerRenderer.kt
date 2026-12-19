@@ -1532,9 +1532,14 @@ class MPVLayerRenderer(
     }
 
     private fun notifyPlaybackEnd() {
+        val generation = loadGenerations.current ?: return
         if (didNotifyPlaybackEnd) return
         didNotifyPlaybackEnd = true
-        mainHandler.post { delegate?.onPlaybackEnded() }
+        mainHandler.post {
+            if (isRunning && loadGenerations.isLatest(generation)) {
+                delegate?.onPlaybackEnded()
+            }
+        }
     }
 }
 

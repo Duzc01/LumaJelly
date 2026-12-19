@@ -92,8 +92,14 @@ export const usePlaybackManager = ({
   /** Whether the device is online. actually it's connected to the internet. */
   const isOnline = isConnected;
 
+  const adjacentEnabled =
+    (isOffline || !!api) &&
+    !!item?.Id &&
+    !!item?.SeriesId &&
+    (item?.Type === "Episode" || item?.Type === "Audio");
+
   // Adjacent episodes logic
-  const { data: adjacentItems } = useQuery({
+  const { data: adjacentItems, isPending: isAdjacentPending } = useQuery({
     queryKey: ["adjacentItems", item?.Id, item?.SeriesId, isOffline, user?.Id],
     queryFn: async (): Promise<BaseItemDto[] | null> => {
       if (!item?.SeriesId) {
@@ -119,11 +125,8 @@ export const usePlaybackManager = ({
 
       return res.data.Items || null;
     },
-    enabled:
-      (isOffline || !!api) &&
-      !!item?.Id &&
-      !!item?.SeriesId &&
-      (item?.Type === "Episode" || item?.Type === "Audio"),
+    enabled: adjacentEnabled,
+    retry: 2,
     staleTime: 0,
   });
 
@@ -438,5 +441,7 @@ export const usePlaybackManager = ({
     markItemUnplayed,
     previousItem,
     nextItem,
+    isAdjacentLoading: adjacentEnabled && isAdjacentPending,
+    shuffleActive,
   };
 };

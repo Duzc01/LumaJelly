@@ -199,6 +199,7 @@ import {
   stepAfterRefusal,
 } from "@/utils/nativePlayer/resolveCastHandOff";
 import { resolveFailedPresentation } from "@/utils/nativePlayer/resolveFailedPresentation";
+import { resolveNextEpisodeFromMap } from "@/utils/nativePlayer/resolveNextEpisode";
 import { resolveTeardownReport } from "@/utils/nativePlayer/resolveTeardownReport";
 import {
   buildNativeSyncPlayState,
@@ -700,6 +701,8 @@ const NativePlayerProviderInner: React.FC<{
   const preparedPlaybackRef = useRef(new Map<string, PreparedNativePlayback>());
   const pendingShellRef = useRef<PendingNativeShell | null>(null);
   const episodeListItemsRef = useRef(new Map<string, BaseItemDto>());
+  const currentSeasonEpisodesRef = useRef(new Map<string, BaseItemDto>());
+  const [episodeListVersion, setEpisodeListVersion] = useState(0);
   const seriesSeasonsCacheRef = useRef(new Map<string, BaseItemDto[]>());
   const [activeItem, setActiveItem] = useState<BaseItemDto | null>(null);
   const [activeDlnaContext, setActiveDlnaContext] = useState<{
@@ -900,6 +903,18 @@ const NativePlayerProviderInner: React.FC<{
     item: activeItem,
     isOffline: sessionRef.current?.offline ?? false,
   });
+  const shuffleActive = playbackManager.shuffleActive === true;
+  const isAdjacentLoading = playbackManager.isAdjacentLoading === true;
+  const fallbackNextItem = useMemo(() => {
+    if (shuffleActive) return null;
+    void episodeListVersion;
+    return resolveNextEpisodeFromMap(
+      activeItem?.Id,
+      currentSeasonEpisodesRef.current,
+    );
+  }, [activeItem?.Id, episodeListVersion, shuffleActive]);
+  const effectiveNextItem =
+    playbackManager.nextItem ?? (shuffleActive ? null : fallbackNextItem);
 
   // usePlaybackManager returns a fresh object per render; handlers below live
   // in refs, so mirror the pieces they need (same pattern as direct-player).
@@ -909,19 +924,39 @@ const NativePlayerProviderInner: React.FC<{
   const reportRemoteProgressRef = useRef(
     playbackManager.reportRemotePlaybackProgress,
   );
-  const nextItemRef = useRef<BaseItemDto | null>(playbackManager.nextItem);
+  const nextItemRef = useRef<BaseItemDto | null>(effectiveNextItem);
   const previousItemRef = useRef<BaseItemDto | null>(
     playbackManager.previousItem,
   );
+  const shuffleActiveRef = useRef(shuffleActive);
   const activeItemIdRef = useRef<string | undefined>(activeItem?.Id);
   useEffect(() => {
     saveLocalProgressRef.current = playbackManager.saveLocalPlaybackProgress;
     reportRemoteProgressRef.current =
       playbackManager.reportRemotePlaybackProgress;
-    nextItemRef.current = playbackManager.nextItem;
+    nextItemRef.current = effectiveNextItem;
     previousItemRef.current = playbackManager.previousItem;
+    shuffleActiveRef.current = shuffleActive;
     activeItemIdRef.current = activeItem?.Id;
   });
+
+  const resolveSessionNextItem = useCallback(
+    (session: NativeSession): BaseItemDto | null => {
+      const fromManager =
+        activeItemIdRef.current === session.item.Id
+          ? nextItemRef.current
+          : null;
+      if (fromManager?.Id && fromManager.Id !== session.item.Id) {
+        return fromManager;
+      }
+      if (shuffleActiveRef.current) return null;
+      return resolveNextEpisodeFromMap(
+        session.item.Id,
+        currentSeasonEpisodesRef.current,
+      );
+    },
+    [],
+  );
 
   // Decides where a matched alternate version starts, see
   // getAdjacentStartTicks. Whatever is cached will do: a server does not go
@@ -1276,6 +1311,8 @@ const NativePlayerProviderInner: React.FC<{
       const item = session.item;
       if (item.Type !== "Episode" || !item.SeriesId) {
         episodeListItemsRef.current.clear();
+        currentSeasonEpisodesRef.current.clear();
+        setEpisodeListVersion((version) => version + 1);
         await Promise.all([
           updateNativePlayerEpisodeSeasons([]),
           updateNativePlayerEpisodeList([]),
@@ -1343,6 +1380,8 @@ const NativePlayerProviderInner: React.FC<{
             nextEpisodeItems.set(episode.Id, episode);
           }
           episodeListItemsRef.current = nextEpisodeItems;
+          currentSeasonEpisodesRef.current = new Map(nextEpisodeItems);
+          setEpisodeListVersion((version) => version + 1);
           const mapped = mapEpisodeListItems(episodes, item.Id);
           await updateNativePlayerEpisodeSeasons(seasons);
           await updateNativePlayerEpisodeList(mapped);
@@ -1375,6 +1414,8 @@ const NativePlayerProviderInner: React.FC<{
             nextEpisodeItems.set(episode.Id, episode);
           }
           episodeListItemsRef.current = nextEpisodeItems;
+          currentSeasonEpisodesRef.current = new Map(nextEpisodeItems);
+          setEpisodeListVersion((version) => version + 1);
           await updateNativePlayerEpisodeList(
             mapEpisodeListItems(episodes, item.Id),
           );
@@ -1430,17 +1471,18 @@ const NativePlayerProviderInner: React.FC<{
       void updateNativePlayerNextEpisode(null);
       return;
     }
-    const next = playbackManager.nextItem;
+    const next = effectiveNextItem;
     if (next?.Id && next.Id !== session.item.Id) {
       void updateNativePlayerNextEpisode(
         buildNextEpisodePayload(session, next),
       );
-    } else {
+    } else if (!isAdjacentLoading) {
       void updateNativePlayerNextEpisode(null);
     }
   }, [
     activeItem?.Id,
-    playbackManager.nextItem,
+    effectiveNextItem,
+    isAdjacentLoading,
     isActive,
     sessionVersion,
     settings?.autoPlayNextEpisode,
@@ -2063,6 +2105,23 @@ const NativePlayerProviderInner: React.FC<{
         subtitleDeliveryTail: Promise.resolve(),
         subtitleTracksReady: false,
       };
+      if (
+        !syncRef.current.enabled &&
+        !built.config.nextEpisode &&
+        !shuffleActiveRef.current
+      ) {
+        const knownNext = resolveNextEpisodeFromMap(
+          session.item.Id,
+          currentSeasonEpisodesRef.current,
+        );
+        if (knownNext?.Id && knownNext.Id !== session.item.Id) {
+          built.config.nextEpisode = buildNextEpisodePayload(
+            session,
+            knownNext,
+            { warmSubtitles: false },
+          );
+        }
+      }
 
       if (
         token !== playRequestTokenRef.current ||
@@ -2416,6 +2475,7 @@ const NativePlayerProviderInner: React.FC<{
       clearLastMessage,
       pushSegments,
       pushEpisodeList,
+      buildNextEpisodePayload,
       syncBufferingReporter,
       deliverPendingSubtitles,
       hydrateSessionItem,
@@ -2617,6 +2677,8 @@ const NativePlayerProviderInner: React.FC<{
       if (sessionRef.current === session) {
         sessionRef.current = null;
         episodeListItemsRef.current.clear();
+        currentSeasonEpisodesRef.current.clear();
+        setEpisodeListVersion((version) => version + 1);
         seriesSeasonsCacheRef.current.clear();
         setActiveItem(null);
         setIsActive(false);
@@ -3278,15 +3340,16 @@ const NativePlayerProviderInner: React.FC<{
         }
         if (
           !syncRef.current.enabled &&
-          activeItemIdRef.current === session.item.Id &&
-          nextItemRef.current?.Id &&
-          nextItemRef.current.Id !== session.item.Id
+          activeItemIdRef.current === session.item.Id
         ) {
-          void updateNativePlayerNextEpisode(
-            buildNextEpisodePayload(session, nextItemRef.current, {
-              warmSubtitles: false,
-            }),
-          );
+          const next = resolveSessionNextItem(session);
+          if (next?.Id && next.Id !== session.item.Id) {
+            void updateNativePlayerNextEpisode(
+              buildNextEpisodePayload(session, next, {
+                warmSubtitles: false,
+              }),
+            );
+          }
         }
       }),
 
@@ -3518,7 +3581,7 @@ const NativePlayerProviderInner: React.FC<{
           void syncRef.current.requestNext().catch(() => {});
           return;
         }
-        const next = nextItemRef.current;
+        const next = resolveSessionNextItem(session);
         if (!next) {
           void dismissNativePlayer();
           return;
@@ -4017,6 +4080,7 @@ const NativePlayerProviderInner: React.FC<{
     evaluateAutoSubtitle,
     playAdjacentItem,
     buildNextEpisodePayload,
+    resolveSessionNextItem,
     pushTrackMenus,
     mapEpisodeListItems,
     replaceStream,
@@ -4189,7 +4253,7 @@ const NativePlayerProviderInner: React.FC<{
         }
         // Picked from another client: plays someone chose, new sessions.
         case "NextTrack": {
-          const next = nextItemRef.current;
+          const next = resolveSessionNextItem(session);
           if (!next) break;
           resetStillWatchingSession();
           void playAdjacentItem(session, next);
@@ -4223,6 +4287,7 @@ const NativePlayerProviderInner: React.FC<{
     handleAudioSelection,
     handleSubtitleSelection,
     playAdjacentItem,
+    resolveSessionNextItem,
   ]);
 
   // Logout mid-playback tears the player down.

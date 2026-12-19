@@ -124,4 +124,28 @@ class PlayerViewModelAutoPlayNextTest {
         viewModel.onPlaybackEnded()
         assertEquals(2, events.count { it.first == "onNextEpisodeRequested" })
     }
+
+    @Test
+    fun playbackEndedWhileSwitchingItemDoesNotDismissPlayer() {
+        val dismissed = mutableListOf<String>()
+        val events = mutableListOf<Pair<String, Map<String, Any?>>>()
+        val viewModel = PlayerViewModel().apply {
+            engine = RecordingLocalEngine()
+            applyCapabilities(pictureInPictureSupported = false, allowCast = false)
+            emit = { name, payload -> events += name to payload }
+            onDismissRequested = { reason -> dismissed += reason }
+        }
+
+        viewModel.apply(configFor("episode-1", nextEpisode = nextEp("episode-2", countdownSeconds = 10.0)))
+        // User taps next: disarmCountdownForEpisodeChange() sets countdownCanceled = true
+        // and beginItemTransition() sets isSwitchingItem = true while JS swaps the stream.
+        viewModel.playNextEpisodeNow()
+        assertEquals(1, events.count { it.first == "onNextEpisodeRequested" })
+
+        // Outgoing stream drains and reports EOF before the new episode's apply() lands.
+        viewModel.onPlaybackEnded()
+
+        assertEquals(emptyList<String>(), dismissed)
+        assertEquals(0, events.count { it.first == "onPlaybackEnded" })
+    }
 }

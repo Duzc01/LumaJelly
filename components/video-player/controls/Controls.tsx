@@ -45,7 +45,7 @@ import { useTrickplay } from "@/hooks/useTrickplay";
 import type { TechnicalInfo } from "@/modules/mpv-player";
 import { useDownload } from "@/providers/DownloadProvider";
 import { DownloadedItem } from "@/providers/Downloads/types";
-import { userAtom } from "@/providers/JellyfinProvider";
+import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import { useOfflineMode } from "@/providers/OfflineModeProvider";
 import { useSettings } from "@/utils/atoms/settings";
 import { hasChapterMarkers } from "@/utils/chapters";
@@ -57,6 +57,7 @@ import {
   getAdjacentStartTicks,
   getDefaultPlaySettings,
 } from "@/utils/jellyfin/getDefaultPlaySettings";
+import { getItemImageUrl } from "@/utils/jellyfin/image/getItemImageUrl";
 import { getPlayingRunTimeTicks } from "@/utils/jellyfin/mediaSourceVersion";
 import { SEGMENT_SKIP_KEY, useSegments } from "@/utils/segments";
 import {
@@ -225,6 +226,8 @@ export const Controls: FC<Props> = ({
   playbackEnded = false,
 }) => {
   const offline = useOfflineMode();
+  const atomApi = useAtomValue(apiAtom);
+  const resolvedApi = api ?? atomApi;
   const user = useAtomValue(userAtom);
   const { downloadedItem } = usePlayerContext();
   const { getDownloadedItemById } = useDownload();
@@ -250,6 +253,7 @@ export const Controls: FC<Props> = ({
   // The "Still watching?" prompt itself waits for the end, so it never covers a video that is
   // still playing.
   const [stillWatchingVisible, setStillWatchingVisible] = useState(false);
+  const [countdownCanceled, setCountdownCanceled] = useState(false);
 
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const { previousItem, nextItem } = usePlaybackManager({
@@ -713,7 +717,10 @@ export const Controls: FC<Props> = ({
   // prompt keeps it away even after a touch makes the prompt no longer due,
   // or the countdown would auto-advance under an unanswered prompt.
   const willShowNextEpisode =
-    autoPlayWanted && !stillWatchingRequired && !stillWatchingVisible;
+    autoPlayWanted &&
+    !countdownCanceled &&
+    !stillWatchingRequired &&
+    !stillWatchingVisible;
 
   // Credits segment metadata (hasContentAfterCredits) can be wrong, so this
   // path only swaps Skip Credits for a manually-tappable Next Episode button
@@ -739,6 +746,7 @@ export const Controls: FC<Props> = ({
     stillWatchingArmedRef.current = false;
     autoAdvancedItemRef.current = null;
     setStillWatchingVisible(false);
+    setCountdownCanceled(false);
   }, [item.Id]);
 
   useEffect(() => {
@@ -920,7 +928,7 @@ export const Controls: FC<Props> = ({
   // iOS mpv without keep-open, or locked controls hiding the countdown pill).
   useEffect(() => {
     if (!playbackEnded || !item.Id) return;
-    if (!autoPlayWanted || stillWatchingVisible) return;
+    if (!autoPlayWanted || countdownCanceled || stillWatchingVisible) return;
     const stillWatchingAtEnd = decideStillWatchingOnce(item.Id, () =>
       isStillWatchingDueAtEnd({
         preset: settings.stillWatchingPreset,
@@ -939,6 +947,7 @@ export const Controls: FC<Props> = ({
     playbackEnded,
     item.Id,
     autoPlayWanted,
+    countdownCanceled,
     stillWatchingVisible,
     settings.stillWatchingPreset,
     playbackSpeed,
@@ -950,6 +959,31 @@ export const Controls: FC<Props> = ({
   const handleNextEpisodeManual = useCallback(() => {
     goToNextItem({ isAutoPlay: false });
   }, [goToNextItem]);
+
+  const handleNextEpisodeCancel = useCallback(() => {
+    setCountdownCanceled(true);
+  }, []);
+
+  const nextEpisodePreview = useMemo(() => {
+    if (!nextItem) return undefined;
+    const epNumber =
+      nextItem.ParentIndexNumber !== undefined &&
+      nextItem.IndexNumber !== undefined
+        ? `S${nextItem.ParentIndexNumber}E${nextItem.IndexNumber}`
+        : undefined;
+    const subtitle = [nextItem.SeriesName, epNumber]
+      .filter(Boolean)
+      .join(" · ");
+    return {
+      title: nextItem.Name ?? undefined,
+      subtitle: subtitle || undefined,
+      imageUrl:
+        getItemImageUrl(resolvedApi, nextItem, "primary", {
+          width: 300,
+          pixels: true,
+        }) ?? undefined,
+    };
+  }, [resolvedApi, nextItem]);
 
   const hideControls = useCallback(() => {
     setShowControls(false);
@@ -1234,10 +1268,14 @@ export const Controls: FC<Props> = ({
           isPlaying={isPlaying}
           itemId={item.Id}
           nextIsEpisode={nextItem?.Type === "Episode"}
+          nextTitle={nextEpisodePreview?.title}
+          nextSubtitle={nextEpisodePreview?.subtitle}
+          nextImageUrl={nextEpisodePreview?.imageUrl}
           skipIntro={onSkipSegment}
           skipCredit={onSkipOutro}
           onNextEpisodeFinish={handleNextEpisodeAutoPlay}
           onNextEpisodePress={handleNextEpisodeManual}
+          onNextEpisodeCancel={handleNextEpisodeCancel}
           controlsVisible={showControls}
           hasChapters={showsChapterIcon}
         />
