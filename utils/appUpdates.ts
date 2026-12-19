@@ -10,7 +10,12 @@ import {
   UPDATE_CHECK_TIMEOUT_MS,
   type UpdateChannel,
 } from "@/constants/AppUpdates";
-import { applyUpdateProxy, normalizeUpdateProxyUrl } from "./appUpdateProxy";
+import { fetchReleaseThroughHttpProxy } from "./appUpdateHttpProxy";
+import {
+  applyUpdateProxy,
+  normalizeUpdateProxyUrl,
+  resolveLanHttpUpdateProxy,
+} from "./appUpdateProxy";
 import { getVersionInfo, type VersionInfo } from "./version";
 
 export interface ReleaseAsset {
@@ -304,6 +309,20 @@ export async function fetchUpdateRelease(
     },
     timeout: UPDATE_CHECK_TIMEOUT_MS,
   };
+
+  const forwardProxy = resolveLanHttpUpdateProxy(normalizedProxy);
+  if (forwardProxy) {
+    const release = await fetchReleaseThroughHttpProxy(
+      directUrl,
+      forwardProxy,
+      requestConfig.headers,
+      requestConfig.timeout,
+    );
+    if (!isGitHubReleasePayload(release)) {
+      throw new Error("Invalid GitHub release payload");
+    }
+    return release;
+  }
 
   if (!normalizedProxy) {
     const response = await axios.get<GitHubRelease>(directUrl, requestConfig);

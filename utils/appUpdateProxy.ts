@@ -7,6 +7,12 @@
 const TEMPLATE_PLACEHOLDER = /\{url\}|\{raw_url\}|%s/;
 const PROTOCOL_PATTERN = /^[a-z][a-z0-9+.-]*:\/\//i;
 const IPV4_PATTERN = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+const HTTP_PROXY_ORIGIN = /^http:\/\/(\[[^\]]+\]|[^/:?#@]+):(\d+)\/$/i;
+
+export interface LanHttpUpdateProxy {
+  host: string;
+  port: number;
+}
 
 function isLocalHostname(hostname: string): boolean {
   const lower = hostname.toLowerCase();
@@ -113,6 +119,18 @@ export function resolveActiveUpdateProxyUrl(
 ): string | null {
   if (!enabled) return null;
   return normalizeUpdateProxyUrl(rawUrl);
+}
+
+export function resolveLanHttpUpdateProxy(
+  proxyUrl: string | null | undefined,
+): LanHttpUpdateProxy | null {
+  const normalized = normalizeUpdateProxyUrl(proxyUrl);
+  const match = normalized?.match(HTTP_PROXY_ORIGIN);
+  if (!match || !isLocalHostname(match[1])) return null;
+  const port = Number(match[2]);
+  if (port < 1 || port > 65535) return null;
+  const host = match[1].replace(/^\[|\]$/g, "");
+  return { host, port };
 }
 
 /**

@@ -2,6 +2,7 @@ import {
   applyUpdateProxy,
   normalizeUpdateProxyUrl,
   resolveActiveUpdateProxyUrl,
+  resolveLanHttpUpdateProxy,
 } from "./appUpdateProxy";
 
 describe("normalizeUpdateProxyUrl", () => {
@@ -51,6 +52,29 @@ describe("normalizeUpdateProxyUrl", () => {
     expect(normalizeUpdateProxyUrl("ghproxy")).toBeNull();
     expect(normalizeUpdateProxyUrl("socks5://192.168.1.10:1080")).toBeNull();
     expect(normalizeUpdateProxyUrl("ftp://proxy.example.com")).toBeNull();
+  });
+});
+
+describe("resolveLanHttpUpdateProxy", () => {
+  test.each(["http://192.168.31.151:7890", "192.168.31.151:7890/"])(
+    "uses a LAN HTTP origin as a forward proxy: %s",
+    (input) => {
+      expect(resolveLanHttpUpdateProxy(input)).toEqual({
+        host: "192.168.31.151",
+        port: 7890,
+      });
+    },
+  );
+
+  test.each([
+    "https://gh-proxy.com/",
+    "https://192.168.31.151:7890/",
+    "http://192.168.31.151:7890/gh/",
+    "http://192.168.31.151:7890/{raw_url}",
+    "http://192.168.31.151:7890/?url={url}",
+    "http://192.168.31.151:0/",
+  ])("leaves other URLs to the existing proxy rules: %s", (input) => {
+    expect(resolveLanHttpUpdateProxy(input)).toBeNull();
   });
 });
 

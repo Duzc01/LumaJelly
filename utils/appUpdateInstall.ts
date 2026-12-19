@@ -7,7 +7,15 @@ import {
   ANDROID_FLAG_GRANT_READ_URI_PERMISSION,
   UPDATE_APK_FILE_NAME,
 } from "@/constants/AppUpdates";
-import { applyUpdateProxy, normalizeUpdateProxyUrl } from "./appUpdateProxy";
+import {
+  downloadThroughHttpProxy,
+  type UpdateDownloadBytes,
+} from "./appUpdateHttpProxy";
+import {
+  applyUpdateProxy,
+  normalizeUpdateProxyUrl,
+  resolveLanHttpUpdateProxy,
+} from "./appUpdateProxy";
 import type { AppUpdateInfo } from "./appUpdates";
 
 /** Download progress as a 0..1 fraction, or null when the size is unknown. */
@@ -32,26 +40,41 @@ export async function downloadAndInstallUpdate(
   }
   const destination = new File(Paths.cache, UPDATE_APK_FILE_NAME);
   const proxyUrl = normalizeUpdateProxyUrl(options?.proxyUrl);
+  const forwardProxy = resolveLanHttpUpdateProxy(proxyUrl);
+  const reportProgress = onProgress
+    ? ({ bytesWritten, totalBytes }: UpdateDownloadBytes) => {
+        onProgress(
+          totalBytes > 0
+            ? Math.min(1, Math.max(0, bytesWritten / totalBytes))
+            : null,
+        );
+      }
+    : undefined;
   const download = async (url: string, headers?: Record<string, string>) => {
     try {
-      const file = await File.downloadFileAsync(
-        applyUpdateProxy(url, proxyUrl),
-        destination,
-        {
-          idempotent: true,
+      let file: File;
+      if (forwardProxy) {
+        await downloadThroughHttpProxy(
+          url,
+          forwardProxy,
+          destination.name,
           headers,
-          onProgress: onProgress
-            ? ({ bytesWritten, totalBytes }) => {
-                onProgress(
-                  totalBytes > 0
-                    ? Math.min(1, Math.max(0, bytesWritten / totalBytes))
-                    : null,
-                );
-              }
-            : undefined,
-        },
-      );
-      if (!file.size || (update.size !== null && file.size !== update.size)) {
+          reportProgress,
+        );
+        file = destination;
+      } else {
+        file = await File.downloadFileAsync(
+          applyUpdateProxy(url, proxyUrl),
+          destination,
+          {
+            idempotent: true,
+            headers,
+            onProgress: reportProgress,
+          },
+        );
+      }
+      const size = file.size;
+      if (!size || (update.size !== null && size !== update.size)) {
         throw new Error("Downloaded APK size does not match the release");
       }
       return file;

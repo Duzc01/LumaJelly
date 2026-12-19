@@ -1,4 +1,5 @@
 import axios from "axios";
+import { fetchReleaseThroughHttpProxy } from "./appUpdateHttpProxy";
 import {
   checkForUpdate,
   isSameCommit,
@@ -14,8 +15,14 @@ import {
 } from "./appUpdates";
 
 jest.mock("axios");
+jest.mock("./appUpdateHttpProxy", () => ({
+  fetchReleaseThroughHttpProxy: jest.fn(),
+}));
 
 const mockedGet = jest.mocked(axios.get);
+const mockFetchReleaseThroughHttpProxy = jest.mocked(
+  fetchReleaseThroughHttpProxy,
+);
 const installed = {
   version: "0.56.0",
   runNumber: "6",
@@ -281,7 +288,54 @@ describe("selectUpdate", () => {
 });
 
 describe("checkForUpdate", () => {
-  afterEach(() => mockedGet.mockReset());
+  afterEach(() => {
+    mockedGet.mockReset();
+    mockFetchReleaseThroughHttpProxy.mockReset();
+  });
+
+  test("checks for TV updates through the configured LAN HTTP proxy", async () => {
+    mockFetchReleaseThroughHttpProxy.mockResolvedValue({
+      tag_name: "dev-tv-snapshot",
+      prerelease: true,
+      body: "Developer Android TV snapshot from `3c77653` (run [#9](https://github.com/Duzc01/Lumafin/actions/runs/2)).",
+      assets: [apk("Lumafin-tv-0.56.0.apk")],
+    });
+
+    const result = await checkForUpdate(
+      {
+        ...installed,
+        updateChannel: "developer",
+        updateRepo: "Duzc01/Lumafin",
+      },
+      true,
+      { proxyUrl: "http://192.168.31.151:7890" },
+    );
+
+    expect(mockFetchReleaseThroughHttpProxy).toHaveBeenCalledWith(
+      "https://api.github.com/repos/Duzc01/Lumafin/releases/tags/dev-tv-snapshot",
+      { host: "192.168.31.151", port: 7890 },
+      expect.objectContaining({ Accept: "application/vnd.github+json" }),
+      15_000,
+    );
+    expect(mockedGet).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      status: "available",
+      update: { assetName: "Lumafin-tv-0.56.0.apk", version: "dev #9" },
+    });
+  });
+
+  test("reports a failure to reach the LAN proxy without checking directly", async () => {
+    mockFetchReleaseThroughHttpProxy.mockRejectedValue(new Error("timeout"));
+
+    await expect(
+      checkForUpdate(
+        { ...installed, updateChannel: "developer", updateRepo: null },
+        true,
+        { proxyUrl: "http://192.168.31.151:7890" },
+      ),
+    ).rejects.toThrow("timeout");
+    expect(mockedGet).not.toHaveBeenCalled();
+  });
 
   test("developer builds query the dev-snapshot tag release", async () => {
     mockedGet.mockResolvedValue({

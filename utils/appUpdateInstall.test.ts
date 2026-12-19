@@ -1,15 +1,19 @@
 import { stubReactNative } from "@/test-utils/reactNative";
+import { downloadThroughHttpProxy } from "./appUpdateHttpProxy";
 import { downloadAndInstallUpdate } from "./appUpdateInstall";
 import type { AppUpdateInfo } from "./appUpdates";
 
 const mockDownloadFileAsync = jest.fn();
 const mockStartActivityAsync = jest.fn();
 const mockDelete = jest.fn();
+const mockDownloadThroughHttpProxy = jest.mocked(downloadThroughHttpProxy);
 let mockContentUri: string | undefined = "content://com.example.apk";
 
 class mockFakeFile {
   exists = true;
   delete = mockDelete;
+  name = "lumafin-update.apk";
+  size = 100;
 
   get contentUri() {
     return mockContentUri;
@@ -27,6 +31,9 @@ jest.mock("expo-file-system", () => ({
 }));
 jest.mock("expo-intent-launcher", () => ({
   startActivityAsync: (...args: unknown[]) => mockStartActivityAsync(...args),
+}));
+jest.mock("./appUpdateHttpProxy", () => ({
+  downloadThroughHttpProxy: jest.fn(),
 }));
 
 const update: AppUpdateInfo = {
@@ -46,6 +53,7 @@ describe("downloadAndInstallUpdate", () => {
     stubReactNative({ OS: "android" });
     mockContentUri = "content://com.example.apk";
     mockDelete.mockClear();
+    mockDownloadThroughHttpProxy.mockReset().mockResolvedValue(undefined);
     mockDownloadFileAsync
       .mockReset()
       .mockResolvedValue({ contentUri: mockContentUri, size: update.size });
@@ -115,6 +123,42 @@ describe("downloadAndInstallUpdate", () => {
       expect.objectContaining({ idempotent: true }),
     );
     expect(mockDownloadFileAsync).toHaveBeenCalledTimes(1);
+  });
+
+  test("downloads and retries through the configured LAN HTTP proxy", async () => {
+    const onProgress = jest.fn();
+    mockDownloadThroughHttpProxy
+      .mockRejectedValueOnce(new Error("timeout"))
+      .mockImplementationOnce(
+        async (_url, _proxy, _name, _headers, progress) => {
+          progress?.({ bytesWritten: 50, totalBytes: 100 });
+        },
+      );
+
+    await downloadAndInstallUpdate(update, onProgress, {
+      proxyUrl: "http://192.168.31.151:7890",
+    });
+
+    const proxy = { host: "192.168.31.151", port: 7890 };
+    expect(mockDownloadThroughHttpProxy).toHaveBeenNthCalledWith(
+      1,
+      update.downloadUrl,
+      proxy,
+      "lumafin-update.apk",
+      undefined,
+      expect.any(Function),
+    );
+    expect(mockDownloadThroughHttpProxy).toHaveBeenNthCalledWith(
+      2,
+      update.assetApiUrl,
+      proxy,
+      "lumafin-update.apk",
+      { Accept: "application/octet-stream" },
+      expect.any(Function),
+    );
+    expect(onProgress.mock.calls).toEqual([[null], [0.5]]);
+    expect(mockDownloadFileAsync).not.toHaveBeenCalled();
+    expect(mockStartActivityAsync).toHaveBeenCalledTimes(1);
   });
 
   test("retries the binary asset API through the same proxy when the APK link fails", async () => {

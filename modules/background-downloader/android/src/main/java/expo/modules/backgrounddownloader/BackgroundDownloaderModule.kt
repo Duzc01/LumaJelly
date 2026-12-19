@@ -7,6 +7,7 @@ import android.content.ServiceConnection
 import android.os.IBinder
 import android.util.Log
 import expo.modules.kotlin.Promise
+import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
@@ -35,6 +36,7 @@ class BackgroundDownloaderModule : Module() {
     get() = requireNotNull(appContext.reactContext)
 
   private val downloadManager = OkHttpDownloadManager()
+  private val updateProxyClient = UpdateHttpProxyClient()
 
   /// Guards all mutable download state below. The module is entered from the JS thread (function
   /// bodies) and from OkHttp dispatcher threads (download callbacks); the collections must never
@@ -75,8 +77,27 @@ class BackgroundDownloaderModule : Module() {
       "onDownloadProgress",
       "onDownloadComplete",
       "onDownloadError",
-      "onDownloadStarted"
+      "onDownloadStarted",
+      "onProxiedUpdateProgress"
     )
+
+    AsyncFunction("fetchUpdateThroughHttpProxy") Coroutine { url: String, host: String, port: Int, headers: Map<String, String>, timeoutMs: Int ->
+      updateProxyClient.fetchRelease(url, host, port, headers, timeoutMs)
+    }
+
+    AsyncFunction("downloadUpdateThroughHttpProxy") Coroutine { url: String, host: String, port: Int, fileName: String, headers: Map<String, String>?, requestId: Int? ->
+      require(File(fileName).name == fileName && fileName.endsWith(".apk"))
+      val destination = File(appContext.cacheDirectory, fileName)
+      val onProgress = requestId?.let { id ->
+        { bytesWritten: Long, totalBytes: Long ->
+          sendEvent(
+            "onProxiedUpdateProgress",
+            mapOf("requestId" to id, "bytesWritten" to bytesWritten, "totalBytes" to totalBytes)
+          )
+        }
+      }
+      updateProxyClient.download(url, host, port, destination, headers, onProgress)
+    }
 
     OnCreate {
       Log.d(TAG, "Module created")

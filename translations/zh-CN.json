@@ -244,7 +244,7 @@
         "update_proxy_enabled": "使用代理更新",
         "update_proxy_url": "自定义代理地址",
         "update_proxy_url_placeholder": "https://gh-proxy.com/",
-        "update_proxy_url_hint": "支持 GitHub 加速前缀（如 https://gh-proxy.com/）或含 {url} 占位符的代理地址，检查更新和下载安装包均会走此代理。",
+        "update_proxy_url_hint": "支持局域网 HTTP 正向代理（如 http://192.168.1.10:7890）、GitHub 镜像前缀或含 {url} 的模板，用于检查和下载更新。",
         "update_proxy_invalid": "代理地址格式无效",
         "update_proxy_active": "已启用代理"
       },
