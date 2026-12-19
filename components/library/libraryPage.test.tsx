@@ -614,16 +614,51 @@ test("keeps the selected TV tab mounted when its items replace the grid", async 
     .mockImplementation(() => {});
   mockVersion = "12.0.0";
   const { api } = await renderLibrary(LIBRARY_ID, shows(2));
-  const tab = await screen.findByText("library.tabs.playlists");
+  const tab = await screen.findByTestId("tv-library-tab-collections");
   api.mock.onGet(/\/Items\?/).reply(200, {
-    Items: [{ Id: "list", Type: "Playlist", Name: "Videos" }],
+    Items: [{ Id: "boxset-1", Type: "BoxSet", Name: "Sci-Fi Saga" }],
     TotalRecordCount: 1,
   });
   await fireEvent.press(tab);
-  await screen.findByText("Videos");
+  await screen.findByText("Sci-Fi Saga");
   expect(scrollToOffset).toHaveBeenCalledWith({ offset: 0, animated: false });
-  expect(screen.getByText("library.tabs.playlists")).toBe(tab);
+  expect(screen.getByTestId("tv-library-tab-collections")).toBe(tab);
   expect(screen.queryByText("library.sort")).toBeNull();
+});
+
+test("renders all 7 Hills tabs on TV and supports genres and folders drill-down", async () => {
+  stubReactNative({ OS: "android", isTV: true });
+  const { api } = await renderLibrary(LIBRARY_ID, shows(2));
+  api.mock.onGet(/\/Items\/Filters2?\?/).reply(200, {
+    Genres: ["Action", "Drama"],
+    Years: [2025],
+    Tags: ["4K"],
+  });
+
+  expect(await screen.findByTestId("tv-library-tab-all")).toBeTruthy();
+  expect(screen.getByTestId("tv-library-tab-continue")).toBeTruthy();
+  expect(screen.getByTestId("tv-library-tab-favorites")).toBeTruthy();
+  expect(screen.getByTestId("tv-library-tab-genres")).toBeTruthy();
+  expect(screen.getByTestId("tv-library-tab-tags")).toBeTruthy();
+  expect(screen.getByTestId("tv-library-tab-collections")).toBeTruthy();
+  expect(screen.getByTestId("tv-library-tab-folders")).toBeTruthy();
+
+  await fireEvent.press(screen.getByTestId("tv-library-tab-genres"));
+  const actionCard = await screen.findByTestId("tv-taxonomy-genres-Action");
+  await fireEvent.press(actionCard);
+  await waitFor(() =>
+    expect(
+      api.mock.history.get.some(({ url }) => url?.includes("genres=Action")),
+    ).toBe(true),
+  );
+  expect(await screen.findByTestId("tv-taxonomy-back-genres")).toBeTruthy();
+
+  await fireEvent.press(screen.getByTestId("tv-library-tab-folders"));
+  await waitFor(() =>
+    expect(
+      api.mock.history.get.some(({ url }) => url?.includes("recursive=false")),
+    ).toBe(true),
+  );
 });
 
 // The TV tab bar centres its tabs and makes each one focusable, so from the end

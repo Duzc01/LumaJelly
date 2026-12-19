@@ -34,6 +34,7 @@ interface Props {
   /** The library's tabs, when it has more than one. */
   tabs?: React.ReactNode;
   actions: TVLibraryToolbarAction[];
+  subHeader?: React.ReactNode;
   /**
    * A tab without filters has no actions. They are hidden rather than
    * unmounted: mounted again, the first one's preferred focus would pull the
@@ -61,6 +62,7 @@ export const TVLibraryToolbar: React.FC<Props> = ({
   title,
   tabs,
   actions,
+  subHeader,
   actionsHidden = false,
   summary,
   focusRequest,
@@ -88,7 +90,7 @@ export const TVLibraryToolbar: React.FC<Props> = ({
   }, [focusRequest]);
 
   return (
-    <View style={{ paddingBottom: scaleSize(28) }}>
+    <View style={{ paddingBottom: scaleSize(28), gap: scaleSize(18) }}>
       <TVFocusGuideView
         autoFocus
         style={{
@@ -108,7 +110,6 @@ export const TVLibraryToolbar: React.FC<Props> = ({
         >
           {title}
         </Text>
-        {tabs}
         <View style={{ flex: 1 }} />
         <View
           style={{
@@ -153,11 +154,12 @@ export const TVLibraryToolbar: React.FC<Props> = ({
           ))}
         </View>
       </TVFocusGuideView>
+      {tabs}
+      {subHeader}
       {!!summary && !actionsHidden && (
         <View
           style={{
             alignSelf: "flex-start",
-            marginTop: scaleSize(14),
             paddingHorizontal: scaleSize(14),
             paddingVertical: scaleSize(6),
             borderRadius: scaleSize(999),

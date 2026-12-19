@@ -21,7 +21,7 @@ import { Text } from "@/components/common/Text";
 import { Loader } from "@/components/Loader";
 import { watchlistTypeLabel } from "@/components/watchlists/watchlistOptions";
 import { DARK_REFRESH_CONTROL_PROPS, HillsTheme } from "@/constants/Colors";
-import { getTVContentTop, getTVGridLayout } from "@/constants/TVSizes";
+import { getTVDetailContentTop, getTVGridLayout } from "@/constants/TVSizes";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import useRouter from "@/hooks/useAppRouter";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
@@ -464,7 +464,7 @@ export default function WatchlistsScreen() {
           removeClippedSubviews={false}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{
-            paddingTop: getTVContentTop(insets.top, scaleSize(96)),
+            paddingTop: getTVDetailContentTop(insets.top),
             paddingBottom: insets.bottom + scaleSize(60),
             paddingHorizontal: horizontalPadding,
           }}

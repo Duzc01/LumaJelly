@@ -24,6 +24,11 @@ import { Image } from "@/components/common/ServerImage";
 import { Text } from "@/components/common/Text";
 import { getItemNavigation } from "@/components/common/TouchableItemRouter";
 import { Loader } from "@/components/Loader";
+import {
+  TVCategorySubHeader,
+  TVTaxonomyTermCard,
+  useTVLibraryCategoryData,
+} from "@/components/library/TVLibraryCategoryPages";
 import { TVLibraryTabs } from "@/components/library/TVLibraryTabs";
 import {
   TVLibraryToolbar,
@@ -35,12 +40,15 @@ import { TVGridRetry } from "@/components/tv/TVGridRetry";
 import { TVPosterCard } from "@/components/tv/TVPosterCard";
 import { HillsTheme } from "@/constants/Colors";
 import { useScaledTVPosterSizes } from "@/constants/TVPosterSizes";
-import { getTVDetailContentTop } from "@/constants/TVSizes";
+import {
+  getTVDetailContentTop,
+  getTVGridLayout,
+  useScaledTVSizes,
+} from "@/constants/TVSizes";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import useRouter from "@/hooks/useAppRouter";
 import { useFilterReset } from "@/hooks/useFilterReset";
 import type { useLibraryPlayQueue } from "@/hooks/useLibraryPlayQueue";
-import type { useLibraryTabs } from "@/hooks/useLibraryTabs";
 import { useOfficialRatingOptions } from "@/hooks/useOfficialRatingOptions";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import {
@@ -52,8 +60,8 @@ import { useTVLibrarySheet } from "@/hooks/useTVLibrarySheet";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import {
   type FilterByOption,
-  type SortByOption,
-  type SortOrderOption,
+  SortByOption,
+  SortOrderOption,
   sortOptionsFor,
   sortOrderOptions,
   type useFilterOptions,
@@ -67,9 +75,13 @@ import type { TVOptionItem } from "@/utils/atoms/tvOptionModal";
 import { ALPHABET } from "@/utils/jellyfin/alphabetJump";
 import { getItemImageUrl } from "@/utils/jellyfin/image/getItemImageUrl";
 import type { LanguageFilterOption } from "@/utils/jellyfin/languageFilters";
+import {
+  getHillsLibraryTabs,
+  type HillsLibraryTab,
+} from "@/utils/library/hillsLibraryTabs";
 import { ALL_OPTION, filterSummary } from "@/utils/library/librarySheet";
-import { libraryTabUsesFilterBar } from "@/utils/library/libraryTabs";
 import { withSelectedRatings } from "@/utils/library/officialRatings";
+import { scaleSize } from "@/utils/scaleSize";
 import { store } from "@/utils/store";
 
 const TV_ITEM_GAP = 20;
@@ -96,13 +108,18 @@ interface LanguageFilterEntry {
 
 type FilterControl<T = string> = [T[], (selection: T[]) => void];
 
+type TVLibraryRow =
+  | { kind: "items"; items: BaseItemDto[]; isShortFinalRow: boolean }
+  | { kind: "terms"; terms: string[]; isShortFinalRow: boolean };
+
 interface Props {
   libraryId: string;
   library: BaseItemDto | null | undefined;
   fromSeeAll?: string;
   ready: boolean;
-  tabState: ReturnType<typeof useLibraryTabs>;
   flatData: BaseItemDto[];
+  totalCount?: number;
+  serverVersion?: string | null;
   pagination: TVGridPagination &
     Pick<UseInfiniteQueryResult, "isLoading" | "isPlaceholderData">;
   resultKey: string;
@@ -129,8 +146,9 @@ export function TVLibraryContent({
   library,
   fromSeeAll,
   ready,
-  tabState,
   flatData,
+  totalCount,
+  serverVersion,
   pagination,
   resultKey,
   filters,
@@ -140,16 +158,24 @@ export function TVLibraryContent({
   jumpTo,
   posterOpacity,
 }: Props) {
-  const { tabs, activeTab, setActiveTab } = tabState;
-  const hasTabs = tabs.length > 1;
-  const hasFilterBar = libraryTabUsesFilterBar(activeTab);
-  const {
-    isLoading,
-    isFetching,
-    hasNextPage,
-    isFetchNextPageError,
-    isPlaceholderData,
-  } = pagination;
+  const hillsTabs = useMemo<readonly HillsLibraryTab[]>(
+    () =>
+      library?.Type === "Playlist" ? ["all"] : getHillsLibraryTabs(library),
+    [library],
+  );
+  const [activeTab, setActiveTab] = useState<HillsLibraryTab>("all");
+  useEffect(() => {
+    setActiveTab("all");
+  }, [libraryId]);
+  useEffect(() => {
+    if (!hillsTabs.includes(activeTab)) {
+      setActiveTab("all");
+    }
+  }, [activeTab, hillsTabs]);
+  const hasTabs = hillsTabs.length > 1;
+  const isAllTab = activeTab === "all";
+  const hasFilterBar = isAllTab;
+  const { isLoading, isPlaceholderData } = pagination;
   const {
     genres: [selectedGenres, setGenres],
     years: [selectedYears, setYears],
@@ -169,9 +195,19 @@ export function TVLibraryContent({
   const navigation = useNavigation();
   const typography = useScaledTVTypography();
   const posterSizes = useScaledTVPosterSizes();
+  const scaledSizes = useScaledTVSizes();
   const { t } = useTranslation();
   const router = useRouter();
   const { openSheet } = useTVLibrarySheet();
+
+  const categoryData = useTVLibraryCategoryData({
+    libraryId,
+    library,
+    activeTab,
+    sortBy: sortBy[0] ?? SortByOption.SortName,
+    sortOrder: sortOrder[0] ?? SortOrderOption.Ascending,
+    serverVersion,
+  });
 
   // When this library detail was opened from the home "See All" button, its
   // libraries stack is just [detail], so the default TV Back would exit to home.
@@ -268,7 +304,16 @@ export function TVLibraryContent({
 
   const renderTVItem = useCallback(
     (item: BaseItemDto) => {
+      const isFoldersTab = activeTab === "folders";
+      const isHorizontalCard =
+        !isAllTab && categoryData.orientation === "horizontal";
+      const cardWidth = isHorizontalCard
+        ? scaledSizes.posters.landscape
+        : posterSizes.poster;
       const handlePress = () => {
+        if (isFoldersTab && categoryData.onPressFolderItem?.(item)) {
+          return;
+        }
         if (item.Type === "Playlist") {
           router.push({
             pathname: "/(auth)/[libraryId]",
@@ -281,7 +326,7 @@ export function TVLibraryContent({
       };
 
       // Special rendering for Playlist items (square thumbnails)
-      if (item.Type === "Playlist") {
+      if (item.Type === "Playlist" && !isFoldersTab) {
         const playlistImageUrl = getItemImageUrl(api, item, "primary", {
           width: TV_PLAYLIST_SQUARE_SIZE,
         });
@@ -335,15 +380,29 @@ export function TVLibraryContent({
         <TVPosterCard
           key={item.Id}
           item={item}
-          orientation='vertical'
-          displayShowName
+          orientation={isHorizontalCard ? "horizontal" : "vertical"}
+          displayShowName={!isFoldersTab}
+          showProgress={!isFoldersTab}
+          showWatchedIndicator={!isFoldersTab}
+          preferEpisodeImage={isHorizontalCard}
           onPress={handlePress}
           onLongPress={() => showItemActions(item)}
-          width={posterSizes.poster}
+          width={cardWidth}
         />
       );
     },
-    [router, showItemActions, api, typography, posterSizes.poster],
+    [
+      activeTab,
+      api,
+      categoryData.onPressFolderItem,
+      categoryData.orientation,
+      isAllTab,
+      posterSizes.poster,
+      router,
+      scaledSizes.posters.landscape,
+      showItemActions,
+      typography,
+    ],
   );
 
   // Filter bar reset and its visibility, shared with the mobile
@@ -694,38 +753,79 @@ export function TVLibraryContent({
   ];
 
   const tvHorizontalPadding = insets.left + TV_HORIZONTAL_PADDING;
-  const rows = useMemo(
-    () =>
-      packTVRows(
-        flatData,
-        windowWidth - 2 * tvHorizontalPadding,
-        (item) =>
-          item.Type === "Playlist"
-            ? TV_PLAYLIST_SQUARE_SIZE
-            : posterSizes.poster,
-        TV_ITEM_GAP,
-      ),
-    [flatData, windowWidth, tvHorizontalPadding, posterSizes.poster],
+  const availableWidth = windowWidth - 2 * tvHorizontalPadding;
+  const termLayout = useMemo(
+    () => getTVGridLayout(availableWidth, scaleSize(340), TV_ITEM_GAP, 2, 5),
+    [availableWidth],
   );
 
-  const readyResults = ready && !isLoading && !isPlaceholderData;
-  const listRef = useRef<FlatList<(typeof rows)[number]>>(null);
+  const activeItems = isAllTab ? flatData : categoryData.items;
+  const activeMode = isAllTab ? "items" : categoryData.mode;
+  const activeLoading = isAllTab ? isLoading : categoryData.isLoading;
+  const activePagination = isAllTab ? pagination : categoryData.pagination;
+  const activeResultKey = isAllTab ? resultKey : categoryData.resultKey;
+  const activeTotalCount = isAllTab ? totalCount : categoryData.totalCount;
+
+  const rows = useMemo<TVLibraryRow[]>(() => {
+    if (activeMode === "terms") {
+      const termRows: TVLibraryRow[] = [];
+      const columns = termLayout.columns;
+      for (let index = 0; index < categoryData.terms.length; index += columns) {
+        const slice = categoryData.terms.slice(index, index + columns);
+        termRows.push({
+          kind: "terms",
+          terms: slice,
+          isShortFinalRow: slice.length < columns,
+        });
+      }
+      return termRows;
+    }
+    const isFoldersTab = activeTab === "folders";
+    const isHorizontalCard =
+      !isAllTab && categoryData.orientation === "horizontal";
+    return packTVRows(
+      activeItems,
+      availableWidth,
+      (item) =>
+        !isFoldersTab && item.Type === "Playlist"
+          ? TV_PLAYLIST_SQUARE_SIZE
+          : isHorizontalCard
+            ? scaledSizes.posters.landscape
+            : posterSizes.poster,
+      TV_ITEM_GAP,
+    ).map((row) => ({ kind: "items", ...row }));
+  }, [
+    activeItems,
+    activeMode,
+    activeTab,
+    availableWidth,
+    categoryData.orientation,
+    categoryData.terms,
+    isAllTab,
+    posterSizes.poster,
+    scaledSizes.posters.landscape,
+    termLayout.columns,
+  ]);
+
+  const readyResults =
+    ready && !activeLoading && (!isAllTab || !isPlaceholderData);
+  const listRef = useRef<FlatList<TVLibraryRow>>(null);
   const previousResultKey = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
     if (!readyResults || !listRef.current) return;
     if (
       previousResultKey.current !== undefined &&
-      previousResultKey.current !== resultKey
+      previousResultKey.current !== activeResultKey
     ) {
       listRef.current.scrollToOffset({ offset: 0, animated: false });
     }
-    previousResultKey.current = resultKey;
-  }, [readyResults, resultKey]);
+    previousResultKey.current = activeResultKey;
+  }, [readyResults, activeResultKey]);
 
   const { retry, ...pagingEvents } = useTVGridPaging(
-    pagination,
-    resultKey,
-    flatData.length,
+    activePagination,
+    activeResultKey,
+    activeMode === "terms" ? categoryData.terms.length : activeItems.length,
     readyResults,
   );
 
@@ -745,9 +845,19 @@ export function TVLibraryContent({
       tabs={
         hasTabs ? (
           <TVLibraryTabs
-            tabs={tabs}
+            tabs={hillsTabs}
             activeTab={activeTab}
             onSelect={setActiveTab}
+          />
+        ) : undefined
+      }
+      subHeader={
+        !isAllTab ? (
+          <TVCategorySubHeader
+            breadcrumbLabel={categoryData.breadcrumbLabel}
+            breadcrumbTestID={categoryData.breadcrumbTestID}
+            onBreadcrumbBack={categoryData.onBreadcrumbBack}
+            totalCount={activeTotalCount}
           />
         ) : undefined
       }
@@ -760,6 +870,11 @@ export function TVLibraryContent({
     />
   );
 
+  const activeHasNextPage = activePagination.hasNextPage;
+  const activeIsFetching = activePagination.isFetching;
+  const activeIsFetchNextPageError = activePagination.isFetchNextPageError;
+  const taxonomyKind = activeTab === "tags" ? "tags" : "genres";
+
   return (
     <TVFocusGuideView
       trapFocusLeft
@@ -769,30 +884,55 @@ export function TVLibraryContent({
       <FlatList
         ref={listRef}
         data={rows}
-        keyExtractor={(row) => row.items[0].Id!}
+        keyExtractor={(row) =>
+          row.kind === "items" ? row.items[0].Id! : `terms:${row.terms[0]}`
+        }
         renderItem={({ item: row }) => (
           <TVFocusGuideView
             autoFocus={
               Platform.OS === "ios" &&
-              !hasNextPage &&
+              !activeHasNextPage &&
               (rows.length === 1 || row.isShortFinalRow)
             }
             style={{
               width: "100%",
               flexDirection: "row",
-              justifyContent: "center",
+              justifyContent: row.kind === "terms" ? "flex-start" : "center",
               gap: TV_ITEM_GAP,
               overflow: "visible",
-              opacity: posterOpacity,
+              opacity: isAllTab ? posterOpacity : 1,
             }}
           >
-            {row.items.map(renderTVItem)}
+            {row.kind === "items"
+              ? row.items.map(renderTVItem)
+              : row.terms.map((term) => (
+                  <TVTaxonomyTermCard
+                    key={term}
+                    kind={taxonomyKind}
+                    term={term}
+                    width={termLayout.cardWidth}
+                    onPress={() => categoryData.onSelectTerm?.(term)}
+                  />
+                ))}
           </TVFocusGuideView>
         )}
         ItemSeparatorComponent={RowSeparator}
         ListHeaderComponent={toolbar}
         ListEmptyComponent={
-          isLoading ? undefined : (
+          activeLoading ? (
+            !isAllTab ? (
+              <View
+                style={{
+                  flex: 1,
+                  justifyContent: "center",
+                  alignItems: "center",
+                  paddingTop: 100,
+                }}
+              >
+                <Loader />
+              </View>
+            ) : undefined
+          ) : (
             <View
               style={{
                 flex: 1,
@@ -812,11 +952,10 @@ export function TVLibraryContent({
             </View>
           )
         }
-        // The loading indicator uses the same space as the bottom padding.
         ListFooterComponent={
-          isFetchNextPageError ? (
+          activeIsFetchNextPageError ? (
             <TVGridRetry onRetry={retry} />
-          ) : isFetching ? (
+          ) : activeIsFetching ? (
             <Loader style={{ height: TV_BOTTOM_PADDING }} />
           ) : undefined
         }
@@ -824,12 +963,12 @@ export function TVLibraryContent({
         initialNumToRender={3}
         maxToRenderPerBatch={2}
         windowSize={5}
-        // The TV list's unstyled focus wrapper gives a flexed list zero height.
         style={{ height: windowHeight }}
         contentInsetAdjustmentBehavior='never'
         contentContainerStyle={{
           paddingTop: getTVDetailContentTop(insets.top),
-          paddingBottom: insets.bottom + (isFetching ? 0 : TV_BOTTOM_PADDING),
+          paddingBottom:
+            insets.bottom + (activeIsFetching ? 0 : TV_BOTTOM_PADDING),
           paddingHorizontal: tvHorizontalPadding,
         }}
         {...pagingEvents}

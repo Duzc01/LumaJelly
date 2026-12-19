@@ -1,25 +1,17 @@
+import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { View } from "react-native";
+import { ScrollView, TVFocusGuideView } from "react-native";
 import { TVTabButton } from "@/components/tv/TVTabButton";
 import { HillsTheme } from "@/constants/Colors";
-import {
-  LIBRARY_TAB_LABEL_KEYS,
-  type LibraryTab,
-} from "@/utils/library/libraryTabs";
+import type { HillsLibraryTab } from "@/utils/library/hillsLibraryTabs";
 import { scaleSize } from "@/utils/scaleSize";
 
 interface Props {
-  tabs: LibraryTab[];
-  activeTab: LibraryTab;
-  onSelect: (tab: LibraryTab) => void;
+  tabs: readonly HillsLibraryTab[];
+  activeTab: HillsLibraryTab;
+  onSelect: (tab: HillsLibraryTab) => void;
 }
 
-/**
- * The TV counterpart of `LibraryTabs`. A tab is selected by pressing it, not
- * by focusing it, so walking across the row does not reload the grid at every
- * step. No button asks for the initial focus: the row mounts once its counts
- * have answered, and would pull the focus away from wherever it is by then.
- */
 export const TVLibraryTabs: React.FC<Props> = ({
   tabs,
   activeTab,
@@ -27,27 +19,60 @@ export const TVLibraryTabs: React.FC<Props> = ({
 }) => {
   const { t } = useTranslation();
 
+  const labelForTab = useCallback(
+    (tab: HillsLibraryTab): string => {
+      switch (tab) {
+        case "all":
+          return t("library.filters.all");
+        case "continue":
+          return t("home.continue_watching");
+        case "favorites":
+          return t("tabs.favorites");
+        case "genres":
+          return t("library.filters.genres");
+        case "tags":
+          return t("library.filters.tags");
+        case "collections":
+          return t("library.tabs.collections");
+        case "folders":
+          return t("library.hills_tabs.folders");
+      }
+    },
+    [t],
+  );
+
   return (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: scaleSize(6),
-        padding: scaleSize(4),
-        borderRadius: scaleSize(999),
-        backgroundColor: HillsTheme.surface,
-        borderWidth: 1,
-        borderColor: HillsTheme.border,
-      }}
+    <TVFocusGuideView
+      autoFocus
+      style={{ alignSelf: "flex-start", maxWidth: "100%" }}
     >
-      {tabs.map((tab) => (
-        <TVTabButton
-          key={tab}
-          label={t(LIBRARY_TAB_LABEL_KEYS[tab])}
-          active={tab === activeTab}
-          onSelect={() => onSelect(tab)}
-        />
-      ))}
-    </View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{
+          borderRadius: scaleSize(999),
+          backgroundColor: HillsTheme.surface,
+          borderWidth: 1,
+          borderColor: HillsTheme.border,
+        }}
+        contentContainerStyle={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: scaleSize(6),
+          padding: scaleSize(5),
+        }}
+      >
+        {tabs.map((tab) => (
+          <TVTabButton
+            key={tab}
+            testID={`tv-library-tab-${tab}`}
+            label={labelForTab(tab)}
+            active={tab === activeTab}
+            switchOnFocus
+            onSelect={() => onSelect(tab)}
+          />
+        ))}
+      </ScrollView>
+    </TVFocusGuideView>
   );
 };

@@ -13,6 +13,7 @@ export interface TVTabButtonProps {
   hasTVPreferredFocus?: boolean;
   switchOnFocus?: boolean;
   disabled?: boolean;
+  testID?: string;
 }
 
 export const TVTabButton: React.FC<TVTabButtonProps> = ({
@@ -22,6 +23,7 @@ export const TVTabButton: React.FC<TVTabButtonProps> = ({
   hasTVPreferredFocus = false,
   switchOnFocus = false,
   disabled = false,
+  testID,
 }) => {
   const typography = useScaledTVTypography();
   const { focused, handleFocus, handleBlur, animatedStyle } =
@@ -33,6 +35,9 @@ export const TVTabButton: React.FC<TVTabButtonProps> = ({
 
   return (
     <Pressable
+      testID={testID}
+      accessibilityRole='tab'
+      accessibilityState={{ selected: active }}
       onPress={onSelect}
       onFocus={handleFocus}
       onBlur={handleBlur}

@@ -72,17 +72,13 @@ describe("GoToSettings", () => {
     expect(mockRouter.push).toHaveBeenCalledWith("/settings");
   });
 
-  // TV has no More tab: Settings is a tab of its own there, and the settings
-  // page in More cannot be reached.
-  test("opens the Settings tab on TV", async () => {
+  test("opens the settings page on TV", async () => {
     stubReactNative({ isTV: true });
     mockMessage = {
       MessageType: "GeneralCommand",
       Data: { Name: "GoToSettings" },
     };
     await renderHook(() => useWebSocket(props));
-    expect(mockRouter.push).toHaveBeenCalledWith(
-      "/(auth)/(tabs)/(tv-settings)",
-    );
+    expect(mockRouter.push).toHaveBeenCalledWith("/settings");
   });
 });

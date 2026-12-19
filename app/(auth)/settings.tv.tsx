@@ -50,6 +50,7 @@ import {
   type StillWatchingPreset,
 } from "@/constants/StillWatching";
 import { useScaledTVTypography } from "@/constants/TVTypography";
+import useRouter from "@/hooks/useAppRouter";
 import { useMediaPreferences } from "@/hooks/useMediaPreferences";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { useTVOptionModal } from "@/hooks/useTVOptionModal";
@@ -122,6 +123,7 @@ const SEGMENT_SKIP_ROWS: {
 // would become a route.
 export default function SettingsTV() {
   const { t } = useTranslation();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   // The title rests where it did, whether or not the area starts below a tab bar.
   const contentTop = useTVBelowTabBarContentTop(120);
@@ -1051,6 +1053,12 @@ export default function SettingsTV() {
 
           {/* Account Section */}
           <TVSectionHeader title={t("home.settings.switch_user.account")} />
+          <TVSettingsOptionButton
+            label={t("servers.title")}
+            value={api?.basePath ? api.basePath : "-"}
+            onPress={() => router.push("/(auth)/servers")}
+            disabled={isAnyModalOpen}
+          />
           <TVSettingsOptionButton
             ref={switchUserRowRef}
             label={t("home.settings.switch_user.switch_user")}

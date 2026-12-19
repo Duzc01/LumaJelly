@@ -55,13 +55,28 @@ jest.mock("@/components/series/TVSeriesHeader", () => ({
   TVSeriesHeader: () => null,
 }));
 jest.mock("@/components/series/TVEpisodeList", () => ({
-  TVEpisodeList: () => null,
+  TVEpisodeList: () => {
+    const { Text } = require("react-native");
+    return <Text testID='section-episodes'>episodes</Text>;
+  },
 }));
 jest.mock("@/components/TVSimilarItems", () => ({
-  TVSimilarItems: () => null,
+  TVSimilarItems: () => {
+    const { Text } = require("react-native");
+    return <Text testID='section-similar'>similar</Text>;
+  },
+}));
+jest.mock("@/components/tv/TVCastSection", () => ({
+  TVCastSection: () => {
+    const { Text } = require("react-native");
+    return <Text testID='section-cast'>cast</Text>;
+  },
 }));
 jest.mock("@/components/tv/TVCastCrewText", () => ({
-  TVCastCrewText: () => null,
+  TVCastCrewText: () => {
+    const { Text } = require("react-native");
+    return <Text testID='section-credits'>credits</Text>;
+  },
 }));
 jest.mock("@/components/tv/TVFavoriteButton", () => ({
   TVFavoriteButton: () => null,
@@ -138,5 +153,33 @@ describe("TVSeriesPage Request more", () => {
     await fireEvent.press(await screen.findByText("seerr.request_more"));
 
     expect(mockRequestMore).not.toHaveBeenCalled();
+  });
+});
+
+describe("TVSeriesPage section order", () => {
+  test("renders episodes, visual cast, similar items, then credits in app order", async () => {
+    const store = createStore();
+    const seriesWithCast = {
+      Id: "series-1",
+      Type: "Series",
+      Name: "Show",
+      People: [{ Id: "actor-1", Name: "Actor One", Type: "Actor" }],
+    } as never;
+
+    await render(
+      <QueryWrapper>
+        <JotaiProvider store={store}>
+          <TVSeriesPage item={seriesWithCast} allEpisodes={[]} />
+        </JotaiProvider>
+      </QueryWrapper>,
+    );
+
+    const ordered = screen.getAllByTestId(/^section-/);
+    expect(ordered.map((node) => node.props.testID)).toEqual([
+      "section-episodes",
+      "section-cast",
+      "section-similar",
+      "section-credits",
+    ]);
   });
 });

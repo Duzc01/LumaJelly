@@ -32,7 +32,9 @@ import { TVSeriesHeader } from "@/components/series/TVSeriesHeader";
 import { TVSimilarItems } from "@/components/TVSimilarItems";
 import { TVButton } from "@/components/tv/TVButton";
 import { TVCastCrewText } from "@/components/tv/TVCastCrewText";
+import { TVCastSection } from "@/components/tv/TVCastSection";
 import { TVFavoriteButton } from "@/components/tv/TVFavoriteButton";
+import { useTVCast } from "@/components/tv/useTVCast";
 import { HillsTheme } from "@/constants/Colors";
 import {
   TV_DETAIL_HEADER_MIN_HEIGHT_RATIO,
@@ -101,6 +103,7 @@ export const TVSeriesPage: React.FC<TVSeriesPageProps> = ({
   const { showOptions } = useTVOptionModal();
   const seasonModalState = useAtomValue(tvSeriesSeasonModalAtom);
   const isSeasonModalVisible = seasonModalState !== null;
+  const { cards: fullCast, castInText } = useTVCast(item);
 
   // Auto-play theme music (handles fade in/out and cleanup)
   useTVThemeMusic(item.Id);
@@ -657,13 +660,15 @@ export const TVSeriesPage: React.FC<TVSeriesPageProps> = ({
           />
         </View>
 
-        {/* Credits lines - creators, directors, writers */}
-        <TVCastCrewText
-          people={item.People}
-          onPersonPress={isOffline ? undefined : handlePersonPress}
-          disabled={isSeasonModalVisible}
-          style={{ marginTop: scaleSize(40), marginLeft: SCALE_PADDING }}
-        />
+        {!isOffline && fullCast.length > 0 && (
+          <View style={{ marginTop: scaleSize(40), overflow: "visible" }}>
+            <TVCastSection
+              cast={fullCast}
+              onActorPress={handlePersonPress}
+              horizontalPadding={insets.left + HORIZONTAL_PADDING}
+            />
+          </View>
+        )}
 
         {!isOffline && (
           <TVSimilarItems
@@ -674,6 +679,14 @@ export const TVSeriesPage: React.FC<TVSeriesPageProps> = ({
             style={{ marginTop: scaleSize(40), overflow: "visible" }}
           />
         )}
+
+        <TVCastCrewText
+          people={item.People}
+          onPersonPress={isOffline ? undefined : handlePersonPress}
+          showCast={castInText}
+          disabled={isSeasonModalVisible}
+          style={{ marginTop: scaleSize(40), marginLeft: SCALE_PADDING }}
+        />
       </ScrollView>
     </View>
   );

@@ -1,7 +1,10 @@
+import { Platform } from "react-native";
 import { MoreMenu } from "@/components/more/MoreMenu";
+import { TVMoreMenu } from "@/components/more/TVMoreMenu";
 
-// A TV build has no More tab: its bar has room for every section
-// (utils/tvTabs.ts).
 export default function MoreScreen() {
+  if (Platform.isTV) {
+    return <TVMoreMenu />;
+  }
   return <MoreMenu />;
 }

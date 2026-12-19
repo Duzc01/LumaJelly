@@ -9,7 +9,7 @@ import { Image } from "@/components/common/ServerImage";
 import { Text } from "@/components/common/Text";
 import { InfiniteScrollingCollectionList } from "@/components/home/InfiniteScrollingCollectionList.tv";
 import { Colors, HillsTheme } from "@/constants/Colors";
-import { getTVContentTop } from "@/constants/TVSizes";
+import { getTVDetailContentTop } from "@/constants/TVSizes";
 import { useScaledTVTypography } from "@/constants/TVTypography";
 import { useSafeAreaInsets } from "@/hooks/useSafeAreaInsets";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
@@ -206,7 +206,7 @@ export const Favorites = () => {
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{
         flexGrow: 1,
-        paddingTop: getTVContentTop(contentInsets.top),
+        paddingTop: getTVDetailContentTop(contentInsets.top),
         paddingBottom: contentInsets.bottom + CONTENT_PADDING,
       }}
     >

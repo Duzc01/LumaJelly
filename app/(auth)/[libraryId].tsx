@@ -682,8 +682,9 @@ const LibraryPage = () => {
         library={library}
         fromSeeAll={fromSeeAll}
         ready={!isLibraryLoading && !!ownFilters}
-        tabState={tabState}
         flatData={flatData}
+        totalCount={totalCount}
+        serverVersion={serverVersion}
         pagination={pagination}
         resultKey={JSON.stringify([...itemsQueryKey, jump?.serial ?? 0])}
         filters={{
