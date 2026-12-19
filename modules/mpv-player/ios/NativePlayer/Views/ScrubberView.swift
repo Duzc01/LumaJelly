@@ -57,7 +57,7 @@ struct ScrubberView: View {
 						)
 					)
 			}
-			.frame(height: 36)
+				.frame(height: 44)
 			.frame(maxHeight: .infinity, alignment: .center)
 			.contentShape(Rectangle())
 			.gesture(
@@ -90,7 +90,7 @@ struct ScrubberView: View {
 				}
 			}
 		}
-		.frame(height: 36)
+			.frame(height: 44)
 		.animation(.spring(response: 0.25, dampingFraction: 0.9), value: viewModel.isScrubbing)
 		// One element for VoiceOver: the bar's name, the elapsed time, and a skip step per swipe up or down.
 		.accessibilityElement()

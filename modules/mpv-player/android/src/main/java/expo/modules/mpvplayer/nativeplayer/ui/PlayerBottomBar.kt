@@ -303,7 +303,7 @@ private fun BottomBarContent(
                 viewModel.nextEpisode != null || (currentIdx >= 0 && currentIdx < viewModel.episodeList.size - 1)
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(2.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -554,7 +554,7 @@ private fun ScrubberBar(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(36.dp)
+            .height(44.dp)
             // One node for TalkBack: the bar's name, the elapsed time, and a skip step per adjustment.
             .clearAndSetSemantics {
                 contentDescription = viewModel.playbackPositionLabel
@@ -587,12 +587,12 @@ private fun ScrubberBar(
                     .align(Alignment.CenterStart)
                     .offset {
                         val offsetXPx = (thumbX - bubbleWidthPx / 2f).coerceIn(0f, (totalWidthPx - bubbleWidthPx).coerceAtLeast(0f))
-                        val offsetYPx = -(bubbleHeightPx / 2f + with(density) { 18.dp.toPx() + 8.dp.toPx() })
+                        val offsetYPx = -(bubbleHeightPx / 2f + with(density) { 22.dp.toPx() + 8.dp.toPx() })
                         IntOffset(offsetXPx.roundToInt(), offsetYPx.roundToInt())
                     }
                     // requiredSize, not size: the bubble is drawn outside this
-                    // 36dp-tall BoxWithConstraints, and size() coerces into the
-                    // incoming constraints — which squashed it to 36dp tall.
+                    // 44dp-tall BoxWithConstraints, and size() coerces into the
+                    // incoming constraints — which squashed it to 44dp tall.
                     .requiredSize(bubbleWidth, bubbleHeight)
                     .clip(RoundedCornerShape(8.dp))
                     .background(Color(0xFF1E1E1E))
@@ -645,33 +645,31 @@ private fun ScrubberBar(
             }
         }
 
-        // Scrubber Track
+        // Full-height touch target so tap and drag gestures trigger reliably around the slim track.
+        val trackHeight = if (viewModel.isScrubbing) 6.dp else 4.dp
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(4.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(PlayerTrackBackground)
-                .pointerInput(duration) {
+                .fillMaxSize()
+                .pointerInput(duration, totalWidthPx) {
                     detectTapGestures { offset ->
-                        if (duration > 0) {
+                        if (dragSeeks && duration > 0 && totalWidthPx > 0f) {
                             val fraction = (offset.x / totalWidthPx).coerceIn(0f, 1f)
                             viewModel.seekTo(fraction * duration)
                         }
                     }
                 }
-                .pointerInput(duration) {
+                .pointerInput(duration, totalWidthPx) {
                     detectDragGestures(
                         onDragStart = { offset ->
                             viewModel.startScrubbing()
-                            if (duration > 0) {
+                            if (duration > 0 && totalWidthPx > 0f) {
                                 val fraction = (offset.x / totalWidthPx).coerceIn(0f, 1f)
                                 viewModel.updateScrub(fraction * duration)
                             }
                         },
                         onDrag = { change, _ ->
                             change.consume()
-                            if (duration > 0) {
+                            if (duration > 0 && totalWidthPx > 0f) {
                                 val fraction = (change.position.x / totalWidthPx).coerceIn(0f, 1f)
                                 viewModel.updateScrub(fraction * duration)
                             }
@@ -680,8 +678,17 @@ private fun ScrubberBar(
                         // The inert bar takes the gesture away as it disables: that cancel seeks nothing.
                         onDragCancel = { viewModel.endScrubDrag(seeks = dragSeeks) }
                     )
-                }
+                },
+            contentAlignment = Alignment.CenterStart
         ) {
+            // Scrubber Track
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(trackHeight)
+                    .clip(RoundedCornerShape(trackHeight / 2))
+                    .background(PlayerTrackBackground)
+            ) {
             // Buffer bar
             Box(
                 modifier = Modifier
@@ -712,6 +719,7 @@ private fun ScrubberBar(
                         )
                     }
                 }
+            }
             }
         }
 
