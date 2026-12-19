@@ -16,6 +16,8 @@ export interface BuildMeta {
   updateChannel?: string | null;
   /** GitHub owner/name the in-app updater reads releases from. */
   updateRepo?: string | null;
+  /** Rolling release tag pinned by CI ("dev-snapshot" or "dev-tv-snapshot"). */
+  updateTag?: string | null;
 }
 
 export interface VersionInfo {
@@ -34,6 +36,7 @@ export interface VersionInfo {
   builtAt: string | null;
   updateChannel: string | null;
   updateRepo: string | null;
+  updateTag: string | null;
   isDev: boolean;
   isProduction: boolean;
   /** Graduated label for the Settings "App version" row (see tiering below). */
@@ -78,6 +81,8 @@ export function getVersionInfo(): VersionInfo {
   const builtAt = text(meta.builtAt);
   const updateChannel = text(meta.updateChannel);
   const updateRepo = text(meta.updateRepo);
+  const updateTag =
+    text(meta.updateTag) ?? text(process.env.EXPO_PUBLIC_UPDATE_TAG);
   const isDev = __DEV__ === true;
   const isProduction =
     typeof profile === "string" && profile.startsWith("production");
@@ -104,6 +109,7 @@ export function getVersionInfo(): VersionInfo {
     builtAt,
     updateChannel,
     updateRepo,
+    updateTag,
     isDev,
     isProduction,
     display,

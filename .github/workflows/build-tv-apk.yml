@@ -48,6 +48,7 @@ env:
   EXPO_PUBLIC_GIT_RUN_NUMBER: ${{ github.run_number }}
   EXPO_PUBLIC_UPDATE_CHANNEL: developer
   EXPO_PUBLIC_UPDATE_REPO: ${{ github.repository }}
+  EXPO_PUBLIC_UPDATE_TAG: dev-tv-snapshot
 
 jobs:
   android-tv-apk:

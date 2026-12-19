@@ -31,6 +31,7 @@ export interface GitHubRelease {
 
 export interface InstalledBuild {
   version: string | null;
+  commit?: string | null;
   runNumber: string | null;
   builtAt: string | null;
 }
@@ -59,7 +60,8 @@ export interface UpdateSource {
 type UpdateMeta = Pick<
   VersionInfo,
   "version" | "runNumber" | "builtAt" | "updateChannel" | "updateRepo"
->;
+> &
+  Partial<Pick<VersionInfo, "commit" | "updateTag">>;
 
 /** Which release train this build follows and which repository it asks. */
 export function resolveUpdateSource(
@@ -119,6 +121,23 @@ export function parseReleaseBodyRunNumber(
   return match ? Number(match[1]) : null;
 }
 
+export function parseReleaseBodyCommit(
+  body: string | null | undefined,
+): string | null {
+  const match = (body ?? "").match(/\bfrom\s+`?([0-9a-f]{7,40})`?/i);
+  return match ? match[1].toLowerCase() : null;
+}
+
+export function isSameCommit(
+  remoteCommit: string | null | undefined,
+  installedCommit: string | null | undefined,
+): boolean {
+  const remote = (remoteCommit ?? "").trim().toLowerCase();
+  const installed = (installedCommit ?? "").trim().toLowerCase();
+  if (remote.length < 7 || installed.length < 7) return false;
+  return remote.startsWith(installed) || installed.startsWith(remote);
+}
+
 /**
  * Picks the phone APK from a release. Releases may also carry a TV APK, which
  * must never be offered to phone installs.
@@ -134,7 +153,7 @@ export function pickAndroidPhoneAsset(
     (asset) => !/(^|[-_.])tv([-_.]|$)/i.test(asset.name),
   );
   const phoneNamed = phones.find((asset) => /phone/i.test(asset.name));
-  return phoneNamed ?? phones[0] ?? apks[0] ?? null;
+  return phoneNamed ?? phones[0] ?? null;
 }
 
 /**
@@ -158,6 +177,23 @@ export function resolveDeveloperReleaseTag(isTV = Platform.isTV): string {
   return isTV ? DEVELOPER_TV_RELEASE_TAG : DEVELOPER_RELEASE_TAG;
 }
 
+export function resolveUpdateTarget(
+  info: Pick<UpdateMeta, "updateTag">,
+  isTV = Platform.isTV,
+): { isTV: boolean; developerTag: string } {
+  const pinnedTag = info.updateTag?.trim() || null;
+  if (pinnedTag === DEVELOPER_TV_RELEASE_TAG) {
+    return { isTV: true, developerTag: DEVELOPER_TV_RELEASE_TAG };
+  }
+  if (pinnedTag === DEVELOPER_RELEASE_TAG) {
+    return { isTV: false, developerTag: DEVELOPER_RELEASE_TAG };
+  }
+  return {
+    isTV,
+    developerTag: pinnedTag ?? resolveDeveloperReleaseTag(isTV),
+  };
+}
+
 /** Decides whether a fetched release is a newer install than this build. */
 export function selectUpdate(
   release: GitHubRelease,
@@ -174,6 +210,8 @@ export function selectUpdate(
     const runNumber =
       parseDeveloperRunNumber(asset.name) ??
       parseReleaseBodyRunNumber(release.body);
+    const remoteCommit = parseReleaseBodyCommit(release.body);
+    if (isSameCommit(remoteCommit, installed.commit)) return null;
     const installedRun = Number.parseInt(installed.runNumber ?? "", 10);
     let newer: boolean;
     if (runNumber !== null && Number.isFinite(installedRun)) {
@@ -186,11 +224,16 @@ export function selectUpdate(
       newer =
         Number.isFinite(remoteTime) && Number.isFinite(installedTime)
           ? remoteTime > installedTime
-          : true;
+          : false;
     }
     if (!newer) return null;
     return {
-      version: runNumber !== null ? `dev #${runNumber}` : release.tag_name,
+      version:
+        runNumber !== null
+          ? `dev #${runNumber}`
+          : remoteCommit
+            ? `dev ${remoteCommit.slice(0, 7)}`
+            : release.tag_name,
       tag: release.tag_name,
       channel,
       assetName: asset.name,
@@ -219,10 +262,11 @@ export async function fetchUpdateRelease(
   channel: UpdateChannel,
   repo: string,
   isTV = Platform.isTV,
+  developerTag?: string,
 ): Promise<GitHubRelease> {
   const path =
     channel === UPDATE_CHANNEL.Developer
-      ? `releases/tags/${resolveDeveloperReleaseTag(isTV)}`
+      ? `releases/tags/${developerTag ?? resolveDeveloperReleaseTag(isTV)}`
       : "releases/latest";
   const response = await axios.get<GitHubRelease>(
     `${GITHUB_API_BASE}/repos/${repo}/${path}`,
@@ -242,16 +286,23 @@ export async function checkForUpdate(
   isTV = Platform.isTV,
 ): Promise<UpdateCheckResult> {
   const { channel, repo } = resolveUpdateSource(info);
-  const release = await fetchUpdateRelease(channel, repo, isTV);
+  const target = resolveUpdateTarget(info, isTV);
+  const release = await fetchUpdateRelease(
+    channel,
+    repo,
+    target.isTV,
+    target.developerTag,
+  );
   const update = selectUpdate(
     release,
     {
       version: info.version,
+      commit: info.commit ?? null,
       runNumber: info.runNumber,
       builtAt: info.builtAt,
     },
     channel,
-    isTV,
+    target.isTV,
   );
   return update ? { status: "available", update } : { status: "up-to-date" };
 }

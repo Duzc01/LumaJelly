@@ -58,5 +58,28 @@ describe("getVersionInfo", () => {
     expect(info.display).toBe("0.56.0 · abc1234");
     expect(info.profile).toBeNull();
     expect(info.runNumber).toBeNull();
+    expect(info.updateTag).toBeNull();
+  });
+
+  it("reads updateTag from embedded build metadata or EXPO_PUBLIC_UPDATE_TAG", () => {
+    const previousTag = process.env.EXPO_PUBLIC_UPDATE_TAG;
+    try {
+      process.env.EXPO_PUBLIC_UPDATE_TAG = "dev-tv-snapshot";
+      mockBuild = { commit: "abc1234", runNumber: "21" };
+      expect(getVersionInfo().updateTag).toBe("dev-tv-snapshot");
+
+      mockBuild = {
+        commit: "abc1234",
+        runNumber: "21",
+        updateTag: "dev-snapshot",
+      };
+      expect(getVersionInfo().updateTag).toBe("dev-snapshot");
+    } finally {
+      if (previousTag === undefined) {
+        delete process.env.EXPO_PUBLIC_UPDATE_TAG;
+      } else {
+        process.env.EXPO_PUBLIC_UPDATE_TAG = previousTag;
+      }
+    }
   });
 });

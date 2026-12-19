@@ -38,6 +38,7 @@ env:
   # In-app updater: CI snapshot builds follow the developer prerelease.
   EXPO_PUBLIC_UPDATE_CHANNEL: developer
   EXPO_PUBLIC_UPDATE_REPO: ${{ github.repository }}
+  EXPO_PUBLIC_UPDATE_TAG: dev-snapshot
 
 jobs:
   android-apk:

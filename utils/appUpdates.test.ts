@@ -1,12 +1,15 @@
 import axios from "axios";
 import {
   checkForUpdate,
+  isSameCommit,
   isStableVersionNewer,
   parseDeveloperRunNumber,
+  parseReleaseBodyCommit,
   parseReleaseBodyRunNumber,
   pickAndroidPhoneAsset,
   pickAndroidTvAsset,
   resolveUpdateSource,
+  resolveUpdateTarget,
   selectUpdate,
 } from "./appUpdates";
 
@@ -71,6 +74,38 @@ describe("parseReleaseBodyRunNumber", () => {
   });
 });
 
+describe("parseReleaseBodyCommit", () => {
+  test("reads the git commit SHA from release notes and compares prefixes", () => {
+    const commit = parseReleaseBodyCommit(
+      "Developer Android TV snapshot from `4f4c297c451db09ff43b66fcc0ca2027961c6b41` on `develop` (run [#21](https://github.com/Duzc01/Lumafin/actions/runs/1)).",
+    );
+    expect(commit).toBe("4f4c297c451db09ff43b66fcc0ca2027961c6b41");
+    expect(isSameCommit(commit, "4f4c297")).toBe(true);
+    expect(isSameCommit(commit, "fef9218")).toBe(false);
+    expect(isSameCommit("4f4c29", "4f4c297")).toBe(false);
+    expect(parseReleaseBodyCommit("No commit here")).toBeNull();
+  });
+});
+
+describe("resolveUpdateTarget", () => {
+  test("pins TV and phone developer channels from build updateTag regardless of Platform.isTV", () => {
+    expect(
+      resolveUpdateTarget({ updateTag: "dev-tv-snapshot" }, false),
+    ).toEqual({
+      isTV: true,
+      developerTag: "dev-tv-snapshot",
+    });
+    expect(resolveUpdateTarget({ updateTag: "dev-snapshot" }, true)).toEqual({
+      isTV: false,
+      developerTag: "dev-snapshot",
+    });
+    expect(resolveUpdateTarget({ updateTag: null }, true)).toEqual({
+      isTV: true,
+      developerTag: "dev-tv-snapshot",
+    });
+  });
+});
+
 describe("pickAndroidPhoneAsset", () => {
   test("never offers the TV APK when a phone APK exists", () => {
     const picked = pickAndroidPhoneAsset([
@@ -78,6 +113,7 @@ describe("pickAndroidPhoneAsset", () => {
       apk("streamyfin-android-phone-apk.apk"),
     ]);
     expect(picked?.name).toBe("streamyfin-android-phone-apk.apk");
+    expect(pickAndroidPhoneAsset([apk("Lumafin-tv-0.56.0.apk")])).toBeNull();
   });
 
   test("takes the only snapshot APK and skips non-APK assets", () => {
@@ -196,6 +232,51 @@ describe("selectUpdate", () => {
         "developer",
       ),
     ).toBeNull();
+    expect(
+      selectUpdate(
+        devRelease,
+        { ...installed, runNumber: null, builtAt: null },
+        "developer",
+      ),
+    ).toBeNull();
+  });
+
+  test("treats the same commit as up to date even when timestamps differ or run number is missing", () => {
+    const tvRelease = {
+      tag_name: "dev-tv-snapshot",
+      prerelease: true,
+      body: "Developer Android TV snapshot from `4f4c297c451db09ff43b66fcc0ca2027961c6b41` on `develop`.",
+      assets: [apk("Lumafin-tv-0.56.0.apk")],
+    };
+    expect(
+      selectUpdate(
+        tvRelease,
+        {
+          version: "0.56.0",
+          commit: "4f4c297",
+          runNumber: null,
+          builtAt: "2026-12-17T04:00:00.000Z",
+        },
+        "developer",
+        true,
+      ),
+    ).toBeNull();
+    expect(
+      selectUpdate(
+        tvRelease,
+        {
+          version: "0.56.0",
+          commit: "fef9218",
+          runNumber: null,
+          builtAt: "2026-12-17T04:00:00.000Z",
+        },
+        "developer",
+        true,
+      ),
+    ).toMatchObject({
+      version: "dev 4f4c297",
+      assetName: "Lumafin-tv-0.56.0.apk",
+    });
   });
 });
 
@@ -287,5 +368,35 @@ describe("checkForUpdate", () => {
         assetName: "Lumafin-tv-0.56.0.apk",
       },
     });
+  });
+
+  test("uses pinned updateTag on TV builds even if Platform.isTV reports false", async () => {
+    mockedGet.mockResolvedValue({
+      data: {
+        tag_name: "dev-tv-snapshot",
+        prerelease: true,
+        body: "Developer Android TV snapshot from `4f4c297c451db09ff43b66fcc0ca2027961c6b41` on `develop` (run [#21](https://github.com/Duzc01/Lumafin/actions/runs/2), ABIs: `arm64-v8a`).",
+        assets: [apk("Lumafin-tv-0.56.0.apk")],
+      },
+    } as never);
+
+    const result = await checkForUpdate(
+      {
+        version: "0.56.0",
+        commit: "4f4c297",
+        runNumber: "21",
+        builtAt: "2026-12-17T04:00:00.000Z",
+        updateChannel: "developer",
+        updateRepo: "Duzc01/Lumafin",
+        updateTag: "dev-tv-snapshot",
+      },
+      false,
+    );
+
+    expect(mockedGet).toHaveBeenCalledWith(
+      "https://api.github.com/repos/Duzc01/Lumafin/releases/tags/dev-tv-snapshot",
+      expect.anything(),
+    );
+    expect(result).toEqual({ status: "up-to-date" });
   });
 });

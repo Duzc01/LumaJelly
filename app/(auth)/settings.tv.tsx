@@ -100,6 +100,7 @@ import {
 import { coerceStillWatchingPreset } from "@/utils/stillWatching";
 import { clearTopShelfCacheSafely } from "@/utils/topshelf/cache";
 import { shouldShowMpvVoDriverSetting } from "@/utils/tv/settingsVisibility";
+import { getVersionInfo } from "@/utils/version";
 
 const SEGMENT_SKIP_ROWS: {
   key:
@@ -1795,6 +1796,11 @@ export default function SettingsTV() {
           <TVSettingsRow
             label={t("home.settings.user_info.server")}
             value={api?.basePath || "-"}
+            showChevron={false}
+          />
+          <TVSettingsRow
+            label={t("home.settings.user_info.app_version")}
+            value={getVersionInfo().display}
             showChevron={false}
           />
           <TVAppUpdateOption disabled={isAnyModalOpen} />
